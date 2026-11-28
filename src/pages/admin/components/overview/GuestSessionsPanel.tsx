@@ -4,8 +4,10 @@ import {
   Mail,
   MailPlus,
   Plus,
+  Search,
   Ticket,
   Trash2,
+  X,
   XCircle,
 } from 'lucide-react';
 import { GuestSessionRecord, PaymentStatus } from '../../../../types';
@@ -16,6 +18,15 @@ import { useAdminMetrics } from '../../hooks/useAdminMetrics';
 
 const GUEST_PAGE_SIZE = 8;
 type StatusFilter = 'ALL' | PaymentStatus;
+
+/** Accent-insensitive Vietnamese normalizer (đ → d, strip diacritics, lowercase). */
+const normVi = (s?: string) =>
+  (s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase()
+    .trim();
 
 interface GuestSessionsPanelProps {
   panelRef?: React.RefObject<HTMLDivElement | null>;
@@ -35,6 +46,7 @@ export const GuestSessionsPanel: React.FC<GuestSessionsPanelProps> = ({ panelRef
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [currentPage, setCurrentPage] = useState(1);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const counts = useMemo(() => {
     let pending = 0;
@@ -58,13 +70,33 @@ export const GuestSessionsPanel: React.FC<GuestSessionsPanelProps> = ({ panelRef
     };
   }, [guestSessions]);
 
-  const filteredSessions = useMemo(
-    () =>
+  const filteredSessions = useMemo(() => {
+    const byStatus =
       statusFilter === 'ALL'
         ? guestSessions
-        : guestSessions.filter((g) => g.paymentStatus === statusFilter),
-    [guestSessions, statusFilter]
-  );
+        : guestSessions.filter((g) => g.paymentStatus === statusFilter);
+    const tokens = normVi(searchQuery).split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) return byStatus;
+    return byStatus.filter((g) => {
+      const haystack = normVi(
+        [
+          g.guestName,
+          g.guestEmail,
+          g.phone,
+          (g.phone || '').replace(/\D/g, ''),
+          g.transferContent,
+          g.position,
+        ].join(' ')
+      );
+      return tokens.every((t) => haystack.includes(t));
+    });
+  }, [guestSessions, statusFilter, searchQuery]);
+
+  const hasSearch = searchQuery.trim().length > 0;
+  const clearSearch = () => {
+    setSearchQuery('');
+    setCurrentPage(1);
+  };
 
   const safePage = Math.min(
     Math.max(1, currentPage),
@@ -186,6 +218,42 @@ export const GuestSessionsPanel: React.FC<GuestSessionsPanelProps> = ({ panelRef
         </div>
       </div>
 
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+        <div className="relative w-full sm:max-w-md">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setCurrentPage(1);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') clearSearch();
+            }}
+            placeholder="Tìm theo tên khách, email, SĐT hoặc mã VietQR..."
+            aria-label="Tìm kiếm guest sessions"
+            className="dva-glass-input w-full h-10 pl-10 pr-9 text-sm [&::-webkit-search-cancel-button]:appearance-none"
+          />
+          {hasSearch && (
+            <button
+              type="button"
+              onClick={clearSearch}
+              title="Xóa từ khóa"
+              aria-label="Xóa từ khóa"
+              className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-slate-400 hover:text-white flex items-center justify-center cursor-pointer transition-colors duration-150"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+        {hasSearch && (
+          <p className="text-[11px] text-slate-400 tabular-nums">
+            Tìm thấy <strong className="text-white">{filteredSessions.length}</strong> kết quả
+          </p>
+        )}
+      </div>
+
       <div className="overflow-x-auto -mx-3 px-3 sm:mx-0 sm:px-0 no-scrollbar">
         <table className="w-full min-w-[760px] text-xs text-left border-collapse">
           <thead>
@@ -202,8 +270,27 @@ export const GuestSessionsPanel: React.FC<GuestSessionsPanelProps> = ({ panelRef
             {paginatedSessions.length === 0 ? (
               <tr>
                 <td colSpan={6} className="py-8 text-center text-slate-500">
-                  No guest sessions found for the selected filter. Click{' '}
-                  <strong className="text-purple-300">+ New Guest Email</strong> to issue a drop-in pass.
+                  {hasSearch ? (
+                    <div className="flex flex-col items-center gap-3">
+                      <span>
+                        Không tìm thấy khách nào khớp với{' '}
+                        <strong className="text-slate-300">“{searchQuery.trim()}”</strong>.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={clearSearch}
+                        className="h-8 px-4 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/12 text-slate-200 text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors duration-150"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        Xóa tìm kiếm
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      No guest sessions found for the selected filter. Click{' '}
+                      <strong className="text-purple-300">+ New Guest Email</strong> to issue a drop-in pass.
+                    </>
+                  )}
                 </td>
               </tr>
             ) : (
