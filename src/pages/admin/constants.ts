@@ -3,6 +3,7 @@ import {
   CoachProfile,
   Court,
   GuestSessionPayload,
+  GuestSessionRecord,
   ManagedUserRole,
   Player,
   TrainingCourse,
@@ -285,6 +286,27 @@ export function createDefaultGuestForm(): GuestSessionPayload {
     amount: 70000,
     notes: '',
     alreadyPaid: false,
+  };
+}
+
+/**
+ * Re-book helper: build a NEW guest email form from an existing GuestSession record.
+ * Profile fields are copied; sessionDate resets to today; notes/alreadyPaid reset.
+ * (height/weight are not persisted on GuestSession, so they stay blank.)
+ */
+export function createGuestFormFromSession(record: GuestSessionRecord): GuestSessionPayload {
+  const base = createDefaultGuestForm();
+  return {
+    ...base,
+    guestEmail: record.guestEmail || '',
+    fullName: record.guestName || '',
+    phone: record.phone || '',
+    position: record.position || base.position,
+    positionPrivilege: record.positionPrivilege || base.positionPrivilege,
+    level: record.level || base.level,
+    sessionTime: record.sessionTime || base.sessionTime,
+    courtAddress: record.courtAddress || base.courtAddress,
+    amount: Number.isFinite(Number(record.amount)) ? Number(record.amount) : base.amount,
   };
 }
 

@@ -137,6 +137,10 @@ export interface AdminDashboardContextValue {
   guestModalError: string | null;
   setGuestModalError: React.Dispatch<React.SetStateAction<string | null>>;
   openGuestModal: () => void;
+  /** Re-book: open the guest email modal pre-filled from an existing record (creates a NEW record). */
+  openGuestModalFromSession: (session: GuestSessionRecord) => void;
+  /** Non-null when the modal was opened in re-book mode. */
+  guestModalPrefill: GuestSessionRecord | null;
   closeGuestModal: () => void;
   isChangePasswordModalOpen: boolean;
   openChangePasswordModal: () => void;

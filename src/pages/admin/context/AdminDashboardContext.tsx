@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { User as UserType, StoreSubView } from '../../../types';
+import { User as UserType, StoreSubView, GuestSessionRecord } from '../../../types';
 import { authService } from '../../../services/api';
 import { AdminDashboardContextValue, AdminTabId } from '../types';
 import { VALID_TABS, ADMIN_ALLOWED_TABS, MEMBER_ALLOWED_TABS, createInitialManageDate } from '../constants';
@@ -123,11 +123,24 @@ export const AdminDashboardProvider: React.FC<AdminDashboardProviderProps> = ({
   const [isGuestModalOpen, setIsGuestModalOpen] = useState(false);
   const [guestModalError, setGuestModalError] = useState<string | null>(null);
 
+  const [guestModalPrefill, setGuestModalPrefill] = useState<GuestSessionRecord | null>(null);
+
   const openGuestModal = useCallback(() => {
     if (!isSuperAdmin) return;
+    setGuestModalPrefill(null);
     setGuestModalError(null);
     setIsGuestModalOpen(true);
   }, [isSuperAdmin]);
+
+  const openGuestModalFromSession = useCallback(
+    (session: GuestSessionRecord) => {
+      if (!isSuperAdmin) return;
+      setGuestModalPrefill(session);
+      setGuestModalError(null);
+      setIsGuestModalOpen(true);
+    },
+    [isSuperAdmin]
+  );
 
   const closeGuestModal = useCallback(() => {
     setIsGuestModalOpen(false);
@@ -201,6 +214,8 @@ export const AdminDashboardProvider: React.FC<AdminDashboardProviderProps> = ({
     guestModalError,
     setGuestModalError,
     openGuestModal,
+    openGuestModalFromSession,
+    guestModalPrefill,
     closeGuestModal,
     isChangePasswordModalOpen,
     openChangePasswordModal,

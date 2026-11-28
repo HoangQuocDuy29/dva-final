@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Mail,
+  MailPlus,
   Plus,
   Ticket,
   Trash2,
@@ -23,6 +24,7 @@ interface GuestSessionsPanelProps {
 export const GuestSessionsPanel: React.FC<GuestSessionsPanelProps> = ({ panelRef }) => {
   const {
     openGuestModal,
+    openGuestModalFromSession,
     notify,
     data: { guestSessions },
     setData: { setGuestSessions },
@@ -175,7 +177,7 @@ export const GuestSessionsPanel: React.FC<GuestSessionsPanelProps> = ({ panelRef
 
           <button
             type="button"
-            onClick={openGuestModal}
+            onClick={() => openGuestModal()}
             className="h-9 px-4 rounded-full text-xs font-bold bg-gradient-to-r from-purple-600 to-indigo-600 hover:brightness-110 text-white inline-flex items-center gap-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_8px_20px_rgba(168,85,247,0.3)] cursor-pointer transition-colors duration-150"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -252,7 +254,7 @@ export const GuestSessionsPanel: React.FC<GuestSessionsPanelProps> = ({ panelRef
                     </td>
 
                     <td className="py-3 px-3 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
+                      <div className="inline-flex items-center justify-end gap-2 shrink-0 whitespace-nowrap">
                         {g.paymentStatus !== 'PAID' && (
                           <button
                             type="button"
@@ -275,6 +277,16 @@ export const GuestSessionsPanel: React.FC<GuestSessionsPanelProps> = ({ panelRef
                             <span>Cancel</span>
                           </button>
                         )}
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => openGuestModalFromSession(g)}
+                          title="Tạo mail buổi mới cho khách này"
+                          aria-label={`Tạo mail buổi mới cho ${g.guestName}`}
+                          className="w-8 h-8 shrink-0 rounded-full bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/35 text-violet-300 flex items-center justify-center cursor-pointer disabled:opacity-50 transition-colors duration-150 active:scale-95"
+                        >
+                          <MailPlus className="w-3.5 h-3.5" />
+                        </button>
                         <button
                           type="button"
                           disabled={isBusy}

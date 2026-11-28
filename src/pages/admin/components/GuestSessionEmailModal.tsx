@@ -1,14 +1,15 @@
-import React, { useState } from 'react';
-import { Send, X, AlertCircle, Loader2, CheckCircle2, AlertTriangle } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Send, X, AlertCircle, Loader2, CheckCircle2, AlertTriangle, MailPlus } from 'lucide-react';
 import { GuestSessionPayload } from '../../../types';
 import { adminService } from '../../../services/api';
 import { useAdminDashboard } from '../context/AdminDashboardContext';
-import { createDefaultGuestForm } from '../constants';
+import { createDefaultGuestForm, createGuestFormFromSession } from '../constants';
 
 export const GuestSessionEmailModal: React.FC = () => {
   const {
     isGuestModalOpen,
     closeGuestModal,
+    guestModalPrefill,
     guestModalError,
     setGuestModalError,
     setData: { setGuestSessions },
@@ -18,6 +19,24 @@ export const GuestSessionEmailModal: React.FC = () => {
   const [isSendingGuestMail, setIsSendingGuestMail] = useState(false);
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
   const [guestForm, setGuestForm] = useState<GuestSessionPayload>(createDefaultGuestForm);
+  const dateInputRef = useRef<HTMLInputElement>(null);
+
+  // Reset the form on every open: blank for "+ New Guest Email", pre-filled for re-book.
+  useEffect(() => {
+    if (!isGuestModalOpen) return;
+    setDuplicateWarning(null);
+    setGuestForm(
+      guestModalPrefill ? createGuestFormFromSession(guestModalPrefill) : createDefaultGuestForm()
+    );
+    if (guestModalPrefill) {
+      const t = window.setTimeout(() => dateInputRef.current?.focus(), 60);
+      return () => window.clearTimeout(t);
+    }
+  }, [isGuestModalOpen, guestModalPrefill]);
+
+  const rebookHighlight = guestModalPrefill
+    ? 'rounded-2xl p-3 -mx-1 bg-violet-500/[0.06] ring-1 ring-violet-400/30'
+    : '';
 
   const submitGuestSession = async (forceDuplicate: boolean) => {
     setGuestModalError(null);
@@ -109,7 +128,7 @@ export const GuestSessionEmailModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto no-scrollbar animate-in fade-in">
-      <div className="bg-[#0B0D12]/90 backdrop-blur-2xl border border-white/15 rounded-3xl w-full max-w-full sm:max-w-2xl p-4 sm:p-6 shadow-2xl relative my-4 text-white max-h-[90dvh] overflow-y-auto no-scrollbar">
+      <div className="dva-glass-modal w-full max-w-full sm:max-w-2xl p-4 sm:p-6 shadow-2xl relative my-4 text-white max-h-[90dvh] overflow-y-auto no-scrollbar">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-5">
           <div className="flex items-center gap-3">
@@ -133,6 +152,18 @@ export const GuestSessionEmailModal: React.FC = () => {
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {/* Re-book banner (opened from an existing guest profile) */}
+        {guestModalPrefill && (
+          <div className="mb-4 bg-violet-500/10 border border-violet-400/30 text-violet-100 px-4 py-3 rounded-2xl text-xs flex items-start gap-2">
+            <MailPlus className="w-4 h-4 text-violet-300 shrink-0 mt-0.5" />
+            <span>
+              Đang tạo buổi mới từ hồ sơ khách quen:{' '}
+              <strong className="text-white">{guestModalPrefill.guestName}</strong> — Vui lòng kiểm tra lại{' '}
+              <strong className="text-violet-200">Ngày, Giờ &amp; Số tiền</strong> trước khi gửi.
+            </span>
+          </div>
+        )}
 
         {/* Error Message */}
         {guestModalError && (
@@ -182,7 +213,7 @@ export const GuestSessionEmailModal: React.FC = () => {
                 placeholder="VD: Nguyễn Văn A"
                 value={guestForm.fullName}
                 onChange={(e) => setGuestForm({ ...guestForm, fullName: e.target.value })}
-                className="w-full bg-[#161F30] border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500 placeholder:text-slate-500"
+                className="w-full dva-glass-input px-3.5 py-2.5 text-xs"
               />
             </div>
             <div>
@@ -195,7 +226,7 @@ export const GuestSessionEmailModal: React.FC = () => {
                 placeholder="VD: nguyenvana@gmail.com"
                 value={guestForm.guestEmail}
                 onChange={(e) => setGuestForm({ ...guestForm, guestEmail: e.target.value })}
-                className="w-full bg-[#161F30] border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500 placeholder:text-slate-500"
+                className="w-full dva-glass-input px-3.5 py-2.5 text-xs"
               />
             </div>
           </div>
@@ -212,7 +243,7 @@ export const GuestSessionEmailModal: React.FC = () => {
                 placeholder="VD: 0912345678"
                 value={guestForm.phone}
                 onChange={(e) => setGuestForm({ ...guestForm, phone: e.target.value })}
-                className="w-full bg-[#161F30] border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500 placeholder:text-slate-500"
+                className="w-full dva-glass-input px-3.5 py-2.5 text-xs"
               />
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -225,7 +256,7 @@ export const GuestSessionEmailModal: React.FC = () => {
                   placeholder="180"
                   value={guestForm.height}
                   onChange={(e) => setGuestForm({ ...guestForm, height: e.target.value })}
-                  className="w-full bg-[#161F30] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500 placeholder:text-slate-500"
+                  className="w-full dva-glass-input px-3 py-2.5 text-xs"
                 />
               </div>
               <div>
@@ -237,7 +268,7 @@ export const GuestSessionEmailModal: React.FC = () => {
                   placeholder="72"
                   value={guestForm.weight}
                   onChange={(e) => setGuestForm({ ...guestForm, weight: e.target.value })}
-                  className="w-full bg-[#161F30] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500 placeholder:text-slate-500"
+                  className="w-full dva-glass-input px-3 py-2.5 text-xs"
                 />
               </div>
             </div>
@@ -252,7 +283,7 @@ export const GuestSessionEmailModal: React.FC = () => {
               <select
                 value={guestForm.position}
                 onChange={(e) => setGuestForm({ ...guestForm, position: e.target.value })}
-                className="w-full bg-[#161F30] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500 cursor-pointer"
+                className="w-full dva-glass-input px-3 py-2.5 text-xs cursor-pointer [color-scheme:dark]"
               >
                 <option value="OH">OH (Chủ công - Outside Hitter)</option>
                 <option value="MB">MB (Phụ công - Middle Blocker)</option>
@@ -268,7 +299,7 @@ export const GuestSessionEmailModal: React.FC = () => {
               <select
                 value={guestForm.positionPrivilege}
                 onChange={(e) => setGuestForm({ ...guestForm, positionPrivilege: e.target.value })}
-                className="w-full bg-[#161F30] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500 cursor-pointer"
+                className="w-full dva-glass-input px-3 py-2.5 text-xs cursor-pointer [color-scheme:dark]"
               >
                 <option value="FIXED">Cố định vị trí (Fixed)</option>
                 <option value="RANDOM">Xoay vòng vị trí (Random)</option>
@@ -281,7 +312,7 @@ export const GuestSessionEmailModal: React.FC = () => {
               <select
                 value={guestForm.level}
                 onChange={(e) => setGuestForm({ ...guestForm, level: e.target.value })}
-                className="w-full bg-[#161F30] border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500 cursor-pointer"
+                className="w-full dva-glass-input px-3 py-2.5 text-xs cursor-pointer [color-scheme:dark]"
               >
                 <option value="Junior">Junior (Bán chuyên / Intermediate)</option>
                 <option value="Senior">Senior (Đội 1 / Advanced)</option>
@@ -292,7 +323,7 @@ export const GuestSessionEmailModal: React.FC = () => {
           </div>
 
           {/* Ngày thi đấu & Khung giờ */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${rebookHighlight}`}>
             <div>
               <label className="block text-xs font-bold text-slate-300 mb-1">
                 Ngày thi đấu <span className="text-red-400">*</span>
@@ -300,9 +331,10 @@ export const GuestSessionEmailModal: React.FC = () => {
               <input
                 type="date"
                 required
+                ref={dateInputRef}
                 value={guestForm.sessionDate}
                 onChange={(e) => setGuestForm({ ...guestForm, sessionDate: e.target.value })}
-                className="w-full bg-[#161F30] border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500"
+                className="w-full dva-glass-input px-3.5 py-2.5 text-xs [color-scheme:dark]"
               />
             </div>
             <div>
@@ -315,7 +347,7 @@ export const GuestSessionEmailModal: React.FC = () => {
                 placeholder="19:00 - 21:30"
                 value={guestForm.sessionTime}
                 onChange={(e) => setGuestForm({ ...guestForm, sessionTime: e.target.value })}
-                className="w-full bg-[#161F30] border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500 placeholder:text-slate-500 mb-1.5"
+                className="w-full dva-glass-input px-3.5 py-2.5 text-xs mb-1.5"
               />
               <div className="flex flex-wrap gap-1.5">
                 {['19:00 - 21:30', '14:00 - 16:30', '17:00 - 19:00'].map((preset) => (
@@ -346,12 +378,12 @@ export const GuestSessionEmailModal: React.FC = () => {
               placeholder="155 Trường Chinh, Thanh Xuân, Hà Nội"
               value={guestForm.courtAddress}
               onChange={(e) => setGuestForm({ ...guestForm, courtAddress: e.target.value })}
-              className="w-full bg-[#161F30] border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500 placeholder:text-slate-500"
+              className="w-full dva-glass-input px-3.5 py-2.5 text-xs"
             />
           </div>
 
           {/* Phí giữ chỗ & Quick presets */}
-          <div>
+          <div className={rebookHighlight}>
             <label className="block text-xs font-bold text-slate-300 mb-1">
               Mức phí giữ chỗ (VNĐ) <span className="text-red-400">*</span>
             </label>
@@ -363,7 +395,7 @@ export const GuestSessionEmailModal: React.FC = () => {
                 step={10000}
                 value={guestForm.amount}
                 onChange={(e) => setGuestForm({ ...guestForm, amount: Number(e.target.value) })}
-                className="flex-1 bg-[#161F30] border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-emerald-400 font-bold font-mono focus:outline-none focus:border-purple-500"
+                className="flex-1 dva-glass-input px-3.5 py-2.5 text-xs !text-emerald-400 font-bold font-mono"
               />
               <div className="flex items-center gap-1.5 shrink-0">
                 {[60000, 70000, 150000].map((amt) => (
@@ -394,12 +426,12 @@ export const GuestSessionEmailModal: React.FC = () => {
               placeholder="Ghi chú về đồ tập, cọc bóng, yêu cầu riêng..."
               value={guestForm.notes}
               onChange={(e) => setGuestForm({ ...guestForm, notes: e.target.value })}
-              className="w-full bg-[#161F30] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-purple-500 placeholder:text-slate-500 resize-none"
+              className="w-full dva-glass-input px-3.5 py-2 text-xs resize-none"
             />
           </div>
 
           {/* Already paid in advance toggle */}
-          <label className="flex items-start gap-3 p-3.5 rounded-2xl bg-[#161F30] border border-slate-700/80 hover:border-emerald-500/50 transition-colors cursor-pointer select-none">
+          <label className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/[0.035] border border-white/10 hover:border-emerald-500/50 transition-colors cursor-pointer select-none">
             <input
               type="checkbox"
               checked={Boolean(guestForm.alreadyPaid)}
