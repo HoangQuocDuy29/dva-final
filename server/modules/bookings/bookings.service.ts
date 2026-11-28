@@ -991,6 +991,9 @@ export async function listGuestSessions(statusFilter?: string) {
 export async function updateGuestSessionStatus(id: string, paymentStatus: 'PENDING' | 'PAID' | 'CANCELLED') {
   const existing = await prisma.guestSession.findUnique({ where: { id } });
   if (!existing) throw new HttpError(404, 'Guest session not found');
+  if (existing.paymentStatus === 'CANCELLED' && paymentStatus === 'PAID') {
+    throw new HttpError(400, 'Không thể đánh dấu đã thanh toán cho phiên đã bị hủy');
+  }
   const updated = await prisma.guestSession.update({
     where: { id },
     data: {
