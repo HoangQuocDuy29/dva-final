@@ -291,22 +291,27 @@ export function createDefaultGuestForm(): GuestSessionPayload {
 
 /**
  * Re-book helper: build a NEW guest email form from an existing GuestSession record.
- * Profile fields are copied; sessionDate resets to today; notes/alreadyPaid reset.
- * (height/weight are not persisted on GuestSession, so they stay blank.)
+ * Profile fields (incl. height/weight/notes) are copied; sessionDate resets to today;
+ * alreadyPaid resets.
  */
 export function createGuestFormFromSession(record: GuestSessionRecord): GuestSessionPayload {
   const base = createDefaultGuestForm();
+  const legacy = record as GuestSessionRecord & { heightCm?: number; weightKg?: number };
+  const metric = (v: unknown) => (v !== null && v !== undefined && v !== '' ? String(v) : '');
   return {
     ...base,
     guestEmail: record.guestEmail || '',
     fullName: record.guestName || '',
     phone: record.phone || '',
+    height: metric(record.height ?? legacy.heightCm),
+    weight: metric(record.weight ?? legacy.weightKg),
     position: record.position || base.position,
     positionPrivilege: record.positionPrivilege || base.positionPrivilege,
     level: record.level || base.level,
     sessionTime: record.sessionTime || base.sessionTime,
     courtAddress: record.courtAddress || base.courtAddress,
     amount: Number.isFinite(Number(record.amount)) ? Number(record.amount) : base.amount,
+    notes: record.notes || '',
   };
 }
 

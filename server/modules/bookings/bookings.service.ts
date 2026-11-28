@@ -1008,6 +1008,11 @@ export async function deleteGuestSession(id: string) {
 }
 
 export async function createAndSendGuestSessionEmail(data: Record<string, any>) {
+  const toOptionalMetric = (v: unknown): number | null => {
+    if (v === undefined || v === null || v === '') return null;
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
   const guestEmail = data.guestEmail;
   const fullName = data.fullName;
   const phone = data.phone;
@@ -1050,6 +1055,8 @@ export async function createAndSendGuestSessionEmail(data: Record<string, any>) 
       guestName: fullName,
       guestEmail,
       phone,
+      height: toOptionalMetric(data.height),
+      weight: toOptionalMetric(data.weight),
       position,
       positionPrivilege,
       level,

@@ -598,6 +598,8 @@ export function toGuestSessionDto(g: DbGuestSession | any): GuestSessionRecord {
     guestName: g.guestName,
     guestEmail: g.guestEmail,
     phone: g.phone ?? undefined,
+    height: g.height ?? undefined,
+    weight: g.weight ?? undefined,
     position: g.position || 'OH',
     positionPrivilege: g.positionPrivilege || 'FIXED',
     level: g.level || 'Junior',

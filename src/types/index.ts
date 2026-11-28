@@ -476,6 +476,8 @@ export interface GuestSessionRecord {
   guestName: string;
   guestEmail: string;
   phone?: string;
+  height?: number;
+  weight?: number;
   position: string;
   positionPrivilege: string;
   level: string;

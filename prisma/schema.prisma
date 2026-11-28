@@ -567,6 +567,8 @@ model GuestSession {
   guestName         String
   guestEmail        String
   phone             String?
+  height            Float?        // Chiều cao (cm) – lưu để pre-fill khi gửi mail buổi mới (spec 018)
+  weight            Float?        // Cân nặng (kg)
   position          String        @default("OH")
   positionPrivilege String        @default("FIXED")
   level             String        @default("Junior")
