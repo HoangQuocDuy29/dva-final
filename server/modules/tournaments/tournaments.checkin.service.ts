@@ -2,8 +2,11 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/prisma';
 import { invalidateCache } from '../../utils/cache';
 import { HttpError } from '../../utils/validation';
+import { sendTournamentSelectionResultEmail } from '../../utils/email.service';
 import {
+  POSITION_QUOTA_ORDER,
   buildPositionMatrix,
+  formatTournamentScheduleDisplay,
   isCheckInDeadlinePassed,
   isValidVnPhone,
   normalizeCheckInPhone,
@@ -17,6 +20,8 @@ import type {
   SkillRank,
   TournamentCheckIn,
   TournamentCheckInAdminResponse,
+  TournamentCheckInBatchNotifyResult,
+  TournamentCheckInNotifyResult,
   TournamentCheckInPublicResponse,
   TournamentCheckInStatus,
   TournamentCheckInSubmitResponse,
@@ -24,6 +29,15 @@ import type {
   TournamentStatus,
   VolleyballPosition,
 } from '../../../src/types';
+
+const VALID_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function normalizeStatus(raw: unknown): TournamentCheckInStatus {
+  if (raw === 'SELECTED' || raw === 'RESERVE' || raw === 'REJECTED' || raw === 'PENDING') {
+    return raw;
+  }
+  return 'PENDING';
+}
 
 function toAdminCheckInDto(row: any): TournamentCheckIn {
   return {
@@ -40,10 +54,13 @@ function toAdminCheckInDto(row: any): TournamentCheckIn {
     blockTouch: row.blockTouch !== null && row.blockTouch !== undefined ? Number(row.blockTouch) : null,
     jerseyNumber: row.jerseyNumber !== null && row.jerseyNumber !== undefined ? Number(row.jerseyNumber) : null,
     phone: row.phone,
-    status: (row.status === 'RESERVE' ? 'RESERVE' : 'CONFIRMED') as TournamentCheckInStatus,
+    email: row.email,
+    status: normalizeStatus(row.status),
     note: row.note ?? null,
     isPaid: Boolean(row.isPaid),
     paidAt: row.paidAt instanceof Date ? row.paidAt.toISOString() : row.paidAt ?? null,
+    notifiedAt: row.notifiedAt instanceof Date ? row.notifiedAt.toISOString() : row.notifiedAt ?? null,
+    notifiedStatus: row.notifiedStatus ? normalizeStatus(row.notifiedStatus) : null,
     createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : String(row.createdAt),
     updatedAt: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : String(row.updatedAt),
   };
@@ -55,21 +72,22 @@ function toPublicAttendeeDto(row: {
   fullName: string;
   position: string;
   jerseyNumber: number | null;
-  status: string;
 }): PublicCheckInAttendee {
   return {
     id: row.id,
     fullName: row.fullName,
     position: row.position as VolleyballPosition,
     jerseyNumber: row.jerseyNumber !== null && row.jerseyNumber !== undefined ? Number(row.jerseyNumber) : null,
-    status: (row.status === 'RESERVE' ? 'RESERVE' : 'CONFIRMED') as TournamentCheckInStatus,
     isGuest: row.playerId == null,
   };
 }
 
 /**
- * Public check-in view payload: tournament info, live position counts, active Squad picker,
- * and safe public attendees list (strictly NO phone numbers, notes, birthYear, or payment state).
+ * Public open-application view payload:
+ * - Returns target quotas & applicant counts per position
+ * - Returns takenJerseyNumbers so UI can warn immediately on duplicate jersey numbers
+ * - Returns unified attendee roster (STRICTLY strips email, phone, note, isPaid, and internal selection status)
+ * - Returns active Squad picker with hasAccountEmail / hasAccountPhone booleans only
  */
 export async function getPublicTournamentCheckIn(
   slugOrId: string
@@ -98,7 +116,6 @@ export async function getPublicTournamentCheckIn(
       isRegistrationOpen: true,
       isRosterLocked: true,
       positionQuotas: true,
-      quotaHardLock: true,
       feePerPlayer: true,
     },
   });
@@ -118,7 +135,7 @@ export async function getPublicTournamentCheckIn(
     tournament.status === 'UPCOMING' &&
     !isExpired;
 
-  // Public query strictly selects ONLY safe columns (never phone, note, isPaid, birthYear)
+  // Public query strictly selects ONLY safe columns (never email, phone, status decision, note, isPaid, birthYear)
   const [checkIns, players] = await Promise.all([
     prisma.tournamentCheckIn.findMany({
       where: { tournamentId: tournament.id },
@@ -128,7 +145,6 @@ export async function getPublicTournamentCheckIn(
         fullName: true,
         position: true,
         jerseyNumber: true,
-        status: true,
       },
       orderBy: [{ createdAt: 'asc' }],
     }),
@@ -145,21 +161,36 @@ export async function getPublicTournamentCheckIn(
         skillRank: true,
         spikeTouch: true,
         blockTouch: true,
-        user: { select: { phoneNumber: true } },
+        user: { select: { email: true, phoneNumber: true } },
       },
       orderBy: [{ level: 'asc' }, { isCaptain: 'desc' }, { jerseyNumber: 'asc' }, { fullName: 'asc' }],
     }),
   ]);
 
   const attendees = checkIns.map(toPublicAttendeeDto);
-  const matrix = buildPositionMatrix(positionQuotas, attendees);
+  const counts = {} as Record<VolleyballPosition, { quota: number; registered: number }>;
+  let totalQuota = 0;
+  for (const pos of POSITION_QUOTA_ORDER) {
+    const quota = Math.max(0, Number(positionQuotas?.[pos]) || 0);
+    const registered = attendees.filter((a) => a.position === pos).length;
+    counts[pos] = { quota, registered };
+    totalQuota += quota;
+  }
+
+  const takenJerseyNumbers = attendees
+    .map((a) => a.jerseyNumber)
+    .filter((n): n is number => n !== null && n !== undefined)
+    .sort((a, b) => a - b);
+
   const checkedInPlayerIds = new Set(
     checkIns.map((c) => c.playerId).filter((pid): pid is string => Boolean(pid))
   );
 
   const squadOptions: PublicCheckInSquadOption[] = players.map((p) => {
     const rawUserPhone = p.user?.phoneNumber || '';
+    const rawUserEmail = (p.user?.email || '').trim().toLowerCase();
     const hasAccountPhone = Boolean(rawUserPhone && isValidVnPhone(normalizeCheckInPhone(rawUserPhone)));
+    const hasAccountEmail = Boolean(rawUserEmail && VALID_EMAIL_RE.test(rawUserEmail));
     return {
       id: p.id,
       fullName: p.fullName,
@@ -172,6 +203,7 @@ export async function getPublicTournamentCheckIn(
       spikeTouch: p.spikeTouch !== null && p.spikeTouch !== undefined ? Number(p.spikeTouch) : null,
       blockTouch: p.blockTouch !== null && p.blockTouch !== undefined ? Number(p.blockTouch) : null,
       hasAccountPhone,
+      hasAccountEmail,
       alreadyCheckedIn: checkedInPlayerIds.has(p.id),
     };
   });
@@ -195,26 +227,27 @@ export async function getPublicTournamentCheckIn(
       isRegistrationOpen: Boolean(tournament.isRegistrationOpen),
       isRosterLocked: Boolean(tournament.isRosterLocked),
       positionQuotas,
-      quotaHardLock: Boolean(tournament.quotaHardLock),
       feePerPlayer: Math.max(0, Number(tournament.feePerPlayer) || 0),
     },
     checkInEnabled,
     isExpired,
     canSubmit,
-    counts: matrix.counts,
+    counts,
     totals: {
-      confirmed: matrix.totalConfirmed,
-      reserve: matrix.totalReserve,
-      totalQuota: matrix.totalQuota,
+      registered: attendees.length,
+      totalQuota,
     },
+    takenJerseyNumbers,
     attendees,
     squadOptions,
   };
 }
 
 /**
- * Public check-in submission (Squad or Guest) with serializable quota enforcement,
- * automatic hard-lock downgrade to RESERVE, and deduplication on (tournamentId, playerId) & (tournamentId, phone).
+ * Public open-application submission (Squad or Guest):
+ * - Always inserts with status = "PENDING" (no hard-lock / no auto-reserve)
+ * - Enforces mandatory Email & VN Phone
+ * - Enforces deduplication on: playerId, phone, email, AND jerseyNumber (if non-null)
  */
 export async function submitPublicTournamentCheckIn(
   slugOrId: string,
@@ -234,19 +267,18 @@ export async function submitPublicTournamentCheckIn(
 
   const positionQuotas = normalizePositionQuotas(tournament.positionQuotas);
   if (tournament.mode !== 'PARTICIPATING' || !positionQuotas) {
-    throw new HttpError(400, 'Giải đấu này chưa bật tính năng điểm danh giải mời.');
+    throw new HttpError(400, 'Giải đấu này chưa bật cổng đăng ký giải mời.');
   }
 
   if (tournament.status !== 'UPCOMING' || !tournament.isRegistrationOpen || tournament.isRosterLocked) {
-    throw new HttpError(403, 'Cổng điểm danh giải đấu hiện đang đóng hoặc đã khóa danh sách.');
+    throw new HttpError(403, 'Cổng đăng ký giải đấu hiện đang đóng hoặc đã khóa danh sách.');
   }
 
   if (isCheckInDeadlinePassed(tournament.registrationDeadline, tournament.registrationDeadlineTime)) {
-    throw new HttpError(403, 'Đã quá thời hạn điểm danh cho giải đấu này.');
+    throw new HttpError(403, 'Đã quá thời hạn đăng ký cho giải đấu này.');
   }
 
   const rawPlayerId = typeof data.playerId === 'string' && data.playerId.trim() ? data.playerId.trim() : null;
-  const requestedStatus: TournamentCheckInStatus = data.status === 'RESERVE' ? 'RESERVE' : 'CONFIRMED';
   const note = typeof data.note === 'string' && data.note.trim() ? data.note.trim().slice(0, 200) : null;
 
   let playerId: string | null = null;
@@ -259,11 +291,12 @@ export async function submitPublicTournamentCheckIn(
   let blockTouch: number | null = null;
   let jerseyNumber: number | null = null;
   let normalizedPhone: string;
+  let normalizedEmail: string;
 
   if (rawPlayerId) {
     const squadPlayer = await prisma.player.findFirst({
       where: { id: rawPlayerId, isActive: true },
-      include: { user: { select: { phoneNumber: true } } },
+      include: { user: { select: { email: true, phoneNumber: true } } },
     });
     if (!squadPlayer) {
       throw new HttpError(404, 'Không tìm thấy VĐV trong danh sách Squad hiện có.');
@@ -293,10 +326,13 @@ export async function submitPublicTournamentCheckIn(
       squadPlayer.blockTouch !== null && squadPlayer.blockTouch !== undefined
         ? Number(squadPlayer.blockTouch)
         : null;
+    // Allow Squad player to override jerseyNumber for this tournament if their default is already taken
     jerseyNumber =
-      squadPlayer.jerseyNumber !== null && squadPlayer.jerseyNumber !== undefined
-        ? Number(squadPlayer.jerseyNumber)
-        : null;
+      typeof data.jerseyNumber === 'number'
+        ? data.jerseyNumber
+        : squadPlayer.jerseyNumber !== null && squadPlayer.jerseyNumber !== undefined
+          ? Number(squadPlayer.jerseyNumber)
+          : null;
 
     const rawPhone =
       typeof data.phone === 'string' && data.phone.trim()
@@ -306,6 +342,15 @@ export async function submitPublicTournamentCheckIn(
     if (!isValidVnPhone(normalizedPhone)) {
       throw new HttpError(400, 'Vui lòng nhập Số Zalo / SĐT hợp lệ (10 số bắt đầu bằng 0).');
     }
+
+    const rawEmail =
+      typeof data.email === 'string' && data.email.trim()
+        ? data.email.trim().toLowerCase()
+        : (squadPlayer.user?.email || '').trim().toLowerCase();
+    if (!rawEmail || !VALID_EMAIL_RE.test(rawEmail)) {
+      throw new HttpError(400, 'Vui lòng nhập địa chỉ Email (Gmail) hợp lệ để nhận thông báo kết quả.');
+    }
+    normalizedEmail = rawEmail;
   } else {
     if (!data.fullName || typeof data.fullName !== 'string' || data.fullName.trim().length < 2) {
       throw new HttpError(400, 'Vui lòng nhập Họ và tên (tối thiểu 2 ký tự).');
@@ -326,6 +371,10 @@ export async function submitPublicTournamentCheckIn(
     if (!isValidVnPhone(normalizedPhone)) {
       throw new HttpError(400, 'Vui lòng nhập Số Zalo / SĐT hợp lệ (10 số bắt đầu bằng 0).');
     }
+    normalizedEmail = String(data.email || '').trim().toLowerCase();
+    if (!normalizedEmail || !VALID_EMAIL_RE.test(normalizedEmail)) {
+      throw new HttpError(400, 'Vui lòng nhập địa chỉ Email (Gmail) hợp lệ để nhận thông báo kết quả.');
+    }
 
     fullName = data.fullName.trim();
     birthYear = data.birthYear;
@@ -337,53 +386,63 @@ export async function submitPublicTournamentCheckIn(
     jerseyNumber = typeof data.jerseyNumber === 'number' ? data.jerseyNumber : null;
   }
 
-  const runCheckInTx = async () => {
-    return prisma.$transaction(
+  let created: {
+    id: string;
+    playerId: string | null;
+    fullName: string;
+    position: string;
+    jerseyNumber: number | null;
+  };
+
+  const runCreateTx = () =>
+    prisma.$transaction(
       async (tx) => {
         if (playerId) {
           const dupPlayer = await tx.tournamentCheckIn.findUnique({
             where: { tournamentId_playerId: { tournamentId: tournament.id, playerId } },
-            select: { id: true, status: true, position: true },
+            select: { id: true, position: true },
           });
           if (dupPlayer) {
-            const label = dupPlayer.status === 'CONFIRMED' ? 'Chắc chắn tham gia' : 'Dự bị';
-            throw new HttpError(
-              409,
-              `Bạn đã điểm danh cho giải này rồi (Vị trí ${dupPlayer.position} · ${label}).`
-            );
+            throw new HttpError(409, `Bạn đã đăng ký cho giải đấu này rồi (Vị trí ${dupPlayer.position}).`);
           }
         }
 
         const dupPhone = await tx.tournamentCheckIn.findUnique({
           where: { tournamentId_phone: { tournamentId: tournament.id, phone: normalizedPhone } },
-          select: { id: true, fullName: true, status: true, position: true },
+          select: { id: true, fullName: true },
         });
         if (dupPhone) {
-          const label = dupPhone.status === 'CONFIRMED' ? 'Chắc chắn tham gia' : 'Dự bị';
           throw new HttpError(
             409,
-            `Số Zalo / SĐT này đã được dùng để điểm danh (${dupPhone.fullName} · ${dupPhone.position} · ${label}).`
+            `Số Zalo / SĐT này đã được dùng để đăng ký trong giải đấu này (${dupPhone.fullName}).`
           );
         }
 
-        const confirmedCount = await tx.tournamentCheckIn.count({
-          where: {
-            tournamentId: tournament.id,
-            status: 'CONFIRMED',
-            position,
-          },
+        const dupEmail = await tx.tournamentCheckIn.findFirst({
+          where: { tournamentId: tournament.id, email: normalizedEmail },
+          select: { id: true, fullName: true },
         });
-
-        const posQuota = Math.max(0, Number(positionQuotas[position]) || 0);
-        let finalStatus: TournamentCheckInStatus = requestedStatus;
-        let downgraded = false;
-
-        if (tournament.quotaHardLock && requestedStatus === 'CONFIRMED' && confirmedCount >= posQuota) {
-          finalStatus = 'RESERVE';
-          downgraded = true;
+        if (dupEmail) {
+          throw new HttpError(
+            409,
+            `Email này đã được dùng để đăng ký trong giải đấu này (${dupEmail.fullName}).`
+          );
         }
 
-        const created = await tx.tournamentCheckIn.create({
+        if (jerseyNumber !== null) {
+          const dupJersey = await tx.tournamentCheckIn.findFirst({
+            where: { tournamentId: tournament.id, jerseyNumber },
+            select: { id: true, fullName: true },
+          });
+          if (dupJersey) {
+            throw new HttpError(
+              409,
+              `Số áo #${jerseyNumber} đã có người đăng ký (${dupJersey.fullName}). Vui lòng chọn số áo khác.`
+            );
+          }
+        }
+
+        return tx.tournamentCheckIn.create({
           data: {
             tournamentId: tournament.id,
             playerId,
@@ -396,7 +455,8 @@ export async function submitPublicTournamentCheckIn(
             blockTouch,
             jerseyNumber,
             phone: normalizedPhone,
-            status: finalStatus,
+            email: normalizedEmail,
+            status: 'PENDING',
             note,
           },
           select: {
@@ -405,44 +465,28 @@ export async function submitPublicTournamentCheckIn(
             fullName: true,
             position: true,
             jerseyNumber: true,
-            status: true,
           },
         });
-
-        return { created, finalStatus, downgraded };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
     );
-  };
-
-  let txResult: {
-    created: {
-      id: string;
-      playerId: string | null;
-      fullName: string;
-      position: string;
-      jerseyNumber: number | null;
-      status: string;
-    };
-    finalStatus: TournamentCheckInStatus;
-    downgraded: boolean;
-  };
 
   try {
-    txResult = await runCheckInTx();
+    created = await runCreateTx();
   } catch (err: any) {
-    // Retry once on Serializable write conflict (P2034)
+    if (err instanceof HttpError) throw err;
     if (err?.code === 'P2034') {
       try {
-        txResult = await runCheckInTx();
+        created = await runCreateTx();
       } catch (retryErr: any) {
+        if (retryErr instanceof HttpError) throw retryErr;
         if (retryErr?.code === 'P2002') {
-          throw new HttpError(409, 'Bạn hoặc Số Zalo / SĐT này đã điểm danh cho giải đấu này rồi.');
+          throw new HttpError(409, 'Bạn hoặc Số Zalo / SĐT này đã đăng ký cho giải đấu này rồi.');
         }
         throw retryErr;
       }
     } else if (err?.code === 'P2002') {
-      throw new HttpError(409, 'Bạn hoặc Số Zalo / SĐT này đã điểm danh cho giải đấu này rồi.');
+      throw new HttpError(409, 'Bạn hoặc Số Zalo / SĐT này đã đăng ký cho giải đấu này rồi.');
     } else {
       throw err;
     }
@@ -464,22 +508,21 @@ export async function submitPublicTournamentCheckIn(
         squadMatchHint = `Tên và năm sinh của bạn khớp với thành viên ${matched.fullName} (Squad ${matched.level}). Lần sau bạn có thể chọn nhanh ở tab "Đã có trong Squad".`;
       }
     } catch {
-      // ignore non-critical hint lookup failure
+      // ignore non-critical hint lookup
     }
   }
 
   invalidateCache('tournaments');
 
   return {
-    checkIn: toPublicAttendeeDto(txResult.created),
-    status: txResult.finalStatus,
-    downgraded: txResult.downgraded,
+    checkIn: toPublicAttendeeDto(created),
+    status: 'PENDING',
     squadMatchHint,
   };
 }
 
 /**
- * SUPERADMIN only: full list of check-ins (Squad + Guests with phone & metrics) + position matrix & fee totals.
+ * SUPERADMIN only: full applicant list (with email, phone, USAV rank, jump metrics, notification state) + SELECTED position matrix.
  */
 export async function listAdminTournamentCheckIns(
   tournamentId: string
@@ -491,7 +534,6 @@ export async function listAdminTournamentCheckIns(
       slug: true,
       name: true,
       positionQuotas: true,
-      quotaHardLock: true,
       feePerPlayer: true,
       registrationDeadline: true,
       registrationDeadlineTime: true,
@@ -513,13 +555,15 @@ export async function listAdminTournamentCheckIns(
   const matrix = buildPositionMatrix(positionQuotas, checkIns);
   const feePerPlayer = Math.max(0, Number(tournament.feePerPlayer) || 0);
   const paidCount = checkIns.filter((c) => c.isPaid).length;
+  const pendingNotifyCount = checkIns.filter(
+    (c) => c.status !== 'PENDING' && c.notifiedStatus !== c.status
+  ).length;
 
   return {
     tournamentId: tournament.id,
     slug: tournament.slug,
     name: tournament.name,
     positionQuotas,
-    quotaHardLock: Boolean(tournament.quotaHardLock),
     feePerPlayer,
     registrationDeadline: tournament.registrationDeadline ?? undefined,
     registrationDeadlineTime: tournament.registrationDeadlineTime ?? undefined,
@@ -527,12 +571,16 @@ export async function listAdminTournamentCheckIns(
     checkIns,
     counts: matrix.counts,
     summary: {
-      totalConfirmed: matrix.totalConfirmed,
+      totalSelected: matrix.totalSelected,
       totalReserve: matrix.totalReserve,
+      totalPending: matrix.totalPending,
+      totalRejected: matrix.totalRejected,
+      totalRegistered: matrix.totalRegistered,
       totalQuota: matrix.totalQuota,
       paidCount,
       collectedAmount: paidCount * feePerPlayer,
-      expectedAmount: matrix.totalConfirmed * feePerPlayer,
+      expectedAmount: matrix.totalSelected * feePerPlayer,
+      pendingNotifyCount,
       isReadyToAccept: matrix.isReadyToAccept,
       missingPositions: matrix.missingPositions,
     },
@@ -540,7 +588,8 @@ export async function listAdminTournamentCheckIns(
 }
 
 /**
- * SUPERADMIN only: update check-in status (CONFIRMED <-> RESERVE), payment flag, position, jerseyNumber, or note.
+ * SUPERADMIN only: update selection status (PENDING/SELECTED/RESERVE/REJECTED), paid flag, position, jerseyNumber, or note.
+ * NEVER sends emails automatically — emails are dispatched ONLY when Superadmin explicitly triggers notify endpoints.
  */
 export async function updateAdminTournamentCheckIn(
   checkInId: string,
@@ -553,7 +602,12 @@ export async function updateAdminTournamentCheckIn(
   }
 
   const updatePayload: Record<string, any> = {};
-  if (data.status === 'CONFIRMED' || data.status === 'RESERVE') {
+  if (
+    data.status === 'PENDING' ||
+    data.status === 'SELECTED' ||
+    data.status === 'RESERVE' ||
+    data.status === 'REJECTED'
+  ) {
     updatePayload.status = data.status;
   }
   if (data.position) {
@@ -570,10 +624,25 @@ export async function updateAdminTournamentCheckIn(
         : (data.note ?? String(rawBody.note).trim().slice(0, 200));
   }
   if (rawBody && Object.prototype.hasOwnProperty.call(rawBody, 'jerseyNumber')) {
-    updatePayload.jerseyNumber =
-      rawBody.jerseyNumber === null || rawBody.jerseyNumber === ''
-        ? null
-        : data.jerseyNumber;
+    const nextJersey =
+      rawBody.jerseyNumber === null || rawBody.jerseyNumber === '' ? null : data.jerseyNumber;
+    if (nextJersey !== null && nextJersey !== existing.jerseyNumber) {
+      const dup = await prisma.tournamentCheckIn.findFirst({
+        where: {
+          tournamentId: existing.tournamentId,
+          jerseyNumber: nextJersey,
+          id: { not: existing.id },
+        },
+        select: { fullName: true },
+      });
+      if (dup) {
+        throw new HttpError(
+          409,
+          `Số áo #${nextJersey} đã có người đăng ký (${dup.fullName}). Vui lòng chọn số áo khác.`
+        );
+      }
+    }
+    updatePayload.jerseyNumber = nextJersey;
   }
 
   const updated = await prisma.tournamentCheckIn.update({
@@ -586,7 +655,7 @@ export async function updateAdminTournamentCheckIn(
 }
 
 /**
- * SUPERADMIN only: delete a check-in record.
+ * SUPERADMIN only: delete an application record.
  */
 export async function deleteAdminTournamentCheckIn(checkInId: string): Promise<{ success: boolean }> {
   const existing = await prisma.tournamentCheckIn.findUnique({
@@ -600,4 +669,153 @@ export async function deleteAdminTournamentCheckIn(checkInId: string): Promise<{
   await prisma.tournamentCheckIn.delete({ where: { id: checkInId } });
   invalidateCache('tournaments');
   return { success: true };
+}
+
+/**
+ * SUPERADMIN only: manually send selection result email for 1 decided applicant via Resend.
+ */
+export async function notifySingleTournamentCheckIn(
+  checkInId: string,
+  opts: { gatheringNote?: string } = {}
+): Promise<TournamentCheckInNotifyResult> {
+  const record = await prisma.tournamentCheckIn.findUnique({
+    where: { id: checkInId },
+    include: { tournament: true },
+  });
+  if (!record) {
+    throw new HttpError(404, 'Không tìm thấy đơn đăng ký.');
+  }
+
+  const decision = normalizeStatus(record.status);
+  if (decision === 'PENDING') {
+    throw new HttpError(
+      400,
+      'VĐV này đang ở trạng thái Chờ duyệt (PENDING). Hãy chọn Được chọn / Dự bị / Không phù hợp trước khi gửi mail.'
+    );
+  }
+
+  const scheduleText = formatTournamentScheduleDisplay(record.tournament as any);
+  const mailResult = await sendTournamentSelectionResultEmail({
+    toEmail: record.email,
+    fullName: record.fullName,
+    phone: record.phone,
+    position: record.position,
+    jerseyNumber: record.jerseyNumber,
+    decision,
+    tournamentName: record.tournament.name,
+    tournamentSlug: record.tournament.slug,
+    scheduleText,
+    location: record.tournament.location,
+    mapsUrl: record.tournament.mapsUrl,
+    feePerPlayer: Math.max(0, Number(record.tournament.feePerPlayer) || 0),
+    gatheringNote: opts.gatheringNote,
+  });
+
+  if (!mailResult.sent) {
+    return {
+      checkIn: toAdminCheckInDto(record),
+      sent: false,
+      error: mailResult.error || 'Không thể gửi email qua Resend.',
+    };
+  }
+
+  const updated = await prisma.tournamentCheckIn.update({
+    where: { id: record.id },
+    data: {
+      notifiedAt: new Date(),
+      notifiedStatus: decision,
+    },
+  });
+
+  return {
+    checkIn: toAdminCheckInDto(updated),
+    sent: true,
+    messageId: mailResult.messageId,
+  };
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * SUPERADMIN only: manually batch-send result emails for all decided applicants whose current status hasn't been emailed yet.
+ * Uses 550ms sequential pacing to respect Resend rate limits and persists notifiedAt/notifiedStatus per successful email.
+ */
+export async function notifyBatchTournamentCheckIns(
+  tournamentId: string,
+  opts: { gatheringNote?: string; forceResend?: boolean } = {}
+): Promise<TournamentCheckInBatchNotifyResult> {
+  const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId } });
+  if (!tournament) {
+    throw new HttpError(404, 'Tournament not found.');
+  }
+
+  const allRows = await prisma.tournamentCheckIn.findMany({
+    where: { tournamentId, status: { in: ['SELECTED', 'RESERVE', 'REJECTED'] } },
+    orderBy: [{ createdAt: 'asc' }],
+  });
+
+  const targets = opts.forceResend
+    ? allRows
+    : allRows.filter((row) => row.notifiedStatus !== row.status);
+
+  if (targets.length === 0) {
+    return { totalTargeted: 0, sentCount: 0, failedCount: 0, failures: [] };
+  }
+
+  const scheduleText = formatTournamentScheduleDisplay(tournament as any);
+  let sentCount = 0;
+  let failedCount = 0;
+  const failures: Array<{ checkInId: string; fullName: string; email: string; error: string }> = [];
+
+  for (let i = 0; i < targets.length; i++) {
+    const row = targets[i];
+    const decision = normalizeStatus(row.status) as 'SELECTED' | 'RESERVE' | 'REJECTED';
+
+    const mailResult = await sendTournamentSelectionResultEmail({
+      toEmail: row.email,
+      fullName: row.fullName,
+      phone: row.phone,
+      position: row.position,
+      jerseyNumber: row.jerseyNumber,
+      decision,
+      tournamentName: tournament.name,
+      tournamentSlug: tournament.slug,
+      scheduleText,
+      location: tournament.location,
+      mapsUrl: tournament.mapsUrl,
+      feePerPlayer: Math.max(0, Number(tournament.feePerPlayer) || 0),
+      gatheringNote: opts.gatheringNote,
+    });
+
+    if (mailResult.sent) {
+      sentCount += 1;
+      await prisma.tournamentCheckIn.update({
+        where: { id: row.id },
+        data: {
+          notifiedAt: new Date(),
+          notifiedStatus: decision,
+        },
+      });
+    } else {
+      failedCount += 1;
+      failures.push({
+        checkInId: row.id,
+        fullName: row.fullName,
+        email: row.email,
+        error: mailResult.error || 'Unknown email error',
+      });
+    }
+
+    // Pace requests to stay well within Resend 2 req/s rate limit
+    if (i < targets.length - 1) {
+      await sleep(550);
+    }
+  }
+
+  return {
+    totalTargeted: targets.length,
+    sentCount,
+    failedCount,
+    failures,
+  };
 }

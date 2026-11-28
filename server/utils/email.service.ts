@@ -1,7 +1,10 @@
 import crypto from 'crypto';
 import { Resend } from 'resend';
 import dotenv from 'dotenv';
-import { formatTournamentScheduleDisplay } from '../../src/shared/tournaments';
+import {
+  buildTournamentCheckInVietQrMemo,
+  formatTournamentScheduleDisplay,
+} from '../../src/shared/tournaments';
 import {
   buildTryoutInvitationEmailHtml,
   buildTryoutResultEmailHtml,
@@ -3479,6 +3482,233 @@ export async function sendTryoutResultEmail(
   } catch (err: any) {
     const msg = err?.message || 'Unknown Resend error';
     console.warn(`[Resend Mailer Warning] Ngoại lệ khi gửi email kết quả Try-Out tới ${recipientEmail}:`, msg);
+    return { sent: false, error: msg };
+  }
+}
+
+export interface TournamentSelectionEmailPayload {
+  toEmail: string;
+  fullName: string;
+  phone: string;
+  position: string;
+  jerseyNumber?: number | null;
+  decision: 'SELECTED' | 'RESERVE' | 'REJECTED';
+  tournamentName: string;
+  tournamentSlug: string;
+  scheduleText: string;
+  location: string;
+  mapsUrl?: string | null;
+  feePerPlayer: number;
+  gatheringNote?: string | null;
+}
+
+export function buildTournamentCheckInVietQr(
+  slug: string,
+  fullName: string,
+  phone: string,
+  amount: number
+): { transferContent: string; vietqrUrl: string; amount: number } {
+  const safeAmount = Math.max(0, Math.round(Number(amount) || 0));
+  const transferContent = buildTournamentCheckInVietQrMemo(slug, fullName, phone);
+  const vietqrUrl = buildBookingVietQrUrl(safeAmount, transferContent);
+  return { transferContent, vietqrUrl, amount: safeAmount };
+}
+
+export async function sendTournamentSelectionResultEmail(
+  payload: TournamentSelectionEmailPayload
+): Promise<{ sent: boolean; messageId?: string; error?: string }> {
+  const recipientEmail = (payload.toEmail || '').trim().toLowerCase();
+  if (!recipientEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail)) {
+    return { sent: false, error: 'Địa chỉ email người nhận không hợp lệ' };
+  }
+
+  if (!getResendApiKey()) {
+    console.warn('[Resend Mailer Warning] RESEND_API_KEY chưa được cấu hình. Bỏ qua gửi email kết quả giải mời.');
+    return { sent: false, error: 'RESEND_API_KEY chưa được cấu hình trên server' };
+  }
+
+  const client = getResendClient();
+  const sender = getSenderEmail();
+  const admin = getAdminEmail();
+  const hotline = process.env.HOTLINE || '0768 299 329';
+
+  const safeName = escapeHtml(payload.fullName);
+  const safeTourName = escapeHtml(payload.tournamentName);
+  const safeSchedule = escapeHtml(payload.scheduleText);
+  const safeLocation = escapeHtml(payload.location);
+  const safePosition = escapeHtml(payload.position);
+  const jerseyDisplay =
+    payload.jerseyNumber !== null && payload.jerseyNumber !== undefined
+      ? `#${escapeHtml(payload.jerseyNumber)}`
+      : 'Cập nhật sau';
+  const safeNote = (payload.gatheringNote || '').trim()
+    ? escapeHtml(payload.gatheringNote!.trim()).replace(/\n/g, '<br/>')
+    : '';
+
+  let subject: string;
+  let html: string;
+
+  if (payload.decision === 'SELECTED') {
+    subject = `[DVA Volleyball Club] 🎉 Chúc mừng bạn góp mặt trong đội hình thi đấu — ${payload.tournamentName}`;
+    const fee = Math.max(0, Math.round(Number(payload.feePerPlayer) || 0));
+    const qrBlock =
+      fee > 0
+        ? (() => {
+            const qr = buildTournamentCheckInVietQr(
+              payload.tournamentSlug,
+              payload.fullName,
+              payload.phone,
+              fee
+            );
+            return `
+              <div style="margin-top: 20px; padding: 18px; background-color: #111827; border: 1px solid #1e293b; border-radius: 14px; text-align: center;">
+                <div style="font-size: 13px; font-weight: 700; color: #facc15; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px;">
+                  Lệ phí tham dự giải · VietQR MB Bank
+                </div>
+                <img src="${qr.vietqrUrl}" alt="VietQR DVA" width="220" height="220" style="border-radius: 12px; background: #ffffff; padding: 8px; display: inline-block;" />
+                <table style="width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; text-align: left;">
+                  <tr><td style="padding: 4px 0; color: #94a3b8;">Ngân hàng:</td><td style="padding: 4px 0; color: #ffffff; font-weight: 700;">MB Bank — ${VIETQR_ACCOUNT_NO}</td></tr>
+                  <tr><td style="padding: 4px 0; color: #94a3b8;">Chủ tài khoản:</td><td style="padding: 4px 0; color: #ffffff; font-weight: 700;">${VIETQR_ACCOUNT_NAME}</td></tr>
+                  <tr><td style="padding: 4px 0; color: #94a3b8;">Số tiền:</td><td style="padding: 4px 0; color: #facc15; font-weight: 700; font-family: monospace;">${fee.toLocaleString('vi-VN')} VNĐ</td></tr>
+                  <tr><td style="padding: 4px 0; color: #94a3b8;">Nội dung CK:</td><td style="padding: 4px 0; color: #4ade80; font-weight: 700; font-family: monospace;">${escapeHtml(qr.transferContent)}</td></tr>
+                </table>
+              </div>
+            `;
+          })()
+        : '';
+
+    const noteBlock = safeNote
+      ? `
+        <div style="margin-top: 16px; padding: 14px 16px; background-color: #172554; border: 1px solid #1d4ed8; border-radius: 12px; font-size: 13px; color: #dbeafe; line-height: 1.6;">
+          <strong style="color: #93c5fd; display: block; margin-bottom: 4px;">📌 Ghi chú tập trung từ Đội trưởng:</strong>
+          ${safeNote}
+        </div>
+      `
+      : '';
+
+    const mapsLink = payload.mapsUrl
+      ? `<a href="${escapeHtml(payload.mapsUrl)}" style="color: #38bdf8; text-decoration: underline;">(Xem bản đồ)</a>`
+      : '';
+
+    html = `
+      <div style="font-family: Arial, Helvetica, sans-serif; background-color: #0b0f19; color: #f8fafc; padding: 28px 20px; max-width: 600px; margin: 0 auto; border-radius: 16px; border: 1px solid #1e293b;">
+        <div style="text-align: center; padding-bottom: 16px; border-bottom: 1px solid #1e293b;">
+          <div style="font-size: 11px; font-weight: 800; letter-spacing: 1.5px; color: #f97316; text-transform: uppercase;">DVA VOLLEYBALL CLUB · HANOI</div>
+          <h2 style="margin: 8px 0 4px; color: #4ade80; font-size: 20px;">🎉 Chúc mừng bạn đã được chọn vào đội hình thi đấu!</h2>
+          <p style="margin: 0; color: #cbd5e1; font-size: 14px;">${safeTourName}</p>
+        </div>
+
+        <p style="font-size: 14px; line-height: 1.65; color: #e2e8f0; margin-top: 18px;">
+          Chào <strong>${safeName}</strong>,<br/>
+          Đội trưởng DVA Volleyball Club xin chúc mừng bạn đã chính thức có tên trong danh sách đội hình tham dự giải <strong>${safeTourName}</strong>.
+        </p>
+
+        <div style="margin-top: 14px; padding: 16px; background-color: #111827; border: 1px solid #1e293b; border-radius: 12px;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <tr><td style="padding: 6px 0; color: #94a3b8; width: 130px;">Giải đấu:</td><td style="padding: 6px 0; color: #ffffff; font-weight: 700;">${safeTourName}</td></tr>
+            <tr><td style="padding: 6px 0; color: #94a3b8;">Thời gian:</td><td style="padding: 6px 0; color: #facc15; font-weight: 700; font-family: monospace;">${safeSchedule}</td></tr>
+            <tr><td style="padding: 6px 0; color: #94a3b8;">Địa điểm:</td><td style="padding: 6px 0; color: #ffffff;">${safeLocation} ${mapsLink}</td></tr>
+            <tr><td style="padding: 6px 0; color: #94a3b8;">Vị trí thi đấu:</td><td style="padding: 6px 0; color: #38bdf8; font-weight: 700;">${safePosition}</td></tr>
+            <tr><td style="padding: 6px 0; color: #94a3b8;">Số áo:</td><td style="padding: 6px 0; color: #facc15; font-weight: 700; font-family: monospace;">${jerseyDisplay}</td></tr>
+          </table>
+        </div>
+
+        ${noteBlock}
+        ${qrBlock}
+
+        <p style="font-size: 13px; color: #94a3b8; line-height: 1.6; margin-top: 20px;">
+          Nếu có bất kỳ thay đổi đột xuất nào về lịch cá nhân, vui lòng báo sớm cho Đội trưởng qua Zalo/Hotline <strong style="color: #f8fafc;">${escapeHtml(hotline)}</strong> để đội chủ động sắp xếp nhân sự.
+        </p>
+
+        <div style="margin-top: 22px; padding-top: 14px; border-top: 1px solid #1e293b; font-size: 12px; color: #64748b; text-align: center;">
+          DVA Volleyball Club · Hanoi • Gửi từ hệ thống chính thức qua Resend
+        </div>
+      </div>
+    `.trim();
+  } else if (payload.decision === 'RESERVE') {
+    subject = `[DVA Volleyball Club] ⏳ Thông báo danh sách Dự bị ưu tiên — ${payload.tournamentName}`;
+    html = `
+      <div style="font-family: Arial, Helvetica, sans-serif; background-color: #0b0f19; color: #f8fafc; padding: 28px 20px; max-width: 600px; margin: 0 auto; border-radius: 16px; border: 1px solid #1e293b;">
+        <div style="text-align: center; padding-bottom: 16px; border-bottom: 1px solid #1e293b;">
+          <div style="font-size: 11px; font-weight: 800; letter-spacing: 1.5px; color: #f97316; text-transform: uppercase;">DVA VOLLEYBALL CLUB · HANOI</div>
+          <h2 style="margin: 8px 0 4px; color: #fbbf24; font-size: 19px;">⏳ Thông báo Danh sách Dự bị Ưu tiên</h2>
+          <p style="margin: 0; color: #cbd5e1; font-size: 14px;">${safeTourName}</p>
+        </div>
+
+        <p style="font-size: 14px; line-height: 1.65; color: #e2e8f0; margin-top: 18px;">
+          Chào <strong>${safeName}</strong>,<br/>
+          Cảm ơn bạn đã đăng ký tham dự giải <strong>${safeTourName}</strong> cùng DVA Volleyball Club.
+        </p>
+        <p style="font-size: 14px; line-height: 1.65; color: #cbd5e1;">
+          Hiện tại bạn đang nằm trong <strong style="color: #fbbf24;">Danh sách Dự bị ưu tiên</strong> cho vị trí <strong>${safePosition}</strong>. Trong trường hợp đội hình chính có sự điều chỉnh hoặc có thành viên bận đột xuất, Đội trưởng sẽ liên hệ trực tiếp với bạn ngay để bổ sung vào đội hình thi đấu.
+        </p>
+
+        <div style="margin-top: 14px; padding: 14px 16px; background-color: #111827; border: 1px solid #1e293b; border-radius: 12px; font-size: 13px; color: #cbd5e1;">
+          <strong>Thời gian dự kiến:</strong> ${safeSchedule}<br/>
+          <strong>Địa điểm:</strong> ${safeLocation}
+        </div>
+
+        <p style="font-size: 13px; color: #94a3b8; line-height: 1.6; margin-top: 18px;">
+          Trân trọng cảm ơn tinh thần sẵn sàng cống hiến của bạn. Hẹn gặp bạn trên sân tập cùng anh em DVA!
+        </p>
+
+        <div style="margin-top: 22px; padding-top: 14px; border-top: 1px solid #1e293b; font-size: 12px; color: #64748b; text-align: center;">
+          DVA Volleyball Club · Hanoi • Hotline/Zalo: ${escapeHtml(hotline)}
+        </div>
+      </div>
+    `.trim();
+  } else {
+    subject = `[DVA Volleyball Club] Cảm ơn bạn đã đăng ký tham dự — ${payload.tournamentName}`;
+    html = `
+      <div style="font-family: Arial, Helvetica, sans-serif; background-color: #0b0f19; color: #f8fafc; padding: 28px 20px; max-width: 600px; margin: 0 auto; border-radius: 16px; border: 1px solid #1e293b;">
+        <div style="text-align: center; padding-bottom: 16px; border-bottom: 1px solid #1e293b;">
+          <div style="font-size: 11px; font-weight: 800; letter-spacing: 1.5px; color: #f97316; text-transform: uppercase;">DVA VOLLEYBALL CLUB · HANOI</div>
+          <h2 style="margin: 8px 0 4px; color: #38bdf8; font-size: 19px;">🏐 Cảm ơn bạn đã đăng ký cùng DVA</h2>
+          <p style="margin: 0; color: #cbd5e1; font-size: 14px;">${safeTourName}</p>
+        </div>
+
+        <p style="font-size: 14px; line-height: 1.65; color: #e2e8f0; margin-top: 18px;">
+          Chào <strong>${safeName}</strong>,<br/>
+          DVA Volleyball Club trân trọng cảm ơn bạn đã dành thời gian đăng ký tham dự giải <strong>${safeTourName}</strong> (vị trí <strong>${safePosition}</strong>).
+        </p>
+        <p style="font-size: 14px; line-height: 1.65; color: #cbd5e1;">
+          Do số lượng suất đăng ký chính thức của Ban Tổ Chức và cơ cấu vị trí đội hình đợt này có giới hạn, chúng tôi rất tiếc chưa thể sắp xếp tên bạn vào danh sách thi đấu lần này.
+        </p>
+        <p style="font-size: 14px; line-height: 1.65; color: #cbd5e1;">
+          CLB rất trân quý tinh thần nhiệt huyết của bạn và hẹn sớm được đồng hành cùng bạn trong các buổi sinh hoạt định kỳ cũng như các giải đấu tiếp theo của DVA!
+        </p>
+
+        <div style="margin-top: 22px; padding-top: 14px; border-top: 1px solid #1e293b; font-size: 12px; color: #64748b; text-align: center;">
+          DVA Volleyball Club · Hanoi • Hotline/Zalo: ${escapeHtml(hotline)}
+        </div>
+      </div>
+    `.trim();
+  }
+
+  try {
+    const { data, error } = await client.emails.send({
+      from: sender,
+      to: recipientEmail,
+      subject,
+      html,
+      replyTo: admin,
+    });
+
+    if (error) {
+      console.warn(
+        `[Resend Mailer Warning] Lỗi gửi email kết quả giải mời (${payload.decision}) tới ${recipientEmail}:`,
+        error.message
+      );
+      return { sent: false, error: error.message };
+    }
+
+    console.log(
+      `[Resend Mailer] ✅ Đã gửi email kết quả giải mời (${payload.decision}) tới ${recipientEmail} (ID: ${data?.id})`
+    );
+    return { sent: true, messageId: data?.id };
+  } catch (err: any) {
+    const msg = err?.message || 'Unknown Resend error';
+    console.warn(`[Resend Mailer Warning] Ngoại lệ khi gửi email giải mời tới ${recipientEmail}:`, msg);
     return { sent: false, error: msg };
   }
 }

@@ -397,7 +397,6 @@ export async function createTournament(data: Record<string, any>) {
         mode === 'PARTICIPATING' && data.positionQuotas
           ? (data.positionQuotas as any)
           : Prisma.DbNull,
-      quotaHardLock: mode === 'PARTICIPATING' ? Boolean(data.quotaHardLock) : false,
       feePerPlayer: mode === 'PARTICIPATING' ? Math.max(0, Number(data.feePerPlayer) || 0) : 0,
       startDate: data.startDate,
       endDate: data.endDate ?? data.startDate,
@@ -461,7 +460,6 @@ export async function updateTournament(id: string, data: Record<string, any>, ra
             ? {
                 trackingMode: 'FULL_BRACKET',
                 positionQuotas: Prisma.DbNull,
-                quotaHardLock: false,
                 feePerPlayer: 0,
               }
             : {}),

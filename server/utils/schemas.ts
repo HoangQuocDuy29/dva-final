@@ -749,7 +749,7 @@ const OPTIONAL_POSITION_QUOTAS: Rule = (v, k) => {
   return out;
 };
 
-export const CHECKIN_STATUSES = ['CONFIRMED', 'RESERVE'] as const;
+export const CHECKIN_STATUSES = ['PENDING', 'SELECTED', 'RESERVE', 'REJECTED'] as const;
 
 export const TOURNAMENT_SCHEMA: Schema = {
   slug: S(150),
@@ -766,7 +766,6 @@ export const TOURNAMENT_SCHEMA: Schema = {
   registrationDeadline: OPTIONAL_DATE,
   registrationDeadlineTime: OPTIONAL_TIME,
   positionQuotas: OPTIONAL_POSITION_QUOTAS,
-  quotaHardLock: B,
   feePerPlayer: I(0, 50_000_000),
   startDate: D,
   endDate: OPTIONAL_DATE,
@@ -806,7 +805,7 @@ export const TOURNAMENT_CHECKIN_PUBLIC_SCHEMA: Schema = {
   blockTouch: OPTIONAL_CHECKIN_TOUCH(140, 400),
   jerseyNumber: OPTIONAL_CHECKIN_JERSEY,
   phone: S(30),
-  status: E(CHECKIN_STATUSES),
+  email: OPTIONAL_EMAIL,
   note: S(200),
 };
 
@@ -816,6 +815,11 @@ export const TOURNAMENT_CHECKIN_ADMIN_SCHEMA: Schema = {
   note: S(200),
   jerseyNumber: OPTIONAL_CHECKIN_JERSEY,
   position: E(POSITIONS),
+};
+
+export const TOURNAMENT_CHECKIN_NOTIFY_SCHEMA: Schema = {
+  gatheringNote: S(1000),
+  forceResend: B,
 };
 
 export const TOURNAMENT_VISIBILITY_SCHEMA: Schema = {

@@ -653,8 +653,8 @@ model Tournament {
   maxTeams                 Int                    @default(8)
   registrationDeadline     String?                // YYYY-MM-DD
   registrationDeadlineTime String?                // HH:mm (mặc định "23:59" khi bỏ trống, tính theo +07:00)
-  positionQuotas           Json?                  // { "OH":3, "MB":2, "OP":2, "S":1, "L":1 } — null = tắt điểm danh giải mời
-  quotaHardLock            Boolean                @default(false) // true = tự hạ xuống RESERVE khi đủ chỉ tiêu vị trí
+  positionQuotas           Json?                  // { "OH":3, "MB":2, "OP":2, "S":1, "L":1 } — null = tắt ứng tuyển giải mời
+  quotaHardLock            Boolean                @default(false) // @deprecated (giữ tương thích additive-only cho prisma db push, không dùng ở UI/API)
   feePerPlayer             Int                    @default(0)     // Lệ phí dự kiến / VĐV (VNĐ)
   startDate                String                 // YYYY-MM-DD
   endDate              String?                // YYYY-MM-DD
@@ -817,34 +817,39 @@ model TournamentOfficial {
   @@map("tournament_officials")
 }
 
-/// Điểm danh VĐV tham dự giải mời (Squad + Khách mời ngoài Squad, không lưu ảnh)
+/// Ứng tuyển & chọn đội hình giải mời (Squad + Khách mời ngoài Squad, không lưu ảnh)
 model TournamentCheckIn {
-  id           String             @id @default(uuid())
-  tournamentId String
-  tournament   Tournament         @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
-  playerId     String?            // null = Ngoài Squad / Khách mời (không ghi vào bảng players)
-  player       Player?            @relation(fields: [playerId], references: [id], onDelete: SetNull)
+  id             String             @id @default(uuid())
+  tournamentId   String
+  tournament     Tournament         @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  playerId       String?            // null = Ngoài Squad / Khách mời (không ghi vào bảng players)
+  player         Player?            @relation(fields: [playerId], references: [id], onDelete: SetNull)
 
-  // Snapshot chuyên môn tại thời điểm điểm danh (phục vụ xếp đội hình & xuất danh sách nộp BTC)
-  fullName     String
-  birthYear    Int
-  gender       String             // "MALE" | "FEMALE"
-  position     VolleyballPosition
-  skillRank    String             // "C" | "B" | "BB" | "A" | "AA" | "OPEN"
-  spikeTouch   Float?             // Bật đà (cm)
-  blockTouch   Float?             // Bật chắn (cm)
-  jerseyNumber Int?
-  phone        String             // SĐT/Zalo đã chuẩn hóa (chỉ số, 0xxxxxxxxx) — strip khỏi API Public
-  status       String             @default("CONFIRMED") // "CONFIRMED" | "RESERVE"
-  note         String?            @db.VarChar(200)
-  isPaid       Boolean            @default(false)
-  paidAt       DateTime?
+  // Snapshot chuyên môn tại thời điểm đăng ký (phục vụ Superadmin chọn đội hình & xuất danh sách nộp BTC)
+  fullName       String
+  birthYear      Int
+  gender         String             // "MALE" | "FEMALE"
+  position       VolleyballPosition
+  skillRank      String             // "C" | "B" | "BB" | "A" | "AA" | "OPEN"
+  spikeTouch     Float?             // Bật đà (cm)
+  blockTouch     Float?             // Bật chắn (cm)
+  jerseyNumber   Int?
+  phone          String             // SĐT/Zalo đã chuẩn hóa (0xxxxxxxxx) — strip khỏi API Public
+  email          String             // Gmail nhận thông báo kết quả (lowercase) — strip khỏi API Public
+  status         String             @default("PENDING") // "PENDING" | "SELECTED" | "RESERVE" | "REJECTED"
+  note           String?            @db.VarChar(200)
+  isPaid         Boolean            @default(false)
+  paidAt         DateTime?
+  notifiedAt     DateTime?          // Thời điểm gửi mail kết quả Resend gần nhất
+  notifiedStatus String?            // Trạng thái tại lần gửi mail gần nhất ("SELECTED"|"RESERVE"|"REJECTED")
 
-  createdAt    DateTime           @default(now())
-  updatedAt    DateTime           @updatedAt
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
 
   @@unique([tournamentId, playerId])
   @@unique([tournamentId, phone])
+  @@index([tournamentId, email])
+  @@index([tournamentId, jerseyNumber])
   @@index([tournamentId, status, position])
   @@index([tournamentId, createdAt(sort: Asc)])
   @@map("tournament_check_ins")

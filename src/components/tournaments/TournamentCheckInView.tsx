@@ -9,6 +9,7 @@ import {
   Info,
   Loader2,
   Lock,
+  Mail,
   MapPin,
   Search,
   Sparkles,
@@ -24,7 +25,6 @@ import {
   SkillRank,
   Tournament,
   TournamentCheckInPublicResponse,
-  TournamentCheckInStatus,
   TournamentCheckInSubmitResponse,
   VolleyballPosition,
 } from '../../types';
@@ -45,6 +45,8 @@ interface TournamentCheckInViewProps {
 
 type CheckInTab = 'SQUAD' | 'GUEST';
 
+const VALID_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const POSITION_LABELS: Record<VolleyballPosition, { short: string; vi: string; badge: string }> = {
   OH: { short: 'OH', vi: 'Chủ công', badge: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
   MB: { short: 'MB', vi: 'Phụ công', badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
@@ -63,11 +65,12 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
   const [squadSearch, setSquadSearch] = useState('');
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>('');
 
-  // Shared & Guest fields
+  // Shared & Contact fields
   const [position, setPosition] = useState<VolleyballPosition>('OH');
-  const [status, setStatus] = useState<TournamentCheckInStatus>('CONFIRMED');
   const [note, setNote] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [jerseyNumber, setJerseyNumber] = useState('');
 
   // Guest-specific fields
   const [fullName, setFullName] = useState('');
@@ -76,7 +79,6 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
   const [skillRank, setSkillRank] = useState<SkillRank>('B');
   const [spikeTouch, setSpikeTouch] = useState('');
   const [blockTouch, setBlockTouch] = useState('');
-  const [jerseyNumber, setJerseyNumber] = useState('');
 
   // Inline USAV Guide Bottom Sheet
   const [usavSheetOpen, setUsavSheetOpen] = useState(false);
@@ -89,24 +91,27 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
   // Local tick to lock form immediately when exact VN deadline passes
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const fetchCheckInState = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
-    try {
-      const res = await tournamentService.getPublicCheckIn(tournament.slug);
-      setData(res);
-      setLoadError(null);
-    } catch (err: any) {
-      if (!silent) setLoadError(err?.message || 'Không thể tải dữ liệu điểm danh giải đấu.');
-    } finally {
-      if (!silent) setLoading(false);
-    }
-  }, [tournament.slug]);
+  const fetchCheckInState = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      try {
+        const res = await tournamentService.getPublicCheckIn(tournament.slug);
+        setData(res);
+        setLoadError(null);
+      } catch (err: any) {
+        if (!silent) setLoadError(err?.message || 'Không thể tải dữ liệu đăng ký giải đấu.');
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [tournament.slug]
+  );
 
   useEffect(() => {
     void fetchCheckInState(false);
   }, [fetchCheckInState]);
 
-  // Visibility-aware 15s live quota & attendee refresh
+  // Visibility-aware 15s live applicant count & taken jersey refresh
   useEffect(() => {
     const interval = setInterval(() => {
       setNowMs(Date.now());
@@ -134,6 +139,16 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
     );
   }, [data, squadSearch]);
 
+  const takenJerseySet = useMemo(() => new Set(data?.takenJerseyNumbers || []), [data]);
+
+  const parsedJerseyNumber = useMemo(() => {
+    if (!jerseyNumber.trim()) return null;
+    const n = Number(jerseyNumber);
+    return Number.isInteger(n) && n >= 0 && n <= 99 ? n : null;
+  }, [jerseyNumber]);
+
+  const isJerseyTaken = parsedJerseyNumber !== null && takenJerseySet.has(parsedJerseyNumber);
+
   const deadlinePassed = useMemo(() => {
     const tInfo = data?.tournament;
     return (
@@ -148,32 +163,22 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
 
   const canSubmit = useMemo(() => {
     if (!data) return false;
-    return data.checkInEnabled && data.tournament.isRegistrationOpen && !data.tournament.isRosterLocked && data.tournament.status === 'UPCOMING' && !deadlinePassed;
+    return (
+      data.checkInEnabled &&
+      data.tournament.isRegistrationOpen &&
+      !data.tournament.isRosterLocked &&
+      data.tournament.status === 'UPCOMING' &&
+      !deadlinePassed
+    );
   }, [data, deadlinePassed]);
 
-  const selectedPosCount = data?.counts?.[position];
-  const isSelectedPosFull = Boolean(selectedPosCount && selectedPosCount.quota > 0 && selectedPosCount.isFull);
-  const quotaHardLock = Boolean(data?.tournament.quotaHardLock);
-
-  // When selecting a Squad player, inherit their primary position automatically
+  // When selecting a Squad player, inherit their primary position and default jersey number
   const handleSelectSquadPlayer = (player: PublicCheckInSquadOption) => {
     if (player.alreadyCheckedIn) return;
     setSelectedPlayerId(player.id);
     setPosition(player.position);
+    setJerseyNumber(player.jerseyNumber != null ? String(player.jerseyNumber) : '');
     setSubmitError(null);
-    const posState = data?.counts?.[player.position];
-    if (posState && posState.quota > 0 && posState.isFull && data?.tournament.quotaHardLock) {
-      setStatus('RESERVE');
-    }
-  };
-
-  const handleSelectPosition = (pos: VolleyballPosition) => {
-    setPosition(pos);
-    setSubmitError(null);
-    const posState = data?.counts?.[pos];
-    if (posState && posState.quota > 0 && posState.isFull && quotaHardLock) {
-      setStatus('RESERVE');
-    }
   };
 
   const handleResetForAnother = () => {
@@ -181,19 +186,31 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
     setSubmitError(null);
     setSelectedPlayerId('');
     setPhone('');
+    setEmail('');
     setNote('');
     setFullName('');
     setBirthYear('');
     setSpikeTouch('');
     setBlockTouch('');
     setJerseyNumber('');
-    setStatus('CONFIRMED');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSubmit || submitting) return;
     setSubmitError(null);
+
+    if (jerseyNumber.trim()) {
+      const jn = Number(jerseyNumber);
+      if (!Number.isInteger(jn) || jn < 0 || jn > 99) {
+        setSubmitError('Số áo dự kiến cần là số nguyên từ 0 đến 99.');
+        return;
+      }
+      if (takenJerseySet.has(jn)) {
+        setSubmitError(`Số áo #${jn} đã có người đăng ký trong giải này. Vui lòng ghi số áo khác.`);
+        return;
+      }
+    }
 
     if (activeTab === 'SQUAD') {
       if (!selectedSquadPlayer) {
@@ -207,6 +224,15 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
       }
       if (trimmedPhone && !isValidVnPhone(normalizeCheckInPhone(trimmedPhone))) {
         setSubmitError('Số Zalo / SĐT không hợp lệ (cần 10 chữ số, bắt đầu bằng 0).');
+        return;
+      }
+      const trimmedEmail = email.trim().toLowerCase();
+      if (!trimmedEmail && !selectedSquadPlayer.hasAccountEmail) {
+        setSubmitError('Vui lòng nhập địa chỉ Email (Gmail) để nhận thông báo kết quả đội hình.');
+        return;
+      }
+      if (trimmedEmail && !VALID_EMAIL_RE.test(trimmedEmail)) {
+        setSubmitError('Địa chỉ Email (Gmail) không đúng định dạng.');
         return;
       }
     } else {
@@ -224,6 +250,11 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
         setSubmitError('Vui lòng nhập Số Zalo / SĐT hợp lệ (10 chữ số, bắt đầu bằng 0).');
         return;
       }
+      const trimmedEmail = email.trim().toLowerCase();
+      if (!trimmedEmail || !VALID_EMAIL_RE.test(trimmedEmail)) {
+        setSubmitError('Vui lòng nhập địa chỉ Email (Gmail) hợp lệ để nhận thông báo kết quả.');
+        return;
+      }
       if (spikeTouch.trim()) {
         const st = Number(spikeTouch);
         if (!Number.isFinite(st) || st < 150 || st > 420) {
@@ -238,13 +269,6 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
           return;
         }
       }
-      if (jerseyNumber.trim()) {
-        const jn = Number(jerseyNumber);
-        if (!Number.isInteger(jn) || jn < 0 || jn > 99) {
-          setSubmitError('Số áo dự kiến cần từ 0 đến 99.');
-          return;
-        }
-      }
     }
 
     setSubmitting(true);
@@ -254,8 +278,9 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
           ? {
               playerId: selectedSquadPlayer!.id,
               position,
-              status: quotaHardLock && isSelectedPosFull ? ('RESERVE' as const) : status,
+              ...(jerseyNumber.trim() ? { jerseyNumber: Number(jerseyNumber) } : {}),
               ...(phone.trim() ? { phone: phone.trim() } : {}),
+              ...(email.trim() ? { email: email.trim().toLowerCase() } : {}),
               ...(note.trim() ? { note: note.trim() } : {}),
             }
           : {
@@ -268,7 +293,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
               ...(blockTouch.trim() ? { blockTouch: Number(blockTouch) } : {}),
               ...(jerseyNumber.trim() ? { jerseyNumber: Number(jerseyNumber) } : {}),
               phone: phone.trim(),
-              status: quotaHardLock && isSelectedPosFull ? ('RESERVE' as const) : status,
+              email: email.trim().toLowerCase(),
               ...(note.trim() ? { note: note.trim() } : {}),
             };
 
@@ -276,26 +301,17 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
       setSubmitResult(res);
       await fetchCheckInState(true);
     } catch (err: any) {
-      setSubmitError(err?.message || 'Không thể gửi điểm danh. Vui lòng thử lại.');
+      setSubmitError(err?.message || 'Không thể gửi đăng ký. Vui lòng thử lại.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const confirmedAttendees = useMemo(
-    () => (data?.attendees || []).filter((a) => a.status === 'CONFIRMED'),
-    [data]
-  );
-  const reserveAttendees = useMemo(
-    () => (data?.attendees || []).filter((a) => a.status === 'RESERVE'),
-    [data]
-  );
-
   if (loading && !data) {
     return (
       <div className="rounded-3xl bg-[#111827] border border-white/10 p-8 text-center space-y-3">
         <Loader2 className="w-7 h-7 text-[#F97316] animate-spin mx-auto" />
-        <p className="text-xs text-slate-400">Đang tải trạng thái slot vị trí & danh sách điểm danh...</p>
+        <p className="text-xs text-slate-400">Đang tải thông tin vị trí &amp; danh sách đăng ký giải đấu...</p>
       </div>
     );
   }
@@ -304,7 +320,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
     return (
       <div className="rounded-3xl bg-[#111827] border border-red-500/30 p-8 text-center space-y-3">
         <AlertTriangle className="w-7 h-7 text-red-400 mx-auto" />
-        <p className="text-sm font-bold text-white">{loadError || 'Không tìm thấy đợt điểm danh.'}</p>
+        <p className="text-sm font-bold text-white">{loadError || 'Không tìm thấy đợt đăng ký giải đấu.'}</p>
       </div>
     );
   }
@@ -313,9 +329,9 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
     return (
       <div className="rounded-3xl bg-[#111827] border border-white/10 p-8 text-center space-y-2">
         <Users className="w-8 h-8 text-slate-500 mx-auto" />
-        <p className="text-sm font-bold text-white">Chưa mở đợt điểm danh giải mời</p>
+        <p className="text-sm font-bold text-white">Chưa mở cổng đăng ký giải mời</p>
         <p className="text-xs text-slate-400 max-w-md mx-auto">
-          Giải đấu này chưa cấu hình chỉ tiêu vị trí để điểm danh đội hình tham dự.
+          Giải đấu này chưa cấu hình chỉ tiêu vị trí để nhận đăng ký đội hình tham dự.
         </p>
       </div>
     );
@@ -328,23 +344,16 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
 
   return (
     <div className="space-y-5">
-      {/* Header Summary + Real-Time Position Quota Bar (Solid dark surface — zero extra blur) */}
+      {/* Header Summary + Position Target & Competition Bar (Solid dark surface — zero extra blur) */}
       <div className="rounded-3xl bg-[#111827]/95 border border-white/10 p-4 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-orange-500/15 text-[#F97316] border border-orange-500/30">
-                Điểm danh Giải mời
+                Đăng ký Ứng tuyển Giải mời
               </span>
-              {data.tournament.quotaHardLock && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 inline-flex items-center gap-1">
-                  <Lock className="w-3 h-3" />
-                  <span>Khóa trần suất chính thức</span>
-                </span>
-              )}
               <span className="text-[11px] font-mono text-emerald-400 font-bold tabular-nums">
-                {data.totals.confirmed}/{data.totals.totalQuota} chính thức
-                {data.totals.reserve > 0 ? ` · +${data.totals.reserve} dự bị` : ''}
+                Đã ĐK: {data.totals.registered} VĐV · Chỉ tiêu dự kiến: {data.totals.totalQuota}
               </span>
             </div>
             <h2 className="font-heading font-black text-xl sm:text-2xl text-white">
@@ -386,55 +395,39 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
           </div>
         </div>
 
-        {/* Live Position Quota Chips (Solid translucent pills, no backdrop-blur) */}
+        {/* Position Target vs Registered Chips (Solid translucent pills, no backdrop-blur) */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-3 border-t border-white/10">
           {POSITION_QUOTA_ORDER.map((pos) => {
             const c = data.counts[pos];
             const meta = POSITION_LABELS[pos];
-            const isFull = c.quota > 0 && c.isFull;
             return (
               <div
                 key={pos}
-                className={`rounded-2xl px-3 py-2.5 border transition-colors ${
-                  isFull
-                    ? 'bg-amber-500/10 border-amber-500/35'
-                    : 'bg-white/[0.03] border-white/10'
-                }`}
+                className="rounded-2xl px-3 py-2.5 border bg-white/[0.03] border-white/10"
               >
                 <div className="flex items-center justify-between gap-1">
                   <span className={`px-1.5 py-0.5 rounded text-[10px] font-black border ${meta.badge}`}>
                     {pos}
                   </span>
-                  <span className="font-mono font-black text-sm tabular-nums text-white">
-                    {c.confirmed}/{c.quota}
+                  <span className="font-mono text-[11px] font-bold text-slate-300 tabular-nums">
+                    Cần {c.quota}
                   </span>
                 </div>
                 <div className="mt-1.5 flex items-center justify-between text-[11px]">
                   <span className="text-slate-400 truncate">{meta.vi}</span>
-                  {isFull ? (
-                    <span className="text-amber-300 font-bold whitespace-nowrap">Đã đủ</span>
-                  ) : c.quota > 0 ? (
-                    <span className="text-emerald-400 font-bold whitespace-nowrap tabular-nums">
-                      Còn {c.remaining}
-                    </span>
-                  ) : (
-                    <span className="text-slate-500 font-semibold">—</span>
-                  )}
+                  <span className="font-mono font-black text-sky-300 whitespace-nowrap tabular-nums">
+                    Đã ĐK: {c.registered}
+                  </span>
                 </div>
-                {c.reserve > 0 && (
-                  <div className="mt-0.5 text-[10px] text-slate-400 font-mono tabular-nums">
-                    +{c.reserve} dự bị
-                  </div>
-                )}
               </div>
             );
           })}
         </div>
       </div>
 
-      {/* Main 2-Column Responsive Layout: Form (blur layer #2) + Public Attendee List (solid surface) */}
+      {/* Main 2-Column Responsive Layout: Form (blur layer #2) + Unified Attendee List (solid surface) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Check-In Form Card (Single backdrop-blur-xl container inside this view) */}
+        {/* Registration Form Card (Single backdrop-blur-xl container inside this view) */}
         <div className="lg:col-span-7 rounded-3xl bg-white/[0.04] backdrop-blur-xl border border-white/10 p-4 sm:p-6 space-y-5">
           {!canSubmit ? (
             <div className="py-8 text-center space-y-3">
@@ -442,41 +435,27 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                 <Lock className="w-6 h-6" />
               </div>
               <h3 className="font-heading font-black text-lg text-white">
-                {deadlinePassed ? 'Đã quá hạn chót điểm danh' : 'Cổng điểm danh đang đóng'}
+                {deadlinePassed ? 'Đã quá hạn chót đăng ký' : 'Cổng đăng ký đang đóng'}
               </h3>
               <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
                 {deadlinePassed
-                  ? `Thời hạn điểm danh (${deadlineText}) đã kết thúc. Nếu cần bổ sung khẩn cấp, vui lòng nhắn trực tiếp Đội trưởng trong nhóm Zalo.`
-                  : 'Đội trưởng đã tạm đóng hoặc khóa danh sách điểm danh cho giải đấu này.'}
+                  ? `Thời hạn đăng ký (${deadlineText}) đã kết thúc. Nếu cần bổ sung khẩn cấp, vui lòng nhắn trực tiếp Đội trưởng trong nhóm Zalo.`
+                  : 'Đội trưởng đã tạm đóng hoặc khóa danh sách đăng ký cho giải đấu này.'}
               </p>
             </div>
           ) : submitResult ? (
             <div className="py-6 text-center space-y-4">
-              <div
-                className={`w-14 h-14 rounded-full flex items-center justify-center mx-auto border-2 ${
-                  submitResult.downgraded
-                    ? 'bg-amber-500/15 border-amber-400 text-amber-300'
-                    : 'bg-emerald-500/15 border-emerald-400 text-emerald-400'
-                }`}
-              >
+              <div className="w-14 h-14 rounded-full flex items-center justify-center mx-auto border-2 bg-emerald-500/15 border-emerald-400 text-emerald-400">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
 
               <div className="space-y-1.5">
                 <h3 className="font-heading font-black text-xl text-white">
-                  {submitResult.downgraded
-                    ? 'Đã ghi nhận vào Danh sách Dự bị!'
-                    : 'Điểm danh thành công!'}
+                  Đã ghi nhận đăng ký của bạn!
                 </h3>
-                {submitResult.downgraded ? (
-                  <p className="text-xs text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-2xl px-4 py-2.5 max-w-md mx-auto leading-relaxed">
-                    Vị trí <strong>{submitResult.checkIn.position}</strong> đã đủ suất chính thức, hệ thống đã ghi nhận bạn vào danh sách <strong>Dự bị / Chờ bổ sung</strong>.
-                  </p>
-                ) : (
-                  <p className="text-xs text-slate-300">
-                    Cảm ơn <strong className="text-white">{submitResult.checkIn.fullName}</strong>! Đội trưởng đã nhận được thông tin điểm danh của bạn.
-                  </p>
-                )}
+                <p className="text-xs text-slate-300 max-w-md mx-auto leading-relaxed">
+                  Cảm ơn <strong className="text-white">{submitResult.checkIn.fullName}</strong>! Đội trưởng sẽ tổng hợp đội hình và gửi <strong className="text-sky-300">Email thông báo kết quả chính thức</strong> khi chốt danh sách và lịch thi đấu.
+                </p>
               </div>
 
               <div className="max-w-sm mx-auto rounded-2xl bg-[#0B0F19] border border-white/10 p-4 text-xs text-left space-y-2">
@@ -488,18 +467,8 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Vị trí thi đấu:</span>
+                  <span className="text-slate-400">Vị trí đăng ký:</span>
                   <span className="font-mono font-bold text-[#38BDF8]">{submitResult.checkIn.position}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Trạng thái:</span>
-                  <span
-                    className={`font-bold ${
-                      submitResult.status === 'CONFIRMED' ? 'text-emerald-400' : 'text-amber-300'
-                    }`}
-                  >
-                    {submitResult.status === 'CONFIRMED' ? 'Chắc chắn tham gia' : 'Dự bị / Chờ bổ sung'}
-                  </span>
                 </div>
                 {submitResult.checkIn.isGuest && (
                   <div className="flex justify-between">
@@ -523,7 +492,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                 onClick={handleResetForAnother}
                 className="px-5 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-bold text-white transition-colors cursor-pointer"
               >
-                Điểm danh cho đồng đội khác
+                Đăng ký cho đồng đội khác
               </button>
             </div>
           ) : (
@@ -550,6 +519,8 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                   onClick={() => {
                     setActiveTab('GUEST');
                     setSubmitError(null);
+                    setSelectedPlayerId('');
+                    setJerseyNumber('');
                   }}
                   className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                     activeTab === 'GUEST'
@@ -632,7 +603,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                               <div className="shrink-0">
                                 {p.alreadyCheckedIn ? (
                                   <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">
-                                    Đã điểm danh ✓
+                                    Đã đăng ký ✓
                                   </span>
                                 ) : isSelected ? (
                                   <span className="px-2 py-0.5 rounded-full bg-[#F97316] text-white text-[10px] font-bold">
@@ -653,7 +624,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-white flex items-center gap-1.5">
                           <Sparkles className="w-3.5 h-3.5 text-[#38BDF8]" />
-                          Hồ sơ kế thừa: {selectedSquadPlayer.fullName} (#{selectedSquadPlayer.jerseyNumber})
+                          Hồ sơ kế thừa: {selectedSquadPlayer.fullName}
                         </span>
                         <span className="text-[10px] font-mono text-sky-300 font-bold">
                           {selectedSquadPlayer.level}
@@ -689,30 +660,65 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                     </div>
                   )}
 
-                  {/* Phone / Zalo for Squad */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-200 mb-1">
-                      Số Zalo / SĐT {selectedSquadPlayer?.hasAccountPhone ? '(tùy chọn — đã có trên tài khoản)' : '*'}
-                    </label>
-                    <input
-                      type="tel"
-                      inputMode="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder={
-                        selectedSquadPlayer?.hasAccountPhone
-                          ? 'Để trống để dùng SĐT tài khoản, hoặc nhập số Zalo khác'
-                          : 'VD: 0987 654 321'
-                      }
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/10 focus:border-[#F97316] text-sm text-white font-mono tabular-nums placeholder:text-slate-500 focus:outline-none"
-                    />
+                  {/* Editable Jersey + Email + Phone for Squad */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <div className="sm:col-span-3">
+                      <label className="block text-xs font-bold text-slate-200 mb-1">Số áo giải này</label>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={99}
+                        value={jerseyNumber}
+                        onChange={(e) => setJerseyNumber(e.target.value)}
+                        placeholder="VD: 7"
+                        className={`w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border text-sm text-white font-mono tabular-nums placeholder:text-slate-500 focus:outline-none ${
+                          isJerseyTaken ? 'border-red-500' : 'border-white/10 focus:border-[#F97316]'
+                        }`}
+                      />
+                    </div>
+                    <div className="sm:col-span-4">
+                      <label className="block text-xs font-bold text-slate-200 mb-1">
+                        Số Zalo / SĐT {selectedSquadPlayer?.hasAccountPhone ? '(tùy chọn)' : '*'}
+                      </label>
+                      <input
+                        type="tel"
+                        inputMode="tel"
+                        required={!selectedSquadPlayer?.hasAccountPhone}
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder={
+                          selectedSquadPlayer?.hasAccountPhone
+                            ? 'Đã có sẵn — có thể để trống'
+                            : '0987 654 321'
+                        }
+                        className="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-white/10 focus:border-[#F97316] text-sm text-white font-mono tabular-nums placeholder:text-slate-500 focus:outline-none"
+                      />
+                    </div>
+                    <div className="sm:col-span-5">
+                      <label className="block text-xs font-bold text-slate-200 mb-1">
+                        Email (Gmail) {selectedSquadPlayer?.hasAccountEmail ? '(tùy chọn)' : '*'}
+                      </label>
+                      <input
+                        type="email"
+                        required={!selectedSquadPlayer?.hasAccountEmail}
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder={
+                          selectedSquadPlayer?.hasAccountEmail
+                            ? 'Đã có sẵn — có thể để trống'
+                            : 'tenban@gmail.com'
+                        }
+                        className="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-white/10 focus:border-[#F97316] text-sm text-white placeholder:text-slate-500 focus:outline-none"
+                      />
+                    </div>
                   </div>
                 </div>
               ) : (
                 <div className="space-y-4">
                   {/* Guest info banner */}
                   <div className="rounded-2xl bg-purple-500/10 border border-purple-500/25 px-3.5 py-2.5 text-[11px] text-purple-200 leading-relaxed">
-                    Thông tin khách mời chỉ lưu trong phạm vi giải đấu này (gắn nhãn <strong>Ngoài Squad</strong>) để Đội trưởng xếp đội hình &amp; nộp danh sách BTC. Không cần tải ảnh đại diện.
+                    Thông tin khách mời chỉ lưu trong phạm vi giải đấu này (gắn nhãn <strong>Ngoài Squad</strong>) để Đội trưởng chọn đội hình &amp; nộp danh sách BTC. Không cần tải ảnh đại diện.
                   </div>
 
                   {/* Name, BirthYear, Gender */}
@@ -739,7 +745,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                         value={birthYear}
                         onChange={(e) => setBirthYear(e.target.value)}
                         placeholder="1999"
-                        className="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-white/10 focus:border-[#F97316] text-sm text-white font-mono tabular-nums placeholder:text-slate-500 focus:outline-none"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/10 focus:border-[#F97316] text-sm text-white font-mono tabular-nums placeholder:text-slate-500 focus:outline-none"
                       />
                     </div>
                     <div className="sm:col-span-3">
@@ -841,9 +847,9 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                     </div>
                   </div>
 
-                  {/* Jersey Number & Zalo/Phone */}
+                  {/* Jersey Number, Phone, Email */}
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                    <div className="sm:col-span-4">
+                    <div className="sm:col-span-3">
                       <label className="block text-xs font-bold text-slate-200 mb-1">
                         Số áo dự kiến
                       </label>
@@ -855,10 +861,12 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                         value={jerseyNumber}
                         onChange={(e) => setJerseyNumber(e.target.value)}
                         placeholder="VD: 7"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/10 focus:border-[#F97316] text-sm text-white font-mono tabular-nums placeholder:text-slate-500 focus:outline-none"
+                        className={`w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border text-sm text-white font-mono tabular-nums placeholder:text-slate-500 focus:outline-none ${
+                          isJerseyTaken ? 'border-red-500' : 'border-white/10 focus:border-[#F97316]'
+                        }`}
                       />
                     </div>
-                    <div className="sm:col-span-8">
+                    <div className="sm:col-span-4">
                       <label className="block text-xs font-bold text-slate-200 mb-1">
                         Số Zalo / SĐT *
                       </label>
@@ -868,129 +876,80 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                         required
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
-                        placeholder="0987 654 321 (dùng liên hệ & chống trùng)"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/10 focus:border-[#F97316] text-sm text-white font-mono tabular-nums placeholder:text-slate-500 focus:outline-none"
+                        placeholder="0987 654 321"
+                        className="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-white/10 focus:border-[#F97316] text-sm text-white font-mono tabular-nums placeholder:text-slate-500 focus:outline-none"
+                      />
+                    </div>
+                    <div className="sm:col-span-5">
+                      <label className="block text-xs font-bold text-slate-200 mb-1">
+                        Email (Gmail) *
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="tenban@gmail.com"
+                        className="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-white/10 focus:border-[#F97316] text-sm text-white placeholder:text-slate-500 focus:outline-none"
                       />
                     </div>
                   </div>
                 </div>
               )}
 
-              {/* Position Selector with Live Slot Indicators (Shared for both Squad & Guest) */}
+              {/* Instant Duplicate Jersey Warning */}
+              {isJerseyTaken && (
+                <div className="rounded-2xl bg-red-950/60 border border-red-500/50 px-3.5 py-2.5 text-xs text-red-200 flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-400" />
+                  <span>
+                    Số áo <strong>#{parsedJerseyNumber}</strong> đã có người đăng ký trong giải này. Vui lòng chọn số áo khác để tránh trùng khi nộp danh sách BTC.
+                  </span>
+                </div>
+              )}
+
+              {/* Position Selector (Open registration — displays Target vs Registered count) */}
               <div className="space-y-2 pt-2 border-t border-white/10">
                 <label className="block text-xs font-bold text-slate-200">
-                  Vị trí thi đấu giải này *
+                  Vị trí ứng tuyển thi đấu *
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   {POSITION_QUOTA_ORDER.map((pos) => {
                     const c = data.counts[pos];
                     const meta = POSITION_LABELS[pos];
                     const isSelected = position === pos;
-                    const posFull = c.quota > 0 && c.isFull;
 
                     return (
                       <button
                         key={pos}
                         type="button"
-                        onClick={() => handleSelectPosition(pos)}
+                        onClick={() => {
+                          setPosition(pos);
+                          setSubmitError(null);
+                        }}
                         className={`p-2.5 rounded-2xl border text-left transition-colors cursor-pointer ${
                           isSelected
                             ? 'bg-[#F97316]/15 border-[#F97316] text-white'
-                            : posFull
-                              ? 'bg-amber-500/[0.06] border-amber-500/30 text-slate-200 hover:border-amber-400/60'
-                              : 'bg-[#0B0F19] border-white/10 text-slate-300 hover:border-white/25'
+                            : 'bg-[#0B0F19] border-white/10 text-slate-300 hover:border-white/25'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1">
                           <span className="font-mono font-black text-sm">{pos}</span>
-                          <span className="font-mono text-[11px] font-bold tabular-nums text-slate-300">
-                            {c.confirmed}/{c.quota}
+                          <span className="font-mono text-[10px] font-bold tabular-nums text-slate-400">
+                            Cần {c.quota}
                           </span>
                         </div>
                         <div className="text-[10px] text-slate-400 mt-0.5 truncate">{meta.vi}</div>
-                        <div
-                          className={`text-[10px] font-bold mt-1 ${
-                            posFull
-                              ? 'text-amber-300'
-                              : c.remaining > 0
-                                ? 'text-emerald-400'
-                                : 'text-slate-500'
-                          }`}
-                        >
-                          {posFull
-                            ? `Đã đủ (${c.confirmed}/${c.quota})`
-                            : c.remaining > 0
-                              ? `Còn ${c.remaining} slot`
-                              : '0 slot'}
+                        <div className="text-[10px] font-mono font-bold mt-1 text-sky-300 tabular-nums">
+                          Đã ĐK: {c.registered}
                         </div>
                       </button>
                     );
                   })}
                 </div>
-
-                {/* Soft / Hard Quota Full Guidance */}
-                {isSelectedPosFull && (
-                  <div className="rounded-2xl bg-amber-500/10 border border-amber-500/30 px-3.5 py-2.5 text-xs text-amber-200 flex items-start gap-2">
-                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
-                    <div className="space-y-1">
-                      {quotaHardLock ? (
-                        <p>
-                          Vị trí <strong>{position}</strong> đã đủ chỉ tiêu ({selectedPosCount?.confirmed}/
-                          {selectedPosCount?.quota}). Chế độ khóa trần đang bật — đăng ký của bạn sẽ tự động ghi nhận vào danh sách <strong>Dự bị / Chờ bổ sung</strong>.
-                        </p>
-                      ) : (
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span>
-                            Vị trí <strong>{position}</strong> đã đủ ({selectedPosCount?.confirmed}/
-                            {selectedPosCount?.quota}). Gợi ý chuyển sang <strong>Dự bị</strong>.
-                          </span>
-                          {status !== 'RESERVE' && (
-                            <button
-                              type="button"
-                              onClick={() => setStatus('RESERVE')}
-                              className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-[11px] font-bold text-amber-100 cursor-pointer"
-                            >
-                              Chọn Dự bị
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
               </div>
 
-              {/* Attendance Status + Note */}
-              <div className="space-y-3 pt-1">
-                <label className="block text-xs font-bold text-slate-200">Trạng thái tham gia *</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    disabled={quotaHardLock && isSelectedPosFull}
-                    onClick={() => setStatus('CONFIRMED')}
-                    className={`py-3 px-3 rounded-2xl border text-xs font-bold transition-colors ${
-                      quotaHardLock && isSelectedPosFull
-                        ? 'opacity-40 cursor-not-allowed bg-[#0B0F19] border-white/10 text-slate-500'
-                        : status === 'CONFIRMED'
-                          ? 'bg-emerald-500/15 border-emerald-400 text-emerald-200 cursor-pointer'
-                          : 'bg-[#0B0F19] border-white/10 text-slate-400 hover:text-white cursor-pointer'
-                    }`}
-                  >
-                    ✓ Chắc chắn tham gia
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStatus('RESERVE')}
-                    className={`py-3 px-3 rounded-2xl border text-xs font-bold transition-colors cursor-pointer ${
-                      status === 'RESERVE'
-                        ? 'bg-amber-500/15 border-amber-400 text-amber-200'
-                        : 'bg-[#0B0F19] border-white/10 text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    ⏳ Dự bị / Chờ bổ sung
-                  </button>
-                </div>
-
+              {/* Note & Email Notice */}
+              <div className="space-y-2.5 pt-1">
                 <div>
                   <label className="block text-xs font-bold text-slate-200 mb-1">
                     Ghi chú ngắn (tùy chọn)
@@ -1004,6 +963,12 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                     className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/10 focus:border-[#F97316] text-xs text-white placeholder:text-slate-500 focus:outline-none"
                   />
                 </div>
+                <p className="text-[11px] text-slate-400 flex items-center gap-1.5">
+                  <Mail className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
+                  <span>
+                    Kết quả đội hình &amp; thông tin giải chính thức sẽ được Đội trưởng gửi trực tiếp qua Email của bạn.
+                  </span>
+                </p>
               </div>
 
               {submitError && (
@@ -1015,127 +980,83 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
 
               <button
                 type="submit"
-                disabled={submitting}
-                className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 disabled:opacity-60 text-white font-black text-sm shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
+                disabled={submitting || isJerseyTaken}
+                className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 disabled:opacity-50 text-white font-black text-sm shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 {submitting ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Đang gửi điểm danh...</span>
+                    <span>Đang gửi đăng ký...</span>
                   </>
                 ) : (
-                  <span>Xác nhận Điểm danh</span>
+                  <span>Gửi Đăng ký Thi đấu</span>
                 )}
               </button>
             </form>
           )}
         </div>
 
-        {/* Public Attendee List Card (Solid surface + bg-white/[0.03] rows — ZERO backdrop-blur) */}
+        {/* Public Unified Attendee List Card (Hides internal selection results — solid rows, ZERO blur) */}
         <div className="lg:col-span-5 rounded-3xl bg-[#111827]/95 border border-white/10 p-4 sm:p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-heading font-black text-base text-white flex items-center gap-2">
               <Users className="w-4 h-4 text-[#38BDF8]" />
-              <span>Danh sách anh em đã điểm danh</span>
+              <span>Danh sách anh em đã đăng ký</span>
             </h3>
             <span className="px-2.5 py-0.5 rounded-full bg-white/[0.05] border border-white/10 font-mono text-[11px] font-bold text-slate-200 tabular-nums">
               {data.attendees.length} VĐV
             </span>
           </div>
 
+          {data.takenJerseyNumbers.length > 0 && (
+            <div className="rounded-2xl bg-white/[0.03] border border-white/[0.06] px-3 py-2 text-[11px] text-slate-400">
+              <span className="font-semibold text-slate-300">Số áo đã có người chọn: </span>
+              <span className="font-mono text-[#FACC15] tabular-nums">
+                {data.takenJerseyNumbers.map((n) => `#${n}`).join(', ')}
+              </span>
+            </div>
+          )}
+
           {data.attendees.length === 0 ? (
             <div className="rounded-2xl bg-white/[0.03] border border-white/[0.06] p-6 text-center text-xs text-slate-400">
-              Chưa có ai điểm danh. Hãy là người mở bát đầu tiên cho đội hình DVA!
+              Chưa có ai đăng ký. Hãy là người mở bát đầu tiên cho đội hình DVA!
             </div>
           ) : (
-            <div className="space-y-4">
-              {/* Confirmed Group */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-emerald-400">
-                  <span>Chắc chắn tham gia</span>
-                  <span className="font-mono tabular-nums">{confirmedAttendees.length}</span>
+            <div className="space-y-1.5">
+              {data.attendees.map((item, idx) => (
+                <div
+                  key={item.id}
+                  className="rounded-xl bg-white/[0.03] border border-white/[0.07] px-3 py-2 flex items-center justify-between gap-2"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="text-[11px] font-mono text-slate-500 w-5 tabular-nums">
+                      {idx + 1}.
+                    </span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-black border shrink-0 ${
+                        POSITION_LABELS[item.position].badge
+                      }`}
+                    >
+                      {item.position}
+                    </span>
+                    <span className="text-xs font-bold text-white truncate">{item.fullName}</span>
+                    {item.jerseyNumber != null && (
+                      <span className="text-[11px] font-mono text-[#FACC15] shrink-0 tabular-nums">
+                        #{item.jerseyNumber}
+                      </span>
+                    )}
+                  </div>
+                  {item.isGuest ? (
+                    <span className="px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30 text-[10px] font-bold shrink-0">
+                      Ngoài Squad
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold shrink-0">
+                      Đã ĐK
+                    </span>
+                  )}
                 </div>
-                {confirmedAttendees.length === 0 ? (
-                  <p className="text-xs text-slate-500 italic px-1">Chưa có suất chính thức nào.</p>
-                ) : (
-                  <div className="space-y-1.5">
-                    {confirmedAttendees.map((item, idx) => (
-                      <div
-                        key={item.id}
-                        className="rounded-xl bg-white/[0.03] border border-white/[0.07] px-3 py-2 flex items-center justify-between gap-2"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="text-[11px] font-mono text-slate-500 w-5 tabular-nums">
-                            {idx + 1}.
-                          </span>
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-black border shrink-0 ${
-                              POSITION_LABELS[item.position].badge
-                            }`}
-                          >
-                            {item.position}
-                          </span>
-                          <span className="text-xs font-bold text-white truncate">{item.fullName}</span>
-                          {item.jerseyNumber != null && (
-                            <span className="text-[11px] font-mono text-[#FACC15] shrink-0 tabular-nums">
-                              #{item.jerseyNumber}
-                            </span>
-                          )}
-                        </div>
-                        {item.isGuest && (
-                          <span className="px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30 text-[10px] font-bold shrink-0">
-                            Ngoài Squad
-                          </span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Reserve Group */}
-              {reserveAttendees.length > 0 && (
-                <div className="space-y-2 pt-3 border-t border-white/10">
-                  <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                    <span>Dự bị / Chờ bổ sung</span>
-                    <span className="font-mono tabular-nums">{reserveAttendees.length}</span>
-                  </div>
-                  <div className="space-y-1.5">
-                    {reserveAttendees.map((item, idx) => (
-                      <div
-                        key={item.id}
-                        className="rounded-xl bg-white/[0.03] border border-white/[0.06] px-3 py-2 flex items-center justify-between gap-2"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="text-[11px] font-mono text-slate-500 w-5 tabular-nums">
-                            {idx + 1}.
-                          </span>
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-black border shrink-0 ${
-                              POSITION_LABELS[item.position].badge
-                            }`}
-                          >
-                            {item.position}
-                          </span>
-                          <span className="text-xs font-semibold text-slate-200 truncate">
-                            {item.fullName}
-                          </span>
-                          {item.jerseyNumber != null && (
-                            <span className="text-[11px] font-mono text-slate-400 shrink-0 tabular-nums">
-                              #{item.jerseyNumber}
-                            </span>
-                          )}
-                        </div>
-                        {item.isGuest && (
-                          <span className="px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30 text-[10px] font-bold shrink-0">
-                            Ngoài Squad
-                          </span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+              ))}
             </div>
           )}
         </div>
@@ -1158,7 +1079,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                   <span>Bảng Phân Cấp Trình Độ Chuẩn USAV (C → OPEN)</span>
                 </h3>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  Chạm vào một hạng bên dưới để chọn nhanh cho form điểm danh mà không mất dữ liệu đã nhập.
+                  Chạm vào một hạng bên dưới để chọn nhanh cho form đăng ký mà không mất dữ liệu đã nhập.
                 </p>
               </div>
               <button

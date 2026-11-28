@@ -2,6 +2,7 @@ import type {
   DreamTeamSlotKey,
   PositionQuotaCount,
   PositionQuotas,
+  SkillRank,
   Tournament,
   TournamentCheckInStatus,
   TournamentDreamTeamSelection,
@@ -16,6 +17,7 @@ import type {
   TournamentTeam,
   VolleyballPosition,
 } from '../types';
+import { SKILL_RANK_LIST } from './skillRanks';
 
 export interface DreamTeamSlotMeta {
   slotKey: DreamTeamSlotKey;
@@ -1224,42 +1226,52 @@ export function buildPositionMatrix(
   items: ReadonlyArray<{ position: VolleyballPosition; status: TournamentCheckInStatus }>
 ): {
   counts: Record<VolleyballPosition, PositionQuotaCount>;
-  totalConfirmed: number;
+  totalSelected: number;
   totalReserve: number;
+  totalPending: number;
+  totalRejected: number;
+  totalRegistered: number;
   totalQuota: number;
   isReadyToAccept: boolean;
   missingPositions: Array<{ position: VolleyballPosition; missing: number }>;
 } {
   const q: PositionQuotas = quotas ?? { OH: 0, MB: 0, OP: 0, S: 0, L: 0 };
-  const confirmedByPos: Record<VolleyballPosition, number> = { OH: 0, MB: 0, OP: 0, S: 0, L: 0 };
+  const selectedByPos: Record<VolleyballPosition, number> = { OH: 0, MB: 0, OP: 0, S: 0, L: 0 };
   const reserveByPos: Record<VolleyballPosition, number> = { OH: 0, MB: 0, OP: 0, S: 0, L: 0 };
+  const pendingByPos: Record<VolleyballPosition, number> = { OH: 0, MB: 0, OP: 0, S: 0, L: 0 };
+  const rejectedByPos: Record<VolleyballPosition, number> = { OH: 0, MB: 0, OP: 0, S: 0, L: 0 };
 
   for (const item of items) {
     if (!POSITION_QUOTA_ORDER.includes(item.position)) continue;
-    if (item.status === 'CONFIRMED') {
-      confirmedByPos[item.position] += 1;
-    } else {
-      reserveByPos[item.position] += 1;
-    }
+    if (item.status === 'SELECTED') selectedByPos[item.position] += 1;
+    else if (item.status === 'RESERVE') reserveByPos[item.position] += 1;
+    else if (item.status === 'REJECTED') rejectedByPos[item.position] += 1;
+    else pendingByPos[item.position] += 1;
   }
 
   const counts = {} as Record<VolleyballPosition, PositionQuotaCount>;
   const missingPositions: Array<{ position: VolleyballPosition; missing: number }> = [];
-  let totalConfirmed = 0;
+  let totalSelected = 0;
   let totalReserve = 0;
+  let totalPending = 0;
+  let totalRejected = 0;
   let totalQuota = 0;
 
   for (const pos of POSITION_QUOTA_ORDER) {
     const quota = Math.max(0, Number(q[pos]) || 0);
-    const confirmed = confirmedByPos[pos];
+    const selected = selectedByPos[pos];
     const reserve = reserveByPos[pos];
-    const remaining = Math.max(0, quota - confirmed);
-    const overflow = Math.max(0, confirmed - quota);
-    const isFull = quota > 0 ? confirmed >= quota : false;
+    const pending = pendingByPos[pos];
+    const rejected = rejectedByPos[pos];
+    const registered = selected + reserve + pending + rejected;
+    const remaining = Math.max(0, quota - selected);
+    const overflow = Math.max(0, selected - quota);
 
-    counts[pos] = { quota, confirmed, reserve, remaining, overflow, isFull };
-    totalConfirmed += confirmed;
+    counts[pos] = { quota, selected, reserve, pending, rejected, registered, remaining, overflow };
+    totalSelected += selected;
     totalReserve += reserve;
+    totalPending += pending;
+    totalRejected += rejected;
     totalQuota += quota;
 
     if (remaining > 0) {
@@ -1267,19 +1279,48 @@ export function buildPositionMatrix(
     }
   }
 
+  const totalRegistered = totalSelected + totalReserve + totalPending + totalRejected;
   const isReadyToAccept = totalQuota > 0 && missingPositions.length === 0;
   return {
     counts,
-    totalConfirmed,
+    totalSelected,
     totalReserve,
+    totalPending,
+    totalRejected,
+    totalRegistered,
     totalQuota,
     isReadyToAccept,
     missingPositions,
   };
 }
 
+const SKILL_RANK_ORDER_MAP = new Map<string, number>(
+  SKILL_RANK_LIST.map((r) => [r.code, r.order])
+);
+
+export function getSkillRankStrengthOrder(rank?: SkillRank | string | null): number {
+  if (!rank) return 0;
+  return SKILL_RANK_ORDER_MAP.get(String(rank).toUpperCase()) ?? 0;
+}
+
 /**
- * Format confirmed check-ins for direct copy-paste to Zalo BTC group:
+ * Sort applicants by USAV Skill Rank DESC (OPEN -> C), then spikeTouch DESC, then createdAt ASC.
+ */
+export function sortCheckInsByStrength<
+  T extends { skillRank?: SkillRank | string | null; spikeTouch?: number | null; createdAt?: string }
+>(items: ReadonlyArray<T>): T[] {
+  return items.slice().sort((a, b) => {
+    const rankDiff = getSkillRankStrengthOrder(b.skillRank) - getSkillRankStrengthOrder(a.skillRank);
+    if (rankDiff !== 0) return rankDiff;
+    const spikeA = a.spikeTouch ?? -1;
+    const spikeB = b.spikeTouch ?? -1;
+    if (spikeB !== spikeA) return spikeB - spikeA;
+    return String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
+  });
+}
+
+/**
+ * Format SELECTED check-ins for direct copy-paste to Zalo BTC group:
  * STT · Họ tên · Năm sinh · Vị trí · Số áo (sorted S -> OH -> MB -> OP -> L, then jersey #).
  */
 export function formatBtcRosterText(
@@ -1295,8 +1336,8 @@ export function formatBtcRosterText(
   const posRank = new Map<VolleyballPosition, number>(
     POSITION_BTC_ORDER.map((pos, idx) => [pos, idx])
   );
-  const confirmed = checkIns
-    .filter((c) => c.status === 'CONFIRMED')
+  const selected = checkIns
+    .filter((c) => c.status === 'SELECTED')
     .slice()
     .sort((a, b) => {
       const pa = posRank.get(a.position) ?? 99;
@@ -1309,10 +1350,10 @@ export function formatBtcRosterText(
     });
 
   const lines = [`DANH SÁCH VĐV — DVA · ${tournamentName}`];
-  if (confirmed.length === 0) {
-    lines.push('(Chưa có VĐV nào xác nhận tham gia chính thức)');
+  if (selected.length === 0) {
+    lines.push('(Chưa có VĐV nào ở trạng thái Được chọn — SELECTED)');
   } else {
-    confirmed.forEach((c, idx) => {
+    selected.forEach((c, idx) => {
       const jerseyPart =
         c.jerseyNumber !== null && c.jerseyNumber !== undefined ? ` · #${c.jerseyNumber}` : '';
       lines.push(`${idx + 1}. ${c.fullName} · ${c.birthYear} · ${c.position}${jerseyPart}`);
@@ -1327,6 +1368,31 @@ export function stripVietnameseTonesClient(str: string): string {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/đ/g, 'd')
     .replace(/Đ/g, 'D');
+}
+
+/**
+ * Standard transfer memo syntax: `tour_<slug>_<ten>_<sdt>` (<= 50 ASCII chars, never truncates phone).
+ */
+export function buildTournamentCheckInVietQrMemo(
+  slug: string,
+  fullName?: string | null,
+  phone?: string | null
+): string {
+  const cleanSlug = stripVietnameseTonesClient(slug || 'giai')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '')
+    .slice(0, 14) || 'giai';
+  const cleanPhone = (phone || '').replace(/\D/g, '').slice(-10);
+  const cleanName = stripVietnameseTonesClient(fullName || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '');
+
+  const prefix = `tour_${cleanSlug}_`;
+  const phoneSuffix = cleanPhone ? `_${cleanPhone}` : '';
+  const maxNameLen = Math.max(4, 50 - prefix.length - phoneSuffix.length);
+  const shortName = (cleanName || 'vdv').slice(0, maxNameLen);
+
+  return `${prefix}${shortName}${phoneSuffix}`.slice(0, 50);
 }
 
 export function buildCheckInVietQrUrl(
@@ -1344,12 +1410,11 @@ export function buildCheckInVietQrUrl(
   const accountNo = '0002090671521';
   const accountName = 'HOANG QUOC DUY';
   const cleanMemo = stripVietnameseTonesClient(rawMemo)
-    .replace(/[^a-zA-Z0-9\s-]/g, ' ')
-    .replace(/\s+/g, ' ')
+    .replace(/[^a-zA-Z0-9_\s-]/g, '')
+    .replace(/\s+/g, '_')
     .trim()
-    .toUpperCase()
     .slice(0, 50);
-  const transferContent = cleanMemo || 'DVA LE PHI GIAI';
+  const transferContent = cleanMemo || 'tour_dva_lephi';
   const safeAmount = Math.max(0, Math.round(Number(amount) || 0));
   const qrUrl = `https://img.vietqr.io/image/${bankId}-${accountNo}-compact2.png?amount=${safeAmount}&addInfo=${encodeURIComponent(transferContent)}&accountName=${encodeURIComponent(accountName)}`;
   return { qrUrl, transferContent, bankName, accountNo, accountName };

@@ -278,22 +278,18 @@
     "noMatches": "No matches recorded yet."
   },
   "checkin": {
-    "title": "Invitational Squad Check-In",
-    "deadline": "Check-In Deadline",
+    "title": "Invitational Squad Application",
+    "deadline": "Application Deadline",
     "feePerPlayer": "Est. Fee / Player",
     "free": "Free",
     "tabSquad": "In DVA Squad",
     "tabGuest": "Guest / External",
-    "statusConfirmed": "Confirmed to Play",
-    "statusReserve": "Reserve / Standby",
-    "fullBadge": "Full",
-    "remainingSlots": "{{count}} left",
-    "attendeesTitle": "Checked-In Roster",
+    "attendeesTitle": "Registered Applicants",
     "guestBadge": "Outside Squad",
-    "submit": "Confirm Check-In",
+    "submit": "Submit Application",
     "submitting": "Submitting...",
-    "closedNotice": "Check-in is currently closed or rosters are locked.",
-    "expiredNotice": "The check-in deadline has passed. Contact the Captain for late changes.",
-    "notEnabled": "Invitational squad check-in is not enabled for this tournament."
+    "closedNotice": "Applications are currently closed or rosters are locked.",
+    "expiredNotice": "The application deadline has passed. Contact the Captain for late changes.",
+    "notEnabled": "Invitational squad application is not enabled for this tournament."
   }
 }

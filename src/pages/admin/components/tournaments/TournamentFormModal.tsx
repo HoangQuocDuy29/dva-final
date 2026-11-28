@@ -56,7 +56,6 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
   const [registrationDeadlineTime, setRegistrationDeadlineTime] = useState('23:59');
   const [enableCheckIn, setEnableCheckIn] = useState(false);
   const [positionQuotas, setPositionQuotas] = useState<PositionQuotas>(DEFAULT_POSITION_QUOTAS);
-  const [quotaHardLock, setQuotaHardLock] = useState(false);
   const [feePerPlayer, setFeePerPlayer] = useState(0);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -100,7 +99,6 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
       setRegistrationDeadlineTime(editing.registrationDeadlineTime || '23:59');
       setEnableCheckIn(editing.mode === 'PARTICIPATING' && Boolean(editing.positionQuotas));
       setPositionQuotas(editing.positionQuotas ? { ...editing.positionQuotas } : { ...DEFAULT_POSITION_QUOTAS });
-      setQuotaHardLock(Boolean(editing.quotaHardLock));
       setFeePerPlayer(editing.feePerPlayer || 0);
       setStartDate(editing.startDate || '');
       setEndDate(editing.endDate || editing.startDate || '');
@@ -138,7 +136,6 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
       setRegistrationDeadlineTime('23:59');
       setEnableCheckIn(false);
       setPositionQuotas({ ...DEFAULT_POSITION_QUOTAS });
-      setQuotaHardLock(false);
       setFeePerPlayer(0);
       setStartDate(today);
       setEndDate(today);
@@ -231,7 +228,6 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
                 ? ''
                 : undefined,
           positionQuotas: mode === 'PARTICIPATING' ? (enableCheckIn ? positionQuotas : null) : null,
-          quotaHardLock: mode === 'PARTICIPATING' && enableCheckIn ? quotaHardLock : false,
           feePerPlayer:
             mode === 'PARTICIPATING' && enableCheckIn
               ? Math.max(0, Math.round(Number(feePerPlayer) || 0))
@@ -672,7 +668,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
                       className="accent-[#F97316] w-4 h-4"
                     />
                     <span className="font-bold text-white">
-                      Bật Cổng Điểm Danh Giải Mời &amp; Giới Hạn Slot Vị Trí
+                      Bật Cổng Đăng Ký Ứng Tuyển Giải Mời (Chọn Đội Hình &amp; Gửi Mail)
                     </span>
                   </label>
                   {enableCheckIn && (
@@ -691,7 +687,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
                     {/* Position Quota Grid */}
                     <div>
                       <span className="block text-[11px] font-bold text-slate-300 mb-1.5">
-                        Chỉ tiêu / Giới hạn Slot chính thức theo vị trí (OH · MB · OP · S · L)
+                        Chỉ tiêu dự kiến theo từng vị trí (OH · MB · OP · S · L — mở đăng ký tự do, Superadmin duyệt chọn)
                       </span>
                       <div className="grid grid-cols-5 gap-2">
                         {POSITION_QUOTA_ORDER.map((pos) => (
@@ -721,7 +717,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className="block text-slate-300 font-semibold mb-1">
-                          Hạn chót điểm danh (Ngày)
+                          Hạn chót đăng ký (Ngày)
                         </label>
                         <input
                           type="date"
@@ -756,7 +752,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
                       </div>
                     </div>
 
-                    {/* Open & Hard-Lock Toggles */}
+                    {/* Open Registration Toggle */}
                     <div className="flex flex-wrap items-center gap-4 pt-1">
                       <label className="flex items-center gap-2 cursor-pointer">
                         <input
@@ -765,18 +761,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
                           onChange={(e) => setIsRegistrationOpen(e.target.checked)}
                           className="accent-emerald-500 w-4 h-4"
                         />
-                        <span className="font-bold text-emerald-300">Đang mở nhận điểm danh</span>
-                      </label>
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={quotaHardLock}
-                          onChange={(e) => setQuotaHardLock(e.target.checked)}
-                          className="accent-amber-500 w-4 h-4"
-                        />
-                        <span className="font-bold text-amber-300">
-                          Khóa trần suất chính thức (tự hạ Dự bị khi đủ slot)
-                        </span>
+                        <span className="font-bold text-emerald-300">Đang mở nhận đơn đăng ký</span>
                       </label>
                     </div>
                   </div>

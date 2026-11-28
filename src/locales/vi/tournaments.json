@@ -278,22 +278,18 @@
     "noMatches": "Chưa có dữ liệu trận đấu."
   },
   "checkin": {
-    "title": "Điểm danh Đội hình Giải mời",
-    "deadline": "Hạn chót điểm danh",
+    "title": "Đăng ký Ứng tuyển Đội hình Giải mời",
+    "deadline": "Hạn chót đăng ký",
     "feePerPlayer": "Lệ phí dự kiến / người",
     "free": "Miễn phí",
     "tabSquad": "Đã có trong Squad",
     "tabGuest": "Khách mời / Ngoài Squad",
-    "statusConfirmed": "Chắc chắn tham gia",
-    "statusReserve": "Dự bị / Chờ bổ sung",
-    "fullBadge": "Đã đủ",
-    "remainingSlots": "Còn {{count}} slot",
-    "attendeesTitle": "Danh sách anh em đã điểm danh",
+    "attendeesTitle": "Danh sách anh em đã đăng ký",
     "guestBadge": "Ngoài Squad",
-    "submit": "Xác nhận Điểm danh",
-    "submitting": "Đang gửi điểm danh...",
-    "closedNotice": "Cổng điểm danh giải đấu hiện đang đóng hoặc đã khóa danh sách.",
-    "expiredNotice": "Đã quá hạn chót điểm danh. Vui lòng liên hệ Đội trưởng nếu cần bổ sung.",
-    "notEnabled": "Giải đấu này chưa mở đợt điểm danh đội hình giải mời."
+    "submit": "Gửi Đăng ký Thi đấu",
+    "submitting": "Đang gửi đăng ký...",
+    "closedNotice": "Cổng đăng ký giải đấu hiện đang đóng hoặc đã khóa danh sách.",
+    "expiredNotice": "Đã quá hạn chót đăng ký. Vui lòng liên hệ Đội trưởng nếu cần bổ sung.",
+    "notEnabled": "Giải đấu này chưa mở đợt đăng ký đội hình giải mời."
   }
 }

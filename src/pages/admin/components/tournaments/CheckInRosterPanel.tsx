@@ -1,16 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowLeftRight,
+  ArrowUpDown,
   Check,
+  CheckCheck,
   CheckCircle2,
   ClipboardCopy,
   Copy,
   Link2,
   Loader2,
   Lock,
+  Mail,
   QrCode,
   RefreshCw,
+  Send,
   Trash2,
   Users,
   Wallet,
@@ -20,14 +23,17 @@ import {
   Tournament,
   TournamentCheckIn,
   TournamentCheckInAdminResponse,
+  TournamentCheckInStatus,
   VolleyballPosition,
 } from '../../../../types';
 import { tournamentService } from '../../../../services/api';
 import {
   POSITION_QUOTA_ORDER,
   buildCheckInVietQrUrl,
+  buildTournamentCheckInVietQrMemo,
   formatBtcRosterText,
   formatCheckInDeadlineDisplay,
+  sortCheckInsByStrength,
 } from '../../../../shared/tournaments';
 
 interface CheckInRosterPanelProps {
@@ -44,7 +50,22 @@ const POS_META: Record<VolleyballPosition, { vi: string; badge: string }> = {
   L: { vi: 'Libero', badge: 'bg-purple-500/15 text-purple-300 border-purple-500/30' },
 };
 
-type ListFilter = 'ALL' | 'CONFIRMED' | 'RESERVE' | 'UNPAID' | 'GUEST';
+const STATUS_BADGE: Record<TournamentCheckInStatus, { label: string; cls: string }> = {
+  PENDING: { label: 'Chờ duyệt', cls: 'bg-slate-800 text-slate-300 border-slate-700' },
+  SELECTED: { label: 'Được chọn', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40' },
+  RESERVE: { label: 'Dự bị', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/40' },
+  REJECTED: { label: 'Không phù hợp', cls: 'bg-red-500/15 text-red-300 border-red-500/40' },
+};
+
+type ListFilter = 'ALL' | 'PENDING' | 'SELECTED' | 'RESERVE' | 'REJECTED' | 'NEED_MAIL' | 'UNPAID' | 'GUEST';
+type SortMode = 'STRENGTH' | 'STATUS';
+
+const STATUS_SORT_WEIGHT: Record<TournamentCheckInStatus, number> = {
+  SELECTED: 0,
+  RESERVE: 1,
+  PENDING: 2,
+  REJECTED: 3,
+};
 
 export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
   tournament,
@@ -54,12 +75,22 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
   const [data, setData] = useState<TournamentCheckInAdminResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [filter, setFilter] = useState<ListFilter>('ALL');
   const [posFilter, setPosFilter] = useState<VolleyballPosition | 'ALL'>('ALL');
+  const [sortMode, setSortMode] = useState<SortMode>('STRENGTH');
 
   // Inline VietQR Modal state
   const [qrTarget, setQrTarget] = useState<{ title: string; memo: string; amount: number } | null>(null);
+
+  // Manual Email Dispatch Modal (single or batch — NEVER auto-sends on status change!)
+  const [mailModal, setMailModal] = useState<
+    { mode: 'SINGLE'; item: TournamentCheckIn } | { mode: 'BATCH' } | null
+  >(null);
+  const [gatheringNote, setGatheringNote] = useState('');
+  const [forceResend, setForceResend] = useState(false);
+  const [sendingMail, setSendingMail] = useState(false);
 
   const loadCheckIns = useCallback(async () => {
     if (readOnly) {
@@ -71,7 +102,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
       const res = await tournamentService.getAdminCheckIns(tournament.id);
       setData(res);
     } catch (err: any) {
-      notify(err?.message || 'Không thể tải danh sách điểm danh giải mời.');
+      notify(err?.message || 'Không thể tải danh sách ứng tuyển giải mời.');
     } finally {
       setLoading(false);
     }
@@ -88,19 +119,39 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
     notify(toastMsg);
   };
 
-  const handleToggleStatus = async (item: TournamentCheckIn) => {
-    const nextStatus = item.status === 'CONFIRMED' ? 'RESERVE' : 'CONFIRMED';
+  const handleSetStatus = async (item: TournamentCheckIn, nextStatus: TournamentCheckInStatus) => {
+    // Clicking an already-selected status toggles back to PENDING
+    const targetStatus: TournamentCheckInStatus = item.status === nextStatus ? 'PENDING' : nextStatus;
     setBusyId(item.id);
     try {
-      await tournamentService.updateAdminCheckIn(item.id, { status: nextStatus });
+      await tournamentService.updateAdminCheckIn(item.id, { status: targetStatus });
       await loadCheckIns();
-      notify(
-        `Đã chuyển ${item.fullName} sang ${nextStatus === 'CONFIRMED' ? 'Chắc chắn tham gia' : 'Dự bị'}.`
-      );
+      notify(`Đã cập nhật ${item.fullName} → ${STATUS_BADGE[targetStatus].label} (chưa gửi mail).`);
     } catch (err: any) {
       notify(err?.message || 'Không thể cập nhật trạng thái.');
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleSelectAllPending = async () => {
+    if (!data) return;
+    const pendings = data.checkIns.filter((c) => c.status === 'PENDING');
+    if (pendings.length === 0) return;
+    if (!window.confirm(`Chọn tất cả ${pendings.length} ứng viên đang Chờ duyệt vào đội hình (SELECTED)?`)) {
+      return;
+    }
+    setBulkBusy(true);
+    try {
+      for (const p of pendings) {
+        await tournamentService.updateAdminCheckIn(p.id, { status: 'SELECTED' });
+      }
+      await loadCheckIns();
+      notify(`Đã chọn ${pendings.length} VĐV vào đội hình (SELECTED). Bạn có thể bấm Gửi Mail khi sẵn sàng.`);
+    } catch (err: any) {
+      notify(err?.message || 'Không thể cập nhật hàng loạt.');
+    } finally {
+      setBulkBusy(false);
     }
   };
 
@@ -123,16 +174,56 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
   };
 
   const handleDelete = async (item: TournamentCheckIn) => {
-    if (!window.confirm(`Xóa lượt điểm danh của "${item.fullName}" khỏi giải này?`)) return;
+    if (!window.confirm(`Xóa đơn đăng ký của "${item.fullName}" khỏi giải này?`)) return;
     setBusyId(item.id);
     try {
       await tournamentService.deleteAdminCheckIn(item.id);
       await loadCheckIns();
-      notify(`Đã xóa ${item.fullName} khỏi danh sách điểm danh.`);
+      notify(`Đã xóa ${item.fullName} khỏi danh sách đăng ký.`);
     } catch (err: any) {
-      notify(err?.message || 'Không thể xóa lượt điểm danh.');
+      notify(err?.message || 'Không thể xóa đơn đăng ký.');
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleConfirmSendMail = async () => {
+    if (!mailModal || sendingMail) return;
+    setSendingMail(true);
+    try {
+      if (mailModal.mode === 'SINGLE') {
+        const res = await tournamentService.notifyAdminCheckIn(mailModal.item.id, {
+          gatheringNote: gatheringNote.trim() || undefined,
+        });
+        await loadCheckIns();
+        if (res.sent) {
+          notify(`✅ Đã gửi email kết quả (${STATUS_BADGE[mailModal.item.status].label}) tới ${mailModal.item.email}.`);
+          setMailModal(null);
+        } else {
+          notify(`❌ Gửi mail thất bại: ${res.error || 'Lỗi Resend'}`);
+        }
+      } else {
+        const res = await tournamentService.notifyBatchAdminCheckIns(tournament.id, {
+          gatheringNote: gatheringNote.trim() || undefined,
+          forceResend,
+        });
+        await loadCheckIns();
+        if (res.totalTargeted === 0) {
+          notify('Không có VĐV nào cần gửi mail (tất cả đã được thông báo cho trạng thái hiện tại).');
+        } else if (res.failedCount === 0) {
+          notify(`✅ Đã gửi thành công ${res.sentCount}/${res.totalTargeted} email thông báo kết quả!`);
+        } else {
+          notify(
+            `Đã gửi ${res.sentCount}/${res.totalTargeted} email (${res.failedCount} lỗi — bấm gửi lại để thử các mail lỗi).`,
+            6000
+          );
+        }
+        setMailModal(null);
+      }
+    } catch (err: any) {
+      notify(err?.message || 'Không thể gửi email thông báo kết quả.');
+    } finally {
+      setSendingMail(false);
     }
   };
 
@@ -140,9 +231,12 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
     const list = data?.checkIns || [];
     return list.filter((item) => {
       if (posFilter !== 'ALL' && item.position !== posFilter) return false;
-      if (filter === 'CONFIRMED') return item.status === 'CONFIRMED';
+      if (filter === 'PENDING') return item.status === 'PENDING';
+      if (filter === 'SELECTED') return item.status === 'SELECTED';
       if (filter === 'RESERVE') return item.status === 'RESERVE';
-      if (filter === 'UNPAID') return !item.isPaid;
+      if (filter === 'REJECTED') return item.status === 'REJECTED';
+      if (filter === 'NEED_MAIL') return item.status !== 'PENDING' && item.notifiedStatus !== item.status;
+      if (filter === 'UNPAID') return !item.isPaid && item.status === 'SELECTED';
       if (filter === 'GUEST') return item.isGuest;
       return true;
     });
@@ -152,18 +246,31 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
     const map = new Map<VolleyballPosition, TournamentCheckIn[]>();
     for (const pos of POSITION_QUOTA_ORDER) {
       const items = filteredList.filter((i) => i.position === pos);
-      if (items.length > 0) map.set(pos, items);
+      if (items.length === 0) continue;
+      const sorted =
+        sortMode === 'STRENGTH'
+          ? sortCheckInsByStrength(items)
+          : sortCheckInsByStrength(items).sort(
+              (a, b) => STATUS_SORT_WEIGHT[a.status] - STATUS_SORT_WEIGHT[b.status]
+            );
+      map.set(pos, sorted);
     }
     return map;
-  }, [filteredList]);
+  }, [filteredList, sortMode]);
+
+  const batchPreviewTargets = useMemo(() => {
+    if (!data) return [];
+    const decided = data.checkIns.filter((c) => c.status !== 'PENDING');
+    return forceResend ? decided : decided.filter((c) => c.notifiedStatus !== c.status);
+  }, [data, forceResend]);
 
   if (readOnly) {
     return (
       <div className="rounded-3xl bg-[#111827] border border-[#1E293B] p-8 text-center space-y-2">
         <Lock className="w-7 h-7 text-amber-400 mx-auto" />
-        <p className="text-sm font-bold text-white">Quyền Quản lý Điểm danh thuộc SUPERADMIN</p>
+        <p className="text-sm font-bold text-white">Quyền Chọn Đội Hình &amp; Gửi Mail thuộc SUPERADMIN</p>
         <p className="text-xs text-slate-400">
-          Danh sách chi tiết SĐT/Zalo, lệ phí giải và xuất danh sách BTC chỉ hiển thị với tài khoản SUPERADMIN.
+          Danh sách ứng viên, Email/SĐT, duyệt đội hình và gửi email kết quả chỉ hiển thị với tài khoản SUPERADMIN.
         </p>
       </div>
     );
@@ -173,14 +280,12 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
     return (
       <div className="rounded-3xl bg-[#111827] border border-[#1E293B] p-10 text-center space-y-3">
         <Loader2 className="w-6 h-6 text-[#F97316] animate-spin mx-auto" />
-        <p className="text-xs text-slate-400">Đang tổng hợp ma trận vị trí &amp; danh sách điểm danh...</p>
+        <p className="text-xs text-slate-400">Đang tổng hợp danh sách ứng tuyển &amp; ma trận vị trí...</p>
       </div>
     );
   }
 
-  if (!data) {
-    return null;
-  }
+  if (!data) return null;
 
   const checkInUrl = `${window.location.origin}/tournaments/${tournament.slug}/checkin`;
   const deadlineText = formatCheckInDeadlineDisplay(
@@ -193,7 +298,6 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
     <div className="space-y-5">
       {/* Position Matrix & Action Bar (Single backdrop-blur-xl container in this panel) */}
       <div className="rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-xl p-5 space-y-4">
-        {/* Readiness Banner + Quick Actions */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -202,45 +306,46 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                   <span className="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-black inline-flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4" />
                     <span>
-                      ĐỦ QUÂN NHẬN GIẢI ({data.summary.totalConfirmed}/{data.summary.totalQuota} chính thức)
+                      ĐỦ QUÂN ĐÃ CHỌN ({data.summary.totalSelected}/{data.summary.totalQuota} SELECTED)
                     </span>
                   </span>
                 ) : (
                   <span className="px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs font-black inline-flex items-center gap-1.5">
                     <AlertTriangle className="w-4 h-4 text-amber-400" />
                     <span>
-                      THIẾU VỊ TRÍ:{' '}
+                      CHƯA CHỌN ĐỦ VỊ TRÍ:{' '}
                       {data.summary.missingPositions.map((m) => `${m.position} ×${m.missing}`).join(', ')}
                     </span>
                   </span>
                 )
               ) : (
                 <span className="px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-300 text-xs font-bold">
-                  Chưa bật cấu hình Slot vị trí (bấm Edit giải đấu để thiết lập)
+                  Chưa bật cấu hình vị trí (bấm Edit giải đấu để thiết lập)
                 </span>
               )}
 
-              {data.quotaHardLock && (
-                <span className="px-2.5 py-0.5 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-300 text-[10px] font-bold">
-                  Khóa trần tự hạ Dự bị
+              {data.summary.pendingNotifyCount > 0 && (
+                <span className="px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/35 text-sky-300 text-[11px] font-bold">
+                  ✉ {data.summary.pendingNotifyCount} kết quả chờ gửi mail
                 </span>
               )}
             </div>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
               <span className="font-mono tabular-nums">
-                Tổng: <strong className="text-white">{data.checkIns.length}</strong> VĐV (
-                <strong className="text-emerald-400">{data.summary.totalConfirmed}</strong> chính thức ·{' '}
-                <strong className="text-amber-300">{data.summary.totalReserve}</strong> dự bị)
+                Đã ĐK: <strong className="text-white">{data.summary.totalRegistered}</strong> (
+                <strong className="text-emerald-400">{data.summary.totalSelected}</strong> chọn ·{' '}
+                <strong className="text-slate-300">{data.summary.totalPending}</strong> chờ ·{' '}
+                <strong className="text-amber-300">{data.summary.totalReserve}</strong> dự bị ·{' '}
+                <strong className="text-red-300">{data.summary.totalRejected}</strong> loại)
               </span>
               {deadlineText && (
                 <span className="font-mono text-sky-300 tabular-nums">Hạn chốt: {deadlineText}</span>
               )}
               <span className="font-mono text-[#FACC15] tabular-nums inline-flex items-center gap-1">
                 <Wallet className="w-3.5 h-3.5" />
-                Đã đóng phí: {data.summary.paidCount}/{data.checkIns.length} (
-                {data.summary.collectedAmount.toLocaleString('vi-VN')} đ
-                {data.feePerPlayer > 0 ? ` / ${data.feePerPlayer.toLocaleString('vi-VN')}đ/ng` : ''})
+                Đã đóng phí: {data.summary.paidCount}/{data.summary.totalSelected} (
+                {data.summary.collectedAmount.toLocaleString('vi-VN')} đ)
               </span>
             </div>
           </div>
@@ -249,7 +354,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
             <button
               type="button"
               onClick={() =>
-                copyText('checkin-link', checkInUrl, `Đã sao chép link điểm danh: ${checkInUrl}`)
+                copyText('checkin-link', checkInUrl, `Đã sao chép link đăng ký: ${checkInUrl}`)
               }
               className="px-3 py-2 rounded-xl bg-[#0B0F19] hover:bg-[#1E293B] border border-[#1E293B] text-sky-300 font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
@@ -258,7 +363,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
               ) : (
                 <Link2 className="w-3.5 h-3.5" />
               )}
-              <span>Copy Link Điểm Danh</span>
+              <span>Copy Link Đăng Ký</span>
             </button>
 
             <button
@@ -268,7 +373,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                 copyText(
                   'btc-roster',
                   text,
-                  `Đã sao chép danh sách ${data.summary.totalConfirmed} VĐV chính thức gửi BTC!`
+                  `Đã sao chép danh sách ${data.summary.totalSelected} VĐV ĐƯỢC CHỌN gửi BTC!`
                 );
               }}
               className="px-3 py-2 rounded-xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 text-white font-bold inline-flex items-center gap-1.5 shadow cursor-pointer"
@@ -278,7 +383,23 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
               ) : (
                 <ClipboardCopy className="w-3.5 h-3.5" />
               )}
-              <span>Copy Danh Sách Gửi BTC</span>
+              <span>Copy Danh Sách BTC ({data.summary.totalSelected})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setForceResend(false);
+                setMailModal({ mode: 'BATCH' });
+              }}
+              className="px-3 py-2 rounded-xl bg-sky-950/80 hover:bg-sky-900/80 border border-sky-600/60 text-sky-200 font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              title="Chỉ gửi mail khi bạn bấm xác nhận (Resend)"
+            >
+              <Mail className="w-3.5 h-3.5" />
+              <span>
+                Gửi Mail Kết Quả
+                {data.summary.pendingNotifyCount > 0 ? ` (${data.summary.pendingNotifyCount})` : ''}
+              </span>
             </button>
 
             <button
@@ -286,14 +407,14 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
               onClick={() =>
                 setQrTarget({
                   title: `VietQR Thu Lệ Phí · ${tournament.name}`,
-                  memo: `DVA ${tournament.slug} LE PHI`,
+                  memo: buildTournamentCheckInVietQrMemo(tournament.slug, 'lephi', ''),
                   amount: data.feePerPlayer,
                 })
               }
               className="px-3 py-2 rounded-xl bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-700/60 text-emerald-200 font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <QrCode className="w-3.5 h-3.5" />
-              <span>VietQR Lệ Phí</span>
+              <span>VietQR</span>
             </button>
 
             <button
@@ -307,7 +428,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
           </div>
         </div>
 
-        {/* 5-Position Aggregation Matrix (Solid tiles, ZERO backdrop-blur) */}
+        {/* 5-Position Selection Matrix (Counts SELECTED / Target Quota, solid tiles — ZERO blur) */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
           {POSITION_QUOTA_ORDER.map((pos) => {
             const c = data.counts[pos];
@@ -335,14 +456,14 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                     {pos}
                   </span>
                   <span className="font-mono font-black text-lg text-white tabular-nums">
-                    {c.confirmed}
+                    {c.selected}
                     <span className="text-slate-500 text-xs">/{c.quota}</span>
                   </span>
                 </div>
                 <div className="mt-1.5 flex items-center justify-between text-[11px]">
                   <span className="text-slate-400">{meta.vi}</span>
                   {c.overflow > 0 ? (
-                    <span className="text-sky-300 font-bold tabular-nums">Vượt +{c.overflow}</span>
+                    <span className="text-sky-300 font-bold tabular-nums">+{c.overflow}</span>
                   ) : met ? (
                     <span className="text-emerald-400 font-bold">✓ Đủ</span>
                   ) : missing ? (
@@ -352,7 +473,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                   )}
                 </div>
                 <div className="mt-0.5 text-[10px] font-mono text-slate-400 tabular-nums">
-                  Dự bị: {c.reserve}
+                  Đã ĐK: {c.registered} {c.reserve > 0 ? `· DB: ${c.reserve}` : ''}
                 </div>
               </button>
             );
@@ -360,19 +481,22 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
         </div>
       </div>
 
-      {/* Attendee List Panel (Solid surface + solid rows, ZERO backdrop-blur) */}
+      {/* Applicant Selection List Panel (Solid surface + solid rows — ZERO backdrop-blur) */}
       <div className="rounded-3xl bg-[#111827] border border-[#1E293B] p-4 sm:p-5 space-y-4">
-        {/* Filter Bar */}
+        {/* Filter & Sort Controls */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
-                { id: 'ALL', label: `Tất cả (${data.checkIns.length})` },
-                { id: 'CONFIRMED', label: `Chính thức (${data.summary.totalConfirmed})` },
+                { id: 'ALL', label: `Tất cả (${data.summary.totalRegistered})` },
+                { id: 'PENDING', label: `Chờ duyệt (${data.summary.totalPending})` },
+                { id: 'SELECTED', label: `Được chọn (${data.summary.totalSelected})` },
                 { id: 'RESERVE', label: `Dự bị (${data.summary.totalReserve})` },
+                { id: 'REJECTED', label: `Loại (${data.summary.totalRejected})` },
+                { id: 'NEED_MAIL', label: `Chưa gửi mail (${data.summary.pendingNotifyCount})` },
                 {
                   id: 'UNPAID',
-                  label: `Chưa đóng phí (${data.checkIns.filter((c) => !c.isPaid).length})`,
+                  label: `Chưa đóng phí (${data.checkIns.filter((c) => c.status === 'SELECTED' && !c.isPaid).length})`,
                 },
                 {
                   id: 'GUEST',
@@ -384,7 +508,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                 key={f.id}
                 type="button"
                 onClick={() => setFilter(f.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer ${
                   filter === f.id
                     ? 'bg-[#F97316]/15 border-[#F97316] text-white'
                     : 'bg-[#0B0F19] border-[#1E293B] text-slate-400 hover:text-white'
@@ -395,15 +519,40 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
             ))}
           </div>
 
-          {posFilter !== 'ALL' && (
+          <div className="flex flex-wrap items-center gap-2">
+            {data.summary.totalPending > 0 && (
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => void handleSelectAllPending()}
+                className="px-3 py-1.5 rounded-xl bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-700/60 text-emerald-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <CheckCheck className="w-3.5 h-3.5" />
+                <span>Chọn tất cả chờ duyệt ({data.summary.totalPending})</span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={() => setPosFilter('ALL')}
-              className="px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold text-slate-200 hover:bg-slate-700 cursor-pointer"
+              onClick={() => setSortMode((prev) => (prev === 'STRENGTH' ? 'STATUS' : 'STRENGTH'))}
+              className="px-3 py-1.5 rounded-xl bg-[#0B0F19] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-bold text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
             >
-              Đang lọc vị trí: {posFilter} ×
+              <ArrowUpDown className="w-3.5 h-3.5 text-[#38BDF8]" />
+              <span>
+                {sortMode === 'STRENGTH' ? 'Xếp: Mạnh nhất (USAV → Bật đà)' : 'Xếp: Theo trạng thái duyệt'}
+              </span>
             </button>
-          )}
+
+            {posFilter !== 'ALL' && (
+              <button
+                type="button"
+                onClick={() => setPosFilter('ALL')}
+                className="px-2.5 py-1.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-200 hover:bg-slate-700 cursor-pointer"
+              >
+                Vị trí: {posFilter} ×
+              </button>
+            )}
+          </div>
         </div>
 
         {filteredList.length === 0 ? (
@@ -411,146 +560,369 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
             <Users className="w-7 h-7 text-slate-600 mx-auto" />
             <p className="text-xs text-slate-400">
               {data.checkIns.length === 0
-                ? 'Chưa có VĐV nào điểm danh. Hãy bấm "Copy Link Điểm Danh" để gửi vào nhóm Zalo đội.'
-                : 'Không có VĐV nào khớp bộ lọc hiện tại.'}
+                ? 'Chưa có VĐV nào đăng ký. Hãy bấm "Copy Link Đăng Ký" để gửi vào nhóm Zalo đội.'
+                : 'Không có ứng viên nào khớp bộ lọc hiện tại.'}
             </p>
           </div>
         ) : (
           <div className="space-y-4">
-            {Array.from(groupedByPosition.entries()).map(([pos, items]) => (
-              <div
-                key={pos}
-                className="rounded-2xl bg-[#0B0F19] border border-[#1E293B] overflow-hidden"
-              >
-                <div className="px-4 py-2.5 bg-white/[0.03] border-b border-white/[0.06] flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-black border ${POS_META[pos].badge}`}>
-                      {pos}
+            {Array.from(groupedByPosition.entries()).map(([pos, items]) => {
+              const posCount = data.counts[pos];
+              return (
+                <div
+                  key={pos}
+                  className="rounded-2xl bg-[#0B0F19] border border-[#1E293B] overflow-hidden"
+                >
+                  <div className="px-4 py-2.5 bg-white/[0.03] border-b border-white/[0.06] flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-black border ${POS_META[pos].badge}`}>
+                        {pos}
+                      </span>
+                      <span className="font-bold text-white">{POS_META[pos].vi}</span>
+                      <span className="text-[11px] font-mono text-emerald-400 font-bold tabular-nums">
+                        · Đã chọn {posCount.selected}/{posCount.quota}
+                      </span>
+                    </div>
+                    <span className="font-mono text-slate-400 tabular-nums">
+                      {items.length} ứng viên
                     </span>
-                    <span className="font-bold text-white">{POS_META[pos].vi}</span>
                   </div>
-                  <span className="font-mono text-slate-400 tabular-nums">
-                    {items.length} VĐV
-                  </span>
-                </div>
 
-                <div className="divide-y divide-white/[0.06]">
-                  {items.map((item, idx) => {
-                    const isBusy = busyId === item.id;
-                    return (
-                      <div
-                        key={item.id}
-                        className="px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-white/[0.02]"
-                      >
-                        <div className="space-y-1 min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[11px] font-mono text-slate-500 tabular-nums">
-                              {idx + 1}.
-                            </span>
-                            <span className="text-sm font-bold text-white">{item.fullName}</span>
-                            {item.jerseyNumber != null && (
-                              <span className="px-1.5 py-0.5 rounded bg-slate-800 font-mono text-[11px] font-bold text-[#FACC15] tabular-nums">
-                                #{item.jerseyNumber}
+                  <div className="divide-y divide-white/[0.06]">
+                    {items.map((item, idx) => {
+                      const isBusy = busyId === item.id;
+                      const needsMail = item.status !== 'PENDING' && item.notifiedStatus !== item.status;
+                      const alreadyNotifiedCurrent =
+                        item.status !== 'PENDING' &&
+                        Boolean(item.notifiedAt) &&
+                        item.notifiedStatus === item.status;
+
+                      return (
+                        <div
+                          key={item.id}
+                          className="px-4 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3 hover:bg-white/[0.02]"
+                        >
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-[11px] font-mono text-slate-500 tabular-nums">
+                                {idx + 1}.
                               </span>
+                              <span className="text-sm font-bold text-white">{item.fullName}</span>
+                              {item.jerseyNumber != null && (
+                                <span className="px-1.5 py-0.5 rounded bg-slate-800 font-mono text-[11px] font-bold text-[#FACC15] tabular-nums">
+                                  #{item.jerseyNumber}
+                                </span>
+                              )}
+                              <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300 font-mono text-[10px] font-black">
+                                USAV {item.skillRank}
+                              </span>
+                              {item.isGuest ? (
+                                <span className="px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30 text-[10px] font-bold">
+                                  Ngoài Squad
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[10px] font-bold">
+                                  Squad DVA
+                                </span>
+                              )}
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                  STATUS_BADGE[item.status].cls
+                                }`}
+                              >
+                                {STATUS_BADGE[item.status].label}
+                              </span>
+                              {alreadyNotifiedCurrent && (
+                                <span className="px-2 py-0.5 rounded-full bg-emerald-950/70 text-emerald-300 border border-emerald-700/50 text-[10px] font-bold">
+                                  ✉ Đã gửi mail
+                                </span>
+                              )}
+                              {needsMail && item.notifiedAt && (
+                                <span className="px-2 py-0.5 rounded-full bg-amber-950/70 text-amber-300 border border-amber-700/50 text-[10px] font-bold">
+                                  ✉ Đổi trạng thái — chưa gửi lại
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400 font-mono tabular-nums">
+                              <span>NS: {item.birthYear}</span>
+                              <span>{item.gender === 'FEMALE' ? '♀ Nữ' : '♂ Nam'}</span>
+                              {item.spikeTouch != null && (
+                                <span className="text-orange-300 font-bold">Đà: {item.spikeTouch}cm</span>
+                              )}
+                              {item.blockTouch != null && <span>Chắn: {item.blockTouch}cm</span>}
+                              <span className="text-sky-300">{item.phone}</span>
+                              <span className="text-slate-300">{item.email}</span>
+                            </div>
+
+                            {item.note && (
+                              <p className="text-[11px] text-slate-400 italic">Ghi chú: {item.note}</p>
                             )}
-                            {item.isGuest ? (
-                              <span className="px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30 text-[10px] font-bold">
-                                Ngoài Squad
-                              </span>
-                            ) : (
-                              <span className="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[10px] font-bold">
-                                Squad DVA
-                              </span>
-                            )}
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                                item.status === 'CONFIRMED'
-                                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                                  : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                              }`}
-                            >
-                              {item.status === 'CONFIRMED' ? 'Chính thức' : 'Dự bị'}
-                            </span>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400 font-mono tabular-nums">
-                            <span>NS: {item.birthYear}</span>
-                            <span>{item.gender === 'FEMALE' ? '♀ Nữ' : '♂ Nam'}</span>
-                            <span className="text-amber-300 font-bold">USAV {item.skillRank}</span>
-                            {item.spikeTouch != null && <span>Đà: {item.spikeTouch}cm</span>}
-                            {item.blockTouch != null && <span>Chắn: {item.blockTouch}cm</span>}
-                            <span className="text-sky-300 font-semibold">SĐT/Zalo: {item.phone}</span>
-                          </div>
+                          {/* 1-Click Selection + Manual Mail + Fee + Delete Actions */}
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0 text-xs">
+                            {/* 1-click Status Segmented Selector */}
+                            <div className="inline-flex items-center rounded-xl bg-[#111827] border border-[#1E293B] p-0.5">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleSetStatus(item, 'SELECTED')}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50 ${
+                                  item.status === 'SELECTED'
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'text-slate-400 hover:text-emerald-300'
+                                }`}
+                              >
+                                Chọn
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleSetStatus(item, 'RESERVE')}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50 ${
+                                  item.status === 'RESERVE'
+                                    ? 'bg-amber-600 text-white'
+                                    : 'text-slate-400 hover:text-amber-300'
+                                }`}
+                              >
+                                Dự bị
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleSetStatus(item, 'REJECTED')}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50 ${
+                                  item.status === 'REJECTED'
+                                    ? 'bg-red-600 text-white'
+                                    : 'text-slate-400 hover:text-red-300'
+                                }`}
+                              >
+                                Loại
+                              </button>
+                            </div>
 
-                          {item.note && (
-                            <p className="text-[11px] text-slate-400 italic">Ghi chú: {item.note}</p>
-                          )}
-                        </div>
+                            {/* Manual Single Send Mail Button */}
+                            {item.status !== 'PENDING' && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => setMailModal({ mode: 'SINGLE', item })}
+                                className={`px-2.5 py-1.5 rounded-xl border font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 ${
+                                  needsMail
+                                    ? 'bg-sky-950/70 border-sky-600/60 text-sky-200 hover:bg-sky-900/70'
+                                    : 'bg-slate-800 border-slate-700 text-slate-300 hover:text-white'
+                                }`}
+                                title={`Gửi email kết quả (${STATUS_BADGE[item.status].label}) tới ${item.email}`}
+                              >
+                                <Send className="w-3 h-3" />
+                                <span>{alreadyNotifiedCurrent ? 'Gửi lại' : 'Gửi Mail'}</span>
+                              </button>
+                            )}
 
-                        <div className="flex flex-wrap items-center gap-2 shrink-0 text-xs">
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleToggleStatus(item)}
-                            className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                            title="Đổi giữa Chính thức và Dự bị"
-                          >
-                            <ArrowLeftRight className="w-3.5 h-3.5 text-[#38BDF8]" />
-                            <span>
-                              {item.status === 'CONFIRMED' ? 'Chuyển Dự bị' : 'Lên Chính thức'}
-                            </span>
-                          </button>
+                            {/* Paid Fee Toggle (relevant for SELECTED) */}
+                            {item.status === 'SELECTED' && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleTogglePaid(item)}
+                                className={`px-2.5 py-1.5 rounded-xl border font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 ${
+                                  item.isPaid
+                                    ? 'bg-emerald-950/70 border-emerald-600/60 text-emerald-300'
+                                    : 'bg-[#111827] border-[#1E293B] text-slate-300 hover:border-emerald-600/50'
+                                }`}
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>{item.isPaid ? 'Đã đóng phí' : 'Đóng phí'}</span>
+                              </button>
+                            )}
 
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleTogglePaid(item)}
-                            className={`px-2.5 py-1.5 rounded-xl border font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
-                              item.isPaid
-                                ? 'bg-emerald-950/70 border-emerald-600/60 text-emerald-300'
-                                : 'bg-[#111827] border-[#1E293B] text-slate-300 hover:border-emerald-600/50'
-                            }`}
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>{item.isPaid ? 'Đã đóng phí' : 'Đóng phí'}</span>
-                          </button>
+                            {item.status === 'SELECTED' && data.feePerPlayer > 0 && !item.isPaid && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setQrTarget({
+                                    title: `VietQR Lệ Phí · ${item.fullName}`,
+                                    memo: buildTournamentCheckInVietQrMemo(
+                                      tournament.slug,
+                                      item.fullName,
+                                      item.phone
+                                    ),
+                                    amount: data.feePerPlayer,
+                                  })
+                                }
+                                className="p-1.5 rounded-xl bg-slate-800 hover:bg-emerald-950 text-emerald-300 cursor-pointer"
+                                title={`Tạo mã VietQR cho ${item.fullName}`}
+                              >
+                                <QrCode className="w-4 h-4" />
+                              </button>
+                            )}
 
-                          {data.feePerPlayer > 0 && !item.isPaid && (
                             <button
                               type="button"
-                              onClick={() =>
-                                setQrTarget({
-                                  title: `VietQR Lệ Phí · ${item.fullName}`,
-                                  memo: `DVA ${tournament.slug} ${item.fullName}`,
-                                  amount: data.feePerPlayer,
-                                })
-                              }
-                              className="p-1.5 rounded-xl bg-slate-800 hover:bg-emerald-950 text-emerald-300 cursor-pointer"
-                              title={`Tạo mã VietQR cho ${item.fullName}`}
+                              disabled={isBusy}
+                              onClick={() => handleDelete(item)}
+                              className="p-1.5 rounded-xl bg-slate-800 hover:bg-red-950 text-slate-400 hover:text-red-300 cursor-pointer disabled:opacity-50"
+                              title="Xóa khỏi danh sách"
                             >
-                              <QrCode className="w-4 h-4" />
+                              <Trash2 className="w-4 h-4" />
                             </button>
-                          )}
-
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleDelete(item)}
-                            className="p-1.5 rounded-xl bg-slate-800 hover:bg-red-950 text-slate-400 hover:text-red-300 cursor-pointer disabled:opacity-50"
-                            title="Xóa khỏi danh sách điểm danh"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
+
+      {/* Manual Resend Email Confirmation Modal (ZERO auto-send; Captain decides exact timing) */}
+      {mailModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
+          onClick={() => !sendingMail && setMailModal(null)}
+        >
+          <div
+            className="w-full max-w-lg rounded-3xl bg-[#0E1422] border border-white/15 shadow-2xl overflow-hidden text-white"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Mail className="w-4 h-4 text-[#38BDF8] shrink-0" />
+                <h4 className="font-heading font-black text-sm text-white truncate">
+                  {mailModal.mode === 'SINGLE'
+                    ? `Gửi Email Kết Quả · ${mailModal.item.fullName}`
+                    : `Gửi Email Kết Quả Hàng Loạt (Resend)`}
+                </h4>
+              </div>
+              <button
+                type="button"
+                disabled={sendingMail}
+                onClick={() => setMailModal(null)}
+                className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300 cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs">
+              {mailModal.mode === 'SINGLE' ? (
+                <div className="rounded-2xl bg-[#0B0F19] border border-white/10 p-3.5 space-y-1.5">
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Người nhận:</span>
+                    <span className="font-bold text-white">{mailModal.item.fullName}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Email:</span>
+                    <span className="font-mono text-sky-300">{mailModal.item.email}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Nội dung kết quả:</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${STATUS_BADGE[mailModal.item.status].cls}`}>
+                      {STATUS_BADGE[mailModal.item.status].label}
+                    </span>
+                  </div>
+                  {mailModal.item.status === 'SELECTED' && data.feePerPlayer > 0 && (
+                    <div className="flex justify-between pt-1 border-t border-white/10">
+                      <span className="text-slate-400">Đính kèm VietQR:</span>
+                      <span className="font-mono text-[#FACC15] font-bold">
+                        {data.feePerPlayer.toLocaleString('vi-VN')} đ ({buildTournamentCheckInVietQrMemo(tournament.slug, mailModal.item.fullName, mailModal.item.phone)})
+                      </span>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="rounded-2xl bg-[#0B0F19] border border-white/10 p-3.5 space-y-1.5">
+                    <p className="text-slate-300 font-semibold">
+                      Số lượng email sẽ gửi trong đợt này:{' '}
+                      <strong className="text-white font-mono">{batchPreviewTargets.length} người</strong>
+                    </p>
+                    <div className="flex flex-wrap gap-2 text-[11px] font-mono pt-1">
+                      <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">
+                        SELECTED: {batchPreviewTargets.filter((t) => t.status === 'SELECTED').length}
+                      </span>
+                      <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300">
+                        RESERVE: {batchPreviewTargets.filter((t) => t.status === 'RESERVE').length}
+                      </span>
+                      <span className="px-2 py-0.5 rounded bg-red-500/15 text-red-300">
+                        REJECTED: {batchPreviewTargets.filter((t) => t.status === 'REJECTED').length}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 pt-1">
+                      Các ứng viên đang ở trạng thái <strong>Chờ duyệt (PENDING)</strong> sẽ không nhận mail. Mail <strong>SELECTED</strong> tự đính kèm VietQR nếu giải có lệ phí/người.
+                    </p>
+                  </div>
+
+                  <label className="flex items-center gap-2 cursor-pointer text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={forceResend}
+                      onChange={(e) => setForceResend(e.target.checked)}
+                      className="accent-[#F97316] w-4 h-4"
+                    />
+                    <span>Gửi lại cả những người đã nhận mail cho trạng thái hiện tại</span>
+                  </label>
+                </div>
+              )}
+
+              {/* Optional Gathering Note for SELECTED emails */}
+              <div>
+                <label className="block text-slate-200 font-bold mb-1">
+                  Ghi chú tập trung cho VĐV Được chọn (tùy chọn)
+                </label>
+                <textarea
+                  rows={3}
+                  maxLength={1000}
+                  value={gatheringNote}
+                  onChange={(e) => setGatheringNote(e.target.value)}
+                  placeholder="VD: Có mặt tại sân lúc 07:00 để khởi động, mặc áo đấu DVA màu đen, mang theo CCCD..."
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-white/10 focus:border-[#F97316] text-xs text-white placeholder:text-slate-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+                <button
+                  type="button"
+                  disabled={sendingMail}
+                  onClick={() => setMailModal(null)}
+                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer"
+                >
+                  Hủy (Để gửi sau)
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    sendingMail ||
+                    (mailModal.mode === 'BATCH' && batchPreviewTargets.length === 0)
+                  }
+                  onClick={() => void handleConfirmSendMail()}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 disabled:opacity-50 text-white font-bold inline-flex items-center gap-1.5 shadow cursor-pointer"
+                >
+                  {sendingMail ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Đang gửi qua Resend...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-3.5 h-3.5" />
+                      <span>
+                        {mailModal.mode === 'SINGLE'
+                          ? 'Xác nhận Gửi Mail'
+                          : `Gửi ngay (${batchPreviewTargets.length} mail)`}
+                      </span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Inline VietQR Collection Modal */}
       {qrTarget && qrPayload && (

@@ -29,6 +29,8 @@ import {
   Tournament,
   TournamentCheckIn,
   TournamentCheckInAdminResponse,
+  TournamentCheckInBatchNotifyResult,
+  TournamentCheckInNotifyResult,
   TournamentCheckInPublicResponse,
   TournamentCheckInStatus,
   TournamentCheckInSubmitPayload,
@@ -2319,6 +2321,26 @@ export const tournamentService = {
     );
     invalidateTournamentsCache();
     return res;
+  },
+
+  async notifyAdminCheckIn(
+    checkInId: string,
+    payload?: { gatheringNote?: string }
+  ): Promise<TournamentCheckInNotifyResult> {
+    return request<TournamentCheckInNotifyResult>(
+      `/admin/tournaments/checkins/${encodeURIComponent(checkInId)}/notify`,
+      { method: 'POST', body: JSON.stringify(payload || {}) }
+    );
+  },
+
+  async notifyBatchAdminCheckIns(
+    tournamentId: string,
+    payload?: { gatheringNote?: string; forceResend?: boolean }
+  ): Promise<TournamentCheckInBatchNotifyResult> {
+    return request<TournamentCheckInBatchNotifyResult>(
+      `/admin/tournaments/${encodeURIComponent(tournamentId)}/checkins/notify-batch`,
+      { method: 'POST', body: JSON.stringify(payload || {}) }
+    );
   },
 };
 

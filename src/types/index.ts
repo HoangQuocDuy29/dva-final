@@ -942,15 +942,17 @@ export interface TournamentStandingRow {
 
 export type PositionQuotas = Record<VolleyballPosition, number>;
 
-export type TournamentCheckInStatus = 'CONFIRMED' | 'RESERVE';
+export type TournamentCheckInStatus = 'PENDING' | 'SELECTED' | 'RESERVE' | 'REJECTED';
 
 export interface PositionQuotaCount {
   quota: number;
-  confirmed: number;
+  selected: number;
   reserve: number;
+  pending: number;
+  rejected: number;
+  registered: number;
   remaining: number;
   overflow: number;
-  isFull: boolean;
 }
 
 export interface TournamentCheckIn {
@@ -967,10 +969,13 @@ export interface TournamentCheckIn {
   blockTouch?: number | null;
   jerseyNumber?: number | null;
   phone: string;
+  email: string;
   status: TournamentCheckInStatus;
   note?: string | null;
   isPaid: boolean;
   paidAt?: string | null;
+  notifiedAt?: string | null;
+  notifiedStatus?: TournamentCheckInStatus | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -980,7 +985,6 @@ export interface PublicCheckInAttendee {
   fullName: string;
   position: VolleyballPosition;
   jerseyNumber: number | null;
-  status: TournamentCheckInStatus;
   isGuest: boolean;
 }
 
@@ -996,6 +1000,7 @@ export interface PublicCheckInSquadOption {
   spikeTouch?: number | null;
   blockTouch?: number | null;
   hasAccountPhone?: boolean;
+  hasAccountEmail?: boolean;
   alreadyCheckedIn?: boolean;
 }
 
@@ -1018,18 +1023,17 @@ export interface TournamentCheckInPublicResponse {
     isRegistrationOpen: boolean;
     isRosterLocked: boolean;
     positionQuotas: PositionQuotas | null;
-    quotaHardLock: boolean;
     feePerPlayer: number;
   };
   checkInEnabled: boolean;
   isExpired: boolean;
   canSubmit: boolean;
-  counts: Record<VolleyballPosition, PositionQuotaCount>;
+  counts: Record<VolleyballPosition, { quota: number; registered: number }>;
   totals: {
-    confirmed: number;
-    reserve: number;
+    registered: number;
     totalQuota: number;
   };
+  takenJerseyNumbers: number[];
   attendees: PublicCheckInAttendee[];
   squadOptions: PublicCheckInSquadOption[];
 }
@@ -1045,14 +1049,13 @@ export interface TournamentCheckInSubmitPayload {
   blockTouch?: number | null;
   jerseyNumber?: number | null;
   phone?: string;
-  status: TournamentCheckInStatus;
+  email?: string;
   note?: string;
 }
 
 export interface TournamentCheckInSubmitResponse {
   checkIn: PublicCheckInAttendee;
   status: TournamentCheckInStatus;
-  downgraded: boolean;
   squadMatchHint?: string | null;
 }
 
@@ -1061,7 +1064,6 @@ export interface TournamentCheckInAdminResponse {
   slug: string;
   name: string;
   positionQuotas: PositionQuotas | null;
-  quotaHardLock: boolean;
   feePerPlayer: number;
   registrationDeadline?: string;
   registrationDeadlineTime?: string;
@@ -1069,15 +1071,33 @@ export interface TournamentCheckInAdminResponse {
   checkIns: TournamentCheckIn[];
   counts: Record<VolleyballPosition, PositionQuotaCount>;
   summary: {
-    totalConfirmed: number;
+    totalSelected: number;
     totalReserve: number;
+    totalPending: number;
+    totalRejected: number;
+    totalRegistered: number;
     totalQuota: number;
     paidCount: number;
     collectedAmount: number;
     expectedAmount: number;
+    pendingNotifyCount: number;
     isReadyToAccept: boolean;
     missingPositions: Array<{ position: VolleyballPosition; missing: number }>;
   };
+}
+
+export interface TournamentCheckInNotifyResult {
+  checkIn: TournamentCheckIn;
+  sent: boolean;
+  messageId?: string;
+  error?: string;
+}
+
+export interface TournamentCheckInBatchNotifyResult {
+  totalTargeted: number;
+  sentCount: number;
+  failedCount: number;
+  failures: Array<{ checkInId: string; fullName: string; email: string; error: string }>;
 }
 
 export interface Tournament {
@@ -1096,7 +1116,6 @@ export interface Tournament {
   registrationDeadline?: string;
   registrationDeadlineTime?: string;
   positionQuotas?: PositionQuotas | null;
-  quotaHardLock?: boolean;
   feePerPlayer?: number;
   startDate: string;
   endDate?: string;

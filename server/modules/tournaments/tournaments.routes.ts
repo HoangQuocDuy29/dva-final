@@ -6,6 +6,7 @@ import { applyPublicCacheHeaders } from '../../utils/cache';
 import { sanitize } from '../../utils/validation';
 import {
   TOURNAMENT_CHECKIN_ADMIN_SCHEMA,
+  TOURNAMENT_CHECKIN_NOTIFY_SCHEMA,
   TOURNAMENT_CHECKIN_PUBLIC_SCHEMA,
   TOURNAMENT_DREAM_TEAM_SCHEMA,
   TOURNAMENT_FORCE_ACTION_SCHEMA,
@@ -57,6 +58,8 @@ import {
   deleteAdminTournamentCheckIn,
   getPublicTournamentCheckIn,
   listAdminTournamentCheckIns,
+  notifyBatchTournamentCheckIns,
+  notifySingleTournamentCheckIn,
   submitPublicTournamentCheckIn,
   updateAdminTournamentCheckIn,
 } from './tournaments.checkin.service';
@@ -184,6 +187,31 @@ tournamentsRouter.delete(
   requireSuperAdmin,
   ah(async (req, res) => {
     const result = await deleteAdminTournamentCheckIn(req.params.checkInId);
+    res.json(result);
+  })
+);
+
+tournamentsRouter.post(
+  '/admin/tournaments/checkins/:checkInId/notify',
+  requireSuperAdmin,
+  ah(async (req, res) => {
+    const data = sanitize(req.body ?? {}, TOURNAMENT_CHECKIN_NOTIFY_SCHEMA, { partial: true });
+    const result = await notifySingleTournamentCheckIn(req.params.checkInId, {
+      gatheringNote: data.gatheringNote,
+    });
+    res.json(result);
+  })
+);
+
+tournamentsRouter.post(
+  '/admin/tournaments/:id/checkins/notify-batch',
+  requireSuperAdmin,
+  ah(async (req, res) => {
+    const data = sanitize(req.body ?? {}, TOURNAMENT_CHECKIN_NOTIFY_SCHEMA, { partial: true });
+    const result = await notifyBatchTournamentCheckIns(req.params.id, {
+      gatheringNote: data.gatheringNote,
+      forceResend: Boolean(data.forceResend),
+    });
     res.json(result);
   })
 );

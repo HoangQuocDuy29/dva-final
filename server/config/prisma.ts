@@ -936,7 +936,6 @@ export function toTournamentDto(
     registrationDeadline: t.registrationDeadline ?? undefined,
     registrationDeadlineTime: t.registrationDeadlineTime ?? undefined,
     positionQuotas: normalizePositionQuotas(t.positionQuotas),
-    quotaHardLock: Boolean(t.quotaHardLock),
     feePerPlayer: Math.max(0, Number(t.feePerPlayer) || 0),
     startDate: t.startDate,
     endDate: t.endDate ?? undefined,
