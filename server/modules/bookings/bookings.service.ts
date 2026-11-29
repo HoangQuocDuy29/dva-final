@@ -949,6 +949,70 @@ export async function updateTrainingRegistrationStatus(
   return toRegistrationDto(updated);
 }
 
+export async function updateTrainingRegistration(id: string, data: Record<string, any>) {
+  const existing = await prisma.trainingRegistration.findUnique({ where: { id } });
+  if (!existing) throw new HttpError(404, 'Registration not found');
+
+  const updateData: Record<string, any> = {};
+
+  if (data.courseId !== undefined && data.courseId !== existing.courseId) {
+    const course = await prisma.trainingCourse.findUnique({
+      where: { id: data.courseId },
+      select: { id: true, title: true },
+    });
+    if (!course) throw new HttpError(400, 'Selected training course not found');
+    updateData.courseId = course.id;
+    updateData.courseTitle =
+      typeof data.courseTitle === 'string' && data.courseTitle.trim()
+        ? data.courseTitle.trim()
+        : course.title;
+  } else if (data.courseTitle !== undefined) {
+    updateData.courseTitle = data.courseTitle;
+  }
+
+  if (data.fullName !== undefined) updateData.fullName = data.fullName;
+  if (data.phone !== undefined) updateData.phone = data.phone;
+  if (data.email !== undefined) updateData.email = data.email;
+
+  const rawLevel =
+    data.experienceLevel !== undefined
+      ? data.experienceLevel
+      : data.level !== undefined
+        ? data.level
+        : undefined;
+  if (rawLevel !== undefined) {
+    const upper = String(rawLevel).trim().toUpperCase();
+    if (upper === 'SENIOR') updateData.experienceLevel = 'Senior';
+    else if (upper === 'JUNIOR') updateData.experienceLevel = 'Junior';
+    else if (upper === 'YOUTH') updateData.experienceLevel = 'Youth';
+    else updateData.experienceLevel = String(rawLevel).trim();
+  }
+
+  const rawSlot =
+    data.preferredTimeSlot !== undefined
+      ? data.preferredTimeSlot
+      : data.preferredTime !== undefined
+        ? data.preferredTime
+        : undefined;
+  if (rawSlot !== undefined) updateData.preferredTimeSlot = rawSlot;
+
+  if (data.notes !== undefined) {
+    updateData.notes = data.notes === '' ? null : data.notes;
+  }
+
+  if (data.status !== undefined) updateData.status = data.status;
+
+  if (Object.keys(updateData).length === 0) {
+    return toRegistrationDto(existing);
+  }
+
+  const updated = await prisma.trainingRegistration.update({
+    where: { id },
+    data: updateData,
+  });
+  return toRegistrationDto(updated);
+}
+
 export async function deleteTrainingRegistration(id: string) {
   const existing = await prisma.trainingRegistration.findUnique({ where: { id }, select: { id: true } });
   if (existing) await prisma.trainingRegistration.delete({ where: { id } });

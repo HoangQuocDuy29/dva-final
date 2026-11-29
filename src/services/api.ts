@@ -999,6 +999,29 @@ export const trainingService = {
     } as TrainingRegistration);
   },
 
+  async updateRegistration(
+    id: string,
+    data: Partial<
+      Pick<
+        TrainingRegistration,
+        | 'fullName'
+        | 'phone'
+        | 'email'
+        | 'courseId'
+        | 'courseTitle'
+        | 'experienceLevel'
+        | 'preferredTimeSlot'
+        | 'notes'
+        | 'status'
+      >
+    >
+  ): Promise<TrainingRegistration> {
+    return request<TrainingRegistration>(`/admin/training/registrations/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
   async deleteRegistration(id: string): Promise<{ success: boolean }> {
     return request<{ success: boolean }>(`/training/registrations/${id}`, {
       method: 'DELETE',

@@ -23,6 +23,7 @@ import {
   GUEST_SESSION_STATUS_SCHEMA,
   TRAINING_REGISTER_SCHEMA,
   TRAINING_REGISTRATION_STATUS_SCHEMA,
+  TRAINING_REGISTRATION_UPDATE_SCHEMA,
   VIETQR_GENERATE_SCHEMA,
   VISIBILITY_TOGGLE_SCHEMA,
 } from '../../utils/schemas';
@@ -55,6 +56,7 @@ import {
   updateCourt,
   updateGuestSessionStatus,
   updateTrainingCourse,
+  updateTrainingRegistration,
   updateTrainingRegistrationStatus,
 } from './bookings.service';
 
@@ -292,6 +294,24 @@ bookingsRouter.post(
     const result = await registerTraining(data);
     res.status(200).json(result);
   })
+);
+
+const handleUpdateTrainingRegistration = ah(async (req, res) => {
+  const data = sanitize(req.body, TRAINING_REGISTRATION_UPDATE_SCHEMA, { partial: true });
+  const updated = await updateTrainingRegistration(req.params.id, data);
+  res.json(updated);
+});
+
+bookingsRouter.patch(
+  ['/training/registrations/:id', '/admin/training/registrations/:id'],
+  requireSuperAdmin,
+  handleUpdateTrainingRegistration
+);
+
+bookingsRouter.put(
+  ['/training/registrations/:id', '/admin/training/registrations/:id'],
+  requireSuperAdmin,
+  handleUpdateTrainingRegistration
 );
 
 bookingsRouter.patch(

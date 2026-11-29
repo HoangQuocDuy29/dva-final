@@ -446,6 +446,7 @@ export function toRegistrationDto(r: DbTrainingRegistration | any): TrainingRegi
     notes: r.notes ?? undefined,
     status: r.status,
     createdAt: safeIsoString(r.createdAt),
+    updatedAt: r.updatedAt ? safeIsoString(r.updatedAt) : undefined,
   };
 }
 

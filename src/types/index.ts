@@ -208,6 +208,7 @@ export interface TrainingRegistration {
   notes?: string;
   status: 'PENDING' | 'CONFIRMED' | 'CANCELLED';
   createdAt: string;
+  updatedAt?: string;
   // Standardized fields for Training & Scrimmage workflow
   code?: string;
   registrationCode?: string;

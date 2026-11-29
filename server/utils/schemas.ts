@@ -343,6 +343,20 @@ export const TRAINING_REGISTRATION_STATUS_SCHEMA: Schema = {
   status: E(REGISTRATION_STATUSES),
 };
 
+export const TRAINING_REGISTRATION_UPDATE_SCHEMA: Schema = {
+  courseId: S(50, 1),
+  courseTitle: S(200, 1),
+  fullName: S(100, 2),
+  email: OPTIONAL_EMAIL,
+  phone: S(50, 3),
+  experienceLevel: S(100, 1),
+  level: S(100, 1),
+  preferredTimeSlot: S(200),
+  preferredTime: S(200),
+  notes: S(3000),
+  status: E(REGISTRATION_STATUSES),
+};
+
 export const MEMBER_REGISTER_SCHEMA: Schema = {
   source: S(30),
   fullName: S(100, 2),

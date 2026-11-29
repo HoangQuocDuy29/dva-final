@@ -1,17 +1,23 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Edit3, Trash2, Eye, EyeOff } from 'lucide-react';
+import { Plus, Edit3, Pencil, Trash2, Eye, EyeOff } from 'lucide-react';
 import { TrainingCourse } from '../../../types';
 import { trainingService } from '../../../services/api';
 import { Pagination } from '../../../components/common/Pagination';
 import { useAdminDashboard } from '../context/AdminDashboardContext';
 import { createDefaultCourseForm } from '../constants';
 import { CourseFormModal } from '../components/training/CourseFormModal';
+import {
+  RegistrationDetailModal,
+  RegistrationEditPayload,
+  RegistrationModalMode,
+} from '../components/training/RegistrationDetailModal';
 
 const REGS_PAGE_SIZE = 10;
 const COURSES_PAGE_SIZE = 6;
 
 export const TrainingTab: React.FC = () => {
   const {
+    isSuperAdmin,
     data: { trainingRegs, coursesList },
     setData: { setTrainingRegs, setCoursesList },
     notify,
@@ -23,6 +29,8 @@ export const TrainingTab: React.FC = () => {
   const [isCourseModalOpen, setIsCourseModalOpen] = useState(false);
   const [editingCourse, setEditingCourse] = useState<TrainingCourse | null>(null);
   const [courseForm, setCourseForm] = useState<Partial<TrainingCourse>>(createDefaultCourseForm);
+  const [selectedRegId, setSelectedRegId] = useState<string | null>(null);
+  const [regModalMode, setRegModalMode] = useState<RegistrationModalMode>('view');
 
   const handleToggleCourseVisibility = async (course: TrainingCourse) => {
     const nextState = course.isActive === false;
@@ -85,13 +93,17 @@ export const TrainingTab: React.FC = () => {
     id: string,
     status: 'PENDING' | 'CONFIRMED' | 'CANCELLED'
   ) => {
-    try {
-      await trainingService.updateStatus(id, status);
-      setTrainingRegs((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));
-      notify(`Trạng thái học viên đã chuyển thành ${status}.`, 3000);
-    } catch (e) {
-      alert('Lỗi cập nhật học viên');
-    }
+    const updated = await trainingService.updateStatus(id, status);
+    setTrainingRegs((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, ...updated, status } : r))
+    );
+    notify(`Trạng thái học viên đã chuyển thành ${status}.`, 3000);
+  };
+
+  const handleSaveRegistration = async (id: string, payload: RegistrationEditPayload) => {
+    const updated = await trainingService.updateRegistration(id, payload);
+    setTrainingRegs((prev) => prev.map((r) => (r.id === id ? { ...r, ...updated } : r)));
+    notify(`Đã cập nhật thông tin đơn đăng ký của ${updated.fullName}.`, 3500);
   };
 
   const handleDeleteRegistration = async (id: string, name: string) => {
@@ -99,11 +111,21 @@ export const TrainingTab: React.FC = () => {
     try {
       await trainingService.deleteRegistration(id);
       setTrainingRegs((prev) => prev.filter((r) => r.id !== id));
+      if (selectedRegId === id) setSelectedRegId(null);
       notify(`Đã xóa lượt đăng ký của học viên ${name}.`, 3000);
     } catch (err) {
       alert('Lỗi xóa lượt đăng ký');
     }
   };
+
+  const openRegModal = (regId: string, mode: RegistrationModalMode) => {
+    setSelectedRegId(regId);
+    setRegModalMode(isSuperAdmin ? mode : 'view');
+  };
+
+  const selectedRegistration = selectedRegId
+    ? trainingRegs.find((r) => r.id === selectedRegId) ?? null
+    : null;
 
   useEffect(() => {
     setCoursesPage(1);
@@ -136,7 +158,7 @@ export const TrainingTab: React.FC = () => {
     <>
       <div className="space-y-6 dva-content-reveal">
         {/* Trainees List */}
-        <div className="dva-glass-panel rounded-3xl p-4 sm:p-6 space-y-4">
+        <div className="dva-glass-panel rounded-3xl bg-white/[0.03] border border-white/10 p-4 sm:p-6 space-y-4">
           <div className="flex justify-between items-center border-b border-white/10 pb-4">
             <div className="min-w-0">
               <h3 className="font-bold text-base text-white">
@@ -149,7 +171,7 @@ export const TrainingTab: React.FC = () => {
           </div>
 
           <div className="overflow-x-auto -mx-3 px-3 sm:mx-0 sm:px-0 no-scrollbar">
-            <table className="w-full min-w-[700px] text-xs text-left border-collapse">
+            <table className="w-full min-w-[720px] text-xs text-left border-collapse">
               <thead>
                 <tr className="bg-white/[0.04] text-slate-300 font-bold border-b border-white/10">
                   <th className="py-3 px-3 rounded-tl-xl">Trainee / Contact</th>
@@ -169,17 +191,24 @@ export const TrainingTab: React.FC = () => {
                   </tr>
                 ) : (
                   paginatedRegs.map((reg) => (
-                    <tr key={reg.id} className="hover:bg-white/[0.035] transition-colors duration-150">
+                    <tr
+                      key={reg.id}
+                      onClick={() => openRegModal(reg.id, 'view')}
+                      className="hover:bg-white/[0.04] transition-colors duration-150 cursor-pointer group"
+                    >
                       <td className="py-3 px-3">
-                        <span className="font-bold text-white block">{reg.fullName}</span>
+                        <span className="font-bold text-white group-hover:text-sky-200 transition-colors duration-150 block">
+                          {reg.fullName}
+                        </span>
                         <span className="font-mono text-[11px] text-slate-400 tabular-nums">
-                          {reg.phone} · {reg.email}
+                          {reg.phone}
+                          {reg.email ? ` · ${reg.email}` : ''}
                         </span>
                       </td>
                       <td className="py-3 px-3 font-semibold text-amber-300">{reg.courseTitle}</td>
                       <td className="py-3 px-3">{reg.experienceLevel}</td>
-                      <td className="py-3 px-3 text-[11px] text-slate-400">
-                        <div>Slot: {reg.preferredTimeSlot}</div>
+                      <td className="py-3 px-3 text-[11px] text-slate-400 max-w-[260px]">
+                        <div className="truncate">Slot: {reg.preferredTimeSlot}</div>
                         {reg.notes && (
                           <div className="italic text-slate-300 line-clamp-1">"{reg.notes}"</div>
                         )}
@@ -198,35 +227,47 @@ export const TrainingTab: React.FC = () => {
                         </span>
                       </td>
                       <td className="py-3 px-3 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {reg.status === 'PENDING' ? (
+                        <div className="inline-flex items-center justify-end gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openRegModal(reg.id, 'view');
+                            }}
+                            className="w-8 h-8 rounded-full bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-300 flex items-center justify-center transition-colors duration-150 cursor-pointer"
+                            title="Xem chi tiết đơn đăng ký"
+                            aria-label={`Xem chi tiết đơn của ${reg.fullName}`}
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          {isSuperAdmin && (
                             <>
                               <button
                                 type="button"
-                                onClick={() => handleUpdateTrainingStatus(reg.id, 'CONFIRMED')}
-                                className="h-8 px-3.5 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-bold text-[11px] rounded-full transition-colors duration-150 cursor-pointer"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openRegModal(reg.id, 'edit');
+                                }}
+                                className="w-8 h-8 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-300 flex items-center justify-center transition-colors duration-150 cursor-pointer"
+                                title="Chỉnh sửa thông tin đơn đăng ký"
+                                aria-label={`Chỉnh sửa đơn của ${reg.fullName}`}
                               >
-                                Confirm
+                                <Pencil className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleUpdateTrainingStatus(reg.id, 'CANCELLED')}
-                                className="h-8 px-3 bg-white/[0.05] hover:bg-white/[0.1] border border-white/12 text-slate-300 hover:text-white text-[11px] font-semibold rounded-full transition-colors duration-150 cursor-pointer"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteRegistration(reg.id, reg.fullName);
+                                }}
+                                className="w-8 h-8 rounded-full bg-white/[0.05] hover:bg-rose-500/20 border border-white/12 hover:border-rose-500/40 text-slate-400 hover:text-rose-400 flex items-center justify-center transition-colors duration-150 cursor-pointer"
+                                title="Xóa lượt đăng ký"
+                                aria-label={`Xóa lượt đăng ký của ${reg.fullName}`}
                               >
-                                Cancel
+                                <Trash2 className="w-3.5 h-3.5" />
                               </button>
                             </>
-                          ) : (
-                            <span className="text-slate-500 text-[11px]">Finalized</span>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteRegistration(reg.id, reg.fullName)}
-                            className="w-8 h-8 flex items-center justify-center text-slate-300 hover:text-rose-300 rounded-full bg-white/[0.05] hover:bg-rose-500/15 border border-white/12 hover:border-rose-500/35 cursor-pointer ml-1 transition-colors duration-150"
-                            title="Xóa lượt đăng ký"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
                         </div>
                       </td>
                     </tr>
@@ -429,6 +470,18 @@ export const TrainingTab: React.FC = () => {
           setEditingCourse(null);
         }}
         onSubmit={handleSaveCourse}
+      />
+
+      <RegistrationDetailModal
+        isOpen={Boolean(selectedRegistration)}
+        registration={selectedRegistration}
+        mode={regModalMode}
+        onModeChange={setRegModalMode}
+        courses={coursesList}
+        canEdit={isSuperAdmin}
+        onClose={() => setSelectedRegId(null)}
+        onSave={handleSaveRegistration}
+        onQuickStatusChange={handleUpdateTrainingStatus}
       />
     </>
   );
