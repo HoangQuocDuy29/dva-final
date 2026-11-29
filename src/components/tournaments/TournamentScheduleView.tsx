@@ -108,7 +108,7 @@ export const TournamentScheduleView: React.FC<TournamentScheduleViewProps> = ({
         <div className="flex flex-wrap items-center justify-center gap-3">
           <Link
             to={`/tournaments/${tournament.slug}/rules`}
-            className="px-4 py-2.5 rounded-xl bg-[#0B0F19] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-bold text-slate-200 inline-flex items-center gap-1.5"
+            className="px-4 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs font-bold text-slate-200 inline-flex items-center gap-1.5 transition-colors"
           >
             <FileText className="w-4 h-4 text-[#38BDF8]" />
             <span>{t('prep.viewRules')}</span>

@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { CalendarDays, ChevronDown, ClipboardCheck, FileText, GitBranch, ShieldCheck, Trophy } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, ClipboardCheck, FileText, GitBranch, ShieldCheck, Trophy } from 'lucide-react';
 import { Tournament, TournamentTeam } from '../types';
 import { tournamentService } from '../services/api';
 import {
@@ -37,6 +37,26 @@ export const TournamentsPage: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(() => !initialCache);
   const [selectedTeamForDrawer, setSelectedTeamForDrawer] = useState<TournamentTeam | null>(null);
   const [registerModalOpen, setRegisterModalOpen] = useState(false);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const switcherRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!switcherOpen) return undefined;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (switcherRef.current && !switcherRef.current.contains(e.target as Node)) {
+        setSwitcherOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSwitcherOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [switcherOpen]);
 
   const loadTournaments = useCallback(async (forceRefresh = false) => {
     try {
@@ -181,7 +201,7 @@ export const TournamentsPage: React.FC = () => {
     <div className="min-h-screen bg-[#0B0F19] text-white py-8 sm:py-12 overflow-x-hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         {/* Persistent Header & Smart Tournament Switcher */}
-        <div className="rounded-3xl dva-glass-panel p-4 sm:p-6 space-y-5 overflow-hidden">
+        <div className="relative z-30 rounded-3xl dva-glass-panel p-4 sm:p-6 space-y-5 overflow-visible">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 w-full min-w-0">
             <div className="space-y-1 min-w-0">
               <span className="text-[11px] font-black uppercase tracking-widest text-[#F97316]">
@@ -199,31 +219,94 @@ export const TournamentsPage: React.FC = () => {
             </div>
 
             <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3 w-full lg:w-auto min-w-0 max-w-full">
-              {/* Tournament Switcher Dropdown */}
-              <div className="relative w-full sm:w-auto min-w-0 max-w-full overflow-hidden rounded-xl">
-                <select
+              {/* Custom Spatial Glass Tournament Switcher Popover */}
+              <div ref={switcherRef} className="relative w-full sm:w-auto min-w-0 max-w-full">
+                <button
+                  type="button"
+                  aria-haspopup="listbox"
+                  aria-expanded={switcherOpen}
                   aria-label={t('header.switcherLabel')}
-                  value={activeTournament.slug}
-                  onChange={(e) => handleSwitchTournament(e.target.value)}
-                  className="w-full min-w-0 max-w-full truncate appearance-none pl-3 sm:pl-4 pr-9 sm:pr-10 py-2.5 box-border dva-glass-pill hover:border-[#F97316]/60 text-[11px] sm:text-sm font-bold text-white cursor-pointer focus:outline-none"
+                  onClick={() => setSwitcherOpen((prev) => !prev)}
+                  className="w-full sm:w-auto sm:min-w-[270px] sm:max-w-[380px] rounded-full h-10 px-4 bg-white/[0.05] hover:bg-white/[0.09] border border-white/15 text-slate-100 inline-flex items-center justify-between gap-3 transition-colors duration-150 cursor-pointer text-left"
                 >
-                  {tournaments.map((item) => (
-                    <option key={item.id} value={item.slug} className="bg-[#0B0D12]">
-                      {item.status === 'ONGOING'
-                        ? '🔴 LIVE · '
-                        : item.status === 'UPCOMING'
-                        ? '🗓 UPCOMING · '
-                        : '🏆 COMPLETED · '}
-                      {item.name} ({formatYmdToDdMmYyyy(item.startDate)})
-                    </option>
-                  ))}
-                </select>
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-px bottom-px right-px w-10 rounded-r-full flex items-center justify-end pr-3 z-10"
-                >
-                  <ChevronDown className="w-4 h-4 text-slate-400" />
-                </span>
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        activeTournament.status === 'ONGOING'
+                          ? 'bg-red-500 animate-pulse'
+                          : activeTournament.status === 'UPCOMING'
+                            ? 'bg-sky-400'
+                            : 'bg-emerald-400'
+                      }`}
+                    />
+                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-300 shrink-0">
+                      {activeTournament.status === 'ONGOING'
+                        ? 'LIVE'
+                        : activeTournament.status === 'UPCOMING'
+                          ? 'UPCOMING'
+                          : 'COMPLETED'}
+                    </span>
+                    <span className="text-xs sm:text-[13px] font-bold text-white truncate">
+                      {activeTournament.name}
+                    </span>
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-150 ${
+                      switcherOpen ? 'rotate-180 text-white' : ''
+                    }`}
+                  />
+                </button>
+
+                {switcherOpen && (
+                  <div
+                    role="listbox"
+                    aria-label={t('header.switcherLabel')}
+                    className="absolute right-0 mt-2 w-full sm:w-[360px] max-w-[calc(100vw-2rem)] rounded-2xl bg-[#0B0D12]/95 backdrop-blur-2xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.85)] p-1.5 z-50 max-h-80 overflow-y-auto space-y-1"
+                  >
+                    {tournaments.map((item) => {
+                      const isSelected = item.id === activeTournament.id;
+                      const statusMeta =
+                        item.status === 'ONGOING'
+                          ? { label: 'LIVE', cls: 'bg-red-500/20 text-red-300 border-red-500/40' }
+                          : item.status === 'UPCOMING'
+                            ? { label: 'UPCOMING', cls: 'bg-sky-500/15 text-sky-300 border-sky-500/35' }
+                            : { label: 'COMPLETED', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' };
+
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          role="option"
+                          aria-selected={isSelected}
+                          onClick={() => {
+                            setSwitcherOpen(false);
+                            handleSwitchTournament(item.slug);
+                          }}
+                          className={`w-full px-3 py-2.5 rounded-xl text-left flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#F97316]/15 border border-[#F97316]/40 text-white'
+                              : 'border border-transparent hover:bg-white/[0.06] text-slate-200'
+                          }`}
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border shrink-0 ${statusMeta.cls}`}
+                              >
+                                {statusMeta.label}
+                              </span>
+                              <span className="text-[11px] font-mono text-slate-400 tabular-nums">
+                                {formatYmdToDdMmYyyy(item.startDate)}
+                              </span>
+                            </div>
+                            <div className="text-xs font-bold text-white truncate">{item.name}</div>
+                          </div>
+                          {isSelected && <Check className="w-4 h-4 text-[#F97316] shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center justify-start shrink-0">
@@ -232,6 +315,7 @@ export const TournamentsPage: React.FC = () => {
                   title={activeTournament.name}
                   text={`Follow ${activeTournament.name} on DVA Volleyball Club`}
                   label={t('header.shareTournament')}
+                  className="!rounded-full !h-10 !px-4 !bg-white/[0.05] hover:!bg-white/[0.1] !border !border-white/15 !text-slate-100"
                 />
               </div>
             </div>

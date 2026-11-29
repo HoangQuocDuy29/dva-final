@@ -6,6 +6,7 @@ import type {
   Tournament,
   TournamentCheckInStatus,
   TournamentDreamTeamSelection,
+  TournamentFeeSplitSummary,
   TournamentIndividualAward,
   TournamentMatch,
   TournamentMatchStage,
@@ -259,12 +260,40 @@ export function resolveDefaultTournament<T extends Pick<Tournament, 'status' | '
   return visible[0];
 }
 
-/** Target points to win a volleyball set: 15 pts for BO3 deciding Set 3+, 25 pts otherwise. */
+export const PRESET_TOURNAMENT_SET_FORMATS = ['BO3', 'BO2', 'BO1_25', 'BO1_31'] as const;
+
+export function isPresetTournamentSetFormat(
+  fmt?: string | null
+): fmt is (typeof PRESET_TOURNAMENT_SET_FORMATS)[number] {
+  const upper = String(fmt || '').trim().toUpperCase();
+  return (PRESET_TOURNAMENT_SET_FORMATS as readonly string[]).includes(upper);
+}
+
+export function isSingleSetFormat(setFormat?: TournamentSetFormat | string | null): boolean {
+  const upper = String(setFormat || '').trim().toUpperCase();
+  return upper === 'BO1_25' || upper === 'BO1_31';
+}
+
+export function formatTournamentSetFormatLabel(
+  fmt?: TournamentSetFormat | string | null,
+  lang: 'vi' | 'en' = 'vi'
+): string {
+  const raw = String(fmt || 'BO3').trim();
+  const upper = raw.toUpperCase();
+  if (upper === 'BO1_31') return lang === 'vi' ? '1 Set (31 điểm)' : '1 Set (31 pts)';
+  if (upper === 'BO1_25') return lang === 'vi' ? '1 Set (25 điểm)' : '1 Set (25 pts)';
+  if (upper === 'BO2') return 'BO2 (2 Sets)';
+  if (upper === 'BO3') return 'BO3';
+  return raw || 'BO3';
+}
+
+/** Target points to win a volleyball set: 31 pts for BO1_31, 15 pts for BO3 deciding Set 3+, 25 pts otherwise. */
 export function getSetTargetPoints(
   setNumber: number,
   setFormat: TournamentSetFormat | string
 ): number {
-  const format = String(setFormat || 'BO3').toUpperCase();
+  const format = String(setFormat || 'BO3').trim().toUpperCase();
+  if (format === 'BO1_31') return 31;
   if (format === 'BO3' && setNumber >= 3) return 15;
   return 25;
 }
@@ -321,10 +350,11 @@ export function computeSetTotals(
   winnerTeamId: string | null;
 } {
   const format = String(setFormat || 'BO3').toUpperCase();
+  const isSingleSet = isSingleSetFormat(format);
   const normalized = normalizeSetScores(rawScores);
-  const setScores = (format === 'BO1_25' ? normalized.slice(0, 1) : normalized).map((s) => {
+  const setScores = (isSingleSet ? normalized.slice(0, 1) : normalized).map((s) => {
     if (
-      format === 'BO1_25' &&
+      isSingleSet &&
       matchStatus === 'COMPLETED' &&
       isVolleyballSetWon(s.home, s.away, getSetTargetPoints(s.set, format))
     ) {
@@ -349,7 +379,7 @@ export function computeSetTotals(
   }
 
   let winnerSide: 'HOME' | 'AWAY' | null = null;
-  if (format === 'BO1_25') {
+  if (isSingleSet) {
     if (homeSetsWon >= 1 && homeSetsWon > awaySetsWon) winnerSide = 'HOME';
     else if (awaySetsWon >= 1 && awaySetsWon > homeSetsWon) winnerSide = 'AWAY';
   } else if (format === 'BO2') {
@@ -467,12 +497,13 @@ export function computePoolStandings(
     if (!home || !away) continue;
 
     const format = String(m.setFormat || 'BO3').toUpperCase();
+    const isSingleSet = isSingleSetFormat(format);
     const derived =
-      format === 'BO1_25' &&
+      isSingleSet &&
       m.homeSetsWon + m.awaySetsWon === 0 &&
       Array.isArray(m.setScores) &&
       m.setScores.length > 0
-        ? computeSetTotals(m.setScores, 'BO1_25', m.homeTeamId, m.awayTeamId, m.status)
+        ? computeSetTotals(m.setScores, format, m.homeTeamId, m.awayTeamId, m.status)
         : null;
 
     const effHomeSets = derived ? derived.homeSetsWon : m.homeSetsWon;
@@ -509,7 +540,7 @@ export function computePoolStandings(
       if (homeWon) {
         home.wins += 1;
         away.losses += 1;
-        if (format === 'BO1_25' || format === 'BO2') {
+        if (isSingleSet || format === 'BO2') {
           home.fivbPoints += 3;
         } else {
           const isSweep = effAwaySets === 0;
@@ -520,7 +551,7 @@ export function computePoolStandings(
       } else {
         away.wins += 1;
         home.losses += 1;
-        if (format === 'BO1_25' || format === 'BO2') {
+        if (isSingleSet || format === 'BO2') {
           away.fivbPoints += 3;
         } else {
           const isSweep = effHomeSets === 0;
@@ -1159,6 +1190,62 @@ export const DEFAULT_POSITION_QUOTAS: PositionQuotas = {
   S: 1,
   L: 1,
 };
+
+/**
+ * Automatically split total team entry fee among participating athletes.
+ * - When Superadmin has selected athletes (selectedCount > 0), divides by exact selectedCount.
+ * - Otherwise estimates using Math.max(registeredCount, targetCount, 1).
+ * - Always rounds UP to the nearest 1,000 VND (Math.ceil(raw / 1000) * 1000) so team fee is never short.
+ */
+export function calculatePerPlayerFee(input: {
+  totalTeamFee?: number | null;
+  selectedCount?: number | null;
+  registeredCount?: number | null;
+  targetCount?: number | null;
+  fallbackPerPlayerFee?: number | null;
+}): TournamentFeeSplitSummary {
+  const totalTeamFee = Math.max(0, Math.round(Number(input.totalTeamFee) || 0));
+  const fallbackFee = Math.max(0, Math.round(Number(input.fallbackPerPlayerFee) || 0));
+  const selected = Math.max(0, Math.round(Number(input.selectedCount) || 0));
+  const registered = Math.max(0, Math.round(Number(input.registeredCount) || 0));
+  const target = Math.max(0, Math.round(Number(input.targetCount) || 0));
+
+  if (totalTeamFee > 0) {
+    const isFinalized = selected > 0;
+    const divisor = isFinalized ? selected : Math.max(registered, target, 1);
+    const perPlayerFee = Math.ceil(totalTeamFee / divisor / 1000) * 1000;
+    return {
+      totalTeamFee,
+      perPlayerFee,
+      divisor,
+      isFinalized,
+      isFree: false,
+      legacyFixedFee: false,
+    };
+  }
+
+  if (fallbackFee > 0) {
+    const isFinalized = selected > 0;
+    const divisor = isFinalized ? selected : Math.max(registered, target, 1);
+    return {
+      totalTeamFee: 0,
+      perPlayerFee: fallbackFee,
+      divisor,
+      isFinalized,
+      isFree: false,
+      legacyFixedFee: true,
+    };
+  }
+
+  return {
+    totalTeamFee: 0,
+    perPlayerFee: 0,
+    divisor: 0,
+    isFinalized: selected > 0,
+    isFree: true,
+    legacyFixedFee: false,
+  };
+}
 
 export function normalizePositionQuotas(raw: unknown): PositionQuotas | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;

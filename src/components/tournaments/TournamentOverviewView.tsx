@@ -26,12 +26,14 @@ import {
   DREAM_TEAM_SLOTS,
   computeTotalCashPrize,
   formatTournamentScheduleDisplay,
+  formatTournamentSetFormatLabel,
   formatYmdToDdMmYyyy,
   resolveDreamTeamSelection,
   resolveTournamentPodiumTeams,
   resolveTournamentPrizeMode,
 } from '../../shared/tournaments';
 import { TeamLogo, TeamLogoBadge } from './TeamLogoBadge';
+import { TournamentDocsGallery } from './TournamentDocsGallery';
 
 interface TournamentOverviewViewProps {
   tournament: Tournament;
@@ -68,7 +70,8 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
   onSelectTeam,
   onOpenRegister,
 }) => {
-  const { t } = useTranslation('tournaments');
+  const { t, i18n } = useTranslation('tournaments');
+  const lang: 'vi' | 'en' = i18n.language?.startsWith('vi') ? 'vi' : 'en';
   const countdown = useCountdown(
     tournament.startDate,
     tournament.startTime,
@@ -278,14 +281,9 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
                 >
                   {t(`status.${tournament.status}`)}
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#0B0F19] border border-[#1E293B] text-slate-300">
-                  {tournament.groupSetFormat === 'BO1_25'
-                    ? `${t('rules.quick.groupPrefix')}: ${t('rules.quick.bo1Desc')}`
-                    : `${tournament.groupSetFormat} ${t('rules.quick.groupPrefix')}`}{' '}
-                  ·{' '}
-                  {tournament.knockoutSetFormat === 'BO1_25'
-                    ? `${t('rules.quick.knockoutPrefix')}: ${t('rules.quick.bo1Desc')}`
-                    : `${tournament.knockoutSetFormat} ${t('rules.quick.knockoutPrefix')}`}
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/[0.05] border border-white/10 text-slate-200">
+                  {t('rules.quick.groupPrefix')}: {formatTournamentSetFormatLabel(tournament.groupSetFormat, lang)} ·{' '}
+                  {t('rules.quick.knockoutPrefix')}: {formatTournamentSetFormatLabel(tournament.knockoutSetFormat, lang)}
                 </span>
               </div>
 
@@ -324,7 +322,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
           </div>
 
           {/* Meta Bar */}
-          <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-[#1E293B] text-xs text-slate-300">
+          <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-white/10 text-xs text-slate-300">
             <span className="flex items-center gap-1.5">
               <Calendar className="w-4 h-4 text-[#F97316]" />
               <strong>{formatTournamentScheduleDisplay(tournament)}</strong>
@@ -343,9 +341,25 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
                 </a>
               )}
             </span>
+            <span className="flex items-center gap-1.5 font-mono text-slate-300 tabular-nums">
+              <Users className="w-4 h-4 text-emerald-400" />
+              <span>
+                {maxTeams} {lang === 'vi' ? 'đội' : 'teams'} ·{' '}
+                {lang === 'vi'
+                  ? `Tối đa ${tournament.maxSquadSize || 14} VĐV/đội`
+                  : `Max ${tournament.maxSquadSize || 14} players/squad`}
+              </span>
+            </span>
           </div>
         </div>
       </section>
+
+      {/* Official BTC Document Posters (Rules & Timeline) with Lightbox */}
+      <TournamentDocsGallery
+        tournamentName={tournament.name}
+        rulesPosterUrl={tournament.rulesPosterUrl}
+        timelinePosterUrl={tournament.timelinePosterUrl}
+      />
 
       {/* DVA Result Highlight Banner (for PARTICIPATING mode) */}
       {tournament.dvaResultSummary && (
@@ -381,7 +395,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
             <div className="flex flex-wrap items-center gap-3">
               <Link
                 to={`/tournaments/${tournament.slug}/rules`}
-                className="px-4 py-2.5 rounded-xl bg-[#0B0F19] hover:bg-[#1E293B] border border-[#1E293B] text-slate-200 text-xs font-bold inline-flex items-center gap-1.5"
+                className="px-4 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
               >
                 <FileText className="w-4 h-4 text-[#38BDF8]" />
                 <span>{t('prep.viewRules')}</span>
@@ -411,7 +425,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-[#1E293B]">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-white/10">
             <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-2 sm:col-span-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-bold text-slate-300">{t('registration.confirmedProgress')}</span>
@@ -530,7 +544,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
                           className="w-16 h-16 rounded-2xl object-cover border-2 border-[#FACC15]/70 shrink-0 shadow"
                         />
                       ) : (
-                        <div className="w-16 h-16 rounded-2xl bg-[#0B0F19] border-2 border-[#FACC15]/70 flex items-center justify-center font-athletic font-black text-xl text-[#FACC15] shrink-0">
+                        <div className="w-16 h-16 rounded-2xl bg-white/[0.05] border-2 border-[#FACC15]/70 flex items-center justify-center font-athletic font-black text-xl text-[#FACC15] shrink-0">
                           {mvp.jerseyNumber !== undefined ? `#${mvp.jerseyNumber}` : 'MVP'}
                         </div>
                       )}
@@ -544,7 +558,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
                             <span className="font-mono text-[#F97316] ml-2 text-lg">#{mvp.jerseyNumber}</span>
                           )}
                           {mvp.position && (
-                            <span className="ml-2 px-2 py-0.5 rounded bg-[#0B0F19] border border-[#1E293B] font-mono text-[11px] text-[#38BDF8] align-middle">
+                            <span className="ml-2 px-2 py-0.5 rounded bg-white/[0.06] border border-white/10 font-mono text-[11px] text-[#38BDF8] align-middle">
                               {mvp.position}
                             </span>
                           )}
@@ -553,7 +567,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
                     </div>
 
                     {mvp.teamName && (
-                      <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-[#0B0F19]/80 border border-[#1E293B] shrink-0">
+                      <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-white/[0.04] border border-white/10 shrink-0">
                         <TeamLogo
                           logoUrl={mvp.team?.logoUrl}
                           name={mvp.teamName}
@@ -609,7 +623,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
                             className="w-11 h-11 rounded-xl object-cover border border-slate-700 shrink-0"
                           />
                         ) : (
-                          <div className="w-11 h-11 rounded-xl bg-[#0B0F19] border border-[#1E293B] flex items-center justify-center font-athletic font-black text-sm text-[#F97316] shrink-0">
+                          <div className="w-11 h-11 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center font-athletic font-black text-sm text-[#F97316] shrink-0">
                             {w.jerseyNumber !== undefined ? `#${w.jerseyNumber}` : '★'}
                           </div>
                         )}
@@ -624,7 +638,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
                       </div>
 
                       {w.teamName && (
-                        <div className="pt-2 border-t border-[#1E293B] flex items-center gap-2 min-w-0">
+                        <div className="pt-2 border-t border-white/10 flex items-center gap-2 min-w-0">
                           <TeamLogo
                             logoUrl={w.team?.logoUrl}
                             name={w.teamName}
@@ -734,7 +748,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
                             {cashVal.toLocaleString('vi-VN')} đ
                           </div>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#0B0F19] border border-[#1E293B] text-[10px] font-semibold text-amber-200">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/[0.05] border border-white/10 text-[10px] font-semibold text-amber-200">
                             <Award className="w-3 h-3 text-[#FACC15]" />
                             {t('podium.trophyAwardTag')}
                           </span>

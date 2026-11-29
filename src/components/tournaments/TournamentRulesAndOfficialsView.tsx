@@ -28,9 +28,10 @@ import {
 } from 'lucide-react';
 import { OFFICIAL_ROLE_LABELS, Tournament, TournamentTeam } from '../../types';
 import { ShareButton } from '../common/ShareButton';
-import { formatTournamentScheduleDisplay } from '../../shared/tournaments';
+import { formatTournamentScheduleDisplay, isSingleSetFormat } from '../../shared/tournaments';
 import { OfficialAvatar } from './OfficialAvatar';
 import { TournamentBracketView } from './TournamentBracketView';
+import { TournamentDocsGallery } from './TournamentDocsGallery';
 
 interface RulesSectionBlock {
   heading?: string;
@@ -190,14 +191,23 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
 
   const isSameSetFormat = tournament.groupSetFormat === tournament.knockoutSetFormat;
   const formatSetRuleDesc = (fmt?: string) => {
-    const code = String(fmt || 'BO3').toUpperCase();
+    const raw = String(fmt || 'BO3').trim();
+    const code = raw.toUpperCase();
+    if (code === 'BO1_31') return t('rules.quick.bo1_31Desc');
     if (code === 'BO1_25') return t('rules.quick.bo1Desc');
     if (code === 'BO2') return t('rules.quick.bo2Desc');
-    return t('rules.quick.bo3Desc');
+    if (code === 'BO3') return t('rules.quick.bo3Desc');
+    return raw;
   };
 
   return (
     <div className="space-y-6">
+      <TournamentDocsGallery
+        tournamentName={tournament.name}
+        rulesPosterUrl={tournament.rulesPosterUrl}
+        timelinePosterUrl={tournament.timelinePosterUrl}
+      />
+
       {/* Header + Quick Share Link for Zalo Captain Group */}
       <div className="dva-glass-panel rounded-3xl p-5 sm:p-7 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-5">
@@ -255,7 +265,7 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
                 <span>{t('rules.quick.setRulesLabel')}</span>
               </div>
               <div className="text-xs text-slate-200 leading-relaxed space-y-1">
-                {isSameSetFormat && tournament.groupSetFormat !== 'BO1_25' ? (
+                {isSameSetFormat && !isSingleSetFormat(tournament.groupSetFormat) ? (
                   <p className="font-medium">
                     {formatSetRuleDesc(tournament.groupSetFormat)}
                   </p>
@@ -281,9 +291,11 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
                 <span>{t('rules.quick.fivbLabel')}</span>
               </div>
               <p className="text-xs text-slate-200 leading-relaxed">
-                {tournament.groupSetFormat === 'BO1_25'
-                  ? t('rules.quick.fivbBo1Lines')
-                  : t('rules.quick.fivbLines')}
+                {String(tournament.groupSetFormat || '').toUpperCase() === 'BO1_31'
+                  ? t('rules.quick.fivbBo1_31Lines')
+                  : String(tournament.groupSetFormat || '').toUpperCase() === 'BO1_25'
+                    ? t('rules.quick.fivbBo1Lines')
+                    : t('rules.quick.fivbLines')}
               </p>
               {tournament.groupSetFormat === 'BO2' && (
                 <span className="inline-block px-2 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-[10px] font-bold text-sky-300">
@@ -302,7 +314,7 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
                 {tieBreakers.map((step) => (
                   <span
                     key={step}
-                    className="px-2 py-0.5 rounded-md bg-[#111827] border border-[#1E293B] text-[10px] font-semibold text-slate-200"
+                    className="px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/10 text-[10px] font-semibold text-slate-200"
                   >
                     {step}
                   </span>
@@ -413,7 +425,7 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
             href="https://www.fivb.com/volleyball/the-game/official-volleyball-rules/"
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full py-2.5 px-4 rounded-xl bg-[#0B0F19] hover:bg-[#1E293B] border border-[#38BDF8]/40 text-xs font-bold text-[#38BDF8] flex items-center justify-center gap-2 transition-colors"
+            className="w-full py-2.5 px-4 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-[#38BDF8]/40 text-xs font-bold text-[#38BDF8] flex items-center justify-center gap-2 transition-colors"
           >
             <BookOpen className="w-4 h-4 shrink-0" />
             <span>{t('rules.fivb.ctaLabel')}</span>
@@ -451,7 +463,7 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
               </ul>
             </div>
 
-            <div className="rounded-xl bg-[#0B0F19] border border-[#1E293B] px-4 py-3 text-xs text-slate-300 flex items-center gap-2.5">
+            <div className="rounded-xl bg-white/[0.03] border border-white/10 px-4 py-3 text-xs text-slate-300 flex items-center gap-2.5">
               <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
               <span className="font-medium">{t('rules.eligibility.captainNote')}</span>
             </div>
@@ -470,7 +482,7 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
             </div>
 
             <div className="space-y-3 text-xs">
-              <div className="rounded-2xl bg-[#0B0F19]/90 border border-[#FACC15]/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="rounded-2xl bg-white/[0.04] border border-[#FACC15]/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="space-y-0.5">
                   <span className="text-slate-300 font-semibold block">
                     {t('rules.spectator.feeLabel')}
@@ -577,7 +589,7 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <span>
                   {t('rules.discipline.p3Item2Prefix')}{' '}
-                  <code className="px-2 py-0.5 rounded bg-[#111827] border border-[#1E293B] font-mono font-bold text-[#FACC15]">
+                  <code className="px-2 py-0.5 rounded bg-white/[0.06] border border-white/10 font-mono font-bold text-[#FACC15]">
                     {t('rules.discipline.p3EmailSubject')}
                   </code>{' '}
                   {t('rules.discipline.p3Item2Mid')}{' '}
@@ -593,7 +605,7 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
                 <button
                   type="button"
                   onClick={handleCopyProtestEmail}
-                  className="px-2.5 py-1 rounded-lg bg-[#111827] hover:bg-[#1E293B] border border-[#1E293B] text-[11px] font-bold text-sky-300 inline-flex items-center gap-1 cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] font-bold text-sky-300 inline-flex items-center gap-1 cursor-pointer transition-colors"
                 >
                   {copiedProtestEmail ? (
                     <>
@@ -688,7 +700,7 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
         </ul>
 
         {/* Formal Organizing Committee Sign-off */}
-        <div className="pt-4 border-t border-[#1E293B] flex justify-end">
+        <div className="pt-4 border-t border-white/10 flex justify-end">
           <div className="text-right space-y-1 px-4 py-2">
             <p className="text-xs text-slate-400 italic">{t('rules.signoff.regards')}</p>
             <p className="font-heading font-black text-sm sm:text-base tracking-wider uppercase text-[#F97316]">

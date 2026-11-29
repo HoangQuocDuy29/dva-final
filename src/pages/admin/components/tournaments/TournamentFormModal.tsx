@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Upload, Loader2, Plus, Trash2, Trophy, Award, Banknote, Medal, Clock, AlertTriangle } from 'lucide-react';
+import { X, Upload, Loader2, Plus, Trash2, Trophy, Award, Banknote, Medal, Clock, AlertTriangle, Image as ImageIcon } from 'lucide-react';
 import {
   PositionQuotas,
   Tournament,
@@ -14,8 +14,10 @@ import { buildCloudinaryFolder, uploadToCloudinary } from '../../../../utils/clo
 import {
   DEFAULT_POSITION_QUOTAS,
   POSITION_QUOTA_ORDER,
+  calculatePerPlayerFee,
   computeTotalCashPrize,
   getTodayLocalYmd,
+  isPresetTournamentSetFormat,
   resolveTournamentPrizeMode,
 } from '../../../../shared/tournaments';
 
@@ -52,6 +54,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
   const [isRosterLocked, setIsRosterLocked] = useState(false);
   const [requireBirthYear, setRequireBirthYear] = useState(false);
   const [maxTeams, setMaxTeams] = useState(8);
+  const [maxSquadSize, setMaxSquadSize] = useState(14);
   const [registrationDeadline, setRegistrationDeadline] = useState('');
   const [registrationDeadlineTime, setRegistrationDeadlineTime] = useState('23:59');
   const [enableCheckIn, setEnableCheckIn] = useState(false);
@@ -64,8 +67,12 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
   const [location, setLocation] = useState('155 Truong Chinh, Thanh Xuan, Hanoi (DVA Court - BTL Thong Tin)');
   const [mapsUrl, setMapsUrl] = useState('https://maps.app.goo.gl/hkqofjzojcUoE39M7');
   const [bannerUrl, setBannerUrl] = useState('');
+  const [rulesPosterUrl, setRulesPosterUrl] = useState('');
+  const [timelinePosterUrl, setTimelinePosterUrl] = useState('');
   const [groupSetFormat, setGroupSetFormat] = useState<TournamentSetFormat>('BO3');
+  const [groupCustomFormat, setGroupCustomFormat] = useState('');
   const [knockoutSetFormat, setKnockoutSetFormat] = useState<TournamentSetFormat>('BO3');
+  const [knockoutCustomFormat, setKnockoutCustomFormat] = useState('');
   const [entryFeePerTeam, setEntryFeePerTeam] = useState(1000000);
   const [internalExpenseNote, setInternalExpenseNote] = useState('');
   const [dvaResultSummary, setDvaResultSummary] = useState('');
@@ -79,6 +86,8 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
   const [thirdName, setThirdName] = useState('');
 
   const [uploadingBanner, setUploadingBanner] = useState(false);
+  const [uploadingRulesPoster, setUploadingRulesPoster] = useState(false);
+  const [uploadingTimelinePoster, setUploadingTimelinePoster] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -95,6 +104,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
       setIsRosterLocked(Boolean(editing.isRosterLocked));
       setRequireBirthYear(Boolean(editing.requireBirthYear));
       setMaxTeams(editing.maxTeams || 8);
+      setMaxSquadSize(editing.maxSquadSize || 14);
       setRegistrationDeadline(editing.registrationDeadline || '');
       setRegistrationDeadlineTime(editing.registrationDeadlineTime || '23:59');
       setEnableCheckIn(editing.mode === 'PARTICIPATING' && Boolean(editing.positionQuotas));
@@ -107,8 +117,24 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
       setLocation(editing.location || '155 Truong Chinh, Thanh Xuan, Hanoi (DVA Court - BTL Thong Tin)');
       setMapsUrl(editing.mapsUrl || '');
       setBannerUrl(editing.bannerUrl || '');
-      setGroupSetFormat(editing.groupSetFormat || 'BO3');
-      setKnockoutSetFormat(editing.knockoutSetFormat || 'BO3');
+      setRulesPosterUrl(editing.rulesPosterUrl || '');
+      setTimelinePosterUrl(editing.timelinePosterUrl || '');
+      const savedGroup = editing.groupSetFormat || 'BO3';
+      if (isPresetTournamentSetFormat(savedGroup)) {
+        setGroupSetFormat(savedGroup.toUpperCase());
+        setGroupCustomFormat('');
+      } else {
+        setGroupSetFormat('CUSTOM');
+        setGroupCustomFormat(savedGroup);
+      }
+      const savedKo = editing.knockoutSetFormat || 'BO3';
+      if (isPresetTournamentSetFormat(savedKo)) {
+        setKnockoutSetFormat(savedKo.toUpperCase());
+        setKnockoutCustomFormat('');
+      } else {
+        setKnockoutSetFormat('CUSTOM');
+        setKnockoutCustomFormat(savedKo);
+      }
       setEntryFeePerTeam(editing.entryFeePerTeam || 0);
       setInternalExpenseNote(editing.internalExpenseNote || '');
       setDvaResultSummary(editing.dvaResultSummary || '');
@@ -132,6 +158,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
       setIsRosterLocked(false);
       setRequireBirthYear(false);
       setMaxTeams(8);
+      setMaxSquadSize(14);
       setRegistrationDeadline('');
       setRegistrationDeadlineTime('23:59');
       setEnableCheckIn(false);
@@ -144,8 +171,12 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
       setLocation('155 Truong Chinh, Thanh Xuan, Hanoi (DVA Court - BTL Thong Tin)');
       setMapsUrl('https://maps.app.goo.gl/hkqofjzojcUoE39M7');
       setBannerUrl('');
+      setRulesPosterUrl('');
+      setTimelinePosterUrl('');
       setGroupSetFormat('BO3');
+      setGroupCustomFormat('');
       setKnockoutSetFormat('BO3');
+      setKnockoutCustomFormat('');
       setEntryFeePerTeam(1000000);
       setInternalExpenseNote('');
       setDvaResultSummary('');
@@ -173,6 +204,22 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
       notify('Banner upload failed.');
     } finally {
       setUploadingBanner(false);
+    }
+  };
+
+  const handlePosterUpload = async (kind: 'rules' | 'timeline', file?: File) => {
+    if (!file) return;
+    const setBusy = kind === 'rules' ? setUploadingRulesPoster : setUploadingTimelinePoster;
+    const setUrl = kind === 'rules' ? setRulesPosterUrl : setTimelinePosterUrl;
+    setBusy(true);
+    try {
+      const res = await uploadToCloudinary(file, buildCloudinaryFolder('tournaments', 'posters'));
+      setUrl(res.secure_url || res.url);
+      notify(`${kind === 'rules' ? 'Poster Điều Lệ' : 'Bảng Timeline'} đã tải lên thành công.`);
+    } catch {
+      notify('Tải ảnh tài liệu giải thất bại.');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -206,6 +253,11 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
           }
         : null;
 
+      const resolvedGroupFormat =
+        groupSetFormat === 'CUSTOM' ? groupCustomFormat.trim() || 'BO3' : groupSetFormat;
+      const resolvedKnockoutFormat =
+        knockoutSetFormat === 'CUSTOM' ? knockoutCustomFormat.trim() || 'BO3' : knockoutSetFormat;
+
       await onSave(
         {
           name: name.trim(),
@@ -219,7 +271,8 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
             mode === 'HOSTED' ? isRegistrationOpen : enableCheckIn ? isRegistrationOpen : false,
           isRosterLocked,
           requireBirthYear,
-          maxTeams: Math.max(2, Math.min(32, Number(maxTeams) || 8)),
+          maxTeams: Math.max(4, Math.min(32, Number(maxTeams) || 8)),
+          maxSquadSize: Math.max(6, Math.min(30, Number(maxSquadSize) || 14)),
           registrationDeadline: registrationDeadline || (editing ? '' : undefined),
           registrationDeadlineTime:
             registrationDeadline
@@ -239,9 +292,11 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
           location: location.trim(),
           mapsUrl: mapsUrl.trim() || undefined,
           bannerUrl: bannerUrl.trim() || undefined,
-          groupSetFormat,
-          knockoutSetFormat,
-          entryFeePerTeam: mode === 'HOSTED' ? Math.max(0, Math.round(Number(entryFeePerTeam) || 0)) : 0,
+          rulesPosterUrl: rulesPosterUrl.trim() || (editing ? '' : undefined),
+          timelinePosterUrl: timelinePosterUrl.trim() || (editing ? '' : undefined),
+          groupSetFormat: resolvedGroupFormat,
+          knockoutSetFormat: resolvedKnockoutFormat,
+          entryFeePerTeam: Math.max(0, Math.round(Number(entryFeePerTeam) || 0)),
           internalExpenseNote: mode === 'PARTICIPATING' ? internalExpenseNote.trim() : undefined,
           dvaResultSummary: dvaResultSummary.trim() || undefined,
           rulesContent: rulesContent.trim() || undefined,
@@ -306,7 +361,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
                       setLocation('155 Truong Chinh, Thanh Xuan, Hanoi (DVA Court - BTL Thong Tin)');
                     }
                   } else {
-                    setEntryFeePerTeam(0);
+                    if (!editing && entryFeePerTeam === 1000000) setEntryFeePerTeam(0);
                     setEnableCheckIn(true);
                     setIsRegistrationOpen(true);
                   }
@@ -326,7 +381,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
                   onChange={(e) => setTrackingMode(e.target.value as TournamentTrackingMode)}
                   className="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-[#1E293B] text-white font-semibold"
                 >
-                  <option value="FULL_BRACKET">Full Bracket Mode (8 Teams)</option>
+                  <option value="FULL_BRACKET">Full Bracket Mode (Multi-Team)</option>
                   <option value="DVA_FOCUS">DVA Focus Mode (Quick Entry)</option>
                 </select>
               </div>
@@ -483,10 +538,10 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
               )}
           </div>
 
-          {/* Match Format & Max Teams */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-slate-300 font-semibold mb-1">Group Format</label>
+          {/* Match Format, Max Teams & Max Squad Size */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="space-y-1.5">
+              <label className="block text-slate-300 font-semibold">Group Format</label>
               <select
                 value={groupSetFormat}
                 onChange={(e) => setGroupSetFormat(e.target.value as TournamentSetFormat)}
@@ -494,11 +549,24 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
               >
                 <option value="BO3">BO3 (Best of 3: 25-25-15)</option>
                 <option value="BO2">BO2 (2 Sets: 25-25)</option>
-                <option value="BO1_25">1 Set (25 pts, win by 2) — Đấu 1 set 25 điểm, cách biệt 2 điểm</option>
+                <option value="BO1_25">1 Set (25 pts, win by 2) — 1 set 25 điểm</option>
+                <option value="BO1_31">1 Set (31 pts, win by 2) — 1 set 31 điểm</option>
+                <option value="CUSTOM">Thể thức khác (Nhập tự do...)</option>
               </select>
+              {groupSetFormat === 'CUSTOM' && (
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={groupCustomFormat}
+                  onChange={(e) => setGroupCustomFormat(e.target.value)}
+                  placeholder="VD: 1 Set 21 điểm, Set 3 chạm 15..."
+                  className="w-full px-3 py-2 rounded-xl bg-[#111827] border border-[#F97316]/50 text-white text-xs"
+                />
+              )}
             </div>
-            <div>
-              <label className="block text-slate-300 font-semibold mb-1">Knockout Format</label>
+
+            <div className="space-y-1.5">
+              <label className="block text-slate-300 font-semibold">Knockout Format</label>
               <select
                 value={knockoutSetFormat}
                 onChange={(e) => setKnockoutSetFormat(e.target.value as TournamentSetFormat)}
@@ -506,18 +574,47 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
               >
                 <option value="BO3">BO3 (Best of 3: 25-25-15)</option>
                 <option value="BO2">BO2 (2 Sets: 25-25)</option>
-                <option value="BO1_25">1 Set (25 pts, win by 2) — Đấu 1 set 25 điểm, cách biệt 2 điểm</option>
+                <option value="BO1_25">1 Set (25 pts, win by 2) — 1 set 25 điểm</option>
+                <option value="BO1_31">1 Set (31 pts, win by 2) — 1 set 31 điểm</option>
+                <option value="CUSTOM">Thể thức khác (Nhập tự do...)</option>
               </select>
+              {knockoutSetFormat === 'CUSTOM' && (
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={knockoutCustomFormat}
+                  onChange={(e) => setKnockoutCustomFormat(e.target.value)}
+                  placeholder="VD: BO3 (Set 3 chạm 15)..."
+                  className="w-full px-3 py-2 rounded-xl bg-[#111827] border border-[#F97316]/50 text-white text-xs"
+                />
+              )}
             </div>
+
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Max Teams</label>
+              <label className="block text-slate-300 font-semibold mb-1.5">
+                Max Teams <span className="text-[10px] text-slate-500 font-normal">(4–32 đội)</span>
+              </label>
               <input
                 type="number"
-                min={2}
+                min={4}
                 max={32}
                 value={maxTeams}
                 onChange={(e) => setMaxTeams(Number(e.target.value) || 8)}
-                className="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-[#1E293B] text-white font-mono"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-[#1E293B] text-white font-mono tabular-nums"
+              />
+            </div>
+
+            <div>
+              <label className="block text-slate-300 font-semibold mb-1.5">
+                Max Squad Size <span className="text-[10px] text-slate-500 font-normal">(VĐV/đội)</span>
+              </label>
+              <input
+                type="number"
+                min={6}
+                max={30}
+                value={maxSquadSize}
+                onChange={(e) => setMaxSquadSize(Number(e.target.value) || 14)}
+                className="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-[#1E293B] text-sky-300 font-mono font-bold tabular-nums"
               />
             </div>
           </div>
@@ -625,6 +722,115 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
             </label>
           </div>
 
+          {/* Official BTC Posters Upload (Poster Điều Lệ & Bảng Timeline Lịch Đấu — tối đa 2 ảnh) */}
+          <div className="p-4 rounded-2xl bg-[#0B0F19] border border-[#1E293B] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-slate-200 font-bold flex items-center gap-1.5">
+                <ImageIcon className="w-4 h-4 text-[#F97316]" />
+                <span>Ảnh Tài Liệu Gốc BTC (Poster Điều Lệ &amp; Bảng Timeline Lịch Đấu)</span>
+              </span>
+              <span className="text-[11px] text-slate-400">
+                Tối đa 2 ảnh — hiển thị kèm phóng to trên trang giải &amp; trang tuyển quân
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Slot 1: Poster Điều Lệ */}
+              <div className="p-3 rounded-xl bg-[#111827] border border-[#1E293B] space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-orange-300 text-[11px]">1. Poster Điều Lệ Giải</span>
+                  {rulesPosterUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setRulesPosterUrl('')}
+                      className="text-[10px] text-red-400 hover:underline cursor-pointer"
+                    >
+                      Xóa ảnh
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    placeholder="https://res.cloudinary.com/..."
+                    value={rulesPosterUrl}
+                    onChange={(e) => setRulesPosterUrl(e.target.value)}
+                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#0B0F19] border border-[#1E293B] text-[11px] text-slate-300"
+                  />
+                  <label className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold inline-flex items-center gap-1 cursor-pointer shrink-0">
+                    {uploadingRulesPoster ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="w-3.5 h-3.5 text-[#F97316]" />
+                    )}
+                    <span>Tải ảnh</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handlePosterUpload('rules', e.target.files?.[0])}
+                    />
+                  </label>
+                </div>
+                {rulesPosterUrl && (
+                  <img
+                    src={rulesPosterUrl}
+                    alt="Preview Poster Điều Lệ"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-28 object-contain rounded-lg bg-[#080B12] border border-white/10"
+                  />
+                )}
+              </div>
+
+              {/* Slot 2: Bảng Timeline Lịch Đấu */}
+              <div className="p-3 rounded-xl bg-[#111827] border border-[#1E293B] space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-sky-300 text-[11px]">2. Bảng Timeline Lịch Đấu</span>
+                  {timelinePosterUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setTimelinePosterUrl('')}
+                      className="text-[10px] text-red-400 hover:underline cursor-pointer"
+                    >
+                      Xóa ảnh
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    placeholder="https://res.cloudinary.com/..."
+                    value={timelinePosterUrl}
+                    onChange={(e) => setTimelinePosterUrl(e.target.value)}
+                    className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#0B0F19] border border-[#1E293B] text-[11px] text-slate-300"
+                  />
+                  <label className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold inline-flex items-center gap-1 cursor-pointer shrink-0">
+                    {uploadingTimelinePoster ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="w-3.5 h-3.5 text-[#38BDF8]" />
+                    )}
+                    <span>Tải ảnh</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handlePosterUpload('timeline', e.target.files?.[0])}
+                    />
+                  </label>
+                </div>
+                {timelinePosterUrl && (
+                  <img
+                    src={timelinePosterUrl}
+                    alt="Preview Bảng Timeline"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-28 object-contain rounded-lg bg-[#080B12] border border-white/10"
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+
           {/* PARTICIPATING Mode Summary & Expense Note */}
           {mode === 'PARTICIPATING' && (
             <div className="p-4 rounded-2xl bg-sky-950/20 border border-sky-800/40 space-y-3">
@@ -713,8 +919,82 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
                       </div>
                     </div>
 
-                    {/* Deadline Date + Time + Fee per player */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {/* Total Team Entry Fee (Auto-Split Per Player) + Live Preview */}
+                    <div className="p-3 rounded-xl bg-[#111827] border border-amber-500/25 space-y-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-amber-200 font-bold mb-1">
+                            Tổng lệ phí tham dự của đội (VNĐ)
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            step={50000}
+                            value={entryFeePerTeam}
+                            onChange={(e) => setEntryFeePerTeam(Math.max(0, Number(e.target.value) || 0))}
+                            placeholder="VD: 2000000 (để 0 nếu chờ BTC thông báo)"
+                            className="w-full px-3 py-2 rounded-xl bg-[#0B0F19] border border-[#1E293B] text-[#FACC15] font-mono font-bold tabular-nums"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-slate-400 font-semibold mb-1">
+                            Hoặc mức cố định / VĐV (tùy chọn khi Tổng = 0)
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            step={10000}
+                            value={feePerPlayer}
+                            onChange={(e) => setFeePerPlayer(Math.max(0, Number(e.target.value) || 0))}
+                            placeholder="0"
+                            className="w-full px-3 py-2 rounded-xl bg-[#0B0F19] border border-[#1E293B] text-slate-200 font-mono tabular-nums"
+                          />
+                        </div>
+                      </div>
+                      {(() => {
+                        const targetTotal = POSITION_QUOTA_ORDER.reduce(
+                          (sum, pos) => sum + (Number(positionQuotas[pos]) || 0),
+                          0
+                        );
+                        const preview = calculatePerPlayerFee({
+                          totalTeamFee: entryFeePerTeam,
+                          selectedCount: 0,
+                          registeredCount: 0,
+                          targetCount: targetTotal || maxSquadSize || 14,
+                          fallbackPerPlayerFee: feePerPlayer,
+                        });
+                        if (preview.isFree) {
+                          return (
+                            <p className="text-[11px] text-slate-400">
+                              Chưa nhập lệ phí (= 0) → Trang tuyển quân sẽ hiển thị{' '}
+                              <strong className="text-slate-200">Lệ phí: Đang cập nhật (chia đều VĐV)</strong>{' '}
+                              để tránh hiểu lầm là miễn phí.
+                            </p>
+                          );
+                        }
+                        if (preview.legacyFixedFee) {
+                          return (
+                            <p className="text-[11px] text-amber-200 font-mono tabular-nums">
+                              Đang dùng mức cố định: <strong>{preview.perPlayerFee.toLocaleString('vi-VN')} đ / người</strong>.
+                            </p>
+                          );
+                        }
+                        return (
+                          <p className="text-[11px] text-amber-200 leading-relaxed tabular-nums">
+                            Tạm tính theo chỉ tiêu <strong className="font-mono">{preview.divisor} VĐV</strong>:{' '}
+                            <strong className="text-[#FACC15] font-mono">
+                              ~{preview.perPlayerFee.toLocaleString('vi-VN')} đ / người
+                            </strong>{' '}
+                            <span className="text-slate-400">
+                              (làm tròn lên hàng nghìn; sẽ tự động chia lại chính xác theo số VĐV được chọn SELECTED).
+                            </span>
+                          </p>
+                        );
+                      })()}
+                    </div>
+
+                    {/* Deadline Date + Time */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-slate-300 font-semibold mb-1">
                           Hạn chót đăng ký (Ngày)
@@ -735,19 +1015,6 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
                           value={registrationDeadlineTime}
                           onChange={(e) => setRegistrationDeadlineTime(e.target.value)}
                           className="w-full px-3 py-2 rounded-xl bg-[#111827] border border-[#1E293B] text-white font-mono"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-slate-300 font-semibold mb-1">
-                          Lệ phí dự kiến / VĐV (VNĐ)
-                        </label>
-                        <input
-                          type="number"
-                          min={0}
-                          step={10000}
-                          value={feePerPlayer}
-                          onChange={(e) => setFeePerPlayer(Math.max(0, Number(e.target.value) || 0))}
-                          className="w-full px-3 py-2 rounded-xl bg-[#111827] border border-[#1E293B] text-[#FACC15] font-mono font-bold tabular-nums"
                         />
                       </div>
                     </div>

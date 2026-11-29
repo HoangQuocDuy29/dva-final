@@ -73,7 +73,7 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
           <Link
             to={`/tournaments/${tournament.slug}/rules`}
-            className="px-4 py-2.5 rounded-xl bg-[#0B0F19] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-bold text-slate-200 inline-flex items-center gap-1.5"
+            className="px-4 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs font-bold text-slate-200 inline-flex items-center gap-1.5 transition-colors"
           >
             <FileText className="w-4 h-4 text-[#38BDF8]" />
             <span>{t('prep.viewRules')}</span>
@@ -127,7 +127,7 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
             ? 'border-red-500 shadow-lg shadow-red-950/30'
             : isCompleted
             ? 'border-emerald-800/60'
-            : 'border-[#1E293B]'
+            : 'border-white/10'
         }`}
       >
         <div className="flex items-center justify-between text-[10px]">
@@ -165,7 +165,7 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
                 imgWidth={160}
               />
             ) : (
-              <span className="w-7 h-7 rounded-lg bg-[#0B0F19] border border-dashed border-[#334155] flex items-center justify-center text-[9px] font-mono font-bold text-orange-300 shrink-0">
+              <span className="w-7 h-7 rounded-lg bg-white/[0.04] border border-dashed border-white/20 flex items-center justify-center text-[9px] font-mono font-bold text-orange-300 shrink-0">
                 {fallbackHome.slice(0, 2).toUpperCase()}
               </span>
             )}
@@ -205,7 +205,7 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
                 imgWidth={160}
               />
             ) : (
-              <span className="w-7 h-7 rounded-lg bg-[#0B0F19] border border-dashed border-[#334155] flex items-center justify-center text-[9px] font-mono font-bold text-sky-300 shrink-0">
+              <span className="w-7 h-7 rounded-lg bg-white/[0.04] border border-dashed border-white/20 flex items-center justify-center text-[9px] font-mono font-bold text-sky-300 shrink-0">
                 {fallbackAway.slice(0, 2).toUpperCase()}
               </span>
             )}
@@ -227,7 +227,7 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
         </div>
 
         {m?.setScores && m.setScores.length > 0 && (
-          <div className="pt-1.5 border-t border-[#1E293B] text-[10px] font-mono text-slate-400 text-center">
+          <div className="pt-1.5 border-t border-white/10 text-[10px] font-mono text-slate-400 text-center">
             {m.setScores.map((s) => `${s.home}-${s.away}`).join('  |  ')}
           </div>
         )}
@@ -342,7 +342,7 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
                   key={`${poolKey}-slot-${idx}`}
                   className="p-2.5 rounded-xl bg-white/[0.02] border border-dashed border-white/15 flex items-center gap-2.5"
                 >
-                  <span className="w-8 h-8 rounded-lg bg-[#0B0F19] border border-[#1E293B] flex items-center justify-center font-mono font-black text-[11px] text-slate-300 shrink-0">
+                  <span className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/10 flex items-center justify-center font-mono font-black text-[11px] text-slate-300 shrink-0">
                     {codeBadge}
                   </span>
                   <div className="min-w-0">
@@ -371,7 +371,7 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
     return (
       <section className="dva-glass-panel rounded-3xl p-5 sm:p-7 space-y-6">
         {/* Block 2 Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#1E293B] pb-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <GitBranch className="w-5 h-5 text-[#F97316]" />

@@ -655,7 +655,20 @@ export const SHEETS_SYNC_SCHEMA: Schema = {
 export const TOURNAMENT_MODES = ['HOSTED', 'PARTICIPATING'] as const;
 export const TOURNAMENT_TRACKING_MODES = ['FULL_BRACKET', 'DVA_FOCUS'] as const;
 export const TOURNAMENT_STATUSES = ['UPCOMING', 'ONGOING', 'COMPLETED', 'CANCELLED'] as const;
-export const TOURNAMENT_SET_FORMATS = ['BO3', 'BO2', 'BO1_25'] as const;
+export const TOURNAMENT_SET_FORMATS = ['BO3', 'BO2', 'BO1_25', 'BO1_31'] as const;
+
+const FLEXIBLE_SET_FORMAT: Rule = (v, k) => {
+  if (typeof v !== 'string') throw new HttpError(400, `${k} must be a string`);
+  const trimmed = v.trim();
+  if (trimmed.length < 2 || trimmed.length > 60) {
+    throw new HttpError(400, `${k} must be between 2 and 60 characters`);
+  }
+  const upper = trimmed.toUpperCase();
+  if ((TOURNAMENT_SET_FORMATS as readonly string[]).includes(upper)) {
+    return upper;
+  }
+  return trimmed;
+};
 export const MATCH_STAGES = ['GROUP', 'POOL_A', 'POOL_B', 'QUARTERFINAL', 'SEMIFINAL', 'THIRD_PLACE', 'FINAL'] as const;
 export const MATCH_STATUSES = ['SCHEDULED', 'LIVE', 'COMPLETED', 'CANCELLED'] as const;
 export const OFFICIAL_ROLES = ['MAIN_REFEREE', 'LINE_JUDGE', 'SCORER', 'SUPERVISOR'] as const;
@@ -777,6 +790,7 @@ export const TOURNAMENT_SCHEMA: Schema = {
   isRosterLocked: B,
   requireBirthYear: B,
   maxTeams: I(2, 32),
+  maxSquadSize: I(6, 30),
   registrationDeadline: OPTIONAL_DATE,
   registrationDeadlineTime: OPTIONAL_TIME,
   positionQuotas: OPTIONAL_POSITION_QUOTAS,
@@ -788,8 +802,10 @@ export const TOURNAMENT_SCHEMA: Schema = {
   location: S(300),
   mapsUrl: S(500),
   bannerUrl: U,
-  groupSetFormat: E(TOURNAMENT_SET_FORMATS),
-  knockoutSetFormat: E(TOURNAMENT_SET_FORMATS),
+  rulesPosterUrl: U,
+  timelinePosterUrl: U,
+  groupSetFormat: FLEXIBLE_SET_FORMAT,
+  knockoutSetFormat: FLEXIBLE_SET_FORMAT,
   entryFeePerTeam: I(0, 100_000_000),
   internalExpenseNote: S(3000),
   rulesContent: S(30000),
@@ -952,7 +968,7 @@ export const TOURNAMENT_MATCH_SCHEMA: Schema = {
   scheduledTime: S(20),
   matchOrder: I(0, 999),
   status: E(MATCH_STATUSES),
-  setFormat: E(TOURNAMENT_SET_FORMATS),
+  setFormat: FLEXIBLE_SET_FORMAT,
   homeTeamId: S(80),
   awayTeamId: S(80),
   homeLabel: S(120),
@@ -982,7 +998,7 @@ export const TOURNAMENT_MATCH_SCORE_SCHEMA: Schema = {
   status: E(MATCH_STATUSES),
   courtName: S(40),
   scheduledTime: S(20),
-  setFormat: E(TOURNAMENT_SET_FORMATS),
+  setFormat: FLEXIBLE_SET_FORMAT,
   setScores: SET_SCORES_RULE,
   homeTeamId: S(80),
   awayTeamId: S(80),

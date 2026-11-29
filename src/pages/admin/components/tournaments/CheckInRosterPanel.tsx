@@ -287,7 +287,8 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
 
   if (!data) return null;
 
-  const checkInUrl = `${window.location.origin}/tournaments/${tournament.slug}/checkin`;
+  const squadCheckInUrl = `${window.location.origin}/tournaments/${tournament.slug}/checkin?type=squad`;
+  const guestCheckInUrl = `${window.location.origin}/tournaments/${tournament.slug}/checkin?type=guest`;
   const deadlineText = formatCheckInDeadlineDisplay(
     data.registrationDeadline,
     data.registrationDeadlineTime
@@ -334,7 +335,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
               <span className="font-mono tabular-nums">
                 Đã ĐK: <strong className="text-white">{data.summary.totalRegistered}</strong> (
-                <strong className="text-emerald-400">{data.summary.totalSelected}</strong> chọn ·{' '}
+                <strong className="text-emerald-400">{data.summary.totalSelected}</strong>/{tournament.maxSquadSize || 14} tối đa ·{' '}
                 <strong className="text-slate-300">{data.summary.totalPending}</strong> chờ ·{' '}
                 <strong className="text-amber-300">{data.summary.totalReserve}</strong> dự bị ·{' '}
                 <strong className="text-red-300">{data.summary.totalRejected}</strong> loại)
@@ -342,10 +343,36 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
               {deadlineText && (
                 <span className="font-mono text-sky-300 tabular-nums">Hạn chốt: {deadlineText}</span>
               )}
-              <span className="font-mono text-[#FACC15] tabular-nums inline-flex items-center gap-1">
-                <Wallet className="w-3.5 h-3.5" />
-                Đã đóng phí: {data.summary.paidCount}/{data.summary.totalSelected} (
-                {data.summary.collectedAmount.toLocaleString('vi-VN')} đ)
+              <span className="font-mono text-[#FACC15] tabular-nums inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <Wallet className="w-3.5 h-3.5 shrink-0" />
+                {data.feeSplit.isFree ? (
+                  <span className="text-slate-400">Lệ phí: Đang cập nhật (chưa nhập tổng lệ phí đội)</span>
+                ) : (
+                  <>
+                    {data.feeSplit.totalTeamFee > 0 && (
+                      <span>
+                        Tổng lệ phí đội: <strong>{data.feeSplit.totalTeamFee.toLocaleString('vi-VN')} đ</strong> ·
+                      </span>
+                    )}
+                    <span>
+                      Mức đóng / VĐV:{' '}
+                      <strong className="text-white">
+                        {data.feeSplit.perPlayerFee.toLocaleString('vi-VN')} đ
+                      </strong>
+                      {data.feeSplit.totalTeamFee > 0 && (
+                        <span className="text-slate-400">
+                          {' '}
+                          ({data.feeSplit.isFinalized ? `chia ${data.feeSplit.divisor} SELECTED` : `dự kiến chia ${data.feeSplit.divisor}`})
+                        </span>
+                      )}{' '}
+                      ·
+                    </span>
+                    <span className="text-emerald-300">
+                      Đã thu: {data.summary.paidCount}/{data.summary.totalSelected} VĐV (
+                      {data.summary.collectedAmount.toLocaleString('vi-VN')} đ)
+                    </span>
+                  </>
+                )}
               </span>
             </div>
           </div>
@@ -354,16 +381,33 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
             <button
               type="button"
               onClick={() =>
-                copyText('checkin-link', checkInUrl, `Đã sao chép link đăng ký: ${checkInUrl}`)
+                copyText('checkin-squad', squadCheckInUrl, 'Đã copy link điểm danh dành cho Squad DVA')
               }
-              className="px-3 py-2 rounded-xl bg-[#0B0F19] hover:bg-[#1E293B] border border-[#1E293B] text-sky-300 font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2 rounded-full bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/35 text-orange-300 font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              title={squadCheckInUrl}
             >
-              {copiedKey === 'checkin-link' ? (
+              {copiedKey === 'checkin-squad' ? (
                 <Check className="w-3.5 h-3.5 text-emerald-400" />
               ) : (
                 <Link2 className="w-3.5 h-3.5" />
               )}
-              <span>Copy Link Đăng Ký</span>
+              <span>Copy Link Squad</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                copyText('checkin-guest', guestCheckInUrl, 'Đã copy link đăng ký dành cho Khách mời')
+              }
+              className="px-3.5 py-2 rounded-full bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-300 font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              title={guestCheckInUrl}
+            >
+              {copiedKey === 'checkin-guest' ? (
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+              ) : (
+                <Link2 className="w-3.5 h-3.5" />
+              )}
+              <span>Copy Link Khách Mời</span>
             </button>
 
             <button
@@ -408,7 +452,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                 setQrTarget({
                   title: `VietQR Thu Lệ Phí · ${tournament.name}`,
                   memo: buildTournamentCheckInVietQrMemo(tournament.slug, 'lephi', ''),
-                  amount: data.feePerPlayer,
+                  amount: data.feeSplit.perPlayerFee,
                 })
               }
               className="px-3 py-2 rounded-xl bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-700/60 text-emerald-200 font-bold inline-flex items-center gap-1.5 cursor-pointer"
@@ -737,7 +781,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                               </button>
                             )}
 
-                            {item.status === 'SELECTED' && data.feePerPlayer > 0 && !item.isPaid && (
+                            {item.status === 'SELECTED' && data.feeSplit.perPlayerFee > 0 && !item.isPaid && (
                               <button
                                 type="button"
                                 onClick={() =>
@@ -748,7 +792,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                                       item.fullName,
                                       item.phone
                                     ),
-                                    amount: data.feePerPlayer,
+                                    amount: data.feeSplit.perPlayerFee,
                                   })
                                 }
                                 className="p-1.5 rounded-xl bg-slate-800 hover:bg-emerald-950 text-emerald-300 cursor-pointer"
@@ -825,11 +869,11 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                       {STATUS_BADGE[mailModal.item.status].label}
                     </span>
                   </div>
-                  {mailModal.item.status === 'SELECTED' && data.feePerPlayer > 0 && (
+                  {mailModal.item.status === 'SELECTED' && data.feeSplit.perPlayerFee > 0 && (
                     <div className="flex justify-between pt-1 border-t border-white/10">
                       <span className="text-slate-400">Đính kèm VietQR:</span>
                       <span className="font-mono text-[#FACC15] font-bold">
-                        {data.feePerPlayer.toLocaleString('vi-VN')} đ ({buildTournamentCheckInVietQrMemo(tournament.slug, mailModal.item.fullName, mailModal.item.phone)})
+                        {data.feeSplit.perPlayerFee.toLocaleString('vi-VN')} đ ({buildTournamentCheckInVietQrMemo(tournament.slug, mailModal.item.fullName, mailModal.item.phone)})
                       </span>
                     </div>
                   )}

@@ -391,6 +391,7 @@ export async function createTournament(data: Record<string, any>) {
       isRosterLocked: Boolean(data.isRosterLocked),
       requireBirthYear: Boolean(data.requireBirthYear),
       maxTeams: data.maxTeams ?? 8,
+      maxSquadSize: data.maxSquadSize ?? 14,
       registrationDeadline: data.registrationDeadline ?? null,
       registrationDeadlineTime: data.registrationDeadlineTime ?? null,
       positionQuotas:
@@ -405,9 +406,11 @@ export async function createTournament(data: Record<string, any>) {
       location: data.location || '155 Truong Chinh, Thanh Xuan, Hanoi (DVA Court - BTL Thong Tin)',
       mapsUrl: data.mapsUrl ?? null,
       bannerUrl: data.bannerUrl ?? null,
+      rulesPosterUrl: data.rulesPosterUrl ? data.rulesPosterUrl : null,
+      timelinePosterUrl: data.timelinePosterUrl ? data.timelinePosterUrl : null,
       groupSetFormat: data.groupSetFormat || 'BO3',
       knockoutSetFormat: data.knockoutSetFormat || 'BO3',
-      entryFeePerTeam: mode === 'HOSTED' ? Math.max(0, Number(data.entryFeePerTeam) || 0) : 0,
+      entryFeePerTeam: Math.max(0, Number(data.entryFeePerTeam) || 0),
       internalExpenseNote: data.internalExpenseNote ?? null,
       rulesContent: data.rulesContent ?? null,
       prizeConfig: (data.prizeConfig ?? []) as any,
@@ -455,7 +458,7 @@ export async function updateTournament(id: string, data: Record<string, any>, ra
         ...data,
         ...(nextSlug ? { slug: nextSlug } : {}),
         ...(nextMode === 'PARTICIPATING'
-          ? { entryFeePerTeam: 0 }
+          ? {}
           : data.mode === 'HOSTED'
             ? {
                 trackingMode: 'FULL_BRACKET',
@@ -470,6 +473,10 @@ export async function updateTournament(id: string, data: Record<string, any>, ra
           ? { registrationDeadlineTime: null }
           : {}),
         ...(rawBody?.positionQuotas === null ? { positionQuotas: Prisma.DbNull } : {}),
+        ...(rawBody?.rulesPosterUrl === null || rawBody?.rulesPosterUrl === '' ? { rulesPosterUrl: null } : {}),
+        ...(rawBody?.timelinePosterUrl === null || rawBody?.timelinePosterUrl === ''
+          ? { timelinePosterUrl: null }
+          : {}),
         ...(rawBody?.startTime === null || rawBody?.startTime === '' ? { startTime: null } : {}),
         ...(rawBody?.endTime === null || rawBody?.endTime === '' ? { endTime: null } : {}),
         ...(rawBody?.podiumOverride === null ? { podiumOverride: null as any } : {}),
@@ -1482,15 +1489,17 @@ export async function updateTournamentMatchScore(
     nextStatus === 'COMPLETED' &&
     (data.setScores !== undefined || (data.status === 'COMPLETED' && existing.status !== 'COMPLETED'))
   ) {
-    if (String(nextFormat).toUpperCase() === 'BO1_25') {
+    const upperFormat = String(nextFormat).trim().toUpperCase();
+    if (upperFormat === 'BO1_25' || upperFormat === 'BO1_31') {
+      const targetPts = upperFormat === 'BO1_31' ? 31 : 25;
       const s1 = computed.setScores[0];
-      if (!s1 || !isVolleyballSetWon(s1.home, s1.away, 25)) {
+      if (!s1 || !isVolleyballSetWon(s1.home, s1.away, targetPts)) {
         throw new HttpError(
           400,
-          'BO1_25 match requires Set 1 to reach at least 25 points with a minimum 2-point lead.'
+          `${upperFormat} match requires Set 1 to reach at least ${targetPts} points with a minimum 2-point lead.`
         );
       }
-    } else {
+    } else if (upperFormat === 'BO3' || upperFormat === 'BO2') {
       const invalidCompletedSet = computed.setScores.find(
         (s) =>
           s.isCompleted &&

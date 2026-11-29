@@ -6,6 +6,7 @@ import { sendTournamentSelectionResultEmail } from '../../utils/email.service';
 import {
   POSITION_QUOTA_ORDER,
   buildPositionMatrix,
+  calculatePerPlayerFee,
   formatTournamentScheduleDisplay,
   isCheckInDeadlinePassed,
   isValidVnPhone,
@@ -116,7 +117,14 @@ export async function getPublicTournamentCheckIn(
       isRegistrationOpen: true,
       isRosterLocked: true,
       positionQuotas: true,
+      entryFeePerTeam: true,
       feePerPlayer: true,
+      maxTeams: true,
+      maxSquadSize: true,
+      groupSetFormat: true,
+      knockoutSetFormat: true,
+      rulesPosterUrl: true,
+      timelinePosterUrl: true,
     },
   });
 
@@ -135,7 +143,7 @@ export async function getPublicTournamentCheckIn(
     tournament.status === 'UPCOMING' &&
     !isExpired;
 
-  // Public query strictly selects ONLY safe columns (never email, phone, status decision, note, isPaid, birthYear)
+  // Public query selects status ONLY to compute aggregate selectedCount for fee splitting (never returned per attendee!)
   const [checkIns, players] = await Promise.all([
     prisma.tournamentCheckIn.findMany({
       where: { tournamentId: tournament.id },
@@ -145,6 +153,7 @@ export async function getPublicTournamentCheckIn(
         fullName: true,
         position: true,
         jerseyNumber: true,
+        status: true,
       },
       orderBy: [{ createdAt: 'asc' }],
     }),
@@ -168,6 +177,7 @@ export async function getPublicTournamentCheckIn(
   ]);
 
   const attendees = checkIns.map(toPublicAttendeeDto);
+  const selectedCount = checkIns.filter((c) => c.status === 'SELECTED').length;
   const counts = {} as Record<VolleyballPosition, { quota: number; registered: number }>;
   let totalQuota = 0;
   for (const pos of POSITION_QUOTA_ORDER) {
@@ -176,6 +186,14 @@ export async function getPublicTournamentCheckIn(
     counts[pos] = { quota, registered };
     totalQuota += quota;
   }
+
+  const feeSplit = calculatePerPlayerFee({
+    totalTeamFee: tournament.entryFeePerTeam,
+    selectedCount,
+    registeredCount: attendees.length,
+    targetCount: totalQuota,
+    fallbackPerPlayerFee: tournament.feePerPlayer,
+  });
 
   const takenJerseyNumbers = attendees
     .map((a) => a.jerseyNumber)
@@ -227,7 +245,14 @@ export async function getPublicTournamentCheckIn(
       isRegistrationOpen: Boolean(tournament.isRegistrationOpen),
       isRosterLocked: Boolean(tournament.isRosterLocked),
       positionQuotas,
-      feePerPlayer: Math.max(0, Number(tournament.feePerPlayer) || 0),
+      entryFeePerTeam: Math.max(0, Number(tournament.entryFeePerTeam) || 0),
+      feePerPlayer: feeSplit.perPlayerFee,
+      maxTeams: Math.max(2, Number(tournament.maxTeams) || 8),
+      maxSquadSize: Math.max(6, Number(tournament.maxSquadSize) || 14),
+      groupSetFormat: tournament.groupSetFormat || 'BO3',
+      knockoutSetFormat: tournament.knockoutSetFormat || 'BO3',
+      rulesPosterUrl: tournament.rulesPosterUrl ?? undefined,
+      timelinePosterUrl: tournament.timelinePosterUrl ?? undefined,
     },
     checkInEnabled,
     isExpired,
@@ -237,6 +262,7 @@ export async function getPublicTournamentCheckIn(
       registered: attendees.length,
       totalQuota,
     },
+    feeSplit,
     takenJerseyNumbers,
     attendees,
     squadOptions,
@@ -534,6 +560,7 @@ export async function listAdminTournamentCheckIns(
       slug: true,
       name: true,
       positionQuotas: true,
+      entryFeePerTeam: true,
       feePerPlayer: true,
       registrationDeadline: true,
       registrationDeadlineTime: true,
@@ -553,7 +580,14 @@ export async function listAdminTournamentCheckIns(
   const checkIns = rows.map(toAdminCheckInDto);
   const positionQuotas = normalizePositionQuotas(tournament.positionQuotas);
   const matrix = buildPositionMatrix(positionQuotas, checkIns);
-  const feePerPlayer = Math.max(0, Number(tournament.feePerPlayer) || 0);
+  const feeSplit = calculatePerPlayerFee({
+    totalTeamFee: tournament.entryFeePerTeam,
+    selectedCount: matrix.totalSelected,
+    registeredCount: matrix.totalRegistered,
+    targetCount: matrix.totalQuota,
+    fallbackPerPlayerFee: tournament.feePerPlayer,
+  });
+  const effectivePerPlayerFee = feeSplit.perPlayerFee;
   const paidCount = checkIns.filter((c) => c.isPaid).length;
   const pendingNotifyCount = checkIns.filter(
     (c) => c.status !== 'PENDING' && c.notifiedStatus !== c.status
@@ -564,7 +598,9 @@ export async function listAdminTournamentCheckIns(
     slug: tournament.slug,
     name: tournament.name,
     positionQuotas,
-    feePerPlayer,
+    entryFeePerTeam: Math.max(0, Number(tournament.entryFeePerTeam) || 0),
+    feePerPlayer: effectivePerPlayerFee,
+    feeSplit,
     registrationDeadline: tournament.registrationDeadline ?? undefined,
     registrationDeadlineTime: tournament.registrationDeadlineTime ?? undefined,
     isRegistrationOpen: Boolean(tournament.isRegistrationOpen),
@@ -578,8 +614,8 @@ export async function listAdminTournamentCheckIns(
       totalRegistered: matrix.totalRegistered,
       totalQuota: matrix.totalQuota,
       paidCount,
-      collectedAmount: paidCount * feePerPlayer,
-      expectedAmount: matrix.totalSelected * feePerPlayer,
+      collectedAmount: paidCount * effectivePerPlayerFee,
+      expectedAmount: matrix.totalSelected * effectivePerPlayerFee,
       pendingNotifyCount,
       isReadyToAccept: matrix.isReadyToAccept,
       missingPositions: matrix.missingPositions,
@@ -694,6 +730,26 @@ export async function notifySingleTournamentCheckIn(
     );
   }
 
+  const [selectedCount, registeredCount] = await Promise.all([
+    prisma.tournamentCheckIn.count({
+      where: { tournamentId: record.tournamentId, status: 'SELECTED' },
+    }),
+    prisma.tournamentCheckIn.count({
+      where: { tournamentId: record.tournamentId },
+    }),
+  ]);
+  const quotas = normalizePositionQuotas(record.tournament.positionQuotas);
+  const targetCount = quotas
+    ? POSITION_QUOTA_ORDER.reduce((sum, pos) => sum + (Number(quotas[pos]) || 0), 0)
+    : 0;
+  const feeSplit = calculatePerPlayerFee({
+    totalTeamFee: record.tournament.entryFeePerTeam,
+    selectedCount,
+    registeredCount,
+    targetCount,
+    fallbackPerPlayerFee: record.tournament.feePerPlayer,
+  });
+
   const scheduleText = formatTournamentScheduleDisplay(record.tournament as any);
   const mailResult = await sendTournamentSelectionResultEmail({
     toEmail: record.email,
@@ -707,7 +763,7 @@ export async function notifySingleTournamentCheckIn(
     scheduleText,
     location: record.tournament.location,
     mapsUrl: record.tournament.mapsUrl,
-    feePerPlayer: Math.max(0, Number(record.tournament.feePerPlayer) || 0),
+    feePerPlayer: feeSplit.perPlayerFee,
     gatheringNote: opts.gatheringNote,
   });
 
@@ -749,10 +805,13 @@ export async function notifyBatchTournamentCheckIns(
     throw new HttpError(404, 'Tournament not found.');
   }
 
-  const allRows = await prisma.tournamentCheckIn.findMany({
-    where: { tournamentId, status: { in: ['SELECTED', 'RESERVE', 'REJECTED'] } },
-    orderBy: [{ createdAt: 'asc' }],
-  });
+  const [allRows, totalRegistered] = await Promise.all([
+    prisma.tournamentCheckIn.findMany({
+      where: { tournamentId, status: { in: ['SELECTED', 'RESERVE', 'REJECTED'] } },
+      orderBy: [{ createdAt: 'asc' }],
+    }),
+    prisma.tournamentCheckIn.count({ where: { tournamentId } }),
+  ]);
 
   const targets = opts.forceResend
     ? allRows
@@ -761,6 +820,19 @@ export async function notifyBatchTournamentCheckIns(
   if (targets.length === 0) {
     return { totalTargeted: 0, sentCount: 0, failedCount: 0, failures: [] };
   }
+
+  const selectedCount = allRows.filter((r) => r.status === 'SELECTED').length;
+  const quotas = normalizePositionQuotas(tournament.positionQuotas);
+  const targetCount = quotas
+    ? POSITION_QUOTA_ORDER.reduce((sum, pos) => sum + (Number(quotas[pos]) || 0), 0)
+    : 0;
+  const feeSplit = calculatePerPlayerFee({
+    totalTeamFee: tournament.entryFeePerTeam,
+    selectedCount,
+    registeredCount: totalRegistered,
+    targetCount,
+    fallbackPerPlayerFee: tournament.feePerPlayer,
+  });
 
   const scheduleText = formatTournamentScheduleDisplay(tournament as any);
   let sentCount = 0;
@@ -783,7 +855,7 @@ export async function notifyBatchTournamentCheckIns(
       scheduleText,
       location: tournament.location,
       mapsUrl: tournament.mapsUrl,
-      feePerPlayer: Math.max(0, Number(tournament.feePerPlayer) || 0),
+      feePerPlayer: feeSplit.perPlayerFee,
       gatheringNote: opts.gatheringNote,
     });
 

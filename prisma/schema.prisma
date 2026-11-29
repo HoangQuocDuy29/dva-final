@@ -651,6 +651,7 @@ model Tournament {
   isRosterLocked       Boolean                @default(false) // Khóa danh sách VĐV toàn giải trước giờ thi đấu
   requireBirthYear     Boolean                @default(false) // Yêu cầu nhập năm sinh từng VĐV khi đăng ký
   maxTeams                 Int                    @default(8)
+  maxSquadSize             Int                    @default(14)    // Số VĐV tối đa / đội (mặc định 14)
   registrationDeadline     String?                // YYYY-MM-DD
   registrationDeadlineTime String?                // HH:mm (mặc định "23:59" khi bỏ trống, tính theo +07:00)
   positionQuotas           Json?                  // { "OH":3, "MB":2, "OP":2, "S":1, "L":1 } — null = tắt ứng tuyển giải mời
@@ -663,8 +664,10 @@ model Tournament {
   location             String                 @default("155 Truong Chinh, Thanh Xuan, Hanoi (DVA Court - BTL Thong Tin)")
   mapsUrl              String?
   bannerUrl            String?
-  groupSetFormat       String                 @default("BO3") // "BO3" | "BO2"
-  knockoutSetFormat    String                 @default("BO3") // "BO3" | "BO2"
+  rulesPosterUrl       String?                // Ảnh Poster Điều Lệ gốc BTC (Cloudinary)
+  timelinePosterUrl    String?                // Ảnh Bảng Timeline Lịch Đấu gốc BTC (Cloudinary)
+  groupSetFormat       String                 @default("BO3") // "BO3" | "BO2" | "BO1_25" | "BO1_31" | custom text
+  knockoutSetFormat    String                 @default("BO3") // "BO3" | "BO2" | "BO1_25" | "BO1_31" | custom text
   entryFeePerTeam      Int                    @default(0) // VNĐ (ép 0 nếu PARTICIPATING)
   internalExpenseNote  String?                @db.Text // Ghi chú quỹ/chi phí nội bộ (chỉ Admin xem)
   rulesContent         String?                @db.Text // Điều lệ giải (Markdown/Text)

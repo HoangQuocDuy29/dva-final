@@ -734,7 +734,7 @@ export interface StoreOrderCreatePayload {
 export type TournamentMode = 'HOSTED' | 'PARTICIPATING';
 export type TournamentTrackingMode = 'FULL_BRACKET' | 'DVA_FOCUS';
 export type TournamentStatus = 'UPCOMING' | 'ONGOING' | 'COMPLETED' | 'CANCELLED';
-export type TournamentSetFormat = 'BO3' | 'BO2' | 'BO1_25';
+export type TournamentSetFormat = 'BO3' | 'BO2' | 'BO1_25' | 'BO1_31' | (string & {});
 
 export type TournamentMatchStage =
   | 'GROUP'
@@ -1005,6 +1005,15 @@ export interface PublicCheckInSquadOption {
   alreadyCheckedIn?: boolean;
 }
 
+export interface TournamentFeeSplitSummary {
+  totalTeamFee: number;
+  perPlayerFee: number;
+  divisor: number;
+  isFinalized: boolean;
+  isFree: boolean;
+  legacyFixedFee: boolean;
+}
+
 export interface TournamentCheckInPublicResponse {
   tournament: {
     id: string;
@@ -1024,7 +1033,14 @@ export interface TournamentCheckInPublicResponse {
     isRegistrationOpen: boolean;
     isRosterLocked: boolean;
     positionQuotas: PositionQuotas | null;
+    entryFeePerTeam: number;
     feePerPlayer: number;
+    maxTeams: number;
+    maxSquadSize: number;
+    groupSetFormat: TournamentSetFormat;
+    knockoutSetFormat: TournamentSetFormat;
+    rulesPosterUrl?: string;
+    timelinePosterUrl?: string;
   };
   checkInEnabled: boolean;
   isExpired: boolean;
@@ -1034,6 +1050,7 @@ export interface TournamentCheckInPublicResponse {
     registered: number;
     totalQuota: number;
   };
+  feeSplit: TournamentFeeSplitSummary;
   takenJerseyNumbers: number[];
   attendees: PublicCheckInAttendee[];
   squadOptions: PublicCheckInSquadOption[];
@@ -1065,7 +1082,9 @@ export interface TournamentCheckInAdminResponse {
   slug: string;
   name: string;
   positionQuotas: PositionQuotas | null;
+  entryFeePerTeam: number;
   feePerPlayer: number;
+  feeSplit: TournamentFeeSplitSummary;
   registrationDeadline?: string;
   registrationDeadlineTime?: string;
   isRegistrationOpen: boolean;
@@ -1114,6 +1133,7 @@ export interface Tournament {
   isRosterLocked: boolean;
   requireBirthYear: boolean;
   maxTeams: number;
+  maxSquadSize: number;
   registrationDeadline?: string;
   registrationDeadlineTime?: string;
   positionQuotas?: PositionQuotas | null;
@@ -1125,6 +1145,8 @@ export interface Tournament {
   location: string;
   mapsUrl?: string;
   bannerUrl?: string;
+  rulesPosterUrl?: string;
+  timelinePosterUrl?: string;
   groupSetFormat: TournamentSetFormat;
   knockoutSetFormat: TournamentSetFormat;
   entryFeePerTeam: number;

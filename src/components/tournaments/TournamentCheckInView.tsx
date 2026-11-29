@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   Award,
@@ -34,10 +35,12 @@ import {
   POSITION_QUOTA_ORDER,
   formatCheckInDeadlineDisplay,
   formatTournamentScheduleDisplay,
+  formatTournamentSetFormatLabel,
   isCheckInDeadlinePassed,
   isValidVnPhone,
   normalizeCheckInPhone,
 } from '../../shared/tournaments';
+import { TournamentDocsGallery } from './TournamentDocsGallery';
 
 interface TournamentCheckInViewProps {
   tournament: Tournament;
@@ -55,13 +58,48 @@ const POSITION_LABELS: Record<VolleyballPosition, { short: string; vi: string; b
   L: { short: 'L', vi: 'Libero', badge: 'bg-purple-500/15 text-purple-300 border-purple-500/30' },
 };
 
+const GLASS_SURFACE =
+  'rounded-3xl bg-white/[0.03] border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]';
+const GLASS_SUBCARD =
+  'rounded-2xl bg-white/[0.03] border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]';
+const GLASS_INPUT =
+  'w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 focus:border-[#F97316] text-sm text-white placeholder:text-slate-500 focus:outline-none transition-colors';
+
 export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ tournament }) => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTypeParam = (searchParams.get('type') || '').trim().toLowerCase();
+  const lockedMode: CheckInTab | null =
+    rawTypeParam === 'squad' ? 'SQUAD' : rawTypeParam === 'guest' ? 'GUEST' : null;
+
   const [data, setData] = useState<TournamentCheckInPublicResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   // Form mode: Squad vs Guest (NO image uploads anywhere)
-  const [activeTab, setActiveTab] = useState<CheckInTab>('SQUAD');
+  const [activeTab, setActiveTab] = useState<CheckInTab>(() => lockedMode ?? 'SQUAD');
+
+  useEffect(() => {
+    if (lockedMode) {
+      setActiveTab(lockedMode);
+      setSubmitError(null);
+      if (lockedMode === 'GUEST') {
+        setSelectedPlayerId('');
+        setJerseyNumber('');
+      }
+    }
+  }, [lockedMode]);
+
+  const handleSwitchToGuestEscape = () => {
+    setSelectedPlayerId('');
+    setJerseyNumber('');
+    setSubmitError(null);
+    setActiveTab('GUEST');
+    if (lockedMode === 'SQUAD') {
+      const next = new URLSearchParams(searchParams);
+      next.set('type', 'guest');
+      setSearchParams(next, { replace: true });
+    }
+  };
   const [squadSearch, setSquadSearch] = useState('');
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>('');
 
@@ -172,7 +210,6 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
     );
   }, [data, deadlinePassed]);
 
-  // When selecting a Squad player, inherit their primary position and default jersey number
   const handleSelectSquadPlayer = (player: PublicCheckInSquadOption) => {
     if (player.alreadyCheckedIn) return;
     setSelectedPlayerId(player.id);
@@ -309,7 +346,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
 
   if (loading && !data) {
     return (
-      <div className="rounded-3xl bg-[#111827] border border-white/10 p-8 text-center space-y-3">
+      <div className={`${GLASS_SURFACE} p-8 text-center space-y-3`}>
         <Loader2 className="w-7 h-7 text-[#F97316] animate-spin mx-auto" />
         <p className="text-xs text-slate-400">Đang tải thông tin vị trí &amp; danh sách đăng ký giải đấu...</p>
       </div>
@@ -318,7 +355,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
 
   if (loadError || !data) {
     return (
-      <div className="rounded-3xl bg-[#111827] border border-red-500/30 p-8 text-center space-y-3">
+      <div className="rounded-3xl bg-white/[0.03] border border-red-500/30 p-8 text-center space-y-3">
         <AlertTriangle className="w-7 h-7 text-red-400 mx-auto" />
         <p className="text-sm font-bold text-white">{loadError || 'Không tìm thấy đợt đăng ký giải đấu.'}</p>
       </div>
@@ -327,7 +364,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
 
   if (!data.checkInEnabled) {
     return (
-      <div className="rounded-3xl bg-[#111827] border border-white/10 p-8 text-center space-y-2">
+      <div className={`${GLASS_SURFACE} p-8 text-center space-y-2`}>
         <Users className="w-8 h-8 text-slate-500 mx-auto" />
         <p className="text-sm font-bold text-white">Chưa mở cổng đăng ký giải mời</p>
         <p className="text-xs text-slate-400 max-w-md mx-auto">
@@ -341,19 +378,26 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
     data.tournament.registrationDeadline,
     data.tournament.registrationDeadlineTime
   );
+  const { feeSplit } = data;
 
   return (
     <div className="space-y-5">
-      {/* Header Summary + Position Target & Competition Bar (Solid dark surface — zero extra blur) */}
-      <div className="rounded-3xl bg-[#111827]/95 border border-white/10 p-4 sm:p-6 space-y-4">
+      {/* Header Summary + Position Target Bar (Single backdrop-blur-xl glass panel inside this view) */}
+      <div className="dva-glass-panel rounded-3xl bg-white/[0.03] backdrop-blur-xl border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] p-4 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-orange-500/15 text-[#F97316] border border-orange-500/30">
                 Đăng ký Ứng tuyển Giải mời
               </span>
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/[0.05] text-sky-300 border border-white/12 font-mono tabular-nums">
+                {data.tournament.maxTeams} đội · {formatTournamentSetFormatLabel(data.tournament.groupSetFormat, 'vi')}
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/[0.05] text-slate-200 border border-white/12 font-mono tabular-nums">
+                Tối đa {data.tournament.maxSquadSize} VĐV / đội
+              </span>
               <span className="text-[11px] font-mono text-emerald-400 font-bold tabular-nums">
-                Đã ĐK: {data.totals.registered} VĐV · Chỉ tiêu dự kiến: {data.totals.totalQuota}
+                Đã ĐK: {data.totals.registered} VĐV · Chỉ tiêu vị trí: {data.totals.totalQuota}
               </span>
             </div>
             <h2 className="font-heading font-black text-xl sm:text-2xl text-white">
@@ -374,28 +418,54 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
           <div className="flex flex-wrap sm:flex-col items-start sm:items-end gap-2 shrink-0 text-xs">
             {deadlineText && (
               <div
-                className={`px-3 py-1.5 rounded-xl border font-mono font-bold tabular-nums inline-flex items-center gap-1.5 ${
+                className={`px-3.5 py-1.5 rounded-full border font-mono font-bold tabular-nums inline-flex items-center gap-1.5 ${
                   deadlinePassed
-                    ? 'bg-red-950/60 border-red-500/40 text-red-300'
-                    : 'bg-sky-950/50 border-sky-500/30 text-sky-200'
+                    ? 'bg-red-500/15 border-red-500/40 text-red-300'
+                    : 'bg-sky-500/10 border-sky-400/30 text-sky-200'
                 }`}
               >
                 <Clock className="w-3.5 h-3.5 shrink-0" />
                 <span>Hạn chốt: {deadlineText}</span>
               </div>
             )}
-            <div className="px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 font-mono font-bold text-[#FACC15] tabular-nums inline-flex items-center gap-1.5">
-              <Wallet className="w-3.5 h-3.5" />
-              <span>
-                {data.tournament.feePerPlayer > 0
-                  ? `${data.tournament.feePerPlayer.toLocaleString('vi-VN')} đ / người`
-                  : 'Miễn phí / Quỹ CLB'}
-              </span>
+
+            {/* Dynamic Auto-Split Team Entry Fee Glass Pill */}
+            <div
+              className={`px-3.5 py-1.5 rounded-2xl bg-white/[0.05] border font-mono tabular-nums inline-flex items-center gap-2 ${
+                feeSplit.isFree
+                  ? 'border-white/15 text-slate-300'
+                  : 'border-amber-400/30 text-[#FACC15]'
+              }`}
+            >
+              <Wallet className={`w-3.5 h-3.5 shrink-0 ${feeSplit.isFree ? 'text-slate-400' : 'text-amber-300'}`} />
+              {feeSplit.isFree ? (
+                <span className="font-semibold">Lệ phí: Đang cập nhật (chia đều VĐV)</span>
+              ) : feeSplit.legacyFixedFee ? (
+                <span className="font-bold">
+                  {feeSplit.perPlayerFee.toLocaleString('vi-VN')} đ / người
+                </span>
+              ) : feeSplit.isFinalized ? (
+                <span className="font-bold">
+                  Lệ phí đội: {feeSplit.totalTeamFee.toLocaleString('vi-VN')} đ ·{' '}
+                  <span className="text-white">
+                    {feeSplit.perPlayerFee.toLocaleString('vi-VN')} đ/người
+                  </span>{' '}
+                  <span className="text-slate-300 font-normal">({feeSplit.divisor} VĐV)</span>
+                </span>
+              ) : (
+                <span className="font-bold">
+                  Lệ phí đội: {feeSplit.totalTeamFee.toLocaleString('vi-VN')} đ · Dự kiến{' '}
+                  <span className="text-white">
+                    ~{feeSplit.perPlayerFee.toLocaleString('vi-VN')} đ/người
+                  </span>{' '}
+                  <span className="text-slate-400 font-normal">(chia {feeSplit.divisor} VĐV)</span>
+                </span>
+              )}
             </div>
           </div>
         </div>
 
-        {/* Position Target vs Registered Chips (Solid translucent pills, no backdrop-blur) */}
+        {/* Position Target vs Registered Chips (Lightweight translucent tiles — ZERO per-tile blur) */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-3 border-t border-white/10">
           {POSITION_QUOTA_ORDER.map((pos) => {
             const c = data.counts[pos];
@@ -403,10 +473,10 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
             return (
               <div
                 key={pos}
-                className="rounded-2xl px-3 py-2.5 border bg-white/[0.03] border-white/10"
+                className={`${GLASS_SUBCARD} px-3 py-2.5 hover:bg-white/[0.055] transition-colors`}
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-black border ${meta.badge}`}>
+                  <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-black border ${meta.badge}`}>
                     {pos}
                   </span>
                   <span className="font-mono text-[11px] font-bold text-slate-300 tabular-nums">
@@ -425,10 +495,17 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
         </div>
       </div>
 
-      {/* Main 2-Column Responsive Layout: Form (blur layer #2) + Unified Attendee List (solid surface) */}
+      {/* BTC Official Rules & Timeline Posters (Spatial Glass Gallery + Lightbox) */}
+      <TournamentDocsGallery
+        compact
+        tournamentName={data.tournament.name}
+        rulesPosterUrl={data.tournament.rulesPosterUrl}
+        timelinePosterUrl={data.tournament.timelinePosterUrl}
+      />
+
+      {/* Main 2-Column Responsive Layout: Form + Unified Attendee List (Lightweight translucent glass, ZERO extra blur) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Registration Form Card (Single backdrop-blur-xl container inside this view) */}
-        <div className="lg:col-span-7 rounded-3xl bg-white/[0.04] backdrop-blur-xl border border-white/10 p-4 sm:p-6 space-y-5">
+        <div className={`lg:col-span-7 ${GLASS_SURFACE} p-4 sm:p-6 space-y-5`}>
           {!canSubmit ? (
             <div className="py-8 text-center space-y-3">
               <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center mx-auto text-amber-300">
@@ -458,7 +535,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                 </p>
               </div>
 
-              <div className="max-w-sm mx-auto rounded-2xl bg-[#0B0F19] border border-white/10 p-4 text-xs text-left space-y-2">
+              <div className={`max-w-sm mx-auto ${GLASS_SUBCARD} p-4 text-xs text-left space-y-2`}>
                 <div className="flex justify-between">
                   <span className="text-slate-400">Họ tên:</span>
                   <span className="font-bold text-white">
@@ -473,7 +550,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                 {submitResult.checkIn.isGuest && (
                   <div className="flex justify-between">
                     <span className="text-slate-400">Phân loại:</span>
-                    <span className="px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30 text-[10px] font-bold">
+                    <span className="px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30 text-[10px] font-bold">
                       Ngoài Squad
                     </span>
                   </div>
@@ -490,48 +567,64 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
               <button
                 type="button"
                 onClick={handleResetForAnother}
-                className="px-5 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-bold text-white transition-colors cursor-pointer"
+                className="px-5 py-2.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-bold text-white transition-colors cursor-pointer"
               >
                 Đăng ký cho đồng đội khác
               </button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5">
-              {/* Segmented Mode Switcher: Squad vs Guest */}
-              <div className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-[#0B0F19] border border-white/10">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab('SQUAD');
-                    setSubmitError(null);
-                  }}
-                  className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                    activeTab === 'SQUAD'
-                      ? 'bg-gradient-to-r from-[#8B0000] to-[#F97316] text-white shadow'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <UserCheck className="w-4 h-4 shrink-0" />
-                  <span>Đã có trong Squad</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab('GUEST');
-                    setSubmitError(null);
-                    setSelectedPlayerId('');
-                    setJerseyNumber('');
-                  }}
-                  className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                    activeTab === 'GUEST'
-                      ? 'bg-gradient-to-r from-[#8B0000] to-[#F97316] text-white shadow'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  <UserPlus className="w-4 h-4 shrink-0" />
-                  <span>Khách mời / Ngoài Squad</span>
-                </button>
-              </div>
+              {/* Segmented Mode Switcher (hidden when URL locks ?type=squad or ?type=guest) */}
+              {lockedMode ? (
+                <div className="flex items-center justify-between gap-2 pb-1">
+                  {lockedMode === 'SQUAD' ? (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/15 border border-orange-500/35 text-orange-300 text-[10px] font-black uppercase tracking-wider">
+                      <UserCheck className="w-3.5 h-3.5" />
+                      <span>DÀNH CHO THÀNH VIÊN SQUAD DVA</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-300 text-[10px] font-black uppercase tracking-wider">
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>DÀNH CHO KHÁCH MỜI / NGOÀI SQUAD</span>
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-white/[0.03] border border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('SQUAD');
+                      setSubmitError(null);
+                    }}
+                    className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      activeTab === 'SQUAD'
+                        ? 'bg-gradient-to-r from-[#8B0000] to-[#F97316] text-white shadow'
+                        : 'text-slate-400 hover:text-white hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    <UserCheck className="w-4 h-4 shrink-0" />
+                    <span>Đã có trong Squad</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('GUEST');
+                      setSubmitError(null);
+                      setSelectedPlayerId('');
+                      setJerseyNumber('');
+                    }}
+                    className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      activeTab === 'GUEST'
+                        ? 'bg-gradient-to-r from-[#8B0000] to-[#F97316] text-white shadow'
+                        : 'text-slate-400 hover:text-white hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    <UserPlus className="w-4 h-4 shrink-0" />
+                    <span>Khách mời / Ngoài Squad</span>
+                  </button>
+                </div>
+              )}
 
               {activeTab === 'SQUAD' ? (
                 <div className="space-y-4">
@@ -547,80 +640,93 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                         value={squadSearch}
                         onChange={(e) => setSquadSearch(e.target.value)}
                         placeholder="Nhập tên, số áo (#7) hoặc vị trí (OH, S)..."
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0B0F19] border border-white/10 focus:border-[#F97316] text-sm text-white placeholder:text-slate-500 focus:outline-none"
+                        className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 focus:border-[#F97316] text-sm text-white placeholder:text-slate-500 focus:outline-none transition-colors"
                       />
                     </div>
 
-                    <div className="max-h-56 overflow-y-auto rounded-2xl bg-[#0B0F19] border border-white/10 divide-y divide-white/[0.06]">
+                    <div className="max-h-56 overflow-y-auto rounded-2xl bg-white/[0.025] border border-white/10 divide-y divide-white/[0.06]">
                       {filteredSquadOptions.length === 0 ? (
-                        <div className="p-4 text-center text-xs text-slate-400">
-                          Không tìm thấy thành viên nào khớp từ khóa. Nếu bạn chưa có trong Squad, hãy chuyển sang tab{' '}
+                        <div className="p-4 text-center text-xs text-slate-400 space-y-1.5">
+                          <p>Không tìm thấy thành viên nào khớp từ khóa.</p>
                           <button
                             type="button"
-                            onClick={() => setActiveTab('GUEST')}
-                            className="text-[#F97316] font-bold underline cursor-pointer"
+                            onClick={handleSwitchToGuestEscape}
+                            className="text-[#F97316] hover:text-orange-300 font-bold underline cursor-pointer"
                           >
-                            Khách mời / Ngoài Squad
+                            Chưa có tên trong Squad? Chuyển sang đăng ký Khách mời →
                           </button>
-                          .
                         </div>
                       ) : (
-                        filteredSquadOptions.map((p) => {
-                          const isSelected = p.id === selectedPlayerId;
-                          return (
-                            <button
-                              key={p.id}
-                              type="button"
-                              disabled={p.alreadyCheckedIn}
-                              onClick={() => handleSelectSquadPlayer(p)}
-                              className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2 transition-colors ${
-                                p.alreadyCheckedIn
-                                  ? 'opacity-45 cursor-not-allowed bg-white/[0.01]'
-                                  : isSelected
-                                    ? 'bg-[#F97316]/15 text-white cursor-pointer'
-                                    : 'bg-white/[0.02] hover:bg-white/[0.05] text-slate-200 cursor-pointer'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <span className="w-8 h-8 rounded-lg bg-[#111827] border border-white/10 font-mono font-black text-xs text-[#FACC15] flex items-center justify-center shrink-0 tabular-nums">
-                                  #{p.jerseyNumber}
-                                </span>
-                                <div className="min-w-0">
-                                  <div className="text-xs font-bold truncate">{p.fullName}</div>
-                                  <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
-                                    <span>{p.level}</span>
-                                    <span>·</span>
-                                    <span className="font-mono">{p.position}</span>
-                                    {p.skillRank && (
-                                      <>
-                                        <span>·</span>
-                                        <span className="text-sky-300 font-bold">USAV {p.skillRank}</span>
-                                      </>
-                                    )}
+                        <>
+                          {filteredSquadOptions.map((p) => {
+                            const isSelected = p.id === selectedPlayerId;
+                            return (
+                              <button
+                                key={p.id}
+                                type="button"
+                                disabled={p.alreadyCheckedIn}
+                                onClick={() => handleSelectSquadPlayer(p)}
+                                className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2 transition-colors ${
+                                  p.alreadyCheckedIn
+                                    ? 'opacity-45 cursor-not-allowed bg-white/[0.01]'
+                                    : isSelected
+                                      ? 'bg-[#F97316]/15 text-white cursor-pointer'
+                                      : 'hover:bg-white/[0.055] text-slate-200 cursor-pointer'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <span className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/10 font-mono font-black text-xs text-[#FACC15] flex items-center justify-center shrink-0 tabular-nums">
+                                    #{p.jerseyNumber}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-bold truncate">{p.fullName}</div>
+                                    <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
+                                      <span>{p.level}</span>
+                                      <span>·</span>
+                                      <span className="font-mono">{p.position}</span>
+                                      {p.skillRank && (
+                                        <>
+                                          <span>·</span>
+                                          <span className="text-sky-300 font-bold">USAV {p.skillRank}</span>
+                                        </>
+                                      )}
+                                    </div>
                                   </div>
                                 </div>
-                              </div>
-                              <div className="shrink-0">
-                                {p.alreadyCheckedIn ? (
-                                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">
-                                    Đã đăng ký ✓
-                                  </span>
-                                ) : isSelected ? (
-                                  <span className="px-2 py-0.5 rounded-full bg-[#F97316] text-white text-[10px] font-bold">
-                                    Đã chọn
-                                  </span>
-                                ) : null}
-                              </div>
+                                <div className="shrink-0">
+                                  {p.alreadyCheckedIn ? (
+                                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">
+                                      Đã đăng ký ✓
+                                    </span>
+                                  ) : isSelected ? (
+                                    <span className="px-2 py-0.5 rounded-full bg-[#F97316] text-white text-[10px] font-bold">
+                                      Đã chọn
+                                    </span>
+                                  ) : null}
+                                </div>
+                              </button>
+                            );
+                          })}
+                          <div className="px-3.5 py-2.5 text-center bg-white/[0.015]">
+                            <button
+                              type="button"
+                              onClick={handleSwitchToGuestEscape}
+                              className="text-[11px] text-slate-400 hover:text-orange-300 transition-colors cursor-pointer"
+                            >
+                              Chưa có tên trong Squad?{' '}
+                              <span className="font-bold text-orange-300 underline">
+                                Chuyển sang đăng ký Khách mời →
+                              </span>
                             </button>
-                          );
-                        })
+                          </div>
+                        </>
                       )}
                     </div>
                   </div>
 
                   {/* Inherited Athletic Summary */}
                   {selectedSquadPlayer && (
-                    <div className="rounded-2xl bg-[#0B0F19] border border-sky-500/30 p-3.5 space-y-2 text-xs">
+                    <div className="rounded-2xl bg-sky-500/[0.06] border border-sky-400/25 p-3.5 space-y-2 text-xs">
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-white flex items-center gap-1.5">
                           <Sparkles className="w-3.5 h-3.5 text-[#38BDF8]" />
@@ -632,27 +738,27 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                       </div>
                       <div className="flex flex-wrap gap-2 text-[11px] text-slate-300 font-mono tabular-nums">
                         {selectedSquadPlayer.bornYear && (
-                          <span className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/10">
+                          <span className="px-2 py-0.5 rounded-full bg-white/[0.05] border border-white/10">
                             NS: {selectedSquadPlayer.bornYear}
                           </span>
                         )}
                         {selectedSquadPlayer.gender && (
-                          <span className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/10">
+                          <span className="px-2 py-0.5 rounded-full bg-white/[0.05] border border-white/10">
                             {selectedSquadPlayer.gender === 'FEMALE' ? '♀ Nữ' : '♂ Nam'}
                           </span>
                         )}
                         {selectedSquadPlayer.skillRank && (
-                          <span className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/10 text-amber-300">
+                          <span className="px-2 py-0.5 rounded-full bg-white/[0.05] border border-white/10 text-amber-300">
                             USAV {selectedSquadPlayer.skillRank}
                           </span>
                         )}
                         {selectedSquadPlayer.spikeTouch && (
-                          <span className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/10">
+                          <span className="px-2 py-0.5 rounded-full bg-white/[0.05] border border-white/10">
                             Đà: {selectedSquadPlayer.spikeTouch}cm
                           </span>
                         )}
                         {selectedSquadPlayer.blockTouch && (
-                          <span className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/10">
+                          <span className="px-2 py-0.5 rounded-full bg-white/[0.05] border border-white/10">
                             Chắn: {selectedSquadPlayer.blockTouch}cm
                           </span>
                         )}
@@ -672,7 +778,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                         value={jerseyNumber}
                         onChange={(e) => setJerseyNumber(e.target.value)}
                         placeholder="VD: 7"
-                        className={`w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border text-sm text-white font-mono tabular-nums placeholder:text-slate-500 focus:outline-none ${
+                        className={`w-full px-3 py-2.5 rounded-xl bg-white/[0.04] border text-sm text-white font-mono tabular-nums placeholder:text-slate-500 focus:outline-none ${
                           isJerseyTaken ? 'border-red-500' : 'border-white/10 focus:border-[#F97316]'
                         }`}
                       />
@@ -692,7 +798,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                             ? 'Đã có sẵn — có thể để trống'
                             : '0987 654 321'
                         }
-                        className="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-white/10 focus:border-[#F97316] text-sm text-white font-mono tabular-nums placeholder:text-slate-500 focus:outline-none"
+                        className={`${GLASS_INPUT} font-mono tabular-nums`}
                       />
                     </div>
                     <div className="sm:col-span-5">
@@ -709,7 +815,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                             ? 'Đã có sẵn — có thể để trống'
                             : 'tenban@gmail.com'
                         }
-                        className="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-white/10 focus:border-[#F97316] text-sm text-white placeholder:text-slate-500 focus:outline-none"
+                        className={GLASS_INPUT}
                       />
                     </div>
                   </div>
@@ -717,7 +823,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
               ) : (
                 <div className="space-y-4">
                   {/* Guest info banner */}
-                  <div className="rounded-2xl bg-purple-500/10 border border-purple-500/25 px-3.5 py-2.5 text-[11px] text-purple-200 leading-relaxed">
+                  <div className="rounded-2xl bg-purple-500/10 border border-purple-400/25 px-3.5 py-2.5 text-[11px] text-purple-200 leading-relaxed">
                     Thông tin khách mời chỉ lưu trong phạm vi giải đấu này (gắn nhãn <strong>Ngoài Squad</strong>) để Đội trưởng chọn đội hình &amp; nộp danh sách BTC. Không cần tải ảnh đại diện.
                   </div>
 
@@ -731,7 +837,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="Nguyễn Văn A"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/10 focus:border-[#F97316] text-sm text-white placeholder:text-slate-500 focus:outline-none"
+                        className={GLASS_INPUT}
                       />
                     </div>
                     <div className="sm:col-span-3">
@@ -745,7 +851,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                         value={birthYear}
                         onChange={(e) => setBirthYear(e.target.value)}
                         placeholder="1999"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/10 focus:border-[#F97316] text-sm text-white font-mono tabular-nums placeholder:text-slate-500 focus:outline-none"
+                        className={`${GLASS_INPUT} font-mono tabular-nums`}
                       />
                     </div>
                     <div className="sm:col-span-3">
@@ -764,7 +870,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                             className={`py-2.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                               gender === g.id
                                 ? 'bg-[#38BDF8]/20 border-[#38BDF8] text-white'
-                                : 'bg-[#0B0F19] border-white/10 text-slate-400 hover:text-white'
+                                : 'bg-white/[0.03] border-white/10 text-slate-400 hover:text-white hover:bg-white/[0.06]'
                             }`}
                           >
                             {g.label}
@@ -801,7 +907,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                             className={`py-2.5 px-2 rounded-xl border text-center transition-colors cursor-pointer ${
                               active
                                 ? 'bg-gradient-to-r from-[#8B0000] to-[#F97316] border-orange-400 text-white shadow'
-                                : 'bg-[#0B0F19] border-white/10 text-slate-300 hover:border-white/25'
+                                : 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.06] hover:border-white/25'
                             }`}
                           >
                             <div className="font-mono font-black text-sm">{meta.code}</div>
@@ -811,12 +917,10 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                     </div>
                   </div>
 
-                  {/* Spike Touch & Block Touch (side by side tabular-nums) */}
+                  {/* Spike Touch & Block Touch */}
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-slate-200 mb-1">
-                        Bật đà (cm)
-                      </label>
+                      <label className="block text-xs font-bold text-slate-200 mb-1">Bật đà (cm)</label>
                       <input
                         type="number"
                         inputMode="decimal"
@@ -826,13 +930,11 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                         value={spikeTouch}
                         onChange={(e) => setSpikeTouch(e.target.value)}
                         placeholder="VD: 315"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/10 focus:border-[#F97316] text-sm text-white font-mono tabular-nums placeholder:text-slate-500 focus:outline-none"
+                        className={`${GLASS_INPUT} font-mono tabular-nums`}
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-slate-200 mb-1">
-                        Bật chắn (cm)
-                      </label>
+                      <label className="block text-xs font-bold text-slate-200 mb-1">Bật chắn (cm)</label>
                       <input
                         type="number"
                         inputMode="decimal"
@@ -842,7 +944,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                         value={blockTouch}
                         onChange={(e) => setBlockTouch(e.target.value)}
                         placeholder="VD: 300"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/10 focus:border-[#F97316] text-sm text-white font-mono tabular-nums placeholder:text-slate-500 focus:outline-none"
+                        className={`${GLASS_INPUT} font-mono tabular-nums`}
                       />
                     </div>
                   </div>
@@ -850,9 +952,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                   {/* Jersey Number, Phone, Email */}
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                     <div className="sm:col-span-3">
-                      <label className="block text-xs font-bold text-slate-200 mb-1">
-                        Số áo dự kiến
-                      </label>
+                      <label className="block text-xs font-bold text-slate-200 mb-1">Số áo dự kiến</label>
                       <input
                         type="number"
                         inputMode="numeric"
@@ -861,15 +961,13 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                         value={jerseyNumber}
                         onChange={(e) => setJerseyNumber(e.target.value)}
                         placeholder="VD: 7"
-                        className={`w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border text-sm text-white font-mono tabular-nums placeholder:text-slate-500 focus:outline-none ${
+                        className={`w-full px-3 py-2.5 rounded-xl bg-white/[0.04] border text-sm text-white font-mono tabular-nums placeholder:text-slate-500 focus:outline-none ${
                           isJerseyTaken ? 'border-red-500' : 'border-white/10 focus:border-[#F97316]'
                         }`}
                       />
                     </div>
                     <div className="sm:col-span-4">
-                      <label className="block text-xs font-bold text-slate-200 mb-1">
-                        Số Zalo / SĐT *
-                      </label>
+                      <label className="block text-xs font-bold text-slate-200 mb-1">Số Zalo / SĐT *</label>
                       <input
                         type="tel"
                         inputMode="tel"
@@ -877,20 +975,18 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="0987 654 321"
-                        className="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-white/10 focus:border-[#F97316] text-sm text-white font-mono tabular-nums placeholder:text-slate-500 focus:outline-none"
+                        className={`${GLASS_INPUT} font-mono tabular-nums`}
                       />
                     </div>
                     <div className="sm:col-span-5">
-                      <label className="block text-xs font-bold text-slate-200 mb-1">
-                        Email (Gmail) *
-                      </label>
+                      <label className="block text-xs font-bold text-slate-200 mb-1">Email (Gmail) *</label>
                       <input
                         type="email"
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="tenban@gmail.com"
-                        className="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-white/10 focus:border-[#F97316] text-sm text-white placeholder:text-slate-500 focus:outline-none"
+                        className={GLASS_INPUT}
                       />
                     </div>
                   </div>
@@ -899,7 +995,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
 
               {/* Instant Duplicate Jersey Warning */}
               {isJerseyTaken && (
-                <div className="rounded-2xl bg-red-950/60 border border-red-500/50 px-3.5 py-2.5 text-xs text-red-200 flex items-start gap-2">
+                <div className="rounded-2xl bg-red-500/15 border border-red-500/45 px-3.5 py-2.5 text-xs text-red-200 flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-400" />
                   <span>
                     Số áo <strong>#{parsedJerseyNumber}</strong> đã có người đăng ký trong giải này. Vui lòng chọn số áo khác để tránh trùng khi nộp danh sách BTC.
@@ -929,7 +1025,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                         className={`p-2.5 rounded-2xl border text-left transition-colors cursor-pointer ${
                           isSelected
                             ? 'bg-[#F97316]/15 border-[#F97316] text-white'
-                            : 'bg-[#0B0F19] border-white/10 text-slate-300 hover:border-white/25'
+                            : 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.055] hover:border-white/25'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1">
@@ -960,7 +1056,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                     placeholder="VD: Có thể đánh phụ cả OP, hoặc đến sân lúc 7h45..."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/10 focus:border-[#F97316] text-xs text-white placeholder:text-slate-500 focus:outline-none"
+                    className={`${GLASS_INPUT} text-xs`}
                   />
                 </div>
                 <p className="text-[11px] text-slate-400 flex items-center gap-1.5">
@@ -972,7 +1068,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
               </div>
 
               {submitError && (
-                <div className="rounded-2xl bg-red-950/60 border border-red-500/40 px-3.5 py-2.5 text-xs text-red-200 flex items-start gap-2">
+                <div className="rounded-2xl bg-red-500/15 border border-red-500/40 px-3.5 py-2.5 text-xs text-red-200 flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-400" />
                   <span>{submitError}</span>
                 </div>
@@ -996,20 +1092,20 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
           )}
         </div>
 
-        {/* Public Unified Attendee List Card (Hides internal selection results — solid rows, ZERO blur) */}
-        <div className="lg:col-span-5 rounded-3xl bg-[#111827]/95 border border-white/10 p-4 sm:p-5 space-y-4">
+        {/* Public Unified Attendee List Card (Spatial Glass, ZERO per-row blur) */}
+        <div className={`lg:col-span-5 ${GLASS_SURFACE} p-4 sm:p-5 space-y-4`}>
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-heading font-black text-base text-white flex items-center gap-2">
               <Users className="w-4 h-4 text-[#38BDF8]" />
               <span>Danh sách anh em đã đăng ký</span>
             </h3>
-            <span className="px-2.5 py-0.5 rounded-full bg-white/[0.05] border border-white/10 font-mono text-[11px] font-bold text-slate-200 tabular-nums">
+            <span className="px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/12 font-mono text-[11px] font-bold text-slate-200 tabular-nums">
               {data.attendees.length} VĐV
             </span>
           </div>
 
           {data.takenJerseyNumbers.length > 0 && (
-            <div className="rounded-2xl bg-white/[0.03] border border-white/[0.06] px-3 py-2 text-[11px] text-slate-400">
+            <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] px-3 py-2 text-[11px] text-slate-400">
               <span className="font-semibold text-slate-300">Số áo đã có người chọn: </span>
               <span className="font-mono text-[#FACC15] tabular-nums">
                 {data.takenJerseyNumbers.map((n) => `#${n}`).join(', ')}
@@ -1018,7 +1114,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
           )}
 
           {data.attendees.length === 0 ? (
-            <div className="rounded-2xl bg-white/[0.03] border border-white/[0.06] p-6 text-center text-xs text-slate-400">
+            <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] p-6 text-center text-xs text-slate-400">
               Chưa có ai đăng ký. Hãy là người mở bát đầu tiên cho đội hình DVA!
             </div>
           ) : (
@@ -1026,14 +1122,14 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
               {data.attendees.map((item, idx) => (
                 <div
                   key={item.id}
-                  className="rounded-xl bg-white/[0.03] border border-white/[0.07] px-3 py-2 flex items-center justify-between gap-2"
+                  className="rounded-xl bg-white/[0.03] hover:bg-white/[0.055] border border-white/[0.08] px-3 py-2 flex items-center justify-between gap-2 transition-colors"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="text-[11px] font-mono text-slate-500 w-5 tabular-nums">
                       {idx + 1}.
                     </span>
                     <span
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-black border shrink-0 ${
+                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-black border shrink-0 ${
                         POSITION_LABELS[item.position].badge
                       }`}
                     >
@@ -1062,14 +1158,14 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
         </div>
       </div>
 
-      {/* Inline USAV Skill Level Quick-Reference Bottom Sheet (reuses SKILL_RANK_LIST without losing form state) */}
+      {/* Inline USAV Skill Level Quick-Reference Bottom Sheet (Spatial Glass) */}
       {usavSheetOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#07090E]/80 backdrop-blur-xl p-0 sm:p-4"
           onClick={() => setUsavSheetOpen(false)}
         >
           <div
-            className="w-full sm:max-w-2xl max-h-[85dvh] rounded-t-3xl sm:rounded-3xl bg-[#0E1422] border border-white/15 shadow-2xl flex flex-col overflow-hidden"
+            className="w-full sm:max-w-2xl max-h-[85dvh] rounded-t-3xl sm:rounded-3xl bg-[#0B0D12]/95 border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
@@ -1106,7 +1202,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                     className={`w-full text-left rounded-2xl p-3.5 border transition-colors cursor-pointer ${
                       isSelected
                         ? 'bg-[#F97316]/15 border-[#F97316]'
-                        : 'bg-white/[0.03] border-white/10 hover:border-white/25'
+                        : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.055] hover:border-white/25'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -1138,7 +1234,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
               })}
             </div>
 
-            <div className="px-5 py-3 border-t border-white/10 bg-[#0B0F19] flex items-center justify-between gap-2 shrink-0 text-xs">
+            <div className="px-5 py-3 border-t border-white/10 bg-white/[0.02] flex items-center justify-between gap-2 shrink-0 text-xs">
               <a
                 href="/information/skill-levels"
                 target="_blank"
@@ -1151,7 +1247,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
               <button
                 type="button"
                 onClick={() => setUsavSheetOpen(false)}
-                className="px-4 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] text-white font-bold cursor-pointer"
+                className="px-4 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white font-bold cursor-pointer"
               >
                 Đóng
               </button>

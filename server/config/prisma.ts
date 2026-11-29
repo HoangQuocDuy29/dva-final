@@ -934,6 +934,7 @@ export function toTournamentDto(
     isRosterLocked: Boolean(t.isRosterLocked),
     requireBirthYear: Boolean(t.requireBirthYear),
     maxTeams: Number(t.maxTeams) || 8,
+    maxSquadSize: Math.max(6, Number(t.maxSquadSize) || 14),
     registrationDeadline: t.registrationDeadline ?? undefined,
     registrationDeadlineTime: t.registrationDeadlineTime ?? undefined,
     positionQuotas: normalizePositionQuotas(t.positionQuotas),
@@ -945,10 +946,18 @@ export function toTournamentDto(
     location: t.location || '155 Truong Chinh, Thanh Xuan, Hanoi (DVA Court - BTL Thong Tin)',
     mapsUrl: t.mapsUrl ?? undefined,
     bannerUrl: t.bannerUrl ?? undefined,
+    rulesPosterUrl: t.rulesPosterUrl ?? undefined,
+    timelinePosterUrl: t.timelinePosterUrl ?? undefined,
     groupSetFormat: (t.groupSetFormat || 'BO3') as TournamentSetFormat,
     knockoutSetFormat: (t.knockoutSetFormat || 'BO3') as TournamentSetFormat,
-    // Strictly hide financial entryFeePerTeam & internalExpenseNote from ADMIN and non-SUPERADMIN
-    entryFeePerTeam: includeSensitive && mode === 'HOSTED' ? Number(t.entryFeePerTeam) || 0 : 0,
+    // HOSTED: hide financial entryFeePerTeam from non-SUPERADMIN.
+    // PARTICIPATING: expose external BTC entryFeePerTeam so athletes see the auto-split per-player cost (zero club revenue impact).
+    entryFeePerTeam:
+      mode === 'PARTICIPATING'
+        ? Math.max(0, Number(t.entryFeePerTeam) || 0)
+        : includeSensitive
+          ? Number(t.entryFeePerTeam) || 0
+          : 0,
     ...(includeSensitive && t.internalExpenseNote ? { internalExpenseNote: t.internalExpenseNote } : {}),
     rulesContent: t.rulesContent ?? undefined,
     prizeConfig,

@@ -158,7 +158,7 @@ export const TeamRosterDrawer: React.FC<TeamRosterDrawerProps> = ({
             </h4>
 
             {roster.length === 0 ? (
-              <div className="p-5 rounded-2xl bg-[#111827] border border-[#1E293B] text-center text-xs text-slate-500">
+              <div className="p-5 rounded-2xl bg-white/[0.03] border border-white/10 text-center text-xs text-slate-400">
                 {t('drawer.noRoster')}
               </div>
             ) : (
@@ -182,7 +182,7 @@ export const TeamRosterDrawer: React.FC<TeamRosterDrawerProps> = ({
                             className="w-10 h-10 rounded-xl object-cover border border-slate-700 shrink-0"
                           />
                         ) : (
-                          <div className="w-10 h-10 rounded-xl bg-[#0B0F19] border border-[#1E293B] flex items-center justify-center font-athletic font-black text-sm text-orange-400 shrink-0">
+                          <div className="w-10 h-10 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center font-athletic font-black text-sm text-orange-400 shrink-0">
                             #{pl.jerseyNumber}
                           </div>
                         )}
@@ -231,7 +231,7 @@ export const TeamRosterDrawer: React.FC<TeamRosterDrawerProps> = ({
             </h4>
 
             {teamMatches.length === 0 ? (
-              <div className="p-5 rounded-2xl bg-[#111827] border border-[#1E293B] text-center text-xs text-slate-500">
+              <div className="p-5 rounded-2xl bg-white/[0.03] border border-white/10 text-center text-xs text-slate-400">
                 {t('drawer.noMatches')}
               </div>
             ) : (
