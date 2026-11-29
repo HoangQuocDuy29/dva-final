@@ -1161,8 +1161,27 @@ export interface Tournament {
   officials: TournamentOfficial[];
   paidTeamsCount?: number;
   pendingTeamsCount?: number;
+  checkInsCount?: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface TournamentDeleteResult {
+  success: boolean;
+  deleted?: {
+    teams: number;
+    matches: number;
+    players: number;
+    officials: number;
+    checkIns: number;
+  };
+  cloudinary?: {
+    attempted: number;
+    purged: number;
+    failed: number;
+    skipped: boolean;
+    purgedPublicIds: string[];
+  };
 }
 
 export interface TournamentFinanceSummary {

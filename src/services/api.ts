@@ -35,6 +35,7 @@ import {
   TournamentCheckInStatus,
   TournamentCheckInSubmitPayload,
   TournamentCheckInSubmitResponse,
+  TournamentDeleteResult,
   TournamentDreamTeamSelection,
   TournamentFinanceSummary,
   TournamentMatch,
@@ -2045,8 +2046,8 @@ export const tournamentService = {
     return res;
   },
 
-  async deleteTournament(id: string): Promise<{ success: boolean }> {
-    const res = await request<{ success: boolean }>(`/tournaments/${encodeURIComponent(id)}`, {
+  async deleteTournament(id: string): Promise<TournamentDeleteResult> {
+    const res = await request<TournamentDeleteResult>(`/tournaments/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });
     invalidateTournamentsCache();

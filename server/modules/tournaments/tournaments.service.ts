@@ -33,6 +33,10 @@ import {
   normalizeTournamentCourtName,
   slugifyTournamentName,
 } from '../../utils/standings.engine';
+import {
+  extractSafeTournamentCloudinaryPublicId,
+  purgeCloudinaryImagesByPublicIds,
+} from '../content/content.service';
 import type { TournamentSetFormat } from '../../../src/types';
 
 export const TOURNAMENT_FULL_INCLUDE = {
@@ -47,6 +51,9 @@ export const TOURNAMENT_FULL_INCLUDE = {
   },
   officials: {
     orderBy: [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }],
+  },
+  _count: {
+    select: { checkIns: true },
   },
 };
 
@@ -559,7 +566,20 @@ export async function toggleTournamentRosterLock(id: string, isRosterLocked?: bo
 export async function deleteTournament(id: string) {
   const existing = await prisma.tournament.findUnique({
     where: { id },
-    include: { teams: { select: { paymentStatus: true, entryFeeAmount: true } } },
+    include: {
+      teams: { select: { paymentStatus: true, entryFeeAmount: true, logoUrl: true } },
+      players: { select: { avatarUrl: true } },
+      officials: { select: { avatarUrl: true } },
+      _count: {
+        select: {
+          teams: true,
+          matches: true,
+          players: true,
+          officials: true,
+          checkIns: true,
+        },
+      },
+    },
   });
   if (!existing) throw new HttpError(404, 'Tournament not found.');
 
@@ -575,9 +595,76 @@ export async function deleteTournament(id: string) {
     }
   }
 
+  // Collect all candidate image URLs belonging to this tournament
+  const podiumObj =
+    existing.podiumOverride &&
+    typeof existing.podiumOverride === 'object' &&
+    !Array.isArray(existing.podiumOverride)
+      ? (existing.podiumOverride as Record<string, any>)
+      : null;
+
+  const rawUrls: Array<string | null | undefined> = [
+    existing.bannerUrl,
+    existing.rulesPosterUrl,
+    existing.timelinePosterUrl,
+    podiumObj?.firstLogo,
+    podiumObj?.secondLogo,
+    podiumObj?.thirdLogo,
+    ...existing.teams.map((t) => t.logoUrl),
+    ...existing.officials.map((o) => o.avatarUrl),
+    ...existing.players.map((p) => p.avatarUrl),
+  ];
+
+  // Filter strictly to dva_club/tournaments/* public_ids (protects Player avatars & shared club images)
+  const candidatePublicIds = new Set<string>();
+  for (const url of rawUrls) {
+    const pid = extractSafeTournamentCloudinaryPublicId(url);
+    if (pid) candidatePublicIds.add(pid);
+  }
+
+  // Extra safety: never purge an image URL still referenced by another tournament
+  if (candidatePublicIds.size > 0) {
+    const otherTours = await prisma.tournament.findMany({
+      where: { id: { not: id } },
+      select: {
+        bannerUrl: true,
+        rulesPosterUrl: true,
+        timelinePosterUrl: true,
+        teams: { select: { logoUrl: true } },
+      },
+    });
+    for (const ot of otherTours) {
+      const otherUrls = [
+        ot.bannerUrl,
+        ot.rulesPosterUrl,
+        ot.timelinePosterUrl,
+        ...ot.teams.map((t) => t.logoUrl),
+      ];
+      for (const u of otherUrls) {
+        const pid = extractSafeTournamentCloudinaryPublicId(u);
+        if (pid) candidatePublicIds.delete(pid);
+      }
+    }
+  }
+
+  // Hard delete tournament in PostgreSQL (atomic onDelete: Cascade across teams, players, matches, officials, checkIns)
   await prisma.tournament.delete({ where: { id } });
   invalidateCache('tournaments');
-  return { success: true };
+
+  // Purge validated tournament-only images on Cloudinary (non-blocking fault isolation)
+  const cloudinary = await purgeCloudinaryImagesByPublicIds(Array.from(candidatePublicIds));
+
+  return {
+    success: true,
+    deleted: {
+      teams: existing._count.teams,
+      matches: existing._count.matches,
+      players: existing._count.players,
+      officials: existing._count.officials,
+      checkIns: existing._count.checkIns,
+    },
+    cloudinary,
+  };
 }
 
 export async function createTournamentTeam(

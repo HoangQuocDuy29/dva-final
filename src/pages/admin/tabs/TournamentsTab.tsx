@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Award,
   Check,
   ClipboardCheck,
@@ -8,6 +9,8 @@ import {
   Eye,
   EyeOff,
   FileText,
+  Image as ImageIcon,
+  Loader2,
   Lock,
   Plus,
   ShieldCheck,
@@ -17,6 +20,7 @@ import {
   Users,
   Wallet,
   CalendarClock,
+  X,
 } from 'lucide-react';
 import { Tournament, TournamentFinanceSummary } from '../../../types';
 import { tournamentService } from '../../../services/api';
@@ -72,6 +76,8 @@ export const TournamentsTab: React.FC = () => {
   const [formOpen, setFormOpen] = useState(false);
   const [editingTournament, setEditingTournament] = useState<Tournament | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Tournament | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (tournamentsList.length > 0 && !tournamentsList.some((t) => t.id === selectedId)) {
@@ -145,15 +151,46 @@ export const TournamentsTab: React.FC = () => {
     }
   };
 
-  const handleDeleteTournament = async (t: Tournament) => {
-    if (!window.confirm(`Delete tournament "${t.name}" permanently?`)) return;
+  const handleDeleteTournament = (t: Tournament) => {
+    setDeleteTarget(t);
+  };
+
+  const handleConfirmHardDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
     try {
-      await tournamentService.deleteTournament(t.id);
+      const res = await tournamentService.deleteTournament(deleteTarget.id);
       await refreshTournaments();
-      notify(`Deleted tournament "${t.name}".`);
+      const cloudNote =
+        res.cloudinary && res.cloudinary.purged > 0
+          ? ` · Đã xóa ${res.cloudinary.purged} ảnh trên Cloudinary`
+          : '';
+      notify(`Đã xóa vĩnh viễn giải "${deleteTarget.name}"${cloudNote}.`, 5000);
+      setDeleteTarget(null);
     } catch (err: any) {
       notify(err?.message || 'Unable to delete tournament.');
+    } finally {
+      setDeleting(false);
     }
+  };
+
+  const countTournamentCloudImages = (t: Tournament): number => {
+    const urls = new Set<string>();
+    [
+      t.bannerUrl,
+      t.rulesPosterUrl,
+      t.timelinePosterUrl,
+      t.podiumOverride?.firstLogo,
+      t.podiumOverride?.secondLogo,
+      t.podiumOverride?.thirdLogo,
+      ...(t.teams || []).map((tm) => tm.logoUrl),
+      ...(t.officials || []).map((o) => o.avatarUrl),
+    ].forEach((u) => {
+      if (u && u.includes('res.cloudinary.com') && u.includes('dva_club/tournaments/')) {
+        urls.add(u);
+      }
+    });
+    return urls.size;
   };
 
   const copyLink = (key: string, path: string) => {
@@ -605,6 +642,128 @@ export const TournamentsTab: React.FC = () => {
           onSave={handleSaveTournament}
           notify={notify}
         />
+      )}
+
+      {/* Spatial Glassmorphism Hard Delete & Asset Purge Confirmation Modal */}
+      {!readOnly && deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#07090E]/85 backdrop-blur-xl"
+          onClick={() => !deleting && setDeleteTarget(null)}
+        >
+          <div
+            className="w-full max-w-lg dva-glass-modal bg-[#0B0D12]/95 border border-red-500/30 rounded-3xl shadow-[0_25px_70px_rgba(0,0,0,0.85)] overflow-hidden text-white"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-white/10 bg-red-950/25 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-red-500/15 border border-red-500/40 flex items-center justify-center text-red-400 shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-heading font-black text-sm sm:text-base text-white truncate">
+                    Xác Nhận Xóa Vĩnh Viễn Giải Đấu
+                  </h3>
+                  <p className="text-[11px] text-red-300/90 truncate">
+                    Hard Delete Database &amp; Dọn Sạch Ảnh Cloudinary
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                aria-label="Đóng"
+                className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.12] flex items-center justify-center text-slate-300 cursor-pointer shrink-0 disabled:opacity-40"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs">
+              <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-heading font-black text-base text-white">
+                    {deleteTarget.name}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-white/[0.06] border border-white/10 text-slate-300">
+                    {deleteTarget.status}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  Toàn bộ dữ liệu con sau đây sẽ bị xóa vĩnh viễn cùng lúc:
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 font-mono tabular-nums">
+                  <div className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2 text-center">
+                    <div className="text-base font-black text-white">{deleteTarget.teams?.length || 0}</div>
+                    <div className="text-[10px] text-slate-400">Đội bóng</div>
+                  </div>
+                  <div className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2 text-center">
+                    <div className="text-base font-black text-white">{deleteTarget.matches?.length || 0}</div>
+                    <div className="text-[10px] text-slate-400">Trận đấu</div>
+                  </div>
+                  <div className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2 text-center">
+                    <div className="text-base font-black text-[#F97316]">
+                      {deleteTarget.checkInsCount ?? 0}
+                    </div>
+                    <div className="text-[10px] text-slate-400">Check-in</div>
+                  </div>
+                  <div className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2 text-center">
+                    <div className="text-base font-black text-[#38BDF8] inline-flex items-center justify-center gap-1">
+                      <ImageIcon className="w-3.5 h-3.5" />
+                      <span>{countTournamentCloudImages(deleteTarget)}</span>
+                    </div>
+                    <div className="text-[10px] text-slate-400">Ảnh Cloud</div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-red-500/10 border border-red-500/35 px-3.5 py-3 text-red-200 leading-relaxed space-y-1">
+                <p className="font-bold text-red-300">
+                  ⚠ Thao tác này xóa vĩnh viễn và KHÔNG THỂ khôi phục!
+                </p>
+                <p className="text-[11px] text-red-200/90">
+                  Hệ thống sẽ xóa sạch mọi bảng con trong PostgreSQL (đội, trận, trọng tài, danh sách check-in) và hủy toàn bộ ảnh thuộc thư mục <code className="text-red-100">dva_club/tournaments/</code> của giải này trên Cloudinary.
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/25 px-3.5 py-2.5 text-[11px] text-emerald-200 flex items-start gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <span>
+                  <strong>An toàn hồ sơ CLB:</strong> Toàn bộ danh sách VĐV chính thức và ảnh đại diện gốc trong <strong>Squad Roster</strong> được bảo vệ nguyên vẹn, không bị ảnh hưởng.
+                </span>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-white/10">
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={() => setDeleteTarget(null)}
+                  className="px-4 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 font-bold cursor-pointer disabled:opacity-40"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={() => void handleConfirmHardDelete()}
+                  className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-60 text-white font-black inline-flex items-center gap-2 shadow-lg shadow-red-950/50 cursor-pointer transition-colors"
+                >
+                  {deleting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Đang dọn Cloud &amp; Database...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="w-4 h-4" />
+                      <span>Xóa Vĩnh Viễn Giải Đấu</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

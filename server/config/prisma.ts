@@ -969,6 +969,7 @@ export function toTournamentDto(
     officials: rawOfficials.map((o) => toTournamentOfficialDto(o, includePrivate, includeSensitive)),
     paidTeamsCount,
     pendingTeamsCount,
+    checkInsCount: Number(t._count?.checkIns ?? (Array.isArray(t.checkIns) ? t.checkIns.length : 0)),
     createdAt: safeIsoString(t.createdAt),
     updatedAt: safeIsoString(t.updatedAt),
   };
