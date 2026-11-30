@@ -1681,55 +1681,6 @@ export async function sendBookingConfirmationEmail(
       );
     }
 
-    // Tự động gửi email thông báo ngắn về hòm thư Admin (non-blocking)
-    try {
-      const adminSubject = `[DVA Admin] Có đơn đặt sân mới: ${booking.bookingCode} - ${booking.customerName}`;
-      const adminHtml = `
-        <div style="font-family: Arial, sans-serif; padding: 20px; background-color: #0f172a; color: #f8fafc; border-radius: 12px; max-width: 600px;">
-          <h2 style="color: #f97316; border-bottom: 2px solid #334155; padding-bottom: 10px; margin-top: 0;">
-            🚨 [DVA Admin] Có đơn đặt sân mới
-          </h2>
-          <table style="width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 15px;">
-            <tr><td style="padding: 6px 0; color: #94a3b8; width: 140px;">Mã đơn:</td><td style="padding: 6px 0; font-weight: bold; color: #38bdf8;">${escapeHtml(booking.bookingCode)}</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Khách hàng:</td><td style="padding: 6px 0; font-weight: bold; color: #ffffff;">${escapeHtml(booking.customerName)}</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Số điện thoại:</td><td style="padding: 6px 0;"><a href="tel:${escapeHtml(booking.customerPhone || '')}" style="color: #38bdf8; text-decoration: none;">${escapeHtml(booking.customerPhone || 'N/A')}</a></td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Email:</td><td style="padding: 6px 0; color: #ffffff;">${escapeHtml(booking.customerEmail || 'N/A')}</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Sân đặt:</td><td style="padding: 6px 0; font-weight: bold; color: #fb923c;">${escapeHtml(courtDisplayName)}</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Ngày chơi:</td><td style="padding: 6px 0; color: #ffffff;">${escapeHtml(bookingDate)}</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Khung giờ:</td><td style="padding: 6px 0; color: #38bdf8;">${escapeHtml(resolvedTimeSlot)}</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Tổng tiền:</td><td style="padding: 6px 0; font-weight: bold; color: #4ade80; font-size: 16px;">${escapeHtml(formattedTotalPrice)}</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Nội dung CK:</td><td style="padding: 6px 0; font-family: monospace; font-weight: bold; color: #facc15;">${escapeHtml(transferContent)}</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Ghi chú:</td><td style="padding: 6px 0; color: #cbd5e1;">${escapeHtml(booking.notes || 'Không có')}</td></tr>
-          </table>
-          <div style="margin-top: 20px; padding-top: 15px; border-top: 1px solid #334155; font-size: 12px; color: #64748b; text-align: center;">
-            Hệ thống Quản lý DVA Volleyball Club • Gửi tự động qua Resend
-          </div>
-        </div>
-      `.trim();
-
-      const { error: adminError } = await client.emails.send({
-        from: sender,
-        to: admin,
-        subject: adminSubject,
-        html: adminHtml,
-        replyTo: booking.customerEmail.trim(),
-      });
-
-      if (adminError) {
-        console.warn(
-          `[Resend Mailer Warning] Không thể gửi thông báo Admin cho đơn ${booking.bookingCode}:`,
-          adminError.message
-        );
-      } else {
-        console.log(`[Resend Mailer] 📢 Đã gửi thông báo Admin cho đơn đặt sân: ${booking.bookingCode}`);
-      }
-    } catch (adminErr: any) {
-      console.warn(
-        `[Resend Mailer Warning] Lỗi ngoại lệ khi gửi thông báo Admin cho đơn ${booking.bookingCode}:`,
-        adminErr?.message || adminErr
-      );
-    }
-
     return customerMailSent;
   } catch (err: any) {
     console.warn(`[Resend Mailer General Warning] Lỗi xử lý gửi email đặt sân:`, err?.message || err);
@@ -1823,55 +1774,6 @@ export async function sendTrainingRegistrationEmail(
       console.warn(
         `[Resend Mailer Warning] Lỗi ngoại lệ khi gửi email gói tập tới ${recipientEmail}:`,
         sendErr?.message || sendErr
-      );
-    }
-
-    // Tự động gửi email thông báo ngắn về hòm thư Admin (non-blocking)
-    try {
-      const adminSubject = `[DVA Admin] Đăng ký gói tập mới: ${payload.packageName || 'Gói tập'} - ${payload.fullName}`;
-      const adminHtml = `
-        <div style="font-family: Arial, sans-serif; padding: 20px; background-color: #0f172a; color: #f8fafc; border-radius: 12px; max-width: 600px;">
-          <h2 style="color: #0284c7; border-bottom: 2px solid #334155; padding-bottom: 10px; margin-top: 0;">
-            🚨 [DVA Admin] Đăng ký gói tập mới
-          </h2>
-          <table style="width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 15px;">
-            <tr><td style="padding: 6px 0; color: #94a3b8; width: 140px;">Mã đăng ký:</td><td style="padding: 6px 0; font-weight: bold; color: #38bdf8;">${escapeHtml(orderCode)}</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Học viên:</td><td style="padding: 6px 0; font-weight: bold; color: #ffffff;">${escapeHtml(payload.fullName)}</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Gói tập:</td><td style="padding: 6px 0; font-weight: bold; color: #38bdf8;">${escapeHtml(payload.packageName)}</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Số điện thoại:</td><td style="padding: 6px 0;"><a href="tel:${escapeHtml(payload.phone)}" style="color: #38bdf8; text-decoration: none;">${escapeHtml(payload.phone)}</a></td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Email:</td><td style="padding: 6px 0; color: #ffffff;">${escapeHtml(recipientEmail)}</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Cấp độ:</td><td style="padding: 6px 0; color: #ffffff;">${escapeHtml(payload.level || 'Junior')}</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Khung giờ:</td><td style="padding: 6px 0; color: #38bdf8;">${escapeHtml(payload.preferredTime || 'Linh hoạt')}</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Học phí:</td><td style="padding: 6px 0; font-weight: bold; color: #4ade80; font-size: 16px;">${escapeHtml(formattedAmount)}</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Nội dung CK:</td><td style="padding: 6px 0; font-family: monospace; font-weight: bold; color: #facc15;">${escapeHtml(cleanTransfer)}</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Ghi chú:</td><td style="padding: 6px 0; color: #cbd5e1;">${escapeHtml(payload.notes || 'Không có')}</td></tr>
-          </table>
-          <div style="margin-top: 20px; padding-top: 15px; border-top: 1px solid #334155; font-size: 12px; color: #64748b; text-align: center;">
-            Hệ thống Quản lý DVA Volleyball Club • Gửi tự động qua Resend
-          </div>
-        </div>
-      `.trim();
-
-      const { error: adminError } = await client.emails.send({
-        from: sender,
-        to: admin,
-        subject: adminSubject,
-        html: adminHtml,
-        replyTo: recipientEmail || undefined,
-      });
-
-      if (adminError) {
-        console.warn(
-          `[Resend Mailer Warning] Không thể gửi thông báo Admin cho gói tập ${orderCode}:`,
-          adminError.message
-        );
-      } else {
-        console.log(`[Resend Mailer] 📢 Đã gửi thông báo Admin cho gói tập: ${orderCode}`);
-      }
-    } catch (adminErr: any) {
-      console.warn(
-        `[Resend Mailer Warning] Lỗi ngoại lệ khi gửi thông báo Admin cho gói tập ${orderCode}:`,
-        adminErr?.message || adminErr
       );
     }
 
@@ -1973,59 +1875,6 @@ export async function sendMemberRegistrationEmail(
       );
     }
 
-    // Tự động gửi email thông báo ngắn về hòm thư Admin (non-blocking)
-    try {
-      const jerseyDisplay =
-        member.desiredJerseyNumber !== undefined && member.desiredJerseyNumber !== null && member.desiredJerseyNumber !== ''
-          ? `#${member.desiredJerseyNumber}`
-          : 'Chưa chọn';
-      const adminSubject = `[DVA Admin] Đơn gia nhập CLB mới: ${member.fullName} (${jerseyDisplay})`;
-      const adminHtml = `
-        <div style="font-family: Arial, sans-serif; padding: 20px; background-color: #0f172a; color: #f8fafc; border-radius: 12px; max-width: 600px;">
-          <h2 style="color: #16a34a; border-bottom: 2px solid #334155; padding-bottom: 10px; margin-top: 0;">
-            🚨 [DVA Admin] Đơn gia nhập CLB mới
-          </h2>
-          <table style="width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 15px;">
-            <tr><td style="padding: 6px 0; color: #94a3b8; width: 140px;">Pass ID:</td><td style="padding: 6px 0; font-weight: bold; color: #38bdf8;">${escapeHtml(passId)}</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Thành viên:</td><td style="padding: 6px 0; font-weight: bold; color: #ffffff;">${escapeHtml(member.fullName)}</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Vị trí:</td><td style="padding: 6px 0; font-weight: bold; color: #4ade80;">${escapeHtml(formattedPosition)}</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Số áo mong muốn:</td><td style="padding: 6px 0; font-weight: bold; color: #ffffff;">${escapeHtml(jerseyDisplay)}</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Cấp độ:</td><td style="padding: 6px 0; color: #ffffff;">${escapeHtml(member.level)}</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Chiều cao / Cân nặng:</td><td style="padding: 6px 0; color: #ffffff;">${escapeHtml(member.height)}cm / ${escapeHtml(member.weight)}kg</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Tầm bật:</td><td style="padding: 6px 0; color: #ffffff;">Đập: ${escapeHtml(member.spikeReach)}cm | Chắn: ${escapeHtml(member.blockReach)}cm</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Số Zalo:</td><td style="padding: 6px 0;"><a href="tel:${escapeHtml(member.zalo)}" style="color: #38bdf8; text-decoration: none;">${escapeHtml(member.zalo)}</a></td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Email:</td><td style="padding: 6px 0; color: #ffffff;">${escapeHtml(recipientEmail)}</td></tr>
-            <tr><td style="padding: 6px 0; color: #94a3b8;">Quốc gia:</td><td style="padding: 6px 0; color: #ffffff;">${escapeHtml(member.hometownCountry || 'Việt Nam')}</td></tr>
-          </table>
-          <div style="margin-top: 20px; padding-top: 15px; border-top: 1px solid #334155; font-size: 12px; color: #64748b; text-align: center;">
-            Hệ thống Quản lý DVA Volleyball Club • Gửi tự động qua Resend
-          </div>
-        </div>
-      `.trim();
-
-      const { error: adminError } = await client.emails.send({
-        from: sender,
-        to: admin,
-        subject: adminSubject,
-        html: adminHtml,
-        replyTo: recipientEmail || undefined,
-      });
-
-      if (adminError) {
-        console.warn(
-          `[Resend Mailer Warning] Không thể gửi thông báo Admin cho thành viên ${member.fullName}:`,
-          adminError.message
-        );
-      } else {
-        console.log(`[Resend Mailer] 📢 Đã gửi thông báo Admin cho thành viên: ${member.fullName}`);
-      }
-    } catch (adminErr: any) {
-      console.warn(
-        `[Resend Mailer Warning] Lỗi ngoại lệ khi gửi thông báo Admin cho thành viên ${member.fullName}:`,
-        adminErr?.message || adminErr
-      );
-    }
-
     return memberMailSent;
   } catch (err: any) {
     console.warn(`[Resend Mailer General Warning] Lỗi xử lý gửi mail thành viên:`, err?.message || err);
@@ -2062,12 +1911,17 @@ export async function sendAdminNotification(
       ? Number(rawAmount)
       : undefined;
   const transferContent = (payload.transferContent || '').trim() || undefined;
+  const detailRows: AdminNotificationDetail[] = Array.isArray(payload.details)
+    ? payload.details.filter(
+        (d) => d && d.label && d.value !== undefined && d.value !== null && String(d.value).trim() !== ''
+      )
+    : [];
   const details =
     typeof payload.details === 'string'
-      ? payload.details.trim()
-      : Array.isArray(payload.details)
-        ? payload.details.map((d) => `${d.label}: ${d.value}`).join(' | ')
-        : (payload.notes || '').trim() || undefined;
+      ? payload.details.trim() || undefined
+      : detailRows.length === 0
+        ? (payload.notes || '').trim() || undefined
+        : undefined;
 
   const dedupKey = `${type}:${code}`;
   if (code && code !== 'N/A' && isRecentDuplicateAlert(dedupKey, 5000)) {
@@ -2081,6 +1935,16 @@ export async function sendAdminNotification(
         ? `${Number(amount).toLocaleString('vi-VN')} đ`
         : '';
     const subject = `🚨 [DVA ADMIN ALERT] ${title} - ${customerName}${formattedAmount ? ' - ' + formattedAmount : ''}`;
+
+    const detailRowsHtml = detailRows
+      .map(
+        (row) => `
+          <tr>
+            <td style="padding: 8px 0; color: #94a3b8; vertical-align: top;">${escapeHtml(row.label)}:</td>
+            <td style="padding: 8px 0; color: #ffffff;">${escapeHtml(String(row.value).trim())}</td>
+          </tr>`
+      )
+      .join('');
 
     const htmlContent = `
       <div style="font-family: Arial, sans-serif; padding: 20px; background-color: #0f172a; color: #f8fafc; border-radius: 12px; max-width: 600px;">
@@ -2131,6 +1995,7 @@ export async function sendAdminNotification(
           </tr>`
               : ''
           }
+          ${detailRowsHtml}
           ${
             details
               ? `

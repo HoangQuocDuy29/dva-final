@@ -10,6 +10,9 @@ import { invalidateCache } from '../../utils/cache';
 import { HttpError } from '../../utils/validation';
 import {
   buildMemberClubEntryVietQr,
+  formatMemberLevel,
+  formatMemberPosition,
+  formatMemberTactics,
   sendAdminNotification,
   sendMemberRegistrationEmail,
   sendTryoutInvitationEmail,
@@ -237,6 +240,21 @@ export async function registerApplication(data: Record<string, any>, isTryoutPag
     });
   }
 
+  const jerseyDisplay =
+    dto.desiredJerseyNumber !== undefined && dto.desiredJerseyNumber !== null && dto.desiredJerseyNumber > 0
+      ? `#${dto.desiredJerseyNumber}`
+      : 'Chưa chọn';
+  const paymentStatusLabel =
+    dto.paymentStatus === 'PAID'
+      ? 'PAID (Đã thanh toán)'
+      : dto.paymentStatus === 'FREE'
+        ? 'FREE (Miễn phí)'
+        : 'PENDING (Chờ đối soát)';
+  const reachDisplay =
+    dto.spikeReach || dto.blockReach
+      ? `Đập: ${dto.spikeReach || 0}cm | Chắn: ${dto.blockReach || 0}cm`
+      : null;
+
   sendAdminNotification({
     type: 'MEMBER',
     title: isTryoutPage ? 'Đăng Ký Try-Out CLB DVA' : 'Đăng Ký Thành Viên CLB (Phí 100k)',
@@ -247,16 +265,21 @@ export async function registerApplication(data: Record<string, any>, isTryoutPag
     amount: clubEntryQr.amount,
     transferContent: clubEntryQr.transferContent,
     details: [
-      dto.gender === 'MALE' ? 'Giới tính: Nam' : dto.gender === 'FEMALE' ? 'Giới tính: Nữ' : '',
-      `Cấp độ: ${dto.level}`,
-      `Vị trí: ${dto.position || 'N/A'}`,
-      `Chiều cao: ${dto.height}cm`,
-      dto.experience ? `Kinh nghiệm: ${dto.experience}` : '',
-      dto.preferredDays ? `Ngày mong muốn: ${dto.preferredDays}` : '',
-      `Quê: ${dto.hometownCountry || 'N/A'}`,
-    ]
-      .filter(Boolean)
-      .join(' | '),
+      { label: 'Trạng thái phí', value: paymentStatusLabel },
+      { label: 'Vị trí', value: formatMemberPosition(dto.position || 'N/A') },
+      { label: 'Số áo mong muốn', value: jerseyDisplay },
+      { label: 'Cấp độ', value: formatMemberLevel(dto.level) },
+      { label: 'Giới tính', value: dto.gender === 'MALE' ? 'Nam' : dto.gender === 'FEMALE' ? 'Nữ' : null },
+      {
+        label: 'Chiều cao / Cân nặng',
+        value: `${dto.height}cm${dto.weight ? ` / ${dto.weight}kg` : ''}`,
+      },
+      { label: 'Tầm bật', value: reachDisplay },
+      { label: 'Chiến thuật', value: formatMemberTactics(dto.rotationKnowledge) },
+      { label: 'Kinh nghiệm', value: dto.experience || null },
+      { label: 'Ngày mong muốn', value: dto.preferredDays || null },
+      { label: 'Quê quán', value: dto.hometownCountry || 'N/A' },
+    ],
   }).catch((err) => console.error('[Admin Alert Error - Member Application]:', err?.message || err));
 
   return {

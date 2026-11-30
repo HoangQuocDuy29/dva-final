@@ -570,7 +570,13 @@ export async function createBooking(
     email: dto.customerEmail || undefined,
     amount: dto.totalPrice,
     transferContent: dto.transferContent,
-    details: `Ngày: ${bookingDate} | Khung giờ: ${slotLabel}`,
+    details: [
+      { label: 'Sân đặt', value: courtDisplayName },
+      { label: 'Ngày chơi', value: bookingDate },
+      { label: 'Khung giờ', value: slotLabel },
+      { label: 'Trạng thái', value: dto.paymentStatus || 'PENDING' },
+      { label: 'Ghi chú', value: dto.notes || (addonsList.length ? addonsList.join(', ') : 'Không có') },
+    ],
   }).catch((err) => console.error('[Admin Alert Error - Court Booking]:', err?.message || err));
 
   return dto;
@@ -610,7 +616,16 @@ export async function updateBookingStatus(id: string, paymentStatus: 'PENDING' |
       email: updated.customerEmail || undefined,
       amount: updated.totalPrice,
       transferContent: updated.transferContent || undefined,
-      details: `Ngày: ${updated.bookingDate} | Khung giờ: ${updated.startTime} - ${updated.endTime} (Nhân viên xác nhận PAID)`,
+      details: [
+        {
+          label: 'Sân đặt',
+          value: `${updated.court?.name || 'Sân bóng chuyền DVA'}${updated.subCourt ? ` - ${updated.subCourt}` : ''}`,
+        },
+        { label: 'Ngày chơi', value: updated.bookingDate },
+        { label: 'Khung giờ', value: `${updated.startTime} - ${updated.endTime}` },
+        { label: 'Trạng thái', value: 'PAID (Nhân viên xác nhận)' },
+        { label: 'Ghi chú', value: updated.notes || 'Không có' },
+      ],
     }).catch((err) => console.error('[Admin Alert Error - Court Booking Status PAID]:', err?.message || err));
   }
 
@@ -650,7 +665,16 @@ export async function confirmBookingPayment(id: string) {
       email: booking.customerEmail || undefined,
       amount: booking.totalPrice,
       transferContent: booking.transferContent,
-      details: `Ngày: ${booking.bookingDate} | Khung giờ: ${booking.startTime} - ${booking.endTime} (Khách đã bấm xác nhận chuyển khoản)`,
+      details: [
+        {
+          label: 'Sân đặt',
+          value: `${booking.court?.name || 'Sân bóng chuyền DVA'}${booking.subCourt ? ` - ${booking.subCourt}` : ''}`,
+        },
+        { label: 'Ngày chơi', value: booking.bookingDate },
+        { label: 'Khung giờ', value: `${booking.startTime} - ${booking.endTime}` },
+        { label: 'Trạng thái', value: 'Khách đã bấm xác nhận chuyển khoản' },
+        { label: 'Ghi chú', value: booking.notes || 'Không có' },
+      ],
     }).catch((err) => console.error('[Admin Alert Error - Court Booking Payment]:', err?.message || err));
   }
 
@@ -928,7 +952,13 @@ export async function registerTraining(data: Record<string, any>) {
     email: email || undefined,
     amount: Number(amount) || 0,
     transferContent,
-    details: `Cấp độ: ${level} | Ca: ${preferredTime || 'Linh hoạt'} | Vị trí: ${targetSkill || position || 'N/A'}${notes ? ' | Ghi chú: ' + notes : ''}`,
+    details: [
+      { label: 'Gói tập', value: packageName },
+      { label: 'Cấp độ', value: level },
+      { label: 'Khung giờ', value: preferredTime || 'Linh hoạt' },
+      { label: 'Vị trí / Mục tiêu', value: targetSkill || position || 'N/A' },
+      { label: 'Ghi chú', value: notes || 'Không có' },
+    ],
   }).catch((err) => console.error('[Admin Alert Error - Training]:', err?.message || err));
 
   return {
@@ -1371,6 +1401,29 @@ export async function processPaymentWebhook(rawBody: any) {
     booking.court
   ).catch((mailErr: any) => {
     console.error('[Webhook Mailer Fire-and-Forget Error]:', mailErr?.message || mailErr);
+  });
+
+  sendAdminNotification({
+    type: 'BOOK_COURT',
+    title: `Đặt Sân (Auto PAID Webhook): ${booking.court?.name || 'Sân bóng chuyền DVA'} (${updatedBooking.subCourt || 'Sân A'})`,
+    code: updatedBooking.bookingCode || updatedBooking.id,
+    customerName: updatedBooking.customerName,
+    phone: updatedBooking.customerPhone,
+    email: updatedBooking.customerEmail || undefined,
+    amount: updatedBooking.totalPrice,
+    transferContent: updatedBooking.transferContent || undefined,
+    details: [
+      {
+        label: 'Sân đặt',
+        value: `${booking.court?.name || 'Sân bóng chuyền DVA'}${updatedBooking.subCourt ? ` - ${updatedBooking.subCourt}` : ''}`,
+      },
+      { label: 'Ngày chơi', value: updatedBooking.bookingDate },
+      { label: 'Khung giờ', value: `${updatedBooking.startTime} - ${updatedBooking.endTime}` },
+      { label: 'Trạng thái', value: 'PAID (Tự động đối soát qua Webhook ngân hàng)' },
+      { label: 'Ghi chú', value: updatedBooking.notes || 'Không có' },
+    ],
+  }).catch((err: any) => {
+    console.error('[Admin Alert Error - Webhook Auto PAID]:', err?.message || err);
   });
 
   return { statusCode: 200, body: { success: true, message: 'Payment processed and email queued' } };
