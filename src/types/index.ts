@@ -1455,3 +1455,32 @@ export type LeadershipMemberPayload = {
   displayOrder?: number;
   isActive?: boolean;
 };
+
+export type ClubScheduleTargetLevel = 'SENIOR' | 'JUNIOR' | 'YOUTH' | 'ALL';
+
+export interface ClubScheduleSlot {
+  id: string;
+  sessionDayEn: string;
+  sessionDayVi: string;
+  activityEn: string;
+  activityVi: string;
+  targetLevel: ClubScheduleTargetLevel;
+  courtAllocationEn: string;
+  courtAllocationVi: string;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type ClubScheduleSlotPayload = {
+  sessionDayEn?: string;
+  sessionDayVi?: string;
+  activityEn?: string;
+  activityVi?: string;
+  targetLevel?: ClubScheduleTargetLevel;
+  courtAllocationEn?: string;
+  courtAllocationVi?: string;
+  sortOrder?: number;
+  isActive?: boolean;
+};

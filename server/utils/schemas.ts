@@ -1178,3 +1178,28 @@ export const LEADERSHIP_MEMBER_SCHEMA: Schema = {
   displayOrder: I(0, 999),
   isActive: B,
 };
+
+export const CLUB_SCHEDULE_LEVELS = ['SENIOR', 'JUNIOR', 'YOUTH', 'ALL'] as const;
+
+export const CLUB_SCHEDULE_LEVEL_RULE: Rule = (v, k) => {
+  if (typeof v !== 'string') {
+    throw new HttpError(400, `${k} must be one of: ${CLUB_SCHEDULE_LEVELS.join(', ')}`);
+  }
+  const normalized = v.trim().toUpperCase();
+  if (!(CLUB_SCHEDULE_LEVELS as readonly string[]).includes(normalized)) {
+    throw new HttpError(400, `${k} must be one of: ${CLUB_SCHEDULE_LEVELS.join(', ')}`);
+  }
+  return normalized;
+};
+
+export const CLUB_SCHEDULE_SLOT_SCHEMA: Schema = {
+  sessionDayEn: S(160),
+  sessionDayVi: S(160),
+  activityEn: S(200),
+  activityVi: S(200),
+  targetLevel: CLUB_SCHEDULE_LEVEL_RULE,
+  courtAllocationEn: S(200),
+  courtAllocationVi: S(200),
+  sortOrder: I(0, 9999),
+  isActive: B,
+};

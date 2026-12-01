@@ -86,7 +86,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         id: 'TRAINING',
         label: 'Training & Scrimmages',
         icon: Dumbbell,
-        keywords: ['training', 'courses', 'scrimmage', 'academy', 'students'],
+        keywords: ['training', 'courses', 'scrimmage', 'academy', 'students', 'weekly', 'arena', 'schedule', 'lịch hoạt động'],
       },
       { id: 'COACHES', label: 'Coaching Staff', icon: Award, keywords: ['coaches', 'staff', 'coaching'] },
       {

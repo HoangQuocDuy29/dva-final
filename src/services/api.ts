@@ -56,6 +56,8 @@ import {
   VenueSessionPayload,
   LeadershipMember,
   LeadershipMemberPayload,
+  ClubScheduleSlot,
+  ClubScheduleSlotPayload,
   getShopCategoryCode
 } from '../types';
 import { 
@@ -155,6 +157,13 @@ const venueClubDetailCache = createSwrCache<VenueClubDetailResponse>({
 
 const leadershipCache = createSwrCache<LeadershipMember[]>({
   storagePrefix: 'dva_leadership_public_v1:',
+  freshMs: 30_000,
+  staleMs: 300_000,
+  validate: Array.isArray,
+});
+
+const clubSchedulesCache = createSwrCache<ClubScheduleSlot[]>({
+  storagePrefix: 'dva_club_schedules_public_v1:',
   freshMs: 30_000,
   staleMs: 300_000,
   validate: Array.isArray,
@@ -2571,6 +2580,51 @@ export const leadershipService = {
       method: 'DELETE',
     });
     leadershipCache.invalidate();
+    return res;
+  },
+};
+
+export const clubScheduleService = {
+  getCachedPublic(): ClubScheduleSlot[] | null {
+    return clubSchedulesCache.get('public')?.data ?? null;
+  },
+
+  async getPublic(opts: { forceRefresh?: boolean } = {}): Promise<ClubScheduleSlot[]> {
+    return clubSchedulesCache.fetch({
+      key: 'public',
+      fetcher: () => request<ClubScheduleSlot[]>('/club-schedules'),
+      forceRefresh: opts.forceRefresh,
+    });
+  },
+
+  async getAdminList(): Promise<ClubScheduleSlot[]> {
+    return request<ClubScheduleSlot[]>('/admin/club-schedules');
+  },
+
+  async create(payload: ClubScheduleSlotPayload): Promise<ClubScheduleSlot> {
+    const created = await request<ClubScheduleSlot>('/admin/club-schedules', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    clubSchedulesCache.invalidate();
+    return created;
+  },
+
+  async update(id: string, payload: Partial<ClubScheduleSlotPayload>): Promise<ClubScheduleSlot> {
+    const updated = await request<ClubScheduleSlot>(`/admin/club-schedules/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    clubSchedulesCache.invalidate();
+    return updated;
+  },
+
+  async remove(id: string): Promise<{ success: boolean; id: string }> {
+    const res = await request<{ success: boolean; id: string }>(
+      `/admin/club-schedules/${encodeURIComponent(id)}`,
+      { method: 'DELETE' }
+    );
+    clubSchedulesCache.invalidate();
     return res;
   },
 };

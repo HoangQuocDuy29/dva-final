@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { 
@@ -18,10 +18,39 @@ import {
   MapPin
 } from 'lucide-react';
 import { ContactBanner } from '../components/common/ContactBanner';
+import type { ClubScheduleSlot } from '../types';
+import { clubScheduleService } from '../services/api';
+import {
+  DEFAULT_CLUB_SCHEDULE_FALLBACK,
+  getClubScheduleLevelTheme,
+  getLocalizedClubScheduleSlot,
+  splitSessionDayTime,
+} from '../utils/clubSchedule';
 
 export const InformationPage: React.FC = () => {
   const { i18n } = useTranslation('common');
-  const isVi = i18n.language?.startsWith('vi');
+  const isVi = Boolean(i18n.language?.startsWith('vi'));
+
+  const [scheduleSlots, setScheduleSlots] = useState<ClubScheduleSlot[]>(
+    () => clubScheduleService.getCachedPublic() ?? DEFAULT_CLUB_SCHEDULE_FALLBACK
+  );
+
+  useEffect(() => {
+    let active = true;
+    clubScheduleService
+      .getPublic({ forceRefresh: true })
+      .then((rows) => {
+        if (active && Array.isArray(rows)) {
+          setScheduleSlots(rows);
+        }
+      })
+      .catch(() => {
+        // Keep cached or default fallback slots silently if API is temporarily unavailable
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#0B0F19] text-white py-12 overflow-x-hidden">
@@ -241,205 +270,119 @@ export const InformationPage: React.FC = () => {
 
         {/* SECTION 2: WEEKLY ARENA SCHEDULE */}
         <section className="space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-red-500" />
+              <Calendar className="w-5 h-5 text-red-500 shrink-0" />
               <h2 className="text-xl font-black text-white font-heading">
-                2. Weekly Arena Schedule & Squad Training Matrix
+                {isVi
+                  ? '2. Lịch Hoạt Động Tuần & Ma Trận Luyện Tập CLB'
+                  : '2. Weekly Arena Schedule & Squad Training Matrix'}
               </h2>
             </div>
-            <span className="hidden sm:inline-block text-[11px] font-mono text-orange-400 bg-orange-950/40 border border-orange-800/60 px-2.5 py-1 rounded-lg">
-              Official Club Matrix
+            <span className="hidden sm:inline-block text-[11px] font-mono text-orange-400 bg-orange-950/40 border border-orange-800/60 px-2.5 py-1 rounded-lg shrink-0">
+              {isVi ? 'Lịch Hoạt Động Chính Thức' : 'Official Club Matrix'}
             </span>
           </div>
 
-          {/* Mobile Vertical Cards View (< 768px: md:hidden) */}
-          <div className="md:hidden space-y-3 pb-2">
-            {/* Card 1: Senior Squad */}
-            <div className="dva-glass-card !rounded-2xl bg-white/[0.035] border-white/10 hover:border-red-500/40 p-4 shadow-lg space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="px-3 py-1 rounded-full backdrop-blur-md text-[10px] font-black bg-red-500/15 text-red-300 border border-red-500/40 shadow-[0_0_16px_rgba(239,68,68,0.18)] uppercase tracking-wider">
-                  SENIOR
-                </span>
-                <span className="font-sans tabular-nums text-xs font-bold text-orange-300">
-                  Mon · Wed · Sat
-                </span>
-              </div>
-              <div>
-                <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.7)] shrink-0" />
-                  <span>Senior Squad – Play</span>
-                </h3>
-                <p className="text-xs text-slate-400 font-sans tabular-nums mt-1">19:00 – 21:30</p>
-              </div>
-              <div className="pt-2.5 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-slate-400 pr-10">
-                <span>Court Allocation:</span>
-                <strong className="text-slate-200 font-semibold">BTL Thong Tin · Court A</strong>
-              </div>
+          {scheduleSlots.length === 0 ? (
+            <div className="dva-glass-panel rounded-3xl bg-white/[0.03] p-8 text-center text-xs text-slate-400">
+              {isVi
+                ? 'Hiện chưa có khung giờ sinh hoạt công khai nào. Vui lòng quay lại sau.'
+                : 'No public weekly sessions scheduled at the moment. Please check back soon.'}
             </div>
+          ) : (
+            <>
+              {/* Mobile Vertical Cards View (< 768px: md:hidden) */}
+              <div className="md:hidden space-y-3 pb-2">
+                {scheduleSlots.map((slot) => {
+                  const theme = getClubScheduleLevelTheme(slot.targetLevel);
+                  const { sessionDay, activity, courtAllocation } = getLocalizedClubScheduleSlot(slot, isVi);
+                  const { dayLabel, timeLabel } = splitSessionDayTime(sessionDay);
+                  return (
+                    <div
+                      key={slot.id}
+                      className={`dva-glass-card !rounded-2xl bg-white/[0.035] border-white/10 ${theme.hoverBorderClass} p-4 shadow-lg space-y-3`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${theme.badgeClass}`}
+                        >
+                          {theme.value}
+                        </span>
+                        <span className={`font-sans tabular-nums text-xs font-bold text-right ${theme.dayTextClass}`}>
+                          {dayLabel}
+                        </span>
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-sm text-white flex items-center gap-2">
+                          <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${theme.dotClass}`} />
+                          <span>{activity}</span>
+                        </h3>
+                        {timeLabel && (
+                          <p className="text-xs text-slate-400 font-sans tabular-nums mt-1">{timeLabel}</p>
+                        )}
+                      </div>
+                      <div className="pt-2.5 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-slate-400">
+                        <span>{isVi ? 'Địa điểm sân:' : 'Court Allocation:'}</span>
+                        <strong className="text-slate-200 font-semibold">{courtAllocation}</strong>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
 
-            {/* Card 2: Junior Squad */}
-            <div className="dva-glass-card !rounded-2xl bg-white/[0.035] border-white/10 hover:border-sky-500/40 p-4 shadow-lg space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="px-3 py-1 rounded-full backdrop-blur-md text-[10px] font-black bg-sky-500/15 text-sky-300 border border-sky-500/40 shadow-[0_0_16px_rgba(14,165,233,0.18)] uppercase tracking-wider">
-                  JUNIOR
-                </span>
-                <span className="font-sans tabular-nums text-xs font-bold text-cyan-300">
-                  Friday Evening
-                </span>
+              {/* Desktop & Tablet Table View (>= 768px: hidden md:block) */}
+              <div className="hidden md:block dva-glass-panel rounded-3xl bg-white/[0.03] shadow-[0_20px_50px_rgba(0,0,0,0.45)] overflow-hidden">
+                <div className="overflow-x-auto no-scrollbar">
+                  <table className="w-full min-w-[620px] text-xs text-left border-collapse">
+                    <thead>
+                      <tr className="bg-white/[0.04] text-slate-200 font-bold uppercase tracking-wider text-[11px] border-b border-white/10">
+                        <th className="py-4 px-5">{isVi ? 'Thứ & Giờ Tập' : 'Session / Day'}</th>
+                        <th className="py-4 px-5">{isVi ? 'Đội Tập / Hoạt Động' : 'Scheduled Squad / Activity'}</th>
+                        <th className="py-4 px-5">{isVi ? 'Cấp Độ' : 'Target Level'}</th>
+                        <th className="py-4 px-5 text-right">{isVi ? 'Địa Điểm Sân' : 'Court Allocation'}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="font-medium text-slate-300">
+                      {scheduleSlots.map((slot, idx) => {
+                        const theme = getClubScheduleLevelTheme(slot.targetLevel);
+                        const { sessionDay, activity, courtAllocation } = getLocalizedClubScheduleSlot(slot, isVi);
+                        const isLast = idx === scheduleSlots.length - 1;
+                        return (
+                          <tr
+                            key={slot.id}
+                            className={`hover:bg-white/[0.04] transition-colors ${
+                              isLast ? '' : 'border-b border-white/[0.07]'
+                            }`}
+                          >
+                            <td className={`py-4 px-5 font-sans tabular-nums font-bold whitespace-nowrap ${theme.dayTextClass}`}>
+                              {sessionDay}
+                            </td>
+                            <td className="py-4 px-5 font-bold text-white">
+                              <div className="flex items-center gap-2.5">
+                                <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${theme.dotClass}`} />
+                                <span>{activity}</span>
+                              </div>
+                            </td>
+                            <td className="py-4 px-5 whitespace-nowrap">
+                              <span
+                                className={`inline-flex items-center px-3 py-1 rounded-full text-[10px] font-black tracking-wider uppercase ${theme.badgeClass}`}
+                              >
+                                {theme.value}
+                              </span>
+                            </td>
+                            <td className="py-4 px-5 text-right font-sans tabular-nums text-slate-300 whitespace-nowrap">
+                              {courtAllocation}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-              <div>
-                <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-sky-500 shadow-[0_0_8px_rgba(14,165,233,0.7)] shrink-0" />
-                  <span>Junior Squad – Play</span>
-                </h3>
-                <p className="text-xs text-slate-400 font-sans tabular-nums mt-1">19:00 – 21:30</p>
-              </div>
-              <div className="pt-2.5 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-slate-400 pr-10">
-                <span>Court Allocation:</span>
-                <strong className="text-slate-200 font-semibold">BTL Thong Tin · Court A</strong>
-              </div>
-            </div>
-
-            {/* Card 3: Junior Squad Matchplay */}
-            <div className="dva-glass-card !rounded-2xl bg-white/[0.035] border-white/10 hover:border-sky-500/40 p-4 shadow-lg space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="px-3 py-1 rounded-full backdrop-blur-md text-[10px] font-black bg-sky-500/15 text-sky-300 border border-sky-500/40 shadow-[0_0_16px_rgba(14,165,233,0.18)] uppercase tracking-wider">
-                  JUNIOR
-                </span>
-                <span className="font-sans tabular-nums text-xs font-bold text-cyan-300">
-                  Sunday Afternoon
-                </span>
-              </div>
-              <div>
-                <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-sky-500 shadow-[0_0_8px_rgba(14,165,233,0.7)] shrink-0" />
-                  <span>Junior Squad – Matchplay</span>
-                </h3>
-                <p className="text-xs text-slate-400 font-sans tabular-nums mt-1">14:00 – 16:30</p>
-              </div>
-              <div className="pt-2.5 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-slate-400 pr-10">
-                <span>Court Allocation:</span>
-                <strong className="text-slate-200 font-semibold">BTL Thong Tin · Court A &amp; B</strong>
-              </div>
-            </div>
-
-            {/* Card 4: Youth Squad */}
-            <div className="dva-glass-card !rounded-2xl bg-white/[0.035] border-white/10 hover:border-emerald-500/40 p-4 shadow-lg space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="px-3 py-1 rounded-full backdrop-blur-md text-[10px] font-black bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 shadow-[0_0_16px_rgba(16,185,129,0.18)] uppercase tracking-wider">
-                  YOUTH
-                </span>
-                <span className="font-sans tabular-nums text-xs font-bold text-emerald-300">
-                  Sunday Evening
-                </span>
-              </div>
-              <div>
-                <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)] shrink-0" />
-                  <span>Youth Squad – Training &amp; Matchplay</span>
-                </h3>
-                <p className="text-xs text-slate-400 font-sans tabular-nums mt-1">17:00 – 19:00</p>
-              </div>
-              <div className="pt-2.5 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-slate-400 pr-10">
-                <span>Court Allocation:</span>
-                <strong className="text-slate-200 font-semibold">BTL Thong Tin · Court A</strong>
-              </div>
-            </div>
-          </div>
-
-          {/* Desktop & Tablet Table View (>= 768px: hidden md:block) */}
-          <div className="hidden md:block dva-glass-panel rounded-3xl bg-white/[0.03] shadow-[0_20px_50px_rgba(0,0,0,0.45)] overflow-hidden">
-            <div className="overflow-x-auto no-scrollbar">
-              <table className="w-full min-w-[620px] text-xs text-left border-collapse">
-                <thead>
-                  <tr className="bg-white/[0.04] text-slate-200 font-bold uppercase tracking-wider text-[11px] border-b border-white/10">
-                    <th className="py-4 px-5">Session / Day</th>
-                    <th className="py-4 px-5">Scheduled Squad / Activity</th>
-                    <th className="py-4 px-5">Target Level</th>
-                    <th className="py-4 px-5 text-right">Court Allocation</th>
-                  </tr>
-                </thead>
-                <tbody className="font-medium text-slate-300">
-                  {/* Row 1: Mon - Wed - Sat Evening (Senior) */}
-                  <tr className="hover:bg-white/[0.04] border-b border-white/[0.07] transition-colors">
-                    <td className="py-4 px-5 font-sans tabular-nums font-bold text-orange-300 whitespace-nowrap">
-                      Mon · Wed · Sat (19:00 – 21:30)
-                    </td>
-                    <td className="py-4 px-5 font-bold text-white flex items-center gap-2.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.7)] shrink-0" />
-                      <span>Senior Squad – Play</span>
-                    </td>
-                    <td className="py-4 px-5 whitespace-nowrap">
-                      <span className="inline-flex items-center px-3 py-1 rounded-full backdrop-blur-md text-[10px] font-black tracking-wider bg-red-500/15 text-red-300 border border-red-500/40 shadow-[0_0_16px_rgba(239,68,68,0.18)]">
-                        SENIOR
-                      </span>
-                    </td>
-                    <td className="py-4 px-5 text-right font-sans tabular-nums text-slate-300 whitespace-nowrap">
-                      BTL Thong Tin Court · Court A
-                    </td>
-                  </tr>
-
-                  {/* Row 2: Friday Evening (Junior) */}
-                  <tr className="hover:bg-white/[0.04] border-b border-white/[0.07] transition-colors">
-                    <td className="py-4 px-5 font-sans tabular-nums font-bold text-cyan-300 whitespace-nowrap">
-                      Friday Evening (19:00 – 21:30)
-                    </td>
-                    <td className="py-4 px-5 font-bold text-white flex items-center gap-2.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-sky-500 shadow-[0_0_8px_rgba(14,165,233,0.7)] shrink-0" />
-                      <span>Junior Squad – Play</span>
-                    </td>
-                    <td className="py-4 px-5 whitespace-nowrap">
-                      <span className="inline-flex items-center px-3 py-1 rounded-full backdrop-blur-md text-[10px] font-black tracking-wider bg-sky-500/15 text-sky-300 border border-sky-500/40 shadow-[0_0_16px_rgba(14,165,233,0.18)]">
-                        JUNIOR
-                      </span>
-                    </td>
-                    <td className="py-4 px-5 text-right font-sans tabular-nums text-slate-300 whitespace-nowrap">
-                      BTL Thong Tin Court · Court A
-                    </td>
-                  </tr>
-
-                  {/* Row 3: Sunday Afternoon (Junior) */}
-                  <tr className="hover:bg-white/[0.04] border-b border-white/[0.07] transition-colors">
-                    <td className="py-4 px-5 font-sans tabular-nums font-bold text-cyan-300 whitespace-nowrap">
-                      Sunday Afternoon (14:00 – 16:30)
-                    </td>
-                    <td className="py-4 px-5 font-bold text-white flex items-center gap-2.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-sky-500 shadow-[0_0_8px_rgba(14,165,233,0.7)] shrink-0" />
-                      <span>Junior Squad – Matchplay</span>
-                    </td>
-                    <td className="py-4 px-5 whitespace-nowrap">
-                      <span className="inline-flex items-center px-3 py-1 rounded-full backdrop-blur-md text-[10px] font-black tracking-wider bg-sky-500/15 text-sky-300 border border-sky-500/40 shadow-[0_0_16px_rgba(14,165,233,0.18)]">
-                        JUNIOR
-                      </span>
-                    </td>
-                    <td className="py-4 px-5 text-right font-sans tabular-nums text-slate-300 whitespace-nowrap">
-                      BTL Thong Tin Court · Court A &amp; B
-                    </td>
-                  </tr>
-
-                  {/* Row 4: Sunday Evening (Youth) */}
-                  <tr className="hover:bg-white/[0.04] transition-colors">
-                    <td className="py-4 px-5 font-sans tabular-nums font-bold text-emerald-300 whitespace-nowrap">
-                      Sunday Evening (17:00 – 19:00)
-                    </td>
-                    <td className="py-4 px-5 font-bold text-white flex items-center gap-2.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)] shrink-0" />
-                      <span>Youth Squad – Training &amp; Matchplay</span>
-                    </td>
-                    <td className="py-4 px-5 whitespace-nowrap">
-                      <span className="inline-flex items-center px-3 py-1 rounded-full backdrop-blur-md text-[10px] font-black tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 shadow-[0_0_16px_rgba(16,185,129,0.18)]">
-                        YOUTH
-                      </span>
-                    </td>
-                    <td className="py-4 px-5 text-right font-sans tabular-nums text-slate-300 whitespace-nowrap">
-                      BTL Thong Tin Court · Court A
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
+            </>
+          )}
         </section>
 
         {/* SECTION 3: JOINING CRITERIA */}

@@ -6,6 +6,7 @@ import { Pagination } from '../../../components/common/Pagination';
 import { useAdminDashboard } from '../context/AdminDashboardContext';
 import { createDefaultCourseForm } from '../constants';
 import { CourseFormModal } from '../components/training/CourseFormModal';
+import { ClubSchedulePanel } from '../components/training/ClubSchedulePanel';
 import {
   RegistrationDetailModal,
   RegistrationEditPayload,
@@ -157,6 +158,9 @@ export const TrainingTab: React.FC = () => {
   return (
     <>
       <div className="space-y-6 dva-content-reveal">
+        {/* Weekly Arena Schedule & Squad Training Matrix (Dynamic CRUD for /information) */}
+        <ClubSchedulePanel />
+
         {/* Trainees List */}
         <div className="dva-glass-panel rounded-3xl bg-white/[0.03] border border-white/10 p-4 sm:p-6 space-y-4">
           <div className="flex justify-between items-center border-b border-white/10 pb-4">

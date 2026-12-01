@@ -1040,3 +1040,22 @@ model LeadershipMember {
   @@index([isActive, displayOrder])
   @@map("leadership_members")
 }
+
+/// Lịch hoạt động tuần CLB hiển thị tại mục 2 trang Information (Weekly Arena Schedule & Squad Training Matrix)
+model ClubScheduleSlot {
+  id                String   @id @default(uuid())
+  sessionDayEn      String   // VD: "Mon · Wed · Sat (19:00 – 21:30)"
+  sessionDayVi      String   // VD: "Thứ 2 · Thứ 4 · Thứ 7 (19:00 – 21:30)"
+  activityEn        String   // VD: "Senior Squad – Play"
+  activityVi        String   // VD: "Đội Senior – Đấu tập"
+  targetLevel       String   @default("SENIOR") // "SENIOR" | "JUNIOR" | "YOUTH" | "ALL"
+  courtAllocationEn String   // VD: "BTL Thong Tin Court · Court A"
+  courtAllocationVi String   // VD: "Sân BTL Thông Tin · Sân A"
+  sortOrder         Int      @default(0)
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([isActive, sortOrder(sort: Asc), createdAt(sort: Asc)])
+  @@map("club_schedule_slots")
+}

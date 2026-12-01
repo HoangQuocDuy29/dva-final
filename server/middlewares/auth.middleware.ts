@@ -236,6 +236,7 @@ const PUBLIC_RULES: Rule[] = [
   rule('POST', /^\/sessions\/[^/]+\/reveal-contact\/?$/),
   rule('POST', /^\/venues\/[^/]+\/reveal-contact\/?$/),
   rule('GET', /^\/leadership\/?$/),
+  rule('GET', /^\/club-schedules\/?$/),
 ];
 
 // Explicit allowlist for the restricted ADMIN role (default-deny for all other admin/finance/delete routes).
