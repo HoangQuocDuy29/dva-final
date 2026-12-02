@@ -38,7 +38,7 @@ storeRouter.get(
   ah(async (req, res) => {
     const isStaffUser = isStaff(req.user);
     const activeOnlyRequested = req.query.activeOnly === 'true';
-    applyPublicCacheHeaders(res, isStaffUser && !activeOnlyRequested, { maxAgeSec: 60, swrSec: 300 });
+    applyPublicCacheHeaders(res, isStaffUser, { maxAgeSec: 10, swrSec: 20 });
 
     const category = typeof req.query.category === 'string' ? req.query.category.trim().toUpperCase() : undefined;
     const products = await listProducts({ isStaffUser, activeOnlyRequested, category });
@@ -50,7 +50,7 @@ storeRouter.get(
   '/store/products/:idOrSlug',
   ah(async (req, res) => {
     const isStaffUser = isStaff(req.user);
-    applyPublicCacheHeaders(res, isStaffUser, { maxAgeSec: 60, swrSec: 300 });
+    applyPublicCacheHeaders(res, isStaffUser, { maxAgeSec: 10, swrSec: 20 });
     const product = await getProductByIdOrSlug(req.params.idOrSlug, isStaffUser);
     res.json(product);
   })

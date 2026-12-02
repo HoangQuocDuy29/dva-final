@@ -124,9 +124,11 @@ const newsDetailCache = createSwrCache<NewsPost>({
   staleMs: 300_000,
 });
 
+export const STORE_PRODUCTS_SYNC_KEY = 'dva_store_products_rev';
+
 const storeProductsCache = createSwrCache<StoreProduct[]>({
   storagePrefix: 'dva_store_products_v1:',
-  freshMs: 60_000,
+  freshMs: 5_000,
   staleMs: 300_000,
   validate: Array.isArray,
 });
@@ -1697,8 +1699,15 @@ export const storeService = {
     return storeProductsCache.get(buildStoreProductsCacheKey(params));
   },
 
-  invalidateProductsCache(): void {
+  invalidateProductsCache(broadcast = true): void {
     storeProductsCache.invalidate();
+    if (broadcast && typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(STORE_PRODUCTS_SYNC_KEY, String(Date.now()));
+      } catch {
+        // Ignore private-mode storage errors
+      }
+    }
   },
 
   async getProducts(params?: { category?: string; activeOnly?: boolean; forceRefresh?: boolean }): Promise<StoreProduct[]> {
@@ -1718,7 +1727,7 @@ export const storeService = {
         key: cacheKey,
         forceRefresh: params.forceRefresh,
         fetcher: async () => {
-          const data = await request<StoreProduct[]>(endpoint);
+          const data = await request<StoreProduct[]>(endpoint, params.forceRefresh ? { cache: 'no-store' } : undefined);
           return Array.isArray(data) ? data : [];
         },
       });
@@ -1737,7 +1746,7 @@ export const storeService = {
       method: 'POST',
       body: JSON.stringify(productData),
     });
-    storeProductsCache.invalidate();
+    this.invalidateProductsCache();
     return created;
   },
 
@@ -1746,7 +1755,7 @@ export const storeService = {
       method: 'PUT',
       body: JSON.stringify(productData),
     });
-    storeProductsCache.invalidate();
+    this.invalidateProductsCache();
     return updated;
   },
 
@@ -1755,7 +1764,7 @@ export const storeService = {
       `/store/products/${productId}`,
       { method: 'DELETE' }
     );
-    storeProductsCache.invalidate();
+    this.invalidateProductsCache();
     return res;
   },
 
@@ -1770,7 +1779,7 @@ export const storeService = {
         body: JSON.stringify({ isActive }),
       }
     );
-    storeProductsCache.invalidate();
+    this.invalidateProductsCache();
     return updated;
   },
 
@@ -1785,7 +1794,7 @@ export const storeService = {
         body: JSON.stringify({ isPaused }),
       }
     );
-    storeProductsCache.invalidate();
+    this.invalidateProductsCache();
     return updated;
   },
 

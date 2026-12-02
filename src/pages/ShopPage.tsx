@@ -49,7 +49,7 @@ import {
   slugifyProductName,
   StoreOrder,
 } from '../types';
-import { storeService } from '../services/api';
+import { storeService, STORE_PRODUCTS_SYNC_KEY } from '../services/api';
 import type { AdministrativeProvince } from '../data/vietnamAddressData';
 import {
   optimizeCloudinaryUrl,
@@ -598,19 +598,11 @@ export const ShopPage: React.FC = () => {
   }, [deliveryMethod, specificAddress, selectedWard, selectedDistrict, selectedProvince, formatAddressFn]);
 
   useEffect(() => {
-    const shouldRevalidate = !initialCache || initialCache.isStale || initialCache.data.length === 0;
-    if (!shouldRevalidate) return;
-
     let mounted = true;
-    const fetchCatalog = async () => {
-      if (!initialCache) {
-        setLoading(true);
-      }
+    const fetchCatalog = async (showSpinner: boolean) => {
+      if (showSpinner) setLoading(true);
       try {
-        const res = await storeService.getProducts({
-          activeOnly: true,
-          forceRefresh: Boolean(initialCache),
-        });
+        const res = await storeService.getProducts({ activeOnly: true, forceRefresh: true });
         if (mounted) {
           const activeList = Array.isArray(res)
             ? res.filter((p) => p.isActive !== false && p.isPaused !== true)
@@ -618,18 +610,23 @@ export const ShopPage: React.FC = () => {
           setProducts(activeList);
         }
       } catch {
-        if (mounted && !initialCache) {
-          setProducts([]);
-        }
+        if (mounted && showSpinner) setProducts([]);
       } finally {
-        if (mounted) {
-          setLoading(false);
-        }
+        if (mounted) setLoading(false);
       }
     };
-    fetchCatalog();
+    fetchCatalog(!initialCache);
+
+    const handleCrossTabSync = (e: StorageEvent) => {
+      if (e.key === STORE_PRODUCTS_SYNC_KEY) {
+        storeService.invalidateProductsCache(false);
+        fetchCatalog(false);
+      }
+    };
+    window.addEventListener('storage', handleCrossTabSync);
     return () => {
       mounted = false;
+      window.removeEventListener('storage', handleCrossTabSync);
     };
   }, [initialCache]);
 

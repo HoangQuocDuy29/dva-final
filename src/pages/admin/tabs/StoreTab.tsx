@@ -1073,6 +1073,11 @@ export const StoreTab: React.FC = () => {
                                 {resolveProductGender(p) === 'MALE' ? '♂ Form Nam' : '♀ Form Nữ'}
                               </span>
                             )}
+                            {isJerseyCategory(p.category) && (
+                              <span className={`block w-fit px-2 py-0.5 rounded-full text-[10px] font-bold border ${p.allowCustomPrint !== false ? 'bg-orange-500/15 text-orange-300 border-orange-500/35' : 'bg-white/[0.05] text-slate-400 border-white/12'}`}>
+                                {p.allowCustomPrint !== false ? 'In tên/số: BẬT' : 'In tên/số: TẮT'}
+                              </span>
+                            )}
                           </td>
                           <td className="py-3 px-3 text-[11px] text-slate-400">
                             {(Array.isArray(p.sizes) ? p.sizes : []).join(', ')}
@@ -1326,7 +1331,7 @@ export const StoreTab: React.FC = () => {
                         ...prev,
                         category: nextCat,
                         genderCategory: nextCat === 'WOMEN' ? 'FEMALE' : isJ ? (prev.genderCategory || 'MALE') : '',
-                        allowCustomPrint: isJ,
+                        allowCustomPrint: isJ ? (isJerseyCategory(prev.category) ? prev.allowCustomPrint : true) : false,
                         sizesInput: isJ
                           ? 'S, M, L, XL, 2XL, 3XL, 4-5XL'
                           : nextCat === 'VOLLEYBALLS'
