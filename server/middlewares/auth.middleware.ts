@@ -221,6 +221,7 @@ const PUBLIC_RULES: Rule[] = [
   rule('POST', /^\/webhooks\/payment\/?$/),
   rule('GET', /^\/store\/products\/?$/),
   rule('GET', /^\/store\/products\/[^/]+\/?$/),
+  rule('GET', /^\/store\/size-guide\/?$/),
   rule('POST', /^\/store\/orders\/?$/),
   rule('POST', /^\/store\/orders\/[^/]+\/confirm-payment\/?$/),
   rule('GET', /^\/tournaments\/?$/),

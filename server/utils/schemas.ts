@@ -500,6 +500,7 @@ export const PRODUCT_SCHEMA: Schema = {
   slug: S(150),
   name: S(200, 2),
   category: E(SHOP_CATEGORIES_LIST),
+  genderCategory: OPTIONAL_GENDER,
   originalPrice: N(0, 100_000_000),
   price: N(0, 100_000_000),
   stock: I(0, 100_000),
@@ -522,6 +523,24 @@ export const PRODUCT_ACTIVE_TOGGLE_SCHEMA: Schema = {
 
 export const PRODUCT_PAUSED_TOGGLE_SCHEMA: Schema = {
   isPaused: B,
+};
+
+const SIZE_GUIDE_ROWS: Rule = (v, k) => {
+  if (!Array.isArray(v) || v.length === 0) throw new HttpError(400, `${k} must be a non-empty array`);
+  return v.slice(0, 15).map((item, i) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) throw new HttpError(400, `${k}[${i}] must be an object`);
+    const o = item as Record<string, unknown>;
+    return {
+      size: S(20, 1)(o.size, `${k}[${i}].size`),
+      weight: S(40)(o.weight ?? '', `${k}[${i}].weight`),
+      height: S(40)(o.height ?? '', `${k}[${i}].height`),
+    };
+  });
+};
+
+export const SIZE_GUIDE_CONFIG_SCHEMA: Schema = {
+  male: SIZE_GUIDE_ROWS,
+  female: SIZE_GUIDE_ROWS,
 };
 
 const ORDER_ITEM_RULE: Rule = (v, k) => {

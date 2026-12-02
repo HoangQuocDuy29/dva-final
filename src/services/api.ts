@@ -26,6 +26,7 @@ import {
   StoreProduct,
   StoreOrder,
   StoreOrderCreatePayload,
+  ShopSizeGuideConfig,
   Tournament,
   TournamentCheckIn,
   TournamentCheckInAdminResponse,
@@ -64,6 +65,7 @@ import {
   GUEST_USER,
 } from '../data/mockData';
 import { getDefaultWeeklyScheduleForCourt, normalizeCourtWeeklySchedule } from '../shared/schedule';
+import { DEFAULT_SHOP_SIZE_GUIDE, normalizeSizeGuideConfig } from '../shared/sizeGuide';
 import { API_BASE_URL, getApiUrl } from '../config/api';
 import { createSwrCache, invalidateAllSwrCaches } from '../utils/swrCache';
 
@@ -1909,6 +1911,13 @@ export const storeService = {
       `/store/orders/${encodeURIComponent(orderId)}`,
       { method: 'DELETE' }
     );
+  },
+
+  async getSizeGuide(): Promise<ShopSizeGuideConfig> {
+    return request<ShopSizeGuideConfig>('/store/size-guide').then(normalizeSizeGuideConfig).catch(() => DEFAULT_SHOP_SIZE_GUIDE);
+  },
+  async updateSizeGuide(config: ShopSizeGuideConfig): Promise<ShopSizeGuideConfig> {
+    return normalizeSizeGuideConfig(await request<ShopSizeGuideConfig>('/store/size-guide', { method: 'PUT', body: JSON.stringify(config) }));
   },
 };
 

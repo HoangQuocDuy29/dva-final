@@ -8,7 +8,7 @@ import { useFeedback } from '../hooks/useFeedback';
 import { useAdminData } from '../hooks/useAdminData';
 
 const SIDEBAR_STORAGE_KEY = 'dva_admin_sidebar_collapsed';
-const VALID_STORE_VIEWS: readonly StoreSubView[] = ['PRODUCTS', 'ORDERS', 'CATEGORIES'] as const;
+const VALID_STORE_VIEWS: readonly StoreSubView[] = ['PRODUCTS', 'ORDERS', 'CATEGORIES', 'SIZE_GUIDE'] as const;
 
 const AdminDashboardContext = createContext<AdminDashboardContextValue | undefined>(undefined);
 

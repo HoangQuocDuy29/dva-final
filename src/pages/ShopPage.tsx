@@ -56,19 +56,22 @@ import {
   buildCloudinarySrcSet,
   type CloudinaryImagePreset,
 } from '../utils/cloudinary';
+import {
+  DEFAULT_SHOP_SIZE_GUIDE,
+  resolveProductGender,
+  type ProductGenderCategory,
+  type ShopSizeGuideConfig,
+} from '../shared/sizeGuide';
 
 const DEFAULT_COURT_PICKUP_ADDRESS = '155 Truong Chinh - Thanh Xuan - Hanoi (DVA Court - BTL Thong Tin)';
 const FALLBACK_PRODUCT_IMAGE = '/courts/btl.png';
 const CARD_IMAGE_SIZES = '(max-width: 640px) 48vw, (max-width: 1024px) 32vw, 24vw';
 
-/** Size guide table: strictly starting from S and up (NO XS) */
-const JERSEY_SIZE_GUIDE_ROWS = [
-  { size: 'S', height: '160 – 167 cm', weight: '50 – 60 kg', chest: '92 cm', length: '67 cm' },
-  { size: 'M', height: '168 – 174 cm', weight: '60 – 68 kg', chest: '96 cm', length: '70 cm' },
-  { size: 'L', height: '175 – 180 cm', weight: '68 – 76 kg', chest: '100 cm', length: '73 cm' },
-  { size: 'XL', height: '181 – 187 cm', weight: '76 – 85 kg', chest: '104 cm', length: '76 cm' },
-  { size: '2XL', height: '188 – 198 cm', weight: '85 – 98 kg', chest: '110 cm', length: '79 cm' },
-];
+const GENDER_BADGE_CLASS: Record<ProductGenderCategory, string> = {
+  MALE: 'bg-sky-500/15 text-sky-300 border-sky-500/35',
+  FEMALE: 'bg-pink-500/15 text-pink-300 border-pink-500/35',
+};
+const GENDER_LABEL: Record<ProductGenderCategory, string> = { MALE: "Men's Fit", FEMALE: "Women's Fit" };
 
 interface ShopFadeImageProps {
   src: string;
@@ -193,6 +196,7 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
   onBuyNow,
 }) => {
   const [isHovered, setIsHovered] = useState(false);
+  const [pinnedSide, setPinnedSide] = useState<'FRONT' | 'BACK' | null>(null);
   const [frontLoaded, setFrontLoaded] = useState(false);
   const [frontError, setFrontError] = useState(false);
   const [backActivated, setBackActivated] = useState(false);
@@ -212,6 +216,7 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
   const backSrcSet = buildCloudinarySrcSet(rawBackSrc, [400, 600, 800]);
 
   useEffect(() => {
+    setPinnedSide(null);
     setFrontLoaded(false);
     setFrontError(false);
     setBackActivated(false);
@@ -231,19 +236,25 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
   const handleActivateBackView = () => {
     if (!supportsDesktopHover()) return;
     setIsHovered(true);
-    if (hasDistinctBack && !backActivated) {
-      setBackActivated(true);
-    }
+    if (hasDistinctBack && !backActivated) setBackActivated(true);
   };
 
-  const handleDeactivateBackView = () => {
-    setIsHovered(false);
+  const handleDeactivateBackView = () => setIsHovered(false);
+
+  const handleToggleCardSide = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!hasDistinctBack) return;
+    const nextSide = (pinnedSide ? pinnedSide === 'BACK' : isHovered) ? 'FRONT' : 'BACK';
+    if (nextSide === 'BACK' && !backActivated) setBackActivated(true);
+    setPinnedSide(nextSide);
   };
 
   const isAboveTheFold = index < 4;
-  const showBackImage = Boolean(isHovered && hasDistinctBack && backLoaded && !backError);
+  const wantBack = Boolean(hasDistinctBack && (pinnedSide ? pinnedSide === 'BACK' : isHovered));
+  const showBackImage = Boolean(wantBack && backLoaded && !backError);
   const isProdJersey = isJerseyCategory(product.category);
   const isProdBall = isBallProduct(product);
+  const genderFit = resolveProductGender(product);
   const catCode = getShopCategoryCode(product.category);
   const productPath = getProductUrlPath(product);
 
@@ -316,9 +327,16 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
 
           {/* Top Badges */}
           <div className="absolute top-2 left-2 right-2 flex items-center justify-between gap-1 pointer-events-none">
-            <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-black/80 backdrop-blur-md text-slate-200 border border-slate-700/80 truncate max-w-[85px] sm:max-w-none">
-              {catCode}
-            </span>
+            <div className="flex items-center gap-1 min-w-0">
+              <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-black/80 text-slate-200 border border-white/15 truncate">
+                {catCode}
+              </span>
+              {genderFit && (
+                <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border bg-black/75 ${GENDER_BADGE_CLASS[genderFit]}`}>
+                  {genderFit === 'MALE' ? 'Men' : 'Women'}
+                </span>
+              )}
+            </div>
             <div className="flex items-center gap-1">
               {discountPct && (
                 <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-red-600 text-white shadow">
@@ -344,20 +362,23 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
               e.stopPropagation();
               onQuickView(product);
             }}
-            className="absolute bottom-2 right-2 p-1.5 sm:p-2 rounded-xl bg-black/80 hover:bg-red-600 text-white border border-slate-700/80 backdrop-blur-md shadow-lg transition-all cursor-pointer opacity-90 sm:opacity-0 sm:group-hover:opacity-100"
+            className="absolute bottom-2 right-2 p-1.5 sm:p-2 rounded-xl bg-black/80 hover:bg-red-600 text-white border border-white/15 shadow-lg transition-colors cursor-pointer opacity-90 sm:opacity-0 sm:group-hover:opacity-100"
             title="Quick View"
           >
             <Eye className="w-3.5 h-3.5 text-orange-400 group-hover:text-white transition-colors" />
           </button>
 
-          {/* Front / Back Indicator */}
+          {/* Interactive Front / Back Toggle */}
           {hasDistinctBack && (
-            <div className="absolute bottom-2 left-2 pointer-events-none">
-              <span className="px-1.5 py-0.5 rounded-md text-[8px] sm:text-[9px] font-bold bg-black/75 backdrop-blur-md text-slate-300 border border-slate-700/70 flex items-center gap-1">
-                <span className={`w-1 h-1 rounded-full ${showBackImage ? 'bg-orange-400' : 'bg-emerald-400'}`} />
-                <span className="hidden sm:inline">{showBackImage ? 'Back' : 'Front'}</span>
-              </span>
-            </div>
+            <button
+              type="button"
+              onClick={handleToggleCardSide}
+              aria-label={`Switch to ${wantBack ? 'Front' : 'Back'} view`}
+              className="absolute bottom-2 left-2 px-2 py-1 rounded-full text-[9px] font-bold bg-black/80 hover:bg-black text-slate-200 border border-white/15 flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${wantBack ? 'bg-orange-400' : 'bg-emerald-400'}`} />
+              <span>{wantBack ? 'Back' : 'Front'}</span>
+            </button>
           )}
         </div>
 
@@ -373,7 +394,9 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
           <div className="flex items-center gap-1 text-[10px] text-slate-400 truncate">
             {isProdJersey ? (
               <span className="px-1.5 py-0.5 rounded bg-slate-800/80 text-slate-300 font-semibold border border-slate-700/60 truncate">
-                5 Sizes (S–2XL) · Custom Print
+                {Array.isArray(product.sizes) && product.sizes.length > 0
+                  ? `${product.sizes[0]}–${product.sizes[product.sizes.length - 1]}`
+                  : 'S–4-5XL'} · Custom Print
               </span>
             ) : isProdBall ? (
               <span className="px-1.5 py-0.5 rounded bg-emerald-950/60 text-emerald-300 font-bold border border-emerald-800/60 truncate">
@@ -435,8 +458,23 @@ export const ShopPage: React.FC = () => {
   const [activeCategory, setActiveCategory] = useState<'ALL' | StoreCategoryId>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Size Guide Modal
+  // Size Guide Modal (Dynamic Male/Female)
   const [isSizeGuideOpen, setIsSizeGuideOpen] = useState<boolean>(false);
+  const [sizeGuideGender, setSizeGuideGender] = useState<ProductGenderCategory>('MALE');
+  const [sizeGuide, setSizeGuide] = useState<ShopSizeGuideConfig>(DEFAULT_SHOP_SIZE_GUIDE);
+
+  const openSizeGuide = (product?: StoreProduct | null) => {
+    setSizeGuideGender(resolveProductGender(product) ?? 'MALE');
+    setIsSizeGuideOpen(true);
+  };
+
+  useEffect(() => {
+    let mounted = true;
+    storeService.getSizeGuide().then((cfg) => {
+      if (mounted && cfg) setSizeGuide(cfg);
+    }).catch(() => {});
+    return () => { mounted = false; };
+  }, []);
 
   // Quick View Modal
   const [quickViewProduct, setQuickViewProduct] = useState<StoreProduct | null>(null);
@@ -695,12 +733,14 @@ export const ShopPage: React.FC = () => {
   };
 
   const handleOpenZoom = (product: StoreProduct, initialSide: 'FRONT' | 'BACK' = 'FRONT') => {
+    const front = product.frontImage || product.imageUrl || '/courts/btl.png';
+    const back = product.backImage && product.backImage !== front ? product.backImage : undefined;
     setZoomLightbox({
       isOpen: true,
       title: product.name,
-      frontImage: product.frontImage || product.imageUrl || '/courts/btl.png',
-      backImage: product.backImage || undefined,
-      activeSide: initialSide,
+      frontImage: front,
+      backImage: back,
+      activeSide: back ? initialSide : 'FRONT',
       zoomLevel: 1.5,
     });
   };
@@ -833,58 +873,81 @@ export const ShopPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/shop')}
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#111827] hover:bg-slate-800 text-slate-300 hover:text-white text-xs font-bold border border-slate-800 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] text-slate-200 hover:text-white text-xs font-bold border border-white/12 transition-colors cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Back to All Gear</span>
               </button>
             </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 bg-[#0E1524] border border-slate-800 rounded-3xl p-6 sm:p-8 lg:p-10 shadow-2xl">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 dva-glass-panel rounded-3xl bg-white/[0.03] backdrop-blur-xl border border-white/10 p-5 sm:p-8 lg:p-10 shadow-[0_24px_64px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.06)]">
             {/* LEFT: GALLERY & HIGH-RES ZOOM VIEWER (5 cols) */}
             <div className="lg:col-span-5 space-y-4">
-              <div className="w-full aspect-[4/5] relative overflow-hidden rounded-2xl bg-slate-900/40 border border-slate-800 group shadow-inner">
-                <ShopFadeImage
-                  src={
-                    detailActiveSide === 'BACK' && currentDetailProduct.backImage
-                      ? currentDetailProduct.backImage
-                      : currentDetailProduct.frontImage || currentDetailProduct.imageUrl || FALLBACK_PRODUCT_IMAGE
-                  }
-                  alt={currentDetailProduct.name}
-                  preset="detail"
-                  width={1000}
-                  height={1250}
-                  fetchPriority="high"
-                  loading="eager"
-                  className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
-                />
+              <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-3">
+                <div className="w-full aspect-[4/5] relative overflow-hidden rounded-xl bg-white/[0.04] group">
+                  <ShopFadeImage
+                    src={
+                      detailActiveSide === 'BACK' && currentDetailProduct.backImage
+                        ? currentDetailProduct.backImage
+                        : currentDetailProduct.frontImage || currentDetailProduct.imageUrl || FALLBACK_PRODUCT_IMAGE
+                    }
+                    alt={currentDetailProduct.name}
+                    preset="detail"
+                    width={1000}
+                    height={1250}
+                    fetchPriority="high"
+                    loading="eager"
+                    shimmerClassName="rounded-xl"
+                    className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                  />
 
-                {/* Discount Badge */}
-                {getDiscountPercent(currentDetailProduct.originalPrice, currentDetailProduct.price) && (
-                  <div className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1">
-                    <BadgePercent className="w-3.5 h-3.5" />
-                    <span>-{getDiscountPercent(currentDetailProduct.originalPrice, currentDetailProduct.price)}% OFF</span>
-                  </div>
-                )}
+                  {/* Discount Badge */}
+                  {getDiscountPercent(currentDetailProduct.originalPrice, currentDetailProduct.price) && (
+                    <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-red-600/95 text-white text-[11px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1">
+                      <BadgePercent className="w-3.5 h-3.5" />
+                      <span>-{getDiscountPercent(currentDetailProduct.originalPrice, currentDetailProduct.price)}% OFF</span>
+                    </div>
+                  )}
 
-                {/* Paused Badge */}
-                {currentDetailProduct.isPaused && (
-                  <div className="absolute top-3 right-3 px-3 py-1 rounded-lg bg-amber-500/90 text-black text-[11px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5" />
-                    <span>Temporarily Out of Stock</span>
-                  </div>
-                )}
+                  {/* Paused Badge */}
+                  {currentDetailProduct.isPaused && (
+                    <div className="absolute top-3 right-3 px-3 py-1 rounded-full bg-amber-500/95 text-black text-[11px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>Temporarily Out of Stock</span>
+                    </div>
+                  )}
 
-                {/* Zoom Trigger Button */}
-                <button
-                  type="button"
-                  onClick={() => handleOpenZoom(currentDetailProduct, detailActiveSide)}
-                  className="absolute bottom-3 right-3 px-3 py-1.5 rounded-xl bg-black/80 hover:bg-black text-white text-xs font-bold border border-slate-700/80 backdrop-blur-md flex items-center gap-1.5 transition-all shadow-xl cursor-pointer"
-                  title="Click to Zoom & Inspect High-Resolution Details"
-                >
-                  <Maximize2 className="w-3.5 h-3.5 text-orange-400" />
-                  <span>Zoom / Inspect</span>
-                </button>
+                  {/* Front / Back Floating Pill Switcher */}
+                  {currentDetailProduct.backImage && currentDetailProduct.backImage !== currentDetailProduct.frontImage && (
+                    <div className="absolute bottom-3 left-3 inline-flex items-center gap-0.5 p-1 rounded-full bg-[#0B0D12]/80 border border-white/15 shadow-xl">
+                      {(['FRONT', 'BACK'] as const).map((side) => (
+                        <button
+                          key={side}
+                          type="button"
+                          onClick={() => setDetailActiveSide(side)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold transition-colors cursor-pointer ${
+                            detailActiveSide === side
+                              ? 'bg-gradient-to-r from-[#B91C1C] to-orange-500 text-white'
+                              : 'text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          {side === 'FRONT' ? 'Front' : 'Back'}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Zoom Trigger Button */}
+                  <button
+                    type="button"
+                    onClick={() => handleOpenZoom(currentDetailProduct, detailActiveSide)}
+                    className="absolute bottom-3 right-3 px-3.5 py-1.5 rounded-full bg-[#0B0D12]/80 hover:bg-[#0B0D12] text-slate-100 text-xs font-bold border border-white/15 flex items-center gap-1.5 transition-colors shadow-xl cursor-pointer"
+                    title="Click to Zoom & Inspect High-Resolution Details"
+                  >
+                    <Maximize2 className="w-3.5 h-3.5 text-orange-400" />
+                    <span>Zoom / Inspect</span>
+                  </button>
+                </div>
               </div>
 
               {/* Thumbnails Switcher */}
@@ -892,10 +955,10 @@ export const ShopPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setDetailActiveSide('FRONT')}
-                  className={`p-2 rounded-xl border flex items-center gap-3 transition-all cursor-pointer ${
+                  className={`p-2 rounded-2xl border flex items-center gap-3 transition-colors cursor-pointer ${
                     detailActiveSide === 'FRONT'
-                      ? 'bg-red-950/40 border-red-500 ring-1 ring-red-500'
-                      : 'bg-[#121A2A] border-slate-800 hover:border-slate-700 text-slate-400'
+                      ? 'bg-orange-500/15 border-orange-500/50 shadow-[0_0_18px_rgba(249,115,22,0.18)]'
+                      : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08] text-slate-400'
                   }`}
                 >
                   <img
@@ -908,7 +971,7 @@ export const ShopPage: React.FC = () => {
                     height={80}
                     loading="lazy"
                     decoding="async"
-                    className="w-12 h-16 rounded-lg object-cover object-center border border-slate-700 shrink-0"
+                    className="w-12 h-16 rounded-xl object-cover object-center border border-white/15 shrink-0"
                   />
                   <div className="text-left">
                     <span className="block text-xs font-extrabold text-white">Front View</span>
@@ -916,14 +979,14 @@ export const ShopPage: React.FC = () => {
                   </div>
                 </button>
 
-                {currentDetailProduct.backImage ? (
+                {currentDetailProduct.backImage && currentDetailProduct.backImage !== currentDetailProduct.frontImage ? (
                   <button
                     type="button"
                     onClick={() => setDetailActiveSide('BACK')}
-                    className={`p-2 rounded-xl border flex items-center gap-3 transition-all cursor-pointer ${
+                    className={`p-2 rounded-2xl border flex items-center gap-3 transition-colors cursor-pointer ${
                       detailActiveSide === 'BACK'
-                        ? 'bg-red-950/40 border-red-500 ring-1 ring-red-500'
-                        : 'bg-[#121A2A] border-slate-800 hover:border-slate-700 text-slate-400'
+                        ? 'bg-orange-500/15 border-orange-500/50 shadow-[0_0_18px_rgba(249,115,22,0.18)]'
+                        : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08] text-slate-400'
                     }`}
                   >
                     <img
@@ -933,7 +996,7 @@ export const ShopPage: React.FC = () => {
                       height={80}
                       loading="lazy"
                       decoding="async"
-                      className="w-12 h-16 rounded-lg object-cover object-center border border-slate-700 shrink-0"
+                      className="w-12 h-16 rounded-xl object-cover object-center border border-white/15 shrink-0"
                     />
                     <div className="text-left">
                       <span className="block text-xs font-extrabold text-white">Back View</span>
@@ -941,7 +1004,7 @@ export const ShopPage: React.FC = () => {
                     </div>
                   </button>
                 ) : (
-                  <div className="p-2 rounded-xl border border-dashed border-slate-800 flex items-center justify-center text-[11px] text-slate-500">
+                  <div className="p-2 rounded-2xl border border-dashed border-white/10 bg-white/[0.02] flex items-center justify-center text-[11px] text-slate-500">
                     Single View Angle
                   </div>
                 )}
@@ -952,14 +1015,19 @@ export const ShopPage: React.FC = () => {
             <div className="lg:col-span-7 flex flex-col justify-between space-y-6">
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-3 py-1 rounded-lg text-xs font-black uppercase tracking-wider bg-red-950/80 text-red-400 border border-red-800/60">
+                  <span className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-red-500/15 text-red-300 border border-red-500/35">
                     {getShopCategoryLabel(currentDetailProduct.category)}
                   </span>
-                  <span className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-slate-900 text-slate-400 border border-slate-800">
+                  {resolveProductGender(currentDetailProduct) && (
+                    <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider border ${GENDER_BADGE_CLASS[resolveProductGender(currentDetailProduct)!]}`}>
+                      {GENDER_LABEL[resolveProductGender(currentDetailProduct)!]}
+                    </span>
+                  )}
+                  <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-white/[0.05] text-slate-300 border border-white/12">
                     SKU: {currentDetailProduct.sku || 'DVA-STORE'}
                   </span>
                   {currentDetailProduct.badge && (
-                    <span className="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-orange-600/90 text-white">
+                    <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-orange-500/20 text-orange-200 border border-orange-400/40">
                       {currentDetailProduct.badge}
                     </span>
                   )}
@@ -1007,20 +1075,20 @@ export const ShopPage: React.FC = () => {
                 )}
 
                 {/* Sizing & Quantity Matrix */}
-                <div className="space-y-4 pt-3 border-t border-slate-800">
+                <div className="space-y-4 pt-4 border-t border-white/10">
                   {productRequiresSizeSelection(currentDetailProduct) && (
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
                         <label className="text-xs font-black uppercase tracking-wider text-slate-200">
-                          Select Size (Starts from S — No XS)
+                          Select Size
                         </label>
                         <button
                           type="button"
-                          onClick={() => setIsSizeGuideOpen(true)}
-                          className="text-xs font-bold text-orange-400 hover:text-orange-300 flex items-center gap-1.5 cursor-pointer"
+                          onClick={() => openSizeGuide(currentDetailProduct)}
+                          className="px-3 py-1 rounded-full bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/30 text-xs font-bold text-orange-300 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
-                          <Ruler className="w-4 h-4" />
-                          <span>Size Guide</span>
+                          <Ruler className="w-3.5 h-3.5" />
+                          <span>{resolveProductGender(currentDetailProduct) === 'FEMALE' ? "Women's Size Guide" : "Men's Size Guide"}</span>
                         </button>
                       </div>
 
@@ -1028,17 +1096,17 @@ export const ShopPage: React.FC = () => {
                         {(Array.isArray(currentDetailProduct.sizes) && currentDetailProduct.sizes.length > 0
                           ? currentDetailProduct.sizes
                           : isJerseyCategory(currentDetailProduct.category)
-                          ? ['S', 'M', 'L', 'XL', '2XL']
+                          ? ['S', 'M', 'L', 'XL', '2XL', '3XL', '4-5XL']
                           : ['M', 'L']
                         ).map((sz) => (
                           <button
                             key={sz}
                             type="button"
                             onClick={() => setDetailSelectedSize(sz)}
-                            className={`px-4 py-2.5 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                            className={`px-4 py-2.5 rounded-xl text-xs font-black border transition-colors cursor-pointer ${
                               detailSelectedSize === sz
-                                ? 'bg-red-600 border-red-500 text-white shadow-lg shadow-red-900/30'
-                                : 'bg-[#111827] border-slate-700 text-slate-300 hover:border-slate-500'
+                                ? 'bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 border-orange-400/60 text-white shadow-[0_0_20px_rgba(249,115,22,0.35)]'
+                                : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/12 text-slate-200 hover:text-white'
                             }`}
                           >
                             {sz}
@@ -1049,17 +1117,17 @@ export const ShopPage: React.FC = () => {
                   )}
 
                   {/* Quantity Selector with Clear Multi-item Note */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-[#080C14] border border-slate-800">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-white/[0.04] border border-white/12">
                     <div>
                       <span className="block text-xs font-bold text-white">Select Quantity</span>
                       <span className="text-[11px] text-slate-400">Total updates automatically</span>
                     </div>
                     <div className="flex items-center gap-3">
-                      <div className="flex items-center bg-[#111827] border border-slate-700 rounded-xl p-1">
+                      <div className="flex items-center bg-white/[0.05] border border-white/12 rounded-xl p-1">
                         <button
                           type="button"
                           onClick={() => setDetailQuantity((q) => Math.max(1, q - 1))}
-                          className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold flex items-center justify-center cursor-pointer transition-colors"
+                          className="w-8 h-8 rounded-lg bg-white/[0.08] hover:bg-white/15 text-white font-bold flex items-center justify-center cursor-pointer transition-colors"
                         >
                           <Minus className="w-3.5 h-3.5" />
                         </button>
@@ -1069,7 +1137,7 @@ export const ShopPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setDetailQuantity((q) => Math.min(50, q + 1))}
-                          className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold flex items-center justify-center cursor-pointer transition-colors"
+                          className="w-8 h-8 rounded-lg bg-white/[0.08] hover:bg-white/15 text-white font-bold flex items-center justify-center cursor-pointer transition-colors"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
@@ -1085,8 +1153,8 @@ export const ShopPage: React.FC = () => {
 
                   {/* Notice for orders with quantity > 1 */}
                   {detailQuantity > 1 && productRequiresSizeSelection(currentDetailProduct) && (
-                    <div className="p-3 rounded-xl bg-blue-950/30 border border-blue-800/50 text-[11px] text-blue-300 flex items-start gap-2">
-                      <Info className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+                    <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/30 text-[11px] text-sky-200 flex items-start gap-2">
+                      <Info className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
                       <span>
                         Ordering {detailQuantity} units will apply size <strong>{detailSelectedSize}</strong> and the same player print name to all items in this batch. If you need different sizes or names, please place separate orders.
                       </span>
@@ -1095,7 +1163,7 @@ export const ShopPage: React.FC = () => {
 
                   {/* Jersey Customization: ONLY "PLAYER NAME" */}
                   {isJerseyCategory(currentDetailProduct.category) && (
-                    <div className="p-4 rounded-2xl bg-[#080C14] border border-slate-800 space-y-3">
+                    <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/12 space-y-3">
                       <div className="flex items-center gap-2 text-xs font-black uppercase text-orange-400">
                         <Shirt className="w-4 h-4" />
                         <span>Custom Jersey Back Printing</span>
@@ -1110,7 +1178,7 @@ export const ShopPage: React.FC = () => {
                           value={detailPlayerName}
                           onChange={(e) => setDetailPlayerName(e.target.value.toUpperCase())}
                           placeholder="e.g. HOANG DUY, NATHAN, HOANG QUOC..."
-                          className="w-full px-4 py-2.5 bg-[#111827] border border-slate-700 rounded-xl text-xs text-white font-mono uppercase focus:outline-none focus:border-orange-500 tracking-wider"
+                          className="dva-glass-input w-full px-4 py-2.5 text-xs font-mono uppercase tracking-wider"
                         />
                         <span className="text-[10px] text-slate-500 mt-1 block">
                           Only competition player name is printed. Jersey number input has been removed for tournament standard compliance.
@@ -1128,10 +1196,10 @@ export const ShopPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setDetailDelivery('COURT_PICKUP')}
-                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-2.5 ${
+                        className={`p-3 rounded-2xl border text-left transition-colors cursor-pointer flex items-start gap-2.5 ${
                           detailDelivery === 'COURT_PICKUP'
-                            ? 'bg-emerald-950/40 border-emerald-500 text-white'
-                            : 'bg-[#111827] border-slate-800 text-slate-400 hover:border-slate-700'
+                            ? 'bg-emerald-500/15 border-emerald-400/50 text-white'
+                            : 'bg-white/[0.04] border-white/12 text-slate-400 hover:bg-white/[0.08]'
                         }`}
                       >
                         <MapPin className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
@@ -1146,10 +1214,10 @@ export const ShopPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setDetailDelivery('HOME_DELIVERY')}
-                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-2.5 ${
+                        className={`p-3 rounded-2xl border text-left transition-colors cursor-pointer flex items-start gap-2.5 ${
                           detailDelivery === 'HOME_DELIVERY'
-                            ? 'bg-orange-950/40 border-orange-500 text-white'
-                            : 'bg-[#111827] border-slate-800 text-slate-400 hover:border-slate-700'
+                            ? 'bg-orange-500/15 border-orange-400/50 text-white'
+                            : 'bg-white/[0.04] border-white/12 text-slate-400 hover:bg-white/[0.08]'
                         }`}
                       >
                         <Truck className="w-4 h-4 text-orange-400 shrink-0 mt-0.5" />
@@ -1161,7 +1229,7 @@ export const ShopPage: React.FC = () => {
                     </div>
 
                     {detailDelivery === 'HOME_DELIVERY' && (
-                      <div className="p-3 rounded-xl bg-orange-950/20 border border-orange-800/60 text-[11px] text-orange-300 space-y-1">
+                      <div className="p-3 rounded-2xl bg-orange-500/10 border border-orange-500/30 text-[11px] text-orange-200 space-y-1">
                         <span>Notice: Shipping fee is paid directly by the recipient upon receiving the parcel (Ship COD).</span>
                       </div>
                     )}
@@ -1170,7 +1238,7 @@ export const ShopPage: React.FC = () => {
               </div>
 
               {/* ACTION: BUY NOW BUTTON */}
-              <div className="pt-6 border-t border-slate-800 flex items-center gap-4">
+              <div className="pt-6 border-t border-white/10 flex items-center gap-4">
                 <button
                   type="button"
                   disabled={Boolean(currentDetailProduct.isPaused)}
@@ -1183,10 +1251,10 @@ export const ShopPage: React.FC = () => {
                       address: detailShippingAddress,
                     })
                   }
-                  className={`flex-1 py-4 px-6 rounded-2xl font-heading font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-xl transition-all cursor-pointer ${
+                  className={`flex-1 py-4 px-6 rounded-full font-heading font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer ${
                     currentDetailProduct.isPaused
-                      ? 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700'
-                      : 'bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-500 hover:to-orange-500 text-white shadow-red-950/50 hover:scale-[1.01]'
+                      ? 'bg-white/[0.05] text-slate-500 cursor-not-allowed border border-white/10'
+                      : 'bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_12px_28px_rgba(249,115,22,0.35)] active:scale-[0.99]'
                   }`}
                 >
                   <ShoppingBag className="w-4 h-4" />
@@ -1202,7 +1270,7 @@ export const ShopPage: React.FC = () => {
         </div>
       ) : (
         <div className="pt-32 pb-24 max-w-xl mx-auto px-4 text-center space-y-4 animate-in fade-in">
-          <div className="w-16 h-16 rounded-2xl bg-[#0E1524] border border-slate-800 text-slate-400 flex items-center justify-center mx-auto shadow-xl">
+          <div className="w-16 h-16 rounded-2xl bg-white/[0.05] border border-white/12 text-slate-400 flex items-center justify-center mx-auto shadow-xl">
             <ShoppingBag className="w-8 h-8 text-orange-400" />
           </div>
           <h2 className="text-2xl font-black text-white font-heading tracking-tight">Product Unavailable</h2>
@@ -1250,11 +1318,11 @@ export const ShopPage: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => setIsSizeGuideOpen(true)}
+                    onClick={() => openSizeGuide()}
                     className="px-4 py-2.5 rounded-xl bg-[#161F30] hover:bg-slate-800 border border-slate-700 text-slate-200 hover:text-white text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-lg"
                   >
                     <Ruler className="w-4 h-4 text-orange-400" />
-                    <span>Size Guide (S – 2XL)</span>
+                    <span>Size Guide</span>
                   </button>
                   <div className="px-4 py-2.5 rounded-xl bg-emerald-950/50 border border-emerald-800/60 text-emerald-300 text-xs font-bold flex items-center gap-2">
                     <MapPin className="w-4 h-4 text-emerald-400" />
@@ -1385,7 +1453,7 @@ export const ShopPage: React.FC = () => {
           onClick={() => setQuickViewProduct(null)}
         >
           <div
-            className="w-full max-w-3xl dva-glass-modal overflow-hidden text-white flex flex-col max-h-[90dvh]"
+            className="w-full max-w-3xl dva-glass-modal !bg-[#0B0D12]/90 overflow-hidden text-white flex flex-col max-h-[90dvh]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 sm:px-6 py-4 bg-white/[0.03] border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
@@ -1393,6 +1461,11 @@ export const ShopPage: React.FC = () => {
                 <span className="px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-red-500/15 text-red-300 border border-red-500/35">
                   Quick View · {getShopCategoryLabel(quickViewProduct.category)}
                 </span>
+                {resolveProductGender(quickViewProduct) && (
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${GENDER_BADGE_CLASS[resolveProductGender(quickViewProduct)!]}`}>
+                    {GENDER_LABEL[resolveProductGender(quickViewProduct)!]}
+                  </span>
+                )}
                 <span className="text-xs text-slate-400 font-sans tabular-nums">SKU: {quickViewProduct.sku || 'DVA'}</span>
               </div>
               <button
@@ -1429,7 +1502,7 @@ export const ShopPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleOpenZoom(quickViewProduct, quickViewActiveImage)}
-                      className="absolute bottom-3 right-3 px-3.5 py-1.5 rounded-full bg-black/70 hover:bg-black/90 text-white text-xs font-bold border border-white/15 backdrop-blur-md flex items-center gap-1.5 shadow-xl cursor-pointer transition-all"
+                      className="absolute bottom-3 right-3 px-3.5 py-1.5 rounded-full bg-[#0B0D12]/80 hover:bg-[#0B0D12] text-white text-xs font-bold border border-white/15 flex items-center gap-1.5 shadow-xl cursor-pointer transition-colors"
                     >
                       <ZoomIn className="w-3.5 h-3.5 text-orange-400" />
                       <span>Zoom</span>
@@ -1446,9 +1519,9 @@ export const ShopPage: React.FC = () => {
                           : 'bg-white/[0.04] border-white/10 text-slate-300 hover:bg-white/[0.08] hover:text-white'
                       }`}
                     >
-                      <span>Front Photo</span>
+                      <span>Front</span>
                     </button>
-                    {quickViewProduct.backImage && (
+                    {quickViewProduct.backImage && quickViewProduct.backImage !== quickViewProduct.frontImage && (
                       <button
                         type="button"
                         onClick={() => setQuickViewActiveImage('BACK')}
@@ -1458,7 +1531,7 @@ export const ShopPage: React.FC = () => {
                             : 'bg-white/[0.04] border-white/10 text-slate-300 hover:bg-white/[0.08] hover:text-white'
                         }`}
                       >
-                        <span>Back Photo</span>
+                        <span>Back</span>
                       </button>
                     )}
                   </div>
@@ -1498,7 +1571,17 @@ export const ShopPage: React.FC = () => {
                     </div>
                   ) : productRequiresSizeSelection(quickViewProduct) ? (
                     <div className="space-y-2">
-                      <span className="text-xs font-bold uppercase text-slate-300 block">Available Sizes</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold uppercase text-slate-300">Available Sizes</span>
+                        <button
+                          type="button"
+                          onClick={() => openSizeGuide(quickViewProduct)}
+                          className="text-[11px] font-bold text-orange-400 hover:text-orange-300 inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Ruler className="w-3.5 h-3.5" />
+                          <span>{resolveProductGender(quickViewProduct) === 'FEMALE' ? "Women's Size Guide" : "Men's Size Guide"}</span>
+                        </button>
+                      </div>
                       <div className="flex flex-wrap gap-1.5">
                         {(Array.isArray(quickViewProduct.sizes) && quickViewProduct.sizes.length > 0
                           ? quickViewProduct.sizes
@@ -1562,10 +1645,10 @@ export const ShopPage: React.FC = () => {
       {/* 4. HIGH-RES IMAGE ZOOM / LIGHTBOX MODAL                               */}
       {/* ===================================================================== */}
       {zoomLightbox.isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/90 backdrop-blur-lg animate-in fade-in">
-          <div className="w-full max-w-4xl bg-[#080C14] border border-slate-800 rounded-3xl overflow-hidden flex flex-col max-h-[95vh] shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/85 backdrop-blur-lg animate-in fade-in">
+          <div className="w-full max-w-4xl dva-glass-modal !bg-[#0B0D12]/90 overflow-hidden flex flex-col max-h-[95vh]">
             {/* Zoom Toolbar */}
-            <div className="px-6 py-4 bg-[#0E1524] border-b border-slate-800 flex items-center justify-between">
+            <div className="px-6 py-4 bg-white/[0.03] border-b border-white/10 flex items-center justify-between gap-2">
               <div>
                 <h4 className="font-heading font-black text-sm text-white truncate max-w-md">
                   {zoomLightbox.title} — High-Res Inspection
@@ -1586,7 +1669,7 @@ export const ShopPage: React.FC = () => {
                         activeSide: prev.activeSide === 'FRONT' ? 'BACK' : 'FRONT',
                       }))
                     }
-                    className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 cursor-pointer"
+                    className="px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/12 text-xs font-bold text-slate-200 cursor-pointer transition-colors"
                   >
                     Switch to {zoomLightbox.activeSide === 'FRONT' ? 'Back View' : 'Front View'}
                   </button>
@@ -1600,7 +1683,7 @@ export const ShopPage: React.FC = () => {
                       zoomLevel: Math.max(1, prev.zoomLevel - 0.5),
                     }))
                   }
-                  className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center cursor-pointer"
+                  className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 text-white flex items-center justify-center cursor-pointer transition-colors"
                   title="Zoom Out"
                 >
                   <ZoomOut className="w-4 h-4" />
@@ -1618,7 +1701,7 @@ export const ShopPage: React.FC = () => {
                       zoomLevel: Math.min(3, prev.zoomLevel + 0.5),
                     }))
                   }
-                  className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center cursor-pointer"
+                  className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 text-white flex items-center justify-center cursor-pointer transition-colors"
                   title="Zoom In"
                 >
                   <ZoomIn className="w-4 h-4" />
@@ -1627,7 +1710,7 @@ export const ShopPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setZoomLightbox((prev) => ({ ...prev, zoomLevel: 1 }))}
-                  className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center cursor-pointer"
+                  className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 text-white flex items-center justify-center cursor-pointer transition-colors"
                   title="Reset Zoom"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
@@ -1636,7 +1719,7 @@ export const ShopPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setZoomLightbox((prev) => ({ ...prev, isOpen: false }))}
-                  className="w-8 h-8 rounded-full bg-slate-800 hover:bg-red-600 text-white flex items-center justify-center cursor-pointer ml-2"
+                  className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-red-600 border border-white/10 text-white flex items-center justify-center cursor-pointer ml-2 transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1644,7 +1727,7 @@ export const ShopPage: React.FC = () => {
             </div>
 
             {/* Zoom Image Canvas */}
-            <div className="flex-1 overflow-auto no-scrollbar p-4 flex items-center justify-center bg-[#05070C]">
+            <div className="flex-1 overflow-auto no-scrollbar p-4 flex items-center justify-center bg-black/40">
               <div
                 style={{
                   transform: `scale(${zoomLightbox.zoomLevel})`,
@@ -1680,15 +1763,17 @@ export const ShopPage: React.FC = () => {
           onClick={() => setIsSizeGuideOpen(false)}
         >
           <div
-            className="w-full max-w-2xl dva-glass-modal overflow-hidden text-white flex flex-col max-h-[90dvh]"
+            className="w-full max-w-2xl dva-glass-modal !bg-[#0B0D12]/90 overflow-hidden text-white flex flex-col max-h-[90dvh]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 sm:px-6 py-4 bg-white/[0.03] border-b border-white/10 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
                 <Ruler className="w-5 h-5 text-orange-400" />
                 <div>
-                  <h3 className="font-heading font-black text-base text-white">DVA Athletic Size Matrix</h3>
-                  <p className="text-xs text-slate-400">Pro Kit Recommendations (Starting from Size S — No XS)</p>
+                  <h3 className="font-heading font-black text-base text-white">
+                    {sizeGuideGender === 'FEMALE' ? "Women's Size Guide" : "Men's Size Guide"}
+                  </h3>
+                  <p className="text-xs text-slate-400">Weight &amp; height fit reference</p>
                 </div>
               </div>
               <button
@@ -1700,26 +1785,41 @@ export const ShopPage: React.FC = () => {
               </button>
             </div>
 
-            <div className="p-5 sm:p-6 overflow-y-auto no-scrollbar space-y-6">
+            <div className="p-5 sm:p-6 overflow-y-auto no-scrollbar space-y-5">
+              <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white/[0.05] border border-white/12">
+                {(['MALE', 'FEMALE'] as ProductGenderCategory[]).map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => setSizeGuideGender(g)}
+                    className={`px-4 py-1.5 rounded-full text-xs font-black transition-colors cursor-pointer ${
+                      sizeGuideGender === g
+                        ? g === 'MALE'
+                          ? 'bg-sky-500/20 text-sky-200 border border-sky-400/50'
+                          : 'bg-pink-500/20 text-pink-200 border border-pink-400/50'
+                        : 'text-slate-400 hover:text-white border border-transparent'
+                    }`}
+                  >
+                    {GENDER_LABEL[g]}
+                  </button>
+                ))}
+              </div>
+
               <div className="rounded-2xl border border-white/10 overflow-hidden bg-white/[0.02]">
                 <table className="w-full text-left text-xs text-slate-300">
                   <thead className="bg-white/[0.04] text-slate-200 uppercase font-black tracking-wider text-[11px] border-b border-white/10">
                     <tr>
                       <th className="py-3 px-4">Size</th>
-                      <th className="py-3 px-4">Height</th>
                       <th className="py-3 px-4">Weight</th>
-                      <th className="py-3 px-4">Chest</th>
-                      <th className="py-3 px-4">Length</th>
+                      <th className="py-3 px-4">Height</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.07]">
-                    {JERSEY_SIZE_GUIDE_ROWS.map((row) => (
+                    {(sizeGuideGender === 'FEMALE' ? sizeGuide.female : sizeGuide.male).map((row) => (
                       <tr key={row.size} className="hover:bg-white/[0.04] transition-colors">
                         <td className="py-2.5 px-4 font-black text-orange-400">{row.size}</td>
-                        <td className="py-2.5 px-4 font-sans tabular-nums">{row.height}</td>
                         <td className="py-2.5 px-4 font-sans tabular-nums">{row.weight}</td>
-                        <td className="py-2.5 px-4 font-sans tabular-nums">{row.chest}</td>
-                        <td className="py-2.5 px-4 font-sans tabular-nums">{row.length}</td>
+                        <td className="py-2.5 px-4 font-sans tabular-nums">{row.height}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1758,7 +1858,7 @@ export const ShopPage: React.FC = () => {
           onClick={handleCloseBuyNow}
         >
           <div
-            className="w-full max-w-2xl dva-glass-modal overflow-hidden text-white flex flex-col max-h-[90dvh]"
+            className="w-full max-w-2xl dva-glass-modal !bg-[#0B0D12]/90 overflow-hidden text-white flex flex-col max-h-[90dvh]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
@@ -1846,11 +1946,11 @@ export const ShopPage: React.FC = () => {
                           </label>
                           <button
                             type="button"
-                            onClick={() => setIsSizeGuideOpen(true)}
+                            onClick={() => openSizeGuide(selectedProduct)}
                             className="rounded-full bg-orange-500/10 border border-orange-500/30 hover:bg-orange-500/20 px-3 py-1 text-xs font-medium text-orange-200 hover:text-white flex items-center gap-1 cursor-pointer transition-all"
                           >
                             <Ruler className="w-3.5 h-3.5" />
-                            <span>Size Guide</span>
+                            <span>{resolveProductGender(selectedProduct) === 'FEMALE' ? "Women's Size Guide" : "Men's Size Guide"}</span>
                           </button>
                         </div>
 
@@ -2314,7 +2414,7 @@ export const ShopPage: React.FC = () => {
                     <span>Order #{createdOrder.orderCode} Created</span>
                   </div>
 
-                  <div className="bg-[#0B101B] border border-slate-800 rounded-3xl p-6 max-w-md mx-auto space-y-4">
+                  <div className="bg-white/[0.04] border border-white/12 rounded-3xl p-6 max-w-md mx-auto space-y-4">
                     <div className="flex justify-center">
                       <div className="p-3 bg-white rounded-2xl shadow-2xl">
                         <img
@@ -2328,29 +2428,29 @@ export const ShopPage: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="space-y-2 text-left text-xs bg-[#121A2A] p-4 rounded-2xl border border-slate-700">
-                      <div className="flex justify-between items-center py-1 border-b border-slate-800">
+                    <div className="space-y-2 text-left text-xs bg-white/[0.04] p-4 rounded-2xl border border-white/10">
+                      <div className="flex justify-between items-center py-1 border-b border-white/10">
                         <span className="text-slate-400">Beneficiary Bank:</span>
                         <span className="font-bold text-white">{paymentInfo.bankName}</span>
                       </div>
-                      <div className="flex justify-between items-center py-1 border-b border-slate-800">
+                      <div className="flex justify-between items-center py-1 border-b border-white/10">
                         <span className="text-slate-400">Account Number:</span>
                         <div className="flex items-center gap-2">
                           <span className="font-mono font-bold text-sky-400">{paymentInfo.accountNo}</span>
                           <button
                             type="button"
                             onClick={() => handleCopyText(paymentInfo.accountNo, 'ACC')}
-                            className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300"
+                            className="p-1 rounded bg-white/[0.08] hover:bg-white/15 text-slate-300"
                           >
                             {copiedField === 'ACC' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                           </button>
                         </div>
                       </div>
-                      <div className="flex justify-between items-center py-1 border-b border-slate-800">
+                      <div className="flex justify-between items-center py-1 border-b border-white/10">
                         <span className="text-slate-400">Account Holder:</span>
                         <span className="font-bold text-white">{paymentInfo.accountName}</span>
                       </div>
-                      <div className="flex justify-between items-center py-1 border-b border-slate-800">
+                      <div className="flex justify-between items-center py-1 border-b border-white/10">
                         <span className="text-slate-400">Total Amount (VND):</span>
                         <div className="flex items-center gap-2">
                           <span className="font-mono font-black text-emerald-400 text-sm whitespace-nowrap">
@@ -2359,7 +2459,7 @@ export const ShopPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleCopyText(String(paymentInfo.amount), 'AMT')}
-                            className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300"
+                            className="p-1 rounded bg-white/[0.08] hover:bg-white/15 text-slate-300"
                           >
                             {copiedField === 'AMT' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                           </button>
@@ -2374,7 +2474,7 @@ export const ShopPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleCopyText(paymentInfo.transferContent, 'MEMO')}
-                            className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300"
+                            className="p-1 rounded bg-white/[0.08] hover:bg-white/15 text-slate-300"
                           >
                             {copiedField === 'MEMO' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                           </button>
@@ -2425,7 +2525,7 @@ export const ShopPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleCloseBuyNow}
-                      className="px-6 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold cursor-pointer"
+                      className="px-6 py-2.5 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/12 text-white text-xs font-bold cursor-pointer transition-colors"
                     >
                       Continue Browsing
                     </button>

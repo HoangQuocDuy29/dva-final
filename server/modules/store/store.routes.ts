@@ -11,6 +11,7 @@ import {
   PRODUCT_PAUSED_TOGGLE_SCHEMA,
   PRODUCT_SCHEMA,
   SHIPPING_EMAIL_SCHEMA,
+  SIZE_GUIDE_CONFIG_SCHEMA,
 } from '../../utils/schemas';
 import {
   confirmOrderPayment,
@@ -19,6 +20,7 @@ import {
   deleteOrder,
   deleteProduct,
   getProductByIdOrSlug,
+  getShopSizeGuide,
   listOrders,
   listProducts,
   sendOrderShippingEmail,
@@ -26,6 +28,7 @@ import {
   toggleProductPaused,
   updateOrderStatus,
   updateProduct,
+  updateShopSizeGuide,
 } from './store.service';
 
 export const storeRouter = Router();
@@ -53,14 +56,31 @@ storeRouter.get(
   })
 );
 
+storeRouter.get(
+  '/store/size-guide',
+  ah(async (req, res) => {
+    applyPublicCacheHeaders(res, isStaff(req.user), { maxAgeSec: 60, swrSec: 300 });
+    res.json(await getShopSizeGuide());
+  })
+);
+
+storeRouter.put(
+  '/store/size-guide',
+  requireSuperAdmin,
+  ah(async (req, res) => {
+    const data = sanitize(req.body, SIZE_GUIDE_CONFIG_SCHEMA, { required: ['male', 'female'] });
+    res.json(await updateShopSizeGuide(data));
+  })
+);
+
 storeRouter.post(
   '/store/products',
   requireSuperAdmin,
   ah(async (req, res) => {
     const rawBody = req.body && typeof req.body === 'object' ? { ...req.body } : {};
-    if (!rawBody.frontImage && rawBody.imageUrl) {
-      rawBody.frontImage = rawBody.imageUrl;
-    }
+    if (!rawBody.frontImage && rawBody.imageUrl) rawBody.frontImage = rawBody.imageUrl;
+    if (rawBody.backImage === null) rawBody.backImage = '';
+    if (rawBody.genderCategory === null) rawBody.genderCategory = '';
     const data = sanitize(rawBody, PRODUCT_SCHEMA, { required: ['name', 'category', 'price'] });
     const created = await createProduct(data);
     res.status(201).json(created);
@@ -69,9 +89,9 @@ storeRouter.post(
 
 const handleUpdateProduct = ah(async (req, res) => {
   const rawBody = req.body && typeof req.body === 'object' ? { ...req.body } : {};
-  if (rawBody.imageUrl && !rawBody.frontImage) {
-    rawBody.frontImage = rawBody.imageUrl;
-  }
+  if (rawBody.imageUrl && !rawBody.frontImage) rawBody.frontImage = rawBody.imageUrl;
+  if (rawBody.backImage === null) rawBody.backImage = '';
+  if (rawBody.genderCategory === null) rawBody.genderCategory = '';
   const data = sanitize(rawBody, PRODUCT_SCHEMA, { partial: true });
   const updated = await updateProduct(req.params.id, data);
   res.json(updated);

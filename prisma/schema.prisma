@@ -422,6 +422,7 @@ model NewsPost {
 model AppConfig {
   id              String   @id @default("default")
   googleScriptUrl String   @default("")
+  sizeGuideConfig Json?
   updatedAt       DateTime @updatedAt
 
   @@map("app_config")
@@ -470,6 +471,7 @@ model Product {
   slug          String?     // URL slug cho route '/shop/[category]/[product-slug]' (VD: 'dva-pro-jersey-2026')
   name          String
   category      String      // 'SLEEVELESS' | 'SHORT_SLEEVE' | 'WOMEN' | 'KNEE_PADS' | 'SOCKS' | 'JERSEYS' | 'VOLLEYBALLS' | 'TRAINING_GEAR' | 'ACCESSORIES'
+  genderCategory String?    // 'MALE' | 'FEMALE' | null
   originalPrice Int?        // Giá gốc trước giảm (VNĐ) - nếu > price sẽ gạch ngang và hiện % giảm
   price         Int         // Giá bán thực tế sau giảm (VNĐ)
   stock         Int         @default(50)

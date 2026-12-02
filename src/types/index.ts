@@ -510,7 +510,9 @@ export type OrderStatus = 'PENDING' | 'PAID' | 'SHIPPED' | 'COMPLETED' | 'CANCEL
 
 export type DeliveryMethod = 'COURT_PICKUP' | 'HOME_DELIVERY';
 
-export type StoreSubView = 'PRODUCTS' | 'ORDERS' | 'CATEGORIES';
+import type { ProductGenderCategory, ShopSizeGuideConfig, SizeGuideRow } from '../shared/sizeGuide';
+export type { ProductGenderCategory, ShopSizeGuideConfig, SizeGuideRow };
+export type StoreSubView = 'PRODUCTS' | 'ORDERS' | 'CATEGORIES' | 'SIZE_GUIDE';
 
 export interface ShopCategoryMeta {
   id: StoreCategoryId;
@@ -628,6 +630,7 @@ export interface StoreProduct {
   slug?: string;
   name: string;
   category: StoreCategoryId;
+  genderCategory?: ProductGenderCategory | null;
   originalPrice?: number;
   price: number;
   stock: number;

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ShoppingBag,
   Shirt,
@@ -18,9 +18,12 @@ import {
   Truck,
   MapPin,
   X,
+  XCircle,
   Loader2,
   Sparkles,
   AlertTriangle,
+  Ruler,
+  RotateCcw,
 } from 'lucide-react';
 import {
   OrderStatus,
@@ -36,6 +39,7 @@ import {
   slugifyProductName,
 } from '../../../types';
 import { storeService } from '../../../services/api';
+import { DEFAULT_SHOP_SIZE_GUIDE, resolveProductGender, type ProductGenderCategory, type ShopSizeGuideConfig, type SizeGuideRow } from '../../../shared/sizeGuide';
 import { optimizeCloudinaryUrl, uploadToCloudinary } from '../../../utils/cloudinary';
 import { Pagination } from '../../../components/common/Pagination';
 import { useAdminDashboard } from '../context/AdminDashboardContext';
@@ -48,6 +52,7 @@ const SUB_TABS: { id: StoreSubView; label: string; icon: React.ComponentType<{ c
   { id: 'ORDERS', label: 'Orders Management & VietQR', icon: Receipt },
   { id: 'PRODUCTS', label: 'Products & Inventory', icon: Package },
   { id: 'CATEGORIES', label: 'Categories & Merch', icon: Layers },
+  { id: 'SIZE_GUIDE', label: 'Bảng Size (Nam / Nữ)', icon: Ruler },
 ];
 
 const CATEGORY_OPTIONS: { id: 'ALL' | StoreCategoryId; label: string }[] = [
@@ -119,6 +124,7 @@ interface ProductFormState {
   sku: string;
   slug: string;
   category: StoreCategoryId;
+  genderCategory: ProductGenderCategory | '';
   originalPrice: number | string;
   price: number;
   stock: number;
@@ -141,18 +147,19 @@ const createInitialProductForm = (product?: StoreProduct | null): ProductFormSta
       sku: product.sku || '',
       slug: product.slug || '',
       category: product.category || 'SHORT_SLEEVE',
+      genderCategory: product.genderCategory ?? (product.category === 'WOMEN' ? 'FEMALE' : isJerseyCategory(product.category) ? 'MALE' : ''),
       originalPrice: product.originalPrice ?? '',
       price: Number(product.price) || 350000,
       stock: Number(product.stock ?? 50),
       sortOrder: product.sortOrder ?? 0,
       frontImage: product.frontImage || product.imageUrl || '/courts/btl.png',
-      backImage: product.backImage || product.frontImage || product.imageUrl || '/courts/thecong.png',
+      backImage: product.backImage && product.backImage !== (product.frontImage || product.imageUrl) ? product.backImage : '',
       description: product.description || '',
       sizesInput:
         Array.isArray(product.sizes) && product.sizes.length > 0
           ? product.sizes.join(', ')
           : isJerseyCategory(product.category)
-          ? 'S, M, L, XL, 2XL'
+          ? 'S, M, L, XL, 2XL, 3XL, 4-5XL'
           : product.category === 'VOLLEYBALLS'
           ? 'Size 5'
           : 'S/M, L/XL',
@@ -170,14 +177,15 @@ const createInitialProductForm = (product?: StoreProduct | null): ProductFormSta
     sku: '',
     slug: '',
     category: 'SHORT_SLEEVE',
+    genderCategory: 'MALE',
     originalPrice: 420000,
     price: 350000,
     stock: 50,
     sortOrder: 0,
     frontImage: '/courts/btl.png',
-    backImage: '/courts/thecong.png',
+    backImage: '',
     description: '',
-    sizesInput: 'S, M, L, XL, 2XL',
+    sizesInput: 'S, M, L, XL, 2XL, 3XL, 4-5XL',
     badge: 'NEW RELEASE',
     allowCustomPrint: true,
     isPaused: false,
@@ -227,6 +235,27 @@ export const StoreTab: React.FC = () => {
   // Order Safe Delete Modal State
   const [deleteModalOrder, setDeleteModalOrder] = useState<StoreOrder | null>(null);
   const [isDeletingOrder, setIsDeletingOrder] = useState(false);
+
+  const [sizeGuide, setSizeGuide] = useState<ShopSizeGuideConfig>(DEFAULT_SHOP_SIZE_GUIDE);
+  const [sizeGuideTab, setSizeGuideTab] = useState<'male' | 'female'>('male');
+  const [savingSizeGuide, setSavingSizeGuide] = useState(false);
+  const [sizeGuideLoaded, setSizeGuideLoaded] = useState(false);
+
+  useEffect(() => {
+    if (storeSubView === 'SIZE_GUIDE' && !sizeGuideLoaded) {
+      storeService.getSizeGuide().then((cfg) => { setSizeGuide(cfg); setSizeGuideLoaded(true); });
+    }
+  }, [storeSubView, sizeGuideLoaded]);
+
+  const updateSizeRow = (idx: number, field: keyof SizeGuideRow, val: string) =>
+    setSizeGuide((prev) => ({ ...prev, [sizeGuideTab]: prev[sizeGuideTab].map((r, i) => (i === idx ? { ...r, [field]: val } : r)) }));
+
+  const handleSaveSizeGuide = async () => {
+    setSavingSizeGuide(true);
+    try { setSizeGuide(await storeService.updateSizeGuide(sizeGuide)); notify('Đã lưu cấu hình Bảng Size Nam & Nữ.'); }
+    catch (err: any) { notify(err?.message || 'Không thể lưu bảng size.'); }
+    finally { setSavingSizeGuide(false); }
+  };
 
   const filteredProducts = useMemo(() => {
     const q = productQuery.trim().toLowerCase();
@@ -329,12 +358,13 @@ export const StoreTab: React.FC = () => {
         sku: productForm.sku.trim().toUpperCase() || undefined,
         slug: productForm.slug.trim() || undefined,
         category: productForm.category,
+        genderCategory: productForm.genderCategory || null,
         originalPrice: parsedOrigPrice,
         price: Math.max(0, Math.round(Number(productForm.price) || 0)),
         stock: Math.max(0, Math.round(Number(productForm.stock) || 0)),
         sortOrder: Math.round(Number(productForm.sortOrder) || 0),
         frontImage: productForm.frontImage.trim() || '/courts/btl.png',
-        backImage: productForm.backImage.trim() || productForm.frontImage.trim() || '/courts/btl.png',
+        backImage: productForm.backImage.trim() || '',
         description: productForm.description.trim(),
         sizes: parsedSizes.length > 0 ? parsedSizes : ['S', 'M', 'L', 'XL', '2XL'],
         badge: productForm.badge.trim() || undefined,
@@ -705,7 +735,7 @@ export const StoreTab: React.FC = () => {
                       <th className="py-3 px-3">Delivery</th>
                       <th className="py-3 px-3">Total</th>
                       <th className="py-3 px-3">Status</th>
-                      <th className="py-3 px-3 text-right">Actions & Stage 2 Email</th>
+                      <th className="py-3 px-3 min-w-[260px] text-right">Actions & Stage 2 Email</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#1E293B] text-slate-300">
@@ -828,52 +858,31 @@ export const StoreTab: React.FC = () => {
                             )}
                           </td>
 
-                          {/* Actions */}
-                          <td className="py-3.5 px-3 text-right">
-                            <div className="flex flex-wrap items-center justify-end gap-1.5">
-                              {/* Dedicated Dispatch Email Button (Stage 2) — hidden for CANCELLED orders */}
-                              {effectiveStatus !== 'CANCELLED' && (
-                                <button
-                                  type="button"
-                                  disabled={isUpdating || isSendingDispatch || isSendingMail}
-                                  onClick={() => handleOpenDispatchModal(o)}
-                                  className={`px-3 py-1.5 font-bold text-[11px] rounded-xl flex items-center gap-1.5 shadow transition-all cursor-pointer ${
-                                    o.shippingEmailSentAt
-                                      ? 'bg-slate-800 hover:bg-slate-700 text-sky-400 border border-sky-500/40'
-                                      : 'bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white'
-                                  }`}
-                                  title={
-                                    o.shippingEmailSentAt
-                                      ? 'Resend dispatch notice email to customer'
-                                      : 'Open preview modal & send dispatch notice email to customer'
-                                  }
-                                >
-                                  <Send className="w-3.5 h-3.5" />
-                                  <span>
-                                    {o.shippingEmailSentAt ? 'Resend Dispatch Email' : 'Send Dispatch Email'}
-                                  </span>
-                                </button>
-                              )}
-
+                          {/* Actions: Primary -> Secondary -> | -> Danger Icons (Single Row) */}
+                          <td className="py-3.5 px-3 min-w-[260px] text-right">
+                            <div className="inline-flex items-center justify-end gap-2 whitespace-nowrap">
                               {effectiveStatus === 'PENDING' && (
                                 <button
                                   type="button"
                                   disabled={isUpdating}
                                   onClick={() => handleUpdateOrderStatus(o.id, 'PAID')}
-                                  className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-[11px] rounded-xl cursor-pointer"
+                                  className="h-8 px-3.5 rounded-full bg-gradient-to-r from-rose-600 to-orange-500 hover:brightness-110 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-[0_0_16px_rgba(249,115,22,0.3)] transition-colors duration-150 cursor-pointer"
                                 >
-                                  Approve Paid
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  <span>Verify Paid</span>
                                 </button>
                               )}
 
-                              {(effectiveStatus === 'PAID' || effectiveStatus === 'PENDING') && (
+                              {effectiveStatus === 'PAID' && (
                                 <button
                                   type="button"
-                                  disabled={isUpdating}
-                                  onClick={() => handleUpdateOrderStatus(o.id, 'SHIPPED')}
-                                  className="px-2.5 py-1.5 bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-bold text-[11px] rounded-xl cursor-pointer"
+                                  disabled={isUpdating || isSendingDispatch || isSendingMail}
+                                  onClick={() => handleOpenDispatchModal(o)}
+                                  className="h-8 px-3.5 rounded-full bg-gradient-to-r from-rose-600 to-orange-500 hover:brightness-110 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-[0_0_16px_rgba(249,115,22,0.3)] transition-colors duration-150 cursor-pointer"
+                                  title="Open preview modal & send dispatch notice email"
                                 >
-                                  Mark Shipped
+                                  <Send className="w-3.5 h-3.5" />
+                                  <span>Dispatch &amp; Email</span>
                                 </button>
                               )}
 
@@ -882,10 +891,28 @@ export const StoreTab: React.FC = () => {
                                   type="button"
                                   disabled={isUpdating}
                                   onClick={() => handleUpdateOrderStatus(o.id, 'COMPLETED')}
-                                  className="px-2.5 py-1.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-bold text-[11px] rounded-xl cursor-pointer"
+                                  className="h-8 px-3.5 rounded-full bg-gradient-to-r from-rose-600 to-orange-500 hover:brightness-110 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-[0_0_16px_rgba(249,115,22,0.3)] transition-colors duration-150 cursor-pointer"
                                 >
-                                  Complete
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  <span>Complete</span>
                                 </button>
+                              )}
+
+                              {(effectiveStatus === 'SHIPPED' || effectiveStatus === 'COMPLETED') && (
+                                <button
+                                  type="button"
+                                  disabled={isUpdating || isSendingDispatch || isSendingMail}
+                                  onClick={() => handleOpenDispatchModal(o)}
+                                  title="Resend Dispatch Email"
+                                  className="h-8 px-3 rounded-full bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 disabled:opacity-50 text-sky-300 text-xs font-medium inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
+                                >
+                                  <Send className="w-3.5 h-3.5" />
+                                  <span>Resend Email</span>
+                                </button>
+                              )}
+
+                              {effectiveStatus !== 'CANCELLED' && (
+                                <span className="w-px h-4 bg-white/10 mx-0.5" aria-hidden="true" />
                               )}
 
                               {effectiveStatus !== 'CANCELLED' && effectiveStatus !== 'COMPLETED' && (
@@ -893,31 +920,24 @@ export const StoreTab: React.FC = () => {
                                   type="button"
                                   disabled={isUpdating}
                                   onClick={() => handleUpdateOrderStatus(o.id, 'CANCELLED')}
-                                  className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-300 text-[11px] rounded-xl cursor-pointer"
+                                  title="Cancel Order"
+                                  aria-label={`Cancel order ${o.orderCode}`}
+                                  className="w-8 h-8 rounded-full bg-white/[0.04] hover:bg-amber-500/20 border border-white/12 hover:border-amber-400/40 disabled:opacity-40 text-slate-400 hover:text-amber-300 flex items-center justify-center transition-colors duration-150 cursor-pointer"
                                 >
-                                  Cancel
+                                  <XCircle className="w-3.5 h-3.5" />
                                 </button>
                               )}
 
-                              {/* Safe Delete Order Button (only enabled for PENDING / CANCELLED) */}
                               <button
                                 type="button"
                                 disabled={isDeleteLocked || isUpdating || isDeletingOrder}
                                 onClick={() => !isDeleteLocked && setDeleteModalOrder(o)}
-                                title={
+                                title={isDeleteLocked ? 'Cancel order before deleting' : 'Delete Order'}
+                                aria-label={isDeleteLocked ? 'Cancel order before deleting' : `Delete order ${o.orderCode}`}
+                                className={`w-8 h-8 rounded-full border flex items-center justify-center transition-colors duration-150 ${
                                   isDeleteLocked
-                                    ? 'Cancel order before deleting'
-                                    : `Delete order ${o.orderCode}`
-                                }
-                                aria-label={
-                                  isDeleteLocked
-                                    ? 'Cancel order before deleting'
-                                    : `Delete order ${o.orderCode}`
-                                }
-                                className={`p-1.5 rounded-xl border transition-colors ${
-                                  isDeleteLocked
-                                    ? 'bg-slate-900/50 border-slate-800 text-slate-500 opacity-40 cursor-not-allowed'
-                                    : 'bg-red-950/30 border-red-500/30 text-red-400 hover:bg-red-500/20 hover:border-red-500/50 cursor-pointer'
+                                    ? 'bg-white/[0.02] border-white/10 text-slate-500 opacity-40 cursor-not-allowed'
+                                    : 'bg-white/[0.04] hover:bg-rose-500/20 border-white/12 hover:border-rose-500/40 text-slate-400 hover:text-rose-400 cursor-pointer'
                                 }`}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -1028,19 +1048,11 @@ export const StoreTab: React.FC = () => {
                                 className="w-11 h-11 rounded-lg object-cover border border-slate-700"
                                 title="Front Image"
                               />
-                              <img
-                                src={optimizeCloudinaryUrl(
-                                  p.backImage || p.frontImage || p.imageUrl || '/courts/thecong.png',
-                                  'thumb'
-                                )}
-                                alt={`${p.name} back`}
-                                width={44}
-                                height={44}
-                                loading="lazy"
-                                decoding="async"
-                                className="w-11 h-11 rounded-lg object-cover border border-slate-700 opacity-85"
-                                title="Back Image (Hover)"
-                              />
+                              {p.backImage && p.backImage !== (p.frontImage || p.imageUrl) ? (
+                                <img src={optimizeCloudinaryUrl(p.backImage, 'thumb')} alt={`${p.name} back`} width={44} height={44} loading="lazy" decoding="async" className="w-11 h-11 rounded-lg object-cover border border-slate-700 opacity-85" title="Back Image" />
+                              ) : (
+                                <span className="w-11 h-11 rounded-lg border border-dashed border-white/15 bg-white/[0.02] flex items-center justify-center text-[9px] text-slate-500">No back</span>
+                              )}
                             </div>
                           </td>
                           <td className="py-3 px-3">
@@ -1049,10 +1061,13 @@ export const StoreTab: React.FC = () => {
                               Slug: {p.slug || slugifyProductName(p.name)} {p.badge ? `· Badge: ${p.badge}` : ''}
                             </span>
                           </td>
-                          <td className="py-3 px-3">
-                            <span className="px-2 py-0.5 rounded bg-[#0B0F19] border border-slate-800 text-slate-300 font-semibold text-[11px]">
-                              {getShopCategoryLabel(p.category)} ({getShopCategoryCode(p.category)})
-                            </span>
+                          <td className="py-3 px-3 space-y-1">
+                            <span className="px-2 py-0.5 rounded bg-[#0B0F19] border border-slate-800 text-slate-300 font-semibold text-[11px] inline-block">{getShopCategoryLabel(p.category)} ({getShopCategoryCode(p.category)})</span>
+                            {resolveProductGender(p) && (
+                              <span className={`block w-fit px-2 py-0.5 rounded-full text-[10px] font-bold border ${resolveProductGender(p) === 'MALE' ? 'bg-sky-500/15 text-sky-300 border-sky-500/35' : 'bg-pink-500/15 text-pink-300 border-pink-500/35'}`}>
+                                {resolveProductGender(p) === 'MALE' ? '♂ Form Nam' : '♀ Form Nữ'}
+                              </span>
+                            )}
                           </td>
                           <td className="py-3 px-3 text-[11px] text-slate-400">
                             {(Array.isArray(p.sizes) ? p.sizes : []).join(', ')}
@@ -1077,10 +1092,10 @@ export const StoreTab: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => handleToggleProductActive(p.id, !p.isActive)}
-                                className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border transition-colors duration-150 cursor-pointer ${
                                   p.isActive
-                                    ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
-                                    : 'bg-slate-800 text-slate-400 border border-slate-700'
+                                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                                    : 'bg-white/[0.05] text-slate-400 border-white/12'
                                 }`}
                               >
                                 {p.isActive ? 'ACTIVE' : 'HIDDEN'}
@@ -1088,10 +1103,10 @@ export const StoreTab: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => handleToggleProductPaused(p.id, !p.isPaused)}
-                                className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border transition-colors duration-150 cursor-pointer ${
                                   p.isPaused
-                                    ? 'bg-amber-950 text-amber-300 border border-amber-800'
-                                    : 'bg-teal-950 text-teal-300 border border-teal-800'
+                                    ? 'bg-amber-500/15 text-amber-300 border-amber-500/35'
+                                    : 'bg-sky-500/15 text-sky-300 border-sky-500/35'
                                 }`}
                                 title="Toggle Paused / Out of Stock status"
                               >
@@ -1103,11 +1118,11 @@ export const StoreTab: React.FC = () => {
                             </span>
                           </td>
                           <td className="py-3 px-3 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
+                            <div className="inline-flex items-center justify-end gap-2">
                               <button
                                 type="button"
                                 onClick={() => handleOpenEditProduct(p)}
-                                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                                className="w-8 h-8 rounded-full bg-white/[0.04] hover:bg-white/12 border border-white/12 text-slate-300 hover:text-white flex items-center justify-center transition-colors duration-150 cursor-pointer"
                                 title="Edit Product"
                               >
                                 <Edit3 className="w-3.5 h-3.5" />
@@ -1115,7 +1130,7 @@ export const StoreTab: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => handleDeleteProduct(p)}
-                                className="p-1.5 rounded-lg bg-red-950/60 hover:bg-red-900/70 text-red-300 cursor-pointer"
+                                className="w-8 h-8 rounded-full bg-white/[0.04] hover:bg-rose-500/20 border border-white/12 hover:border-rose-500/40 text-slate-400 hover:text-rose-400 flex items-center justify-center transition-colors duration-150 cursor-pointer"
                                 title="Delete / Archive Product"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -1157,11 +1172,11 @@ export const StoreTab: React.FC = () => {
                     setCategoryFilter(id);
                     setStoreSubView('PRODUCTS');
                   }}
-                  className="rounded-3xl border border-[#1E293B] hover:border-[#FACC15]/50 bg-[#111827] p-6 text-left space-y-2 transition-colors cursor-pointer"
+                  className="dva-glass-card hover:border-[#FACC15]/50 p-6 text-left space-y-2 cursor-pointer"
                 >
                   <div className="flex items-center justify-between">
                     <Icon className="w-7 h-7 text-[#FACC15]" />
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#0B0F19] text-slate-300 border border-slate-800">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-white/[0.05] text-slate-300 border border-white/12">
                       DVA {getShopCategoryCode(id)} [CODE]
                     </span>
                   </div>
@@ -1174,6 +1189,55 @@ export const StoreTab: React.FC = () => {
               );
             })}
           </div>
+        </div>
+      )}
+
+      {storeSubView === 'SIZE_GUIDE' && (
+        <div className="dva-glass-panel rounded-3xl p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+            <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white/[0.05] border border-white/12">
+              {(['male', 'female'] as const).map((g) => (
+                <button key={g} type="button" onClick={() => setSizeGuideTab(g)} className={`px-4 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors border ${sizeGuideTab === g ? (g === 'male' ? 'bg-sky-500/20 text-sky-200 border-sky-400/50' : 'bg-pink-500/20 text-pink-200 border-pink-400/50') : 'text-slate-400 hover:text-white border-transparent'}`}>
+                  {g === 'male' ? '♂ Bảng Size Nam (MALE)' : '♀ Bảng Size Nữ (FEMALE)'}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => setSizeGuide((prev) => ({ ...prev, [sizeGuideTab]: DEFAULT_SHOP_SIZE_GUIDE[sizeGuideTab].map((r) => ({ ...r })) }))} className="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/12 text-slate-300 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
+                <RotateCcw className="w-3.5 h-3.5" /> Mặc định
+              </button>
+              <button type="button" disabled={savingSizeGuide} onClick={handleSaveSizeGuide} className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 disabled:opacity-50 text-white text-xs font-bold cursor-pointer">
+                {savingSizeGuide ? 'Đang lưu...' : 'Lưu Bảng Size'}
+              </button>
+            </div>
+          </div>
+          <div className="overflow-x-auto no-scrollbar">
+            <table className="w-full text-xs text-left border-collapse">
+              <thead>
+                <tr className="text-slate-400 border-b border-white/10">
+                  <th className="py-2 px-2 w-28">Size</th>
+                  <th className="py-2 px-2">Cân nặng (Weight)</th>
+                  <th className="py-2 px-2">Chiều cao (Height)</th>
+                  <th className="py-2 px-2 w-12" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {sizeGuide[sizeGuideTab].map((row, idx) => (
+                  <tr key={idx}>
+                    <td className="py-2 px-2"><input value={row.size} onChange={(e) => updateSizeRow(idx, 'size', e.target.value)} className="dva-glass-input w-full px-3 py-1.5 text-xs font-bold text-orange-300" /></td>
+                    <td className="py-2 px-2"><input value={row.weight} onChange={(e) => updateSizeRow(idx, 'weight', e.target.value)} className="dva-glass-input w-full px-3 py-1.5 text-xs" /></td>
+                    <td className="py-2 px-2"><input value={row.height} onChange={(e) => updateSizeRow(idx, 'height', e.target.value)} className="dva-glass-input w-full px-3 py-1.5 text-xs" /></td>
+                    <td className="py-2 px-2 text-right">
+                      <button type="button" disabled={sizeGuide[sizeGuideTab].length <= 1} onClick={() => setSizeGuide((prev) => ({ ...prev, [sizeGuideTab]: prev[sizeGuideTab].filter((_, i) => i !== idx) }))} className="p-1.5 rounded-lg bg-red-950/40 hover:bg-red-500/20 disabled:opacity-30 text-red-300 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <button type="button" onClick={() => setSizeGuide((prev) => ({ ...prev, [sizeGuideTab]: [...prev[sizeGuideTab], { size: '', weight: '', height: '' }] }))} className="px-3.5 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/12 border border-white/12 text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
+            <Plus className="w-3.5 h-3.5" /> Thêm dòng size
+          </button>
         </div>
       )}
 
@@ -1256,9 +1320,10 @@ export const StoreTab: React.FC = () => {
                       setProductForm((prev) => ({
                         ...prev,
                         category: nextCat,
+                        genderCategory: nextCat === 'WOMEN' ? 'FEMALE' : isJ ? (prev.genderCategory || 'MALE') : '',
                         allowCustomPrint: isJ,
                         sizesInput: isJ
-                          ? 'S, M, L, XL, 2XL'
+                          ? 'S, M, L, XL, 2XL, 3XL, 4-5XL'
                           : nextCat === 'VOLLEYBALLS'
                           ? 'Size 5'
                           : nextCat === 'KNEE_PADS'
@@ -1274,6 +1339,17 @@ export const StoreTab: React.FC = () => {
                       </option>
                     ))}
                   </select>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-slate-300 mb-1.5">Phân loại Form áo (Nam / Nữ)</label>
+                  <div className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-full bg-white/[0.04] border border-white/12">
+                    {([['MALE', '♂ Form Nam', 'bg-sky-500/20 text-sky-200 border-sky-400/50'], ['FEMALE', '♀ Form Nữ', 'bg-pink-500/20 text-pink-200 border-pink-400/50'], ['', 'Không phân loại', 'bg-white/15 text-white border-white/25']] as const).map(([id, label, active]) => (
+                      <button key={id || 'NONE'} type="button" onClick={() => setProductForm((prev) => ({ ...prev, genderCategory: id }))} className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${productForm.genderCategory === id ? active : 'border-transparent text-slate-400 hover:text-white'}`}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div>
@@ -1439,22 +1515,18 @@ export const StoreTab: React.FC = () => {
                 </div>
 
                 <div className="p-3.5 rounded-2xl bg-[#0B0F19] border border-slate-800 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-white">Back Image (Hover View) *</span>
-                    <label className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-orange-300 font-bold text-[11px] flex items-center gap-1 cursor-pointer">
-                      {uploadingSide === 'BACK' ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Upload className="w-3.5 h-3.5" />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-white">Back Image (Mặt sau — Tùy chọn)</span>
+                    <div className="flex items-center gap-1.5">
+                      {productForm.backImage && (
+                        <button type="button" onClick={() => setProductForm((prev) => ({ ...prev, backImage: '' }))} className="px-2 py-1 rounded-lg bg-red-950/50 hover:bg-red-500/20 text-red-300 font-bold text-[11px] cursor-pointer">Xóa</button>
                       )}
-                      <span>Upload</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => handleImageFileUpload('BACK', e.target.files?.[0])}
-                      />
-                    </label>
+                      <label className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-orange-300 font-bold text-[11px] flex items-center gap-1 cursor-pointer">
+                        {uploadingSide === 'BACK' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                        <span>Upload</span>
+                        <input type="file" accept="image/*" className="hidden" onChange={(e) => handleImageFileUpload('BACK', e.target.files?.[0])} />
+                      </label>
+                    </div>
                   </div>
                   <input
                     type="text"

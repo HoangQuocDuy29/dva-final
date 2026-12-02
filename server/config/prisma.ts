@@ -654,6 +654,7 @@ export function toProductDto(p: DbProduct | any): StoreProduct {
     slug: p.slug ? String(p.slug).trim() : undefined,
     name: p.name,
     category: (p.category || 'SHORT_SLEEVE') as StoreCategoryId,
+    genderCategory: normalizeGender(p.genderCategory),
     originalPrice: p.originalPrice !== null && p.originalPrice !== undefined ? Number(p.originalPrice) : undefined,
     price: Number(p.price) || 0,
     stock: Number(p.stock) || 0,

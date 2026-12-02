@@ -16,6 +16,7 @@ import {
   slugifyProductName,
   StoreOrder,
 } from '../../../src/types';
+import { normalizeSizeGuideConfig, ShopSizeGuideConfig } from '../../../src/shared/sizeGuide';
 import {
   buildShopOrderSheetPayload,
   dispatchGoogleSheetsWebhookAsync,
@@ -110,9 +111,9 @@ export async function getProductByIdOrSlug(idOrSlug: string, isStaffUser: boolea
 
 export async function createProduct(data: Record<string, any>) {
   const frontImage = (data.frontImage || data.imageUrl || '/courts/btl.png').trim();
-  const backImage = (data.backImage || frontImage).trim();
+  const backImage = data.backImage ? String(data.backImage).trim() || null : null;
   const defaultSizes = isJerseyCategory(data.category)
-    ? ['S', 'M', 'L', 'XL', '2XL']
+    ? ['S', 'M', 'L', 'XL', '2XL', '3XL', '4-5XL']
     : data.category === 'KNEE_PADS'
       ? ['S/M', 'L/XL']
       : ['M (36-40)', 'L (41-45)'];
@@ -136,6 +137,7 @@ export async function createProduct(data: Record<string, any>) {
       slug: generatedSlug,
       name: data.name,
       category: data.category,
+      genderCategory: data.genderCategory ?? null,
       originalPrice: data.originalPrice !== undefined ? Math.round(Number(data.originalPrice)) : null,
       price: Math.round(Number(data.price)),
       frontImage,
@@ -172,10 +174,29 @@ export async function updateProduct(id: string, data: Record<string, any>) {
       ...(rest.stock !== undefined ? { stock: Math.round(Number(rest.stock)) } : {}),
       ...(rest.isPaused !== undefined ? { isPaused: Boolean(rest.isPaused) } : {}),
       ...(rest.frontImage !== undefined ? { frontImage: rest.frontImage } : imageUrl ? { frontImage: imageUrl } : {}),
+      ...(rest.backImage !== undefined ? { backImage: rest.backImage ? String(rest.backImage).trim() : null } : {}),
     },
   });
   invalidateCache('store');
   return toProductDto(updated);
+}
+
+export async function getShopSizeGuide(): Promise<ShopSizeGuideConfig> {
+  return getOrSetCache('store:size-guide', 90_000, async () => {
+    const cfg = await prisma.appConfig.findUnique({ where: { id: 'default' }, select: { sizeGuideConfig: true } });
+    return normalizeSizeGuideConfig(cfg?.sizeGuideConfig);
+  });
+}
+
+export async function updateShopSizeGuide(raw: Record<string, any>): Promise<ShopSizeGuideConfig> {
+  const normalized = normalizeSizeGuideConfig(raw);
+  await prisma.appConfig.upsert({
+    where: { id: 'default' },
+    update: { sizeGuideConfig: normalized as any },
+    create: { id: 'default', sizeGuideConfig: normalized as any },
+  });
+  invalidateCache('store');
+  return normalized;
 }
 
 export async function toggleProductActive(id: string, isActive?: boolean) {

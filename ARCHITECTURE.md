@@ -314,8 +314,8 @@ Hệ thống hoạt động theo mô hình Monorepo lai (Fullstack TypeScript) p
   - Tự động tạo tab `DonHang_Shop` với 19 cột tiêu chuẩn.
   - Cơ chế **Idempotent Upsert** theo `Mã đơn hàng`: Khi cập nhật trạng thái đơn sang `PAID` hoặc `SHIPPED`, hệ thống tự ghi đè cập nhật đúng dòng tương ứng, tuyệt đối không sinh dòng rác trùng lặp.
 - **Quản trị Cửa hàng (`StoreTab.tsx`):**
-  - Tab con quản lý: `Orders Management & VietQR`, `Products & Inventory`, `Categories & Merch`.
-  - Form sản phẩm: Chỉnh sửa Tiêu đề, Slug, Rich Text/Markdown Description, Giá gốc & Giá bán thực tế (kèm preview % giảm giá trực tiếp), Toggle trạng thái kinh doanh (`isPaused`).
+  - Tab con quản lý: `Orders Management & VietQR`, `Products & Inventory`, `Categories & Merch`, `Bảng Size (Nam / Nữ)` (`SIZE_GUIDE` lưu vào `AppConfig.sizeGuideConfig` qua `GET/PUT /api/store/size-guide`, default & helpers dùng chung tại `src/shared/sizeGuide.ts`).
+  - Form sản phẩm: Chỉnh sửa Tiêu đề, Slug, phân loại Form Nam/Nữ (`Product.genderCategory`: `MALE` | `FEMALE` | `null`), ảnh 2 mặt `frontImage`/`backImage` (cho phép xóa ảnh mặt sau), Rich Text/Markdown Description, Giá gốc & Giá bán thực tế, Toggle trạng thái kinh doanh (`isPaused`).
   - Quản lý đơn hàng: Tra cứu theo mã đơn, lọc theo trạng thái, nút duyệt thanh toán (`PAID`), nút xác nhận giao hàng (`SHIPPED`) và kích hoạt gửi email Chặng 2.
 
 ### 3.10. Kiến trúc Module Tournaments & Leagues (Spec 008)
