@@ -1250,16 +1250,16 @@ export const StoreTab: React.FC = () => {
       {/* ADD / EDIT PRODUCT MODAL (WITH CLOUDINARY DUAL-IMAGE UPLOAD)        */}
       {/* =================================================================== */}
       {isProductModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in">
-          <div className="w-full max-w-full sm:max-w-2xl bg-[#0B0D12]/90 backdrop-blur-2xl border border-white/15 rounded-3xl shadow-2xl overflow-hidden text-white flex flex-col max-h-[90dvh]">
-            <div className="px-6 py-4 bg-[#161F30] border-b border-slate-800 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 animate-in fade-in">
+          <div className="dva-glass-modal w-full max-w-full sm:max-w-2xl rounded-3xl bg-[#0B0D12]/90 backdrop-blur-2xl border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.85)] overflow-hidden text-white flex flex-col max-h-[90dvh]">
+            <div className="px-6 py-4 bg-white/[0.03] border-b border-white/10 flex items-center justify-between">
               <h3 className="font-heading font-black text-base text-white">
                 {productForm.id ? 'Edit Store Product' : 'Add New Store Product'}
               </h3>
               <button
                 type="button"
                 onClick={() => setIsProductModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
+                className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 flex items-center justify-center text-slate-300 hover:text-white transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1275,7 +1275,7 @@ export const StoreTab: React.FC = () => {
                     value={productForm.name}
                     onChange={(e) => setProductForm((prev) => ({ ...prev, name: e.target.value }))}
                     placeholder="e.g. DVA Pro Sleeveless Match Jersey 2026"
-                    className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-slate-700 rounded-xl text-white"
+                    className="w-full px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/10 focus:border-orange-500/40 focus:outline-none text-white transition-colors"
                   />
                 </div>
 
@@ -1293,7 +1293,7 @@ export const StoreTab: React.FC = () => {
                       }))
                     }
                     placeholder="e.g. MIKASA-V200W or DVA-JSY-01"
-                    className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-slate-700 rounded-xl text-white font-mono uppercase"
+                    className="w-full px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/10 focus:border-orange-500/40 focus:outline-none text-white font-mono uppercase transition-colors"
                   />
                 </div>
 
@@ -1311,7 +1311,7 @@ export const StoreTab: React.FC = () => {
                       }))
                     }
                     placeholder="e.g. dva-pro-jersey-2026 (auto if blank)"
-                    className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-slate-700 rounded-xl text-white font-mono"
+                    className="w-full px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/10 focus:border-orange-500/40 focus:outline-none text-white font-mono transition-colors"
                   />
                 </div>
 
@@ -1336,7 +1336,7 @@ export const StoreTab: React.FC = () => {
                           : 'M (EU 36-40), L (EU 41-45)',
                       }));
                     }}
-                    className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-slate-700 rounded-xl text-white"
+                    className="w-full px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/10 focus:border-orange-500/40 focus:outline-none text-white [&>option]:bg-[#0B0D12] transition-colors"
                   >
                     {SHOP_CATEGORIES.map((cat) => (
                       <option key={cat.id} value={cat.id}>
@@ -1364,7 +1364,7 @@ export const StoreTab: React.FC = () => {
                     value={productForm.badge}
                     onChange={(e) => setProductForm((prev) => ({ ...prev, badge: e.target.value }))}
                     placeholder="PRO KIT / BEST SELLER / OFFICIAL MATCH"
-                    className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-slate-700 rounded-xl text-white"
+                    className="w-full px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/10 focus:border-orange-500/40 focus:outline-none text-white transition-colors"
                   />
                   <div className="flex flex-wrap gap-1 mt-1.5">
                     {['NEW RELEASE', 'OFFICIAL MATCH', 'BEST SELLER', 'HOT DEAL', 'LIMITED EDITION'].map((chip) => (
@@ -1377,10 +1377,10 @@ export const StoreTab: React.FC = () => {
                             badge: prev.badge === chip ? '' : chip,
                           }))
                         }
-                        className={`px-2 py-0.5 rounded text-[10px] font-semibold cursor-pointer transition-colors ${
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border cursor-pointer transition-colors ${
                           productForm.badge === chip
-                            ? 'bg-orange-600 text-white'
-                            : 'bg-slate-800 text-slate-400 hover:text-white'
+                            ? 'bg-gradient-to-r from-rose-600 to-orange-500 border-orange-400/40 text-white'
+                            : 'bg-white/[0.04] border-white/10 text-slate-400 hover:text-white hover:bg-white/[0.08]'
                         }`}
                       >
                         {chip}
@@ -1399,7 +1399,7 @@ export const StoreTab: React.FC = () => {
                       value={productForm.sortOrder}
                       onChange={(e) => setProductForm((prev) => ({ ...prev, sortOrder: e.target.value }))}
                       placeholder="0 (Top Pin: 100)"
-                      className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-slate-700 rounded-xl text-white font-mono"
+                      className="w-full px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/10 focus:border-orange-500/40 focus:outline-none text-white font-mono transition-colors"
                     />
                     <span className="text-[10px] text-slate-400 block mt-0.5">Higher number ranks first</span>
                   </div>
@@ -1414,7 +1414,7 @@ export const StoreTab: React.FC = () => {
                       value={productForm.stock}
                       onChange={(e) => setProductForm((prev) => ({ ...prev, stock: Number(e.target.value) }))}
                       placeholder="50"
-                      className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-slate-700 rounded-xl text-white font-mono"
+                      className="w-full px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/10 focus:border-orange-500/40 focus:outline-none text-white font-mono transition-colors"
                     />
                     <span className="text-[10px] text-slate-400 block mt-0.5">Available units in stock</span>
                   </div>
@@ -1431,7 +1431,7 @@ export const StoreTab: React.FC = () => {
                     value={productForm.originalPrice}
                     onChange={(e) => setProductForm((prev) => ({ ...prev, originalPrice: e.target.value }))}
                     placeholder="e.g. 420000"
-                    className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-slate-700 rounded-xl text-white font-mono"
+                    className="w-full px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/10 focus:border-orange-500/40 focus:outline-none text-white font-mono transition-colors"
                   />
                 </div>
 
@@ -1446,13 +1446,13 @@ export const StoreTab: React.FC = () => {
                     required
                     value={productForm.price}
                     onChange={(e) => setProductForm((prev) => ({ ...prev, price: Number(e.target.value) }))}
-                    className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-slate-700 rounded-xl text-white font-mono"
+                    className="w-full px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/10 focus:border-orange-500/40 focus:outline-none text-white font-mono transition-colors"
                   />
                 </div>
 
                 {/* Discount Live Preview */}
                 {Number(productForm.originalPrice) > Number(productForm.price) && (
-                  <div className="sm:col-span-2 p-2.5 rounded-xl bg-red-950/40 border border-red-800/60 text-xs text-red-200 flex items-center justify-between">
+                  <div className="sm:col-span-2 p-3 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-200 flex items-center justify-between">
                     <span>Discount Live Preview:</span>
                     <div className="flex items-center gap-2">
                       <span className="line-through text-slate-400 font-mono">
@@ -1461,7 +1461,7 @@ export const StoreTab: React.FC = () => {
                       <span className="font-bold text-emerald-400 font-mono">
                         → {Number(productForm.price).toLocaleString('vi-VN')} đ
                       </span>
-                      <span className="px-2 py-0.5 rounded bg-red-600 text-white font-black text-[10px]">
+                      <span className="px-2.5 py-0.5 rounded-full bg-rose-600/95 text-white font-bold text-[10px]">
                         -{Math.round(((Number(productForm.originalPrice) - Number(productForm.price)) / Number(productForm.originalPrice)) * 100)}%
                       </span>
                     </div>
@@ -1477,17 +1477,17 @@ export const StoreTab: React.FC = () => {
                     value={productForm.sizesInput}
                     onChange={(e) => setProductForm((prev) => ({ ...prev, sizesInput: e.target.value }))}
                     placeholder="S, M, L, XL, 2XL"
-                    className="w-full px-3.5 py-2.5 bg-[#0B0F19] border border-slate-700 rounded-xl text-white"
+                    className="w-full px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/10 focus:border-orange-500/40 focus:outline-none text-white transition-colors"
                   />
                 </div>
               </div>
 
               {/* Dual Image Uploaders (Front & Back) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                <div className="p-3.5 rounded-2xl bg-[#0B0F19] border border-slate-800 space-y-2">
+                <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 focus-within:border-orange-500/40 space-y-2 transition-colors">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-white">Front Image (Default View) *</span>
-                    <label className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-orange-300 font-bold text-[11px] flex items-center gap-1 cursor-pointer">
+                    <label className="px-3 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-orange-300 font-bold text-[11px] flex items-center gap-1 cursor-pointer transition-colors">
                       {uploadingSide === 'FRONT' ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       ) : (
@@ -1507,26 +1507,26 @@ export const StoreTab: React.FC = () => {
                     value={productForm.frontImage}
                     onChange={(e) => setProductForm((prev) => ({ ...prev, frontImage: e.target.value }))}
                     placeholder="https://res.cloudinary.com/..."
-                    className="w-full px-3 py-1.5 bg-[#111827] border border-slate-700 rounded-lg text-[11px] text-white font-mono"
+                    className="w-full px-3 py-1.5 rounded-2xl bg-white/[0.04] border border-white/12 focus:border-orange-500/40 focus:outline-none text-[11px] text-white font-mono transition-colors"
                   />
                   {productForm.frontImage && (
                     <img
                       src={optimizeCloudinaryUrl(productForm.frontImage, 'card')}
                       alt="Front preview"
                       decoding="async"
-                      className="w-full h-32 object-cover rounded-xl border border-slate-800"
+                      className="w-full h-32 object-cover rounded-xl border border-white/10"
                     />
                   )}
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-[#0B0F19] border border-slate-800 space-y-2">
+                <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 focus-within:border-orange-500/40 space-y-2 transition-colors">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-white">Back Image (Mặt sau — Tùy chọn)</span>
                     <div className="flex items-center gap-1.5">
                       {productForm.backImage && (
-                        <button type="button" onClick={() => setProductForm((prev) => ({ ...prev, backImage: '' }))} className="px-2 py-1 rounded-lg bg-red-950/50 hover:bg-red-500/20 text-red-300 font-bold text-[11px] cursor-pointer">Xóa</button>
+                        <button type="button" onClick={() => setProductForm((prev) => ({ ...prev, backImage: '' }))} className="px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-rose-300 font-bold text-[11px] cursor-pointer transition-colors">Xóa</button>
                       )}
-                      <label className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-orange-300 font-bold text-[11px] flex items-center gap-1 cursor-pointer">
+                      <label className="px-3 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-orange-300 font-bold text-[11px] flex items-center gap-1 cursor-pointer transition-colors">
                         {uploadingSide === 'BACK' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
                         <span>Upload</span>
                         <input type="file" accept="image/*" className="hidden" onChange={(e) => handleImageFileUpload('BACK', e.target.files?.[0])} />
@@ -1538,14 +1538,14 @@ export const StoreTab: React.FC = () => {
                     value={productForm.backImage}
                     onChange={(e) => setProductForm((prev) => ({ ...prev, backImage: e.target.value }))}
                     placeholder="https://res.cloudinary.com/..."
-                    className="w-full px-3 py-1.5 bg-[#111827] border border-slate-700 rounded-lg text-[11px] text-white font-mono"
+                    className="w-full px-3 py-1.5 rounded-2xl bg-white/[0.04] border border-white/12 focus:border-orange-500/40 focus:outline-none text-[11px] text-white font-mono transition-colors"
                   />
                   {productForm.backImage && (
                     <img
                       src={optimizeCloudinaryUrl(productForm.backImage, 'card')}
                       alt="Back preview"
                       decoding="async"
-                      className="w-full h-32 object-cover rounded-xl border border-slate-800"
+                      className="w-full h-32 object-cover rounded-xl border border-white/10"
                     />
                   )}
                 </div>
@@ -1560,11 +1560,11 @@ export const StoreTab: React.FC = () => {
                   value={productForm.description}
                   onChange={(e) => setProductForm((prev) => ({ ...prev, description: e.target.value }))}
                   placeholder="Material, fit, performance highlights, sizing advice..."
-                  className="w-full px-3.5 py-2 bg-[#0B0F19] border border-slate-700 rounded-xl text-white font-sans leading-relaxed"
+                  className="w-full px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/10 focus:border-orange-500/40 focus:outline-none text-white font-sans leading-relaxed transition-colors"
                 />
               </div>
 
-              <div className="space-y-2 pt-2 border-t border-slate-800">
+              <div className="space-y-2 pt-2 border-t border-white/10">
                 <label className="flex items-center gap-2.5 font-bold text-slate-200 cursor-pointer">
                   <input
                     type="checkbox"
@@ -1594,22 +1594,22 @@ export const StoreTab: React.FC = () => {
                     }
                     className="w-4 h-4 rounded text-orange-500 focus:ring-orange-400"
                   />
-                  <span>Allow Player Competition Name Printing on Jersey</span>
+                  <span>Allow Player Name &amp; Number Printing on Jersey</span>
                 </label>
               </div>
 
-              <div className="pt-4 border-t border-slate-800 flex items-center justify-end gap-2">
+              <div className="pt-4 border-t border-white/10 flex items-center justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setIsProductModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold cursor-pointer"
+                  className="px-4 py-2 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/12 text-slate-300 hover:text-white font-bold transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingProduct}
-                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#8B0000] to-[#F97316] text-white font-bold cursor-pointer"
+                  className="px-5 py-2 rounded-full bg-gradient-to-r from-rose-600 to-orange-500 hover:brightness-110 text-white font-bold shadow-[0_0_18px_rgba(249,115,22,0.3)] transition-all cursor-pointer"
                 >
                   {savingProduct ? 'Saving...' : productForm.id ? 'Update Product' : 'Create Product'}
                 </button>

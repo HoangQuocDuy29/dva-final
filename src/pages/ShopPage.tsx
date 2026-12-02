@@ -260,8 +260,10 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
   const isProdJersey = isJerseyCategory(product.category);
   const isProdBall = isBallProduct(product);
   const genderFit = resolveProductGender(product);
+  const canCustomPrint = isProdJersey && product.allowCustomPrint !== false;
+  const sizeRange = Array.isArray(product.sizes) && product.sizes.length > 0 ? `${product.sizes[0]}–${product.sizes[product.sizes.length - 1]}` : 'S–4-5XL';
   const specLabel = isProdJersey
-    ? `${Array.isArray(product.sizes) && product.sizes.length > 0 ? `${product.sizes[0]}–${product.sizes[product.sizes.length - 1]}` : 'S–4-5XL'} · Custom Print`
+    ? (canCustomPrint ? `${sizeRange} · Custom Print` : sizeRange)
     : isProdBall
       ? 'Size 5 · FIVB Match Ball'
       : (Array.isArray(product.sizes) && product.sizes.length > 0 ? product.sizes : ['Standard']).join(' · ');
@@ -704,9 +706,10 @@ export const ShopPage: React.FC = () => {
 
     setSelectedSize(preset?.size || (defaultSizes.includes('L') ? 'L' : defaultSizes[0]));
     setQuantity(preset?.quantity && preset.quantity > 0 ? preset.quantity : 1);
-    setEnableCustomPrint(isJerseyCategory(product.category));
-    setCustomName(preset?.playerName ? preset.playerName.toUpperCase() : '');
-    setCustomNumber(preset?.playerNumber ? preset.playerNumber.replace(/\D/g, '').slice(0, 2) : '');
+    const canPrint = product.allowCustomPrint !== false && isJerseyCategory(product.category);
+    setEnableCustomPrint(canPrint);
+    setCustomName(canPrint && preset?.playerName ? preset.playerName.toUpperCase() : '');
+    setCustomNumber(canPrint && preset?.playerNumber ? preset.playerNumber.replace(/\D/g, '').slice(0, 2) : '');
     setHeightCm(preset?.height || '');
     setWeightKg(preset?.weight || '');
     setDeliveryMethod(preset?.delivery || 'COURT_PICKUP');
@@ -996,7 +999,11 @@ export const ShopPage: React.FC = () => {
                     />
                     <div className="text-left">
                       <span className="block text-xs font-extrabold text-white">Back View</span>
-                      <span className="text-[10px] text-slate-400">Player Name Print</span>
+                      <span className="text-[10px] text-slate-400">
+                        {currentDetailProduct.allowCustomPrint !== false && isJerseyCategory(currentDetailProduct.category)
+                          ? 'Player Name Print'
+                          : 'Back Design'}
+                      </span>
                     </div>
                   </button>
                 ) : (
@@ -1158,7 +1165,7 @@ export const ShopPage: React.FC = () => {
                   )}
 
                   {/* Jersey Customization: Player Name & Jersey Number (0-99) */}
-                  {isJerseyCategory(currentDetailProduct.category) && (
+                  {currentDetailProduct.allowCustomPrint !== false && isJerseyCategory(currentDetailProduct.category) && (
                     <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/12 space-y-3">
                       <div className="flex items-center gap-2 text-xs font-black uppercase text-orange-400">
                         <Shirt className="w-4 h-4" />
@@ -1248,16 +1255,17 @@ export const ShopPage: React.FC = () => {
                 <button
                   type="button"
                   disabled={Boolean(currentDetailProduct.isPaused)}
-                  onClick={() =>
+                  onClick={() => {
+                    const canPrint = currentDetailProduct.allowCustomPrint !== false && isJerseyCategory(currentDetailProduct.category);
                     handleOpenBuyNow(currentDetailProduct, {
                       size: detailSelectedSize,
                       quantity: detailQuantity,
-                      playerName: detailPlayerName,
-                      playerNumber: detailPlayerNumber,
+                      playerName: canPrint ? detailPlayerName : '',
+                      playerNumber: canPrint ? detailPlayerNumber : '',
                       delivery: detailDelivery,
                       address: detailShippingAddress,
-                    })
-                  }
+                    });
+                  }}
                   className={`flex-1 py-4 px-6 rounded-full font-heading font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer ${
                     currentDetailProduct.isPaused
                       ? 'bg-white/[0.05] text-slate-500 cursor-not-allowed border border-white/10'
