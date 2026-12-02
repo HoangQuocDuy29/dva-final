@@ -146,7 +146,7 @@ export const ContactRevealModal: React.FC<ContactRevealModalProps> = ({ target, 
       aria-modal="true"
       aria-labelledby="reveal-modal-title"
       onClick={(e) => { if (e.target === e.currentTarget && !submitting) onClose(); }}
-      className="fixed inset-0 z-[980] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md"
+      className="fixed inset-0 z-[980] flex items-center justify-center p-4 bg-black/75"
     >
       <div className="relative w-full max-w-sm rounded-3xl bg-[#0B0D12]/95 backdrop-blur-2xl border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.75)] text-white overflow-hidden">
         <div className="px-5 py-4 border-b border-white/10 flex items-start justify-between gap-3">
@@ -168,7 +168,7 @@ export const ContactRevealModal: React.FC<ContactRevealModalProps> = ({ target, 
             onClick={onClose}
             disabled={submitting}
             aria-label="Đóng"
-            className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer shrink-0 disabled:opacity-50"
+            className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer shrink-0 disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>

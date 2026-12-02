@@ -110,7 +110,7 @@ export async function getProductByIdOrSlug(idOrSlug: string, isStaffUser: boolea
 }
 
 export async function createProduct(data: Record<string, any>) {
-  const frontImage = (data.frontImage || data.imageUrl || '/courts/btl.png').trim();
+  const frontImage = (data.frontImage || data.imageUrl || '/courts/btl.webp').trim();
   const backImage = data.backImage ? String(data.backImage).trim() || null : null;
   const defaultSizes = isJerseyCategory(data.category)
     ? ['S', 'M', 'L', 'XL', '2XL', '3XL', '4-5XL']

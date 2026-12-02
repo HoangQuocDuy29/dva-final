@@ -309,7 +309,7 @@ export const CourtClubDetailPage: React.FC = () => {
             <button type="button" aria-label="Ảnh trước" onClick={(e) => { e.stopPropagation(); stepLightbox(-1); }} className="absolute left-3 sm:left-6 z-10 w-11 h-11 rounded-full bg-slate-900/85 hover:bg-orange-500 border border-white/20 text-white flex items-center justify-center shadow-xl cursor-pointer transition-colors"><ChevronLeft className="w-6 h-6" /></button>
             <button type="button" aria-label="Ảnh tiếp theo" onClick={(e) => { e.stopPropagation(); stepLightbox(1); }} className="absolute right-3 sm:right-6 z-10 w-11 h-11 rounded-full bg-slate-900/85 hover:bg-orange-500 border border-white/20 text-white flex items-center justify-center shadow-xl cursor-pointer transition-colors"><ChevronRight className="w-6 h-6" /></button>
           </>)}
-          <img src={optimizeCloudinaryUrl(gallery[lightboxIndex], 'zoom')} alt="" className="max-w-full max-h-[88vh] rounded-2xl object-contain" onClick={(e) => e.stopPropagation()} />
+          <img src={optimizeCloudinaryUrl(gallery[lightboxIndex], 'zoom')} alt={`${club.name} — ảnh ${lightboxIndex + 1}`} className="max-w-full max-h-[88vh] rounded-2xl object-contain" onClick={(e) => e.stopPropagation()} />
         </div>
       )}
       {toast && <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[990] max-w-[92vw] px-4 py-2.5 rounded-2xl bg-slate-900/95 border border-emerald-500/50 text-xs font-semibold text-emerald-200 shadow-2xl flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400 shrink-0" /><span>{toast}</span></div>}

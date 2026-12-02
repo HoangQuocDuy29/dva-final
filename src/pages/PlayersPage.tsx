@@ -16,6 +16,7 @@ import {
 import { Player, PlayerGender, SkillRank, VolleyballPosition, User as UserType, countryCodeToFlagEmoji } from '../types';
 import { SKILL_RANK_LIST, getSkillRankMeta, UNRANKED_BADGE_CLASS } from '../shared/skillRanks';
 import { playerService } from '../services/api';
+import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import { SlowServerPill } from '../components/common/GlassLoading';
 
 interface PlayersPageProps {
@@ -271,8 +272,12 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
           <div className="relative w-32 h-40 sm:w-36 sm:h-44 mx-auto rounded-2xl overflow-hidden border border-white/15 bg-gradient-to-b from-white/[0.06] to-transparent shadow-[0_12px_30px_rgba(0,0,0,0.45)] flex items-center justify-center">
             {player.avatarUrl ? (
               <img
-                src={player.avatarUrl}
+                src={optimizeCloudinaryUrl(player.avatarUrl, 320)}
                 alt={player.fullName}
+                width={144}
+                height={176}
+                loading="lazy"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
               />

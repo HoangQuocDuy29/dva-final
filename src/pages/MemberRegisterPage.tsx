@@ -927,7 +927,7 @@ export const MemberRegisterPage: React.FC = () => {
                   type="button"
                   onClick={handleClosePass}
                   aria-label={copy.pass.closeAria}
-                  className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer shrink-0 transition-colors"
+                  className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer shrink-0 transition-colors"
                 >
                   ✕
                 </button>

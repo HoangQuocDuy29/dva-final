@@ -179,12 +179,13 @@ export const CountrySelect: React.FC<CountrySelectProps> = ({
             {searchQuery && (
               <button
                 type="button"
+                aria-label="Clear country search"
                 onClick={() => {
                   setSearchQuery('');
                   setHighlightedIndex(0);
                   searchInputRef.current?.focus();
                 }}
-                className="text-slate-400 hover:text-white p-0.5 rounded cursor-pointer"
+                className="text-slate-400 hover:text-white w-9 h-9 inline-flex items-center justify-center rounded-lg cursor-pointer shrink-0"
                 title="Clear search"
               >
                 <X className="w-3.5 h-3.5" />

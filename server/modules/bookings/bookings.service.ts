@@ -148,7 +148,7 @@ export async function createCourt(data: Record<string, any>) {
               'Manual/Electronic scoreboard & referee whistle',
               'Airflow cooling & locker rooms',
             ],
-      imageUrl: data.imageUrl || '/courts/btl.png',
+      imageUrl: data.imageUrl || '/courts/btl.webp',
       status: isMaint ? 'MAINTENANCE' : 'ACTIVE',
       isMaintenance: isMaint,
       isAvailable: !isMaint,

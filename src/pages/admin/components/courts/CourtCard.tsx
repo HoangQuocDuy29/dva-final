@@ -69,7 +69,7 @@ export const CourtCard: React.FC<CourtCardProps> = ({
       <div>
         <div className="relative h-36 w-full bg-white/[0.04] overflow-hidden">
           <img
-            src={court.imageUrl || '/courts/btl.png'}
+            src={court.imageUrl || '/courts/btl.webp'}
             alt={court.name}
             referrerPolicy="no-referrer"
             className={`w-full h-full object-cover transition-all ${

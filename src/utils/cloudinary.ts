@@ -20,6 +20,9 @@ const CLOUDINARY_PRESETS: Record<CloudinaryImagePreset, string> = {
 
 const CLOUDINARY_UPLOAD_MARKER = '/image/upload/';
 const CLOUDINARY_TRANSFORM_TOKEN_RE = /(?:^|,)(?:f|q|w|h|c|dpr|e|ar|g|b|r|t|fl|bo|co|o|z)_[^/]+/;
+const LEGACY_LOCAL_PNG_RE = /^\/(?:logo|(?:courts|teams|coaches)\/[^/?#]+)\.png$/i;
+const normalizeLocalAssetUrl = (url: string): string =>
+  LEGACY_LOCAL_PNG_RE.test(url) ? url.replace(/\.png$/i, '.webp') : url;
 
 interface ParsedCloudinaryUrl {
   prefix: string;
@@ -62,7 +65,7 @@ export function optimizeCloudinaryUrl(
   presetOrWidth: CloudinaryImagePreset | number = 'card'
 ): string {
   if (!url || typeof url !== 'string') return '';
-  const trimmed = url.trim();
+  const trimmed = normalizeLocalAssetUrl(url.trim());
   const parsed = parseCloudinaryUploadUrl(trimmed);
   if (!parsed || parsed.hasTransform) return trimmed;
 
@@ -83,7 +86,7 @@ export function optimizeCloudinaryLogoUrl(
   size: number = 160
 ): string {
   if (!url || typeof url !== 'string') return '';
-  const trimmed = url.trim();
+  const trimmed = normalizeLocalAssetUrl(url.trim());
   const parsed = parseCloudinaryUploadUrl(trimmed);
   if (!parsed || parsed.hasTransform) return trimmed;
 

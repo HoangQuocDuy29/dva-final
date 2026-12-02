@@ -18,7 +18,7 @@ export const ContactBanner: React.FC<ContactBannerProps> = ({ className = '', co
       <div className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-5 sm:gap-6">
         {/* Left Side: Callout text with amber phone icon */}
         <div className="flex items-start sm:items-center gap-3.5">
-          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-amber-500/15 border border-amber-500/35 backdrop-blur-md flex items-center justify-center shrink-0 shadow-inner">
+          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center shrink-0 shadow-inner">
             <Phone className="w-5 h-5 text-amber-400 stroke-[2.2]" />
           </div>
 
@@ -39,7 +39,7 @@ export const ContactBanner: React.FC<ContactBannerProps> = ({ className = '', co
           {/* 1. Hotline */}
           <a
             href="tel:0768299329"
-            className="inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl font-bold text-xs sm:text-sm bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-amber-400/50 text-amber-200 hover:text-white backdrop-blur-xl shadow-sm active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl font-bold text-xs sm:text-sm bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-amber-400/50 text-amber-200 hover:text-white shadow-sm active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
           >
             <Phone className="w-4 h-4 text-amber-400 shrink-0" />
             <span className="font-sans tabular-nums">0768 299 329</span>
@@ -50,7 +50,7 @@ export const ContactBanner: React.FC<ContactBannerProps> = ({ className = '', co
             href="https://zalo.me/0768299329"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl font-bold text-xs sm:text-sm bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-sky-400/50 text-sky-200 hover:text-white backdrop-blur-xl shadow-sm active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl font-bold text-xs sm:text-sm bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-sky-400/50 text-sky-200 hover:text-white shadow-sm active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
           >
             <MessageCircle className="w-4 h-4 text-sky-400 shrink-0" />
             <span>Chat Zalo</span>
@@ -61,7 +61,7 @@ export const ContactBanner: React.FC<ContactBannerProps> = ({ className = '', co
             href="https://wa.me/84768299329"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl font-bold text-xs sm:text-sm bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-emerald-400/50 text-emerald-200 hover:text-white backdrop-blur-xl shadow-sm active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl font-bold text-xs sm:text-sm bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-emerald-400/50 text-emerald-200 hover:text-white shadow-sm active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
           >
             <Send className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>WhatsApp</span>
@@ -72,7 +72,7 @@ export const ContactBanner: React.FC<ContactBannerProps> = ({ className = '', co
             href="https://www.instagram.com/_nathan.hq_/"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl font-bold text-xs sm:text-sm bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-orange-500/40 text-pink-200 hover:text-white backdrop-blur-xl shadow-sm active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl font-bold text-xs sm:text-sm bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-orange-500/40 text-pink-200 hover:text-white shadow-sm active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
           >
             <Instagram className="w-4 h-4 text-pink-400 shrink-0" />
             <span>Instagram</span>

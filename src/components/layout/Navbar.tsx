@@ -267,8 +267,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             }`}
           >
             <img
-              src="/logo.png"
+              src="/logo.webp"
               alt="DVA Logo"
+              width={40}
+              height={40}
+              decoding="async"
               className="w-full h-full object-contain"
               onError={(e) => {
                 (e.target as HTMLElement).style.display = 'none';

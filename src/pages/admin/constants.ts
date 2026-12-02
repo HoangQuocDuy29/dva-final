@@ -379,7 +379,7 @@ export function createDefaultCoachForm(): Partial<CoachProfile> {
     role: 'Chuyên Gia Tấn Công Biên',
     experience: '5 năm kinh nghiệm',
     bio: '',
-    avatarUrl: '/coaches/duy.png',
+    avatarUrl: '/coaches/duy.webp',
     certifications: ['FIVB Level 1 Certified', 'Cựu VĐV Quốc Gia'],
   };
 }
@@ -394,7 +394,7 @@ export function createDefaultCourtForm(): Partial<Court> {
     floorType: 'Gerflor Taraflex Sport Pro',
     hourlyRate: 500000,
     minHours: 1.5,
-    imageUrl: '/courts/btl.png',
+    imageUrl: '/courts/btl.webp',
     status: 'ACTIVE',
     isMaintenance: false,
     isAvailable: true,

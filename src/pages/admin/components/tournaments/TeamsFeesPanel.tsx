@@ -36,8 +36,8 @@ import { buildCloudinaryFolder, optimizeCloudinaryUrl, uploadToCloudinary } from
 import { TeamLogo } from '../../../../components/tournaments/TeamLogoBadge';
 import { getNextAvailableJerseyNumber, suggestTeamShortName } from '../../../../shared/tournaments';
 
-/** Official DVA Volleyball Club crest served from `/public/logo.png` (1-click default for DVA squads). */
-const DVA_DEFAULT_LOGO_URL = '/logo.png';
+/** Official DVA Volleyball Club crest served from `/public/logo.webp` (1-click default for DVA squads). */
+const DVA_DEFAULT_LOGO_URL = '/logo.webp';
 
 const parseJerseyNumber = (raw: string): number | null => {
   const trimmed = raw.trim();

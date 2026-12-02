@@ -73,12 +73,12 @@ export { API_BASE_URL, getApiUrl };
 
 export interface HomeSummaryPayload {
   courts: Court[];
-  players: Player[];
+  seniorCaptain: Player | null;
   news: NewsPost[];
 }
 
 const homeSummaryCache = createSwrCache<HomeSummaryPayload>({
-  storagePrefix: 'dva_home_summary_v1:',
+  storagePrefix: 'dva_home_summary_v2:',
   freshMs: 60_000,
   staleMs: 300_000,
 });
@@ -128,7 +128,7 @@ export const STORE_PRODUCTS_SYNC_KEY = 'dva_store_products_rev';
 
 const storeProductsCache = createSwrCache<StoreProduct[]>({
   storagePrefix: 'dva_store_products_v1:',
-  freshMs: 5_000,
+  freshMs: 30_000,
   staleMs: 300_000,
   validate: Array.isArray,
 });
@@ -248,11 +248,12 @@ async function request<T>(endpoint: string, options?: RequestInit, fallbackData?
   try {
     let res: Response;
     try {
+      const hasBody = options?.body !== undefined && options?.body !== null;
       res = await fetch(url, {
         ...options,
         credentials: options?.credentials || 'include',
         headers: {
-          'Content-Type': 'application/json',
+          ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
           ...options?.headers,
         },
@@ -487,22 +488,18 @@ export const homeService = {
       fetcher: async () => {
         const res = await request<HomeSummaryPayload>('/home/summary', undefined, {
           courts: [],
-          players: [],
+          seniorCaptain: null,
           news: [],
         });
         const cleanedCourts = Array.isArray(res?.courts) ? res.courts.map(normalizeCourtRecord) : [];
-        const players = Array.isArray(res?.players) ? res.players : [];
         const news = Array.isArray(res?.news) ? res.news.map(normalizeNewsPost) : [];
         const payload: HomeSummaryPayload = {
           courts: cleanedCourts,
-          players,
+          seniorCaptain: res?.seniorCaptain ?? null,
           news,
         };
         if (cleanedCourts.length > 0) {
           courtsCache.set('default', cleanedCourts);
-        }
-        if (players.length > 0) {
-          playersCache.set('ALL:ALL:', players);
         }
         return payload;
       },
@@ -687,7 +684,7 @@ export const courtService = {
       hourlyRate: Number(courtData.hourlyRate) || 500000,
       minHours: Number(courtData.minHours) || 1.5,
       includes: courtData.includes || ['1 Free Official Mikasa V200W Match Ball', 'Airflow cooling & locker rooms'],
-      imageUrl: courtData.imageUrl || '/courts/btl.png',
+      imageUrl: courtData.imageUrl || '/courts/btl.webp',
       isAvailable: courtData.isAvailable !== false,
       isActive: true,
       subCourts: courtData.subCourts,
@@ -1082,7 +1079,7 @@ export const coachService = {
     const newCoach: CoachProfile = {
       ...coachData,
       id: `coach-${Date.now()}`,
-      avatarUrl: coachData.avatarUrl || '/coaches/duy.png',
+      avatarUrl: coachData.avatarUrl || '/coaches/duy.webp',
       certifications: coachData.certifications || [],
     } as CoachProfile;
 

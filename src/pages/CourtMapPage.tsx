@@ -763,7 +763,7 @@ export const CourtMapPage: React.FC = () => {
     const vt = VENUE_TYPE_META[venue.venueType] || VENUE_TYPE_META.COMMERCIAL;
 
     return (
-      <div className="flex flex-col h-full min-h-0 bg-[#0B0D12]/90 backdrop-blur-2xl text-white">
+      <div className={`flex flex-col h-full min-h-0 text-white ${isMobile ? 'bg-[#0B0D12]/95' : 'bg-[#0B0D12]/90 backdrop-blur-2xl'}`}>
         <div className="shrink-0 flex items-center justify-between px-4 py-3 bg-white/[0.03] border-b border-white/10">
           {!isMobile && !isFullscreen ? (
             <button type="button" onClick={() => setSelectedId(null)} className="inline-flex items-center gap-1 text-xs font-bold text-slate-300 hover:text-orange-400 cursor-pointer">
@@ -803,7 +803,7 @@ export const CourtMapPage: React.FC = () => {
             </div>
           )}
 
-          <div className="rounded-2xl overflow-hidden dva-glass-panel">
+          <div className="rounded-2xl overflow-hidden bg-white/[0.04] border border-white/10">
             {(venue.coverUrl || venue.imageUrl) && (
               <div className="relative h-36 bg-slate-900">
                 <img src={optimizeCloudinaryUrl(venue.coverUrl || venue.imageUrl, 'card')} alt={venue.name} className="w-full h-full object-cover" loading="lazy" />
@@ -878,7 +878,7 @@ export const CourtMapPage: React.FC = () => {
 
           <div className={`space-y-2.5 pb-4 ${closed ? 'opacity-50' : ''}`}>
             {list.length === 0 ? (
-              <div className="p-4 rounded-2xl dva-glass-panel text-center text-xs text-slate-400 space-y-2">
+              <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 text-center text-xs text-slate-400 space-y-2">
                 <p>Không có ca nào khớp bộ lọc hiện tại tại sân này.</p>
                 {activeSessions.length > 0 && (
                   <button type="button" onClick={() => setShowAllSessions(true)} className="px-3 py-1.5 rounded-full bg-orange-500/15 border border-orange-500/40 text-orange-300 font-bold cursor-pointer">
@@ -905,10 +905,10 @@ export const CourtMapPage: React.FC = () => {
                       cancelled
                         ? 'opacity-50 bg-white/[0.03] border-amber-500/40'
                         : rt.state === 'LIVE'
-                          ? 'opacity-80 hover:opacity-100 dva-glass-panel'
+                          ? 'opacity-80 hover:opacity-100 bg-white/[0.04] border-white/10'
                           : rt.state === 'UPCOMING'
                             ? 'bg-gradient-to-br from-orange-500/15 to-white/[0.04] border-orange-400/75 ring-1 ring-orange-500/35'
-                            : 'dva-glass-panel'
+                            : 'bg-white/[0.04] border-white/10'
                     }`}
                   >
                     {!closed && !cancelled && (rt.state === 'LIVE' || rt.state === 'UPCOMING' || rt.state === 'SCHEDULED') && (
@@ -1104,7 +1104,7 @@ export const CourtMapPage: React.FC = () => {
       {/* Header & Clustered Filter Bar */}
       <section className="bg-transparent pt-3 relative z-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-3">
-          <div className="dva-glass-panel backdrop-blur-2xl rounded-3xl p-4 sm:p-5 space-y-3.5 relative">
+          <div className="dva-glass-panel rounded-3xl p-4 sm:p-5 space-y-3.5 relative">
             {/* Title + Search & Area Row */}
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
               <div className="min-w-0 lg:shrink-0">
@@ -1506,7 +1506,7 @@ export const CourtMapPage: React.FC = () => {
             type="button"
             aria-label="Đóng"
             onClick={closeSheet}
-            className={`fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity duration-300 ease-out ${isSheetOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+            className={`fixed inset-0 bg-black/65 transition-opacity duration-300 ease-out ${isSheetOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
           />
           <div
             className={`fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] rounded-t-3xl overflow-hidden border-t border-white/15 bg-[#0B0D12]/95 backdrop-blur-2xl flex flex-col transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -1526,7 +1526,7 @@ export const CourtMapPage: React.FC = () => {
             type="button"
             aria-label="Đóng bộ lọc"
             onClick={() => setFilterSheetOpen(false)}
-            className="fixed inset-0 bg-black/65 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/65"
           />
           <div className="fixed inset-x-0 bottom-0 z-[960] rounded-t-3xl bg-[#0B0D12]/95 backdrop-blur-2xl border-t border-white/15 max-h-[82dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-5 shadow-2xl">
             <div className="flex items-center justify-between">

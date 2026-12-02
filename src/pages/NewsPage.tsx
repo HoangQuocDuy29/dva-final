@@ -12,6 +12,7 @@ import { NewsPost, NEWS_CATEGORIES, User as UserType } from '../types';
 import { newsService } from '../services/api';
 import { ShareButton } from '../components/common/ShareButton';
 import { formatEnglishDate } from '../utils/date';
+import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import { SlowServerPill } from '../components/common/GlassLoading';
 
 interface NewsPageProps {
@@ -232,8 +233,10 @@ export const NewsPage: React.FC<NewsPageProps> = ({ currentUser: _currentUser })
                 <div>
                   <div className="relative h-44 bg-gradient-to-br from-slate-950 via-slate-900 to-red-950 p-6 flex flex-col justify-between text-white overflow-hidden">
                     <img
-                      src={article.imageUrl || article.image || article.thumbnail || NEWS_FALLBACK_IMAGE}
+                      src={optimizeCloudinaryUrl(article.imageUrl || article.image || article.thumbnail || NEWS_FALLBACK_IMAGE, 'card')}
                       alt={article.title}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       onError={(e) => {
                         e.currentTarget.onerror = null;

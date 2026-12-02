@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { CalendarDays, Check, ChevronDown, ClipboardCheck, FileText, GitBranch, ShieldCheck, Trophy } from 'lucide-react';
@@ -12,15 +12,28 @@ import {
 import { ShareButton } from '../components/common/ShareButton';
 import { SlowServerPill } from '../components/common/GlassLoading';
 import { TournamentOverviewView } from '../components/tournaments/TournamentOverviewView';
-import { TournamentBracketView } from '../components/tournaments/TournamentBracketView';
-import { TournamentScheduleView } from '../components/tournaments/TournamentScheduleView';
-import {
-  TournamentOfficialsView,
-  TournamentRulesView,
-} from '../components/tournaments/TournamentRulesAndOfficialsView';
-import { TeamRosterDrawer } from '../components/tournaments/TeamRosterDrawer';
-import { CaptainRegisterModal } from '../components/tournaments/CaptainRegisterModal';
-import { TournamentCheckInView } from '../components/tournaments/TournamentCheckInView';
+
+const TournamentBracketView = lazy(() =>
+  import('../components/tournaments/TournamentBracketView').then((m) => ({ default: m.TournamentBracketView }))
+);
+const TournamentScheduleView = lazy(() =>
+  import('../components/tournaments/TournamentScheduleView').then((m) => ({ default: m.TournamentScheduleView }))
+);
+const TournamentRulesView = lazy(() =>
+  import('../components/tournaments/TournamentRulesAndOfficialsView').then((m) => ({ default: m.TournamentRulesView }))
+);
+const TournamentOfficialsView = lazy(() =>
+  import('../components/tournaments/TournamentRulesAndOfficialsView').then((m) => ({ default: m.TournamentOfficialsView }))
+);
+const TeamRosterDrawer = lazy(() =>
+  import('../components/tournaments/TeamRosterDrawer').then((m) => ({ default: m.TeamRosterDrawer }))
+);
+const CaptainRegisterModal = lazy(() =>
+  import('../components/tournaments/CaptainRegisterModal').then((m) => ({ default: m.CaptainRegisterModal }))
+);
+const TournamentCheckInView = lazy(() =>
+  import('../components/tournaments/TournamentCheckInView').then((m) => ({ default: m.TournamentCheckInView }))
+);
 
 type SubView = 'overview' | 'bracket' | 'schedule' | 'rules' | 'officials' | 'checkin';
 const VALID_SUBVIEWS: readonly SubView[] = ['overview', 'bracket', 'schedule', 'rules', 'officials', 'checkin'] as const;
@@ -70,8 +83,9 @@ export const TournamentsPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    void loadTournaments(true);
-  }, [loadTournaments]);
+    if (initialCache && !initialCache.isStale) return;
+    void loadTournaments(Boolean(initialCache?.isStale));
+  }, [initialCache, loadTournaments]);
 
   // Handle direct /tournaments/rules or /tournaments/bracket shortcuts without a slug
   const resolvedSlug = useMemo(() => {
@@ -261,7 +275,7 @@ export const TournamentsPage: React.FC = () => {
                   <div
                     role="listbox"
                     aria-label={t('header.switcherLabel')}
-                    className="absolute right-0 mt-2 w-full sm:w-[360px] max-w-[calc(100vw-2rem)] rounded-2xl bg-[#0B0D12]/95 backdrop-blur-2xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.85)] p-1.5 z-50 max-h-80 overflow-y-auto space-y-1"
+                    className="absolute right-0 mt-2 w-full sm:w-[360px] max-w-[calc(100vw-2rem)] rounded-2xl bg-[#0B0D12]/95 border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.85)] p-1.5 z-50 max-h-80 overflow-y-auto space-y-1"
                   >
                     {tournaments.map((item) => {
                       const isSelected = item.id === activeTournament.id;
@@ -362,53 +376,63 @@ export const TournamentsPage: React.FC = () => {
           />
         )}
 
-        {activeSubView === 'bracket' && (
-          <TournamentBracketView
-            tournament={activeTournament}
-            onSelectTeam={setSelectedTeamForDrawer}
-            onOpenRegister={() => setRegisterModalOpen(true)}
-          />
-        )}
+        <Suspense fallback={<div className="dva-skeleton h-72 rounded-3xl" />}>
+          {activeSubView === 'bracket' && (
+            <TournamentBracketView
+              tournament={activeTournament}
+              onSelectTeam={setSelectedTeamForDrawer}
+              onOpenRegister={() => setRegisterModalOpen(true)}
+            />
+          )}
 
-        {activeSubView === 'schedule' && (
-          <TournamentScheduleView
-            tournament={activeTournament}
-            onSelectTeam={setSelectedTeamForDrawer}
-            onOpenRegister={() => setRegisterModalOpen(true)}
-          />
-        )}
+          {activeSubView === 'schedule' && (
+            <TournamentScheduleView
+              tournament={activeTournament}
+              onSelectTeam={setSelectedTeamForDrawer}
+              onOpenRegister={() => setRegisterModalOpen(true)}
+            />
+          )}
 
-        {activeSubView === 'rules' && (
-          <TournamentRulesView
-            tournament={activeTournament}
-            onSelectTeam={setSelectedTeamForDrawer}
-            onOpenRegister={() => setRegisterModalOpen(true)}
-          />
-        )}
+          {activeSubView === 'rules' && (
+            <TournamentRulesView
+              tournament={activeTournament}
+              onSelectTeam={setSelectedTeamForDrawer}
+              onOpenRegister={() => setRegisterModalOpen(true)}
+            />
+          )}
 
-        {activeSubView === 'officials' && (
-          <TournamentOfficialsView tournament={activeTournament} />
-        )}
+          {activeSubView === 'officials' && (
+            <TournamentOfficialsView tournament={activeTournament} />
+          )}
 
-        {activeSubView === 'checkin' && (
-          <TournamentCheckInView tournament={activeTournament} />
-        )}
+          {activeSubView === 'checkin' && (
+            <TournamentCheckInView tournament={activeTournament} />
+          )}
+        </Suspense>
       </div>
 
-      {/* Team Roster & Match Journey Slide-over Drawer */}
-      <TeamRosterDrawer
-        tournament={activeTournament}
-        team={selectedTeamForDrawer}
-        onClose={() => setSelectedTeamForDrawer(null)}
-      />
+      {/* Team Roster & Match Journey Slide-over Drawer (Lazy-loaded on demand) */}
+      {selectedTeamForDrawer && (
+        <Suspense fallback={null}>
+          <TeamRosterDrawer
+            tournament={activeTournament}
+            team={selectedTeamForDrawer}
+            onClose={() => setSelectedTeamForDrawer(null)}
+          />
+        </Suspense>
+      )}
 
-      {/* Team Captain Unified Registration + VietQR Modal */}
-      <CaptainRegisterModal
-        isOpen={registerModalOpen}
-        tournament={activeTournament}
-        onClose={() => setRegisterModalOpen(false)}
-        onSuccess={() => loadTournaments(true)}
-      />
+      {/* Team Captain Unified Registration + VietQR Modal (Lazy-loaded on demand) */}
+      {registerModalOpen && (
+        <Suspense fallback={null}>
+          <CaptainRegisterModal
+            isOpen={registerModalOpen}
+            tournament={activeTournament}
+            onClose={() => setRegisterModalOpen(false)}
+            onSuccess={() => loadTournaments(true)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

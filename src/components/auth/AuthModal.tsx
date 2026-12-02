@@ -96,12 +96,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
       }}
       className={isPage
         ? 'min-h-screen -mt-20 flex flex-col items-center justify-center px-4 py-10 bg-transparent'
-        : 'fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-md overflow-hidden animate-in fade-in duration-200'}
+        : 'fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 overflow-hidden animate-in fade-in duration-200'}
     >
       {isPage && (
         <div className="flex flex-col items-center gap-2.5 mb-6">
           <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden border border-white/15 bg-white/[0.05] p-0.5 shadow-[0_8px_28px_rgba(249,115,22,0.28)] mx-auto">
-            <img src="/logo.png" alt="DVA Volleyball Club" className="w-full h-full object-cover rounded-full" />
+            <img src="/logo.webp" alt="DVA Volleyball Club" width={80} height={80} decoding="async" className="w-full h-full object-cover rounded-full" />
           </div>
           <span className="font-heading font-black text-sm tracking-[0.2em] uppercase text-white/90">DVA VOLLEYBALL</span>
         </div>
@@ -120,7 +120,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
         {/* Main Frosted Glass Card */}
         <div
           onAnimationEnd={(e) => { if (e.animationName === 'dva-shake-glow') setShakeKey(0); }}
-          className={`dva-glass-panel relative w-full rounded-3xl bg-white/[0.04] backdrop-blur-2xl border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden text-white max-h-[90vh] flex flex-col ${shakeKey > 0 ? 'animate-dva-shake' : ''}`}
+          className={`dva-glass-panel relative w-full rounded-3xl bg-white/[0.04] border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden text-white max-h-[90vh] flex flex-col ${shakeKey > 0 ? 'animate-dva-shake' : ''}`}
         >
           {/* Subtle top specular glass highlight */}
           <div
@@ -134,8 +134,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
               <div className="w-11 h-11 rounded-full bg-white/[0.06] border border-white/15 p-0.5 flex items-center justify-center shadow-lg shrink-0 overflow-hidden">
                 {!logoFailed ? (
                   <img
-                    src="/logo.png"
+                    src="/logo.webp"
                     alt="DVA Volleyball Club"
+                    width={44}
+                    height={44}
+                    decoding="async"
                     onError={() => setLogoFailed(true)}
                     className="w-full h-full object-cover rounded-full"
                   />
@@ -236,7 +239,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
               </div>
 
               {message && (
-                <div role="alert" className="rounded-2xl bg-rose-500/10 border border-rose-500/35 backdrop-blur-md px-3.5 py-2.5 text-xs text-rose-200 font-medium flex items-start gap-2">
+                <div role="alert" className="rounded-2xl bg-rose-500/10 border border-rose-500/35 px-3.5 py-2.5 text-xs text-rose-200 font-medium flex items-start gap-2">
                   <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
                   <span className="leading-snug">{message}</span>
                 </div>

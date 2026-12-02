@@ -33,6 +33,7 @@ import {
   sortSlotsByStartTime,
 } from '../shared/schedule';
 import { bookingService, courtService } from '../services/api';
+import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import { VietQRModal } from '../components/common/VietQRModal';
 import { ContactBanner } from '../components/common/ContactBanner';
 
@@ -646,8 +647,10 @@ const CourtBookingContent: React.FC = () => {
                     {/* Court Photograph Banner */}
                     <div className="relative h-44 w-full overflow-hidden bg-slate-900">
                       <img
-                        src={court.imageUrl}
+                        src={optimizeCloudinaryUrl(court.imageUrl, 'card')}
                         alt={court.name}
+                        loading="lazy"
+                        decoding="async"
                         referrerPolicy="no-referrer"
                         className={`w-full h-full object-cover transition-transform duration-500 ${
                           isMaintenance ? 'grayscale-[60%] brightness-50' : 'group-hover:scale-105'

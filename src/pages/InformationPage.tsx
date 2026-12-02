@@ -38,7 +38,7 @@ export const InformationPage: React.FC = () => {
   useEffect(() => {
     let active = true;
     clubScheduleService
-      .getPublic({ forceRefresh: true })
+      .getPublic()
       .then((rows) => {
         if (active && Array.isArray(rows)) {
           setScheduleSlots(rows);
@@ -257,7 +257,7 @@ export const InformationPage: React.FC = () => {
 
               <div className="pt-6">
                 <Link
-                  to="/services/training"
+                  to="/services/training-scrimmage"
                   className="w-full py-3 px-4 rounded-xl font-bold text-xs text-white bg-slate-800 hover:bg-slate-700 text-center block transition-colors cursor-pointer"
                 >
                   Enroll in Scrimmage Packages

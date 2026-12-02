@@ -15,7 +15,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { Court, Player, NewsPost, LeadershipMember } from '../types';
-import { homeService, leadershipService, playerService } from '../services/api';
+import { homeService, leadershipService } from '../services/api';
 import { formatEnglishDate } from '../utils/date';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import { DEFAULT_LEADERSHIP_FALLBACK, getLeadershipInitials, getLeadershipTheme } from '../utils/leadership';
@@ -33,6 +33,10 @@ const LeadershipCard: React.FC<{ member: LeadershipMember }> = ({ member }) => {
             <img
               src={optimizeCloudinaryUrl(member.avatarUrl, 'thumb')}
               alt={member.name}
+              width={80}
+              height={80}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover relative z-10"
               onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
             />
@@ -69,7 +73,7 @@ const LeadershipCard: React.FC<{ member: LeadershipMember }> = ({ member }) => {
 export const HomePage: React.FC = () => {
   const [initialCache] = useState(() => homeService.getCachedSummary());
   const [courts, setCourts] = useState<Court[]>(() => initialCache?.data.courts ?? []);
-  const [players, setPlayers] = useState<Player[]>(() => initialCache?.data.players ?? []);
+  const [seniorCaptainData, setSeniorCaptainData] = useState<Player | null>(() => initialCache?.data.seniorCaptain ?? null);
   const [news, setNews] = useState<NewsPost[]>(() => initialCache?.data.news ?? []);
   const [leadershipMembers, setLeadershipMembers] = useState<LeadershipMember[]>(
     () => leadershipService.getCachedPublic() || DEFAULT_LEADERSHIP_FALLBACK
@@ -115,31 +119,52 @@ export const HomePage: React.FC = () => {
     };
   }, [leadershipMembers.length]);
 
-  // Smooth continuous auto-sliding loop (moving left to right)
+  // Smooth continuous auto-sliding loop (pauses off-screen via IntersectionObserver & respects prefers-reduced-motion)
   useEffect(() => {
-    if (singleSetWidth <= 0) return;
+    const container = sliderRef.current;
+    if (singleSetWidth <= 0 || !container) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
 
-    let animId: number;
-    const speed = 0.7; // pixels per frame
+    let animId = 0;
+    let inView = true;
+    const speed = 0.7;
 
     const step = () => {
+      if (!inView) {
+        animId = 0;
+        return;
+      }
       if (!isHoveredRef.current && !isInteractingRef.current && !isDraggingRef.current && sliderRef.current) {
-        // Decreasing scrollLeft moves cards visually from Left to Right
         currentScrollPosRef.current -= speed;
-
         if (currentScrollPosRef.current <= 0) {
           currentScrollPosRef.current += singleSetWidth;
         } else if (currentScrollPosRef.current >= 2 * singleSetWidth) {
           currentScrollPosRef.current -= singleSetWidth;
         }
-
         sliderRef.current.scrollLeft = currentScrollPosRef.current;
       }
       animId = requestAnimationFrame(step);
     };
 
-    animId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(animId);
+    const startLoop = () => {
+      if (!animId && inView) animId = requestAnimationFrame(step);
+    };
+    const observer =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            ([entry]) => {
+              inView = Boolean(entry?.isIntersecting);
+              if (inView) startLoop();
+            },
+            { rootMargin: '120px 0px' }
+          )
+        : null;
+    observer?.observe(container);
+    startLoop();
+    return () => {
+      observer?.disconnect();
+      if (animId) cancelAnimationFrame(animId);
+    };
   }, [singleSetWidth]);
 
   // Global mouse up to reliably stop drag even when releasing outside container
@@ -258,7 +283,7 @@ export const HomePage: React.FC = () => {
   useEffect(() => {
     let cancelled = false;
     leadershipService
-      .getPublic({ forceRefresh: true })
+      .getPublic()
       .then((rows) => {
         if (!cancelled && Array.isArray(rows) && rows.length > 0) {
           setLeadershipMembers(rows);
@@ -279,7 +304,7 @@ export const HomePage: React.FC = () => {
       .getSummary({ forceRefresh: Boolean(initialCache?.isStale) })
       .then((summary) => {
         setCourts(summary.courts);
-        setPlayers(summary.players);
+        setSeniorCaptainData(summary.seniorCaptain);
         setNews(summary.news);
       })
       .catch((err) => {
@@ -290,29 +315,9 @@ export const HomePage: React.FC = () => {
       });
   }, []);
 
-  const [seniorPlayers, setSeniorPlayers] = useState<Player[]>(() =>
-    (initialCache?.data.players ?? []).filter((p) => String(p.level || '').toUpperCase() === 'SENIOR')
-  );
-
-  useEffect(() => {
-    let cancelled = false;
-    playerService
-      .getPlayers({ level: 'SENIOR', forceRefresh: true })
-      .then((rows) => {
-        if (!cancelled && Array.isArray(rows) && rows.length > 0) setSeniorPlayers(rows);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const seniorPool = seniorPlayers.length > 0 ? seniorPlayers : players.filter((p) => String(p.level || '').toUpperCase() === 'SENIOR');
   const seniorCaptain =
-    seniorPool.find((p) => p.isCaptain || (p as any).captain) ||
-    seniorPool[0] ||
+    seniorCaptainData ||
     ({ fullName: 'Hoàng Quốc Duy', jerseyNumber: 17, spikeTouch: 285, blockTouch: 270 } as Player);
-  const featuredPlayers = players.slice(0, 3);
   const latestNews = news.slice(0, 3);
 
   return (
@@ -390,15 +395,15 @@ export const HomePage: React.FC = () => {
             <div className="lg:col-span-5">
               <div className="relative rounded-3xl overflow-hidden dva-glass-panel p-6 space-y-5">
                 
-                {/* Court illustration graphic with /courts/btl.png backdrop */}
+                {/* Court illustration graphic with /courts/btl.webp backdrop */}
                 <div className="relative h-64 rounded-2xl overflow-hidden border border-white/15 flex flex-col justify-between p-5">
-                  <img src="/courts/btl.png" alt="DVA Sports Arena" className="absolute inset-0 h-full w-full object-cover" />
+                  <img src="/courts/btl.webp" alt="DVA Sports Arena" width={1280} height={720} fetchPriority="high" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
                   <div className="absolute inset-0 bg-gradient-to-b from-[#0B0D12]/80 via-[#0B0D12]/70 to-[#0B0D12]/90" aria-hidden="true" />
                   <div className="relative z-10 flex justify-between items-start">
                     <span className="px-3 py-1 bg-red-600 text-white font-extrabold text-xs rounded-lg uppercase tracking-wider shadow">
                       CENTRAL COURT · MAIN ARENA
                     </span>
-                    <span className="text-xs text-slate-200 font-mono bg-black/55 px-2 py-1 rounded backdrop-blur border border-white/15">
+                    <span className="text-xs text-slate-200 font-mono bg-[#0B0D12]/85 px-2 py-1 rounded border border-white/15">
                       Taraflex 7.5mm
                     </span>
                   </div>
@@ -547,8 +552,10 @@ export const HomePage: React.FC = () => {
 
               <div className="h-40 rounded-2xl overflow-hidden relative bg-gradient-to-br from-red-950 via-slate-900 to-black p-4 flex flex-col justify-between border border-red-900/30">
                 <img
-                  src="/teams/senior.png"
+                  src="/teams/senior.webp"
                   alt="DVA Senior Team"
+                  loading="lazy"
+                  decoding="async"
                   className="absolute inset-0 w-full h-full object-cover opacity-40 group-hover:scale-105 transition-transform duration-500 pointer-events-none"
                   onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
                 />
@@ -607,8 +614,10 @@ export const HomePage: React.FC = () => {
 
               <div className="h-40 rounded-2xl overflow-hidden relative bg-gradient-to-br from-blue-950 via-slate-900 to-black p-4 flex flex-col justify-between border border-blue-900/30">
                 <img
-                  src="/teams/junior.png"
+                  src="/teams/junior.webp"
                   alt="DVA Junior Team"
+                  loading="lazy"
+                  decoding="async"
                   className="absolute inset-0 w-full h-full object-cover opacity-40 group-hover:scale-105 transition-transform duration-500 pointer-events-none"
                   onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
                 />
@@ -667,8 +676,10 @@ export const HomePage: React.FC = () => {
 
               <div className="h-40 rounded-2xl overflow-hidden relative bg-gradient-to-br from-emerald-950 via-slate-900 to-black p-4 flex flex-col justify-between border border-emerald-900/30">
                 <img
-                  src="/teams/youth.png"
+                  src="/teams/youth.webp"
                   alt="DVA Youth"
+                  loading="lazy"
+                  decoding="async"
                   className="absolute inset-0 w-full h-full object-cover opacity-40 group-hover:scale-105 transition-transform duration-500 pointer-events-none"
                   onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
                 />
@@ -824,8 +835,10 @@ export const HomePage: React.FC = () => {
                   <div>
                     <div className="relative h-44 w-full overflow-hidden bg-slate-900">
                       <img
-                        src={court.imageUrl}
+                        src={optimizeCloudinaryUrl(court.imageUrl, 'card')}
                         alt={court.name}
+                        loading="lazy"
+                        decoding="async"
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       />
@@ -835,7 +848,7 @@ export const HomePage: React.FC = () => {
                         <span className="px-2.5 py-0.5 rounded text-[11px] font-extrabold uppercase bg-red-600 text-white shadow-md">
                           {court.code}
                         </span>
-                        <span className="font-mono text-xs bg-black/60 backdrop-blur px-2.5 py-0.5 rounded text-orange-400 font-bold border border-orange-500/30">
+                        <span className="font-mono text-xs bg-[#0B0D12]/85 px-2.5 py-0.5 rounded text-orange-400 font-bold border border-orange-500/30">
                           {court.hourlyRate ? `${Math.round(court.hourlyRate / 1000)}k/h` : '500k/h'}
                         </span>
                       </div>

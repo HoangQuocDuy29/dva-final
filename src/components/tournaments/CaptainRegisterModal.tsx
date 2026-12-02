@@ -284,6 +284,7 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
 
           <button
             type="button"
+            aria-label="Close registration modal"
             onClick={onClose}
             className="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300 cursor-pointer shrink-0"
           >
@@ -575,8 +576,9 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
                         {players.length > 6 && (
                           <button
                             type="button"
+                            aria-label={`Remove athlete ${idx + 1}`}
                             onClick={() => setPlayers((prev) => prev.filter((_, i) => i !== idx))}
-                            className="p-1.5 rounded-lg bg-slate-800 hover:bg-red-950 text-slate-400 hover:text-red-300 cursor-pointer"
+                            className="w-9 h-9 inline-flex items-center justify-center rounded-lg bg-slate-800 hover:bg-red-950 text-slate-400 hover:text-red-300 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

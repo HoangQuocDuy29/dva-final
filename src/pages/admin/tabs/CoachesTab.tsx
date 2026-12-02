@@ -75,7 +75,7 @@ export const CoachesTab: React.FC = () => {
                 age: undefined,
                 specialty: '',
                 bio: '',
-                avatarUrl: '/coaches/duy.png',
+                avatarUrl: '/coaches/duy.webp',
                 certifications: ['FIVB Level 1 Certified', 'Cựu VĐV Quốc Gia'],
               });
               setIsCoachModalOpen(true);

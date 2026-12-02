@@ -89,8 +89,10 @@ export const GoogleSheetsViewerModal: React.FC<GoogleSheetsViewerModalProps> = (
               <span>Refresh</span>
             </button>
             <button
+              type="button"
+              aria-label="Close spreadsheet viewer"
               onClick={onClose}
-              className="w-8 h-8 rounded-full bg-emerald-900 hover:bg-emerald-800 flex items-center justify-center text-emerald-200 hover:text-white"
+              className="w-9 h-9 rounded-full bg-emerald-900 hover:bg-emerald-800 flex items-center justify-center text-emerald-200 hover:text-white cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>

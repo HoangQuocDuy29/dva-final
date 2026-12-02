@@ -152,7 +152,7 @@ const createInitialProductForm = (product?: StoreProduct | null): ProductFormSta
       price: Number(product.price) || 350000,
       stock: Number(product.stock ?? 50),
       sortOrder: product.sortOrder ?? 0,
-      frontImage: product.frontImage || product.imageUrl || '/courts/btl.png',
+      frontImage: product.frontImage || product.imageUrl || '/courts/btl.webp',
       backImage: product.backImage && product.backImage !== (product.frontImage || product.imageUrl) ? product.backImage : '',
       description: product.description || '',
       sizesInput:
@@ -182,7 +182,7 @@ const createInitialProductForm = (product?: StoreProduct | null): ProductFormSta
     price: 350000,
     stock: 50,
     sortOrder: 0,
-    frontImage: '/courts/btl.png',
+    frontImage: '/courts/btl.webp',
     backImage: '',
     description: '',
     sizesInput: 'S, M, L, XL, 2XL, 3XL, 4-5XL',
@@ -363,7 +363,7 @@ export const StoreTab: React.FC = () => {
         price: Math.max(0, Math.round(Number(productForm.price) || 0)),
         stock: Math.max(0, Math.round(Number(productForm.stock) || 0)),
         sortOrder: Math.round(Number(productForm.sortOrder) || 0),
-        frontImage: productForm.frontImage.trim() || '/courts/btl.png',
+        frontImage: productForm.frontImage.trim() || '/courts/btl.webp',
         backImage: productForm.backImage.trim() || '',
         description: productForm.description.trim(),
         sizes: parsedSizes.length > 0 ? parsedSizes : ['S', 'M', 'L', 'XL', '2XL'],
@@ -1044,7 +1044,7 @@ export const StoreTab: React.FC = () => {
                           <td className="py-3 px-3">
                             <div className="flex items-center gap-2">
                               <img
-                                src={optimizeCloudinaryUrl(p.frontImage || p.imageUrl || '/courts/btl.png', 'thumb')}
+                                src={optimizeCloudinaryUrl(p.frontImage || p.imageUrl || '/courts/btl.webp', 'thumb')}
                                 alt={`${p.name} front`}
                                 width={44}
                                 height={44}

@@ -33,22 +33,37 @@ function writeNewsJsonFile(items: any[]): void {
 
 export async function getHomeSummary() {
   return getOrSetCache('home:summary', 60_000, async () => {
-    const [courts, players, news] = await Promise.all([
+    const [courts, seniorCaptain, news] = await Promise.all([
       prisma.court.findMany({ where: { isActive: true }, orderBy: { createdAt: 'asc' } }),
-      prisma.player.findMany({
-        where: { isActive: true },
-        orderBy: [{ level: 'asc' }, { isCaptain: 'desc' }, { jerseyNumber: 'asc' }],
+      prisma.player.findFirst({
+        where: { isActive: true, level: 'SENIOR' },
+        orderBy: [{ isCaptain: 'desc' }, { jerseyNumber: 'asc' }],
       }),
       prisma.newsPost.findMany({
+        select: {
+          id: true,
+          title: true,
+          slug: true,
+          excerpt: true,
+          thumbnail: true,
+          category: true,
+          authorName: true,
+          authorRole: true,
+          publishedAt: true,
+          createdAt: true,
+          readTimeMinutes: true,
+          featured: true,
+          isPinned: true,
+        },
         orderBy: [{ isPinned: 'desc' }, { publishedAt: 'desc' }, { createdAt: 'desc' }],
-        take: 6,
+        take: 3,
       }),
     ]);
 
     return {
       courts: courts.map(toCourtDto),
-      players: players.map(toPlayerDto),
-      news: news.map(toNewsDto),
+      seniorCaptain: seniorCaptain ? toPlayerDto(seniorCaptain) : null,
+      news: news.map((n) => toNewsDto({ ...n, content: '', authorId: null, updatedAt: n.createdAt })),
     };
   });
 }

@@ -17,6 +17,7 @@ import {
 import { TrainingCourse, CoachProfile } from '../types';
 import { deriveDefaultUsavRangeForLevel } from '../shared/skillRanks';
 import { trainingService, coachService, googleScriptSyncService } from '../services/api';
+import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import { CourseDetailModal } from '../components/training/CourseDetailModal';
 
 /** Billing Unit: prioritizes `priceUnit` and normalizes any legacy Vietnamese unit into English. */
@@ -487,8 +488,9 @@ export const TrainingPage: React.FC = () => {
               </div>
               <button
                 type="button"
+                aria-label="Dismiss notice"
                 onClick={() => setUnavailableNotice(null)}
-                className="text-amber-400 hover:text-white ml-2 p-1 cursor-pointer"
+                className="text-amber-400 hover:text-white ml-2 w-9 h-9 inline-flex items-center justify-center rounded-lg cursor-pointer shrink-0"
                 title="Dismiss"
               >
                 <X className="w-4 h-4" />
@@ -749,8 +751,10 @@ export const TrainingPage: React.FC = () => {
                     {/* Coach Photo */}
                     <div className="w-full h-52 rounded-2xl overflow-hidden bg-[#0c1017] border border-slate-700/60 relative shadow-inner">
                       <img
-                        src={coach.avatarUrl}
+                        src={optimizeCloudinaryUrl(coach.avatarUrl, 480)}
                         alt={coach.name}
+                        loading="lazy"
+                        decoding="async"
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />

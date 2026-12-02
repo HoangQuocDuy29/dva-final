@@ -3,10 +3,16 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from
 import { Analytics } from '@vercel/analytics/react';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
-import { AuthModal, getPostLoginPath } from './components/auth/AuthModal';
-import { WaterRippleReveal, RippleOrigin } from './components/WaterRippleReveal';
+import type { RippleOrigin } from './components/WaterRippleReveal';
 import { HomePage } from './pages/HomePage';
 
+const HUB_ROLES = new Set(['SUPERADMIN', 'ADMIN', 'CAPTAIN', 'COACH', 'STAFF']);
+const getPostLoginPath = (role?: string) => (HUB_ROLES.has(role || '') ? '/admin/dashboard' : '/');
+
+const AuthModal = lazy(() => import('./components/auth/AuthModal').then((m) => ({ default: m.AuthModal })));
+const WaterRippleReveal = lazy(() =>
+  import('./components/WaterRippleReveal').then((m) => ({ default: m.WaterRippleReveal }))
+);
 const GoogleSheetsViewerModal = lazy(() =>
   import('./components/common/GoogleSheetsViewerModal').then((m) => ({ default: m.GoogleSheetsViewerModal }))
 );
@@ -254,8 +260,12 @@ export default function App() {
         {/* Floating Back to Top Button */}
         <BackToTop />
 
-        {/* WebGL 3D Water Ripple & Circular Reveal Login Transition */}
-        <WaterRippleReveal origin={rippleOrigin} onComplete={handleRippleComplete} />
+        {/* WebGL 3D Water Ripple & Circular Reveal Login Transition (Lazy-loaded on demand) */}
+        {rippleOrigin && (
+          <Suspense fallback={null}>
+            <WaterRippleReveal origin={rippleOrigin} onComplete={handleRippleComplete} />
+          </Suspense>
+        )}
 
       </div>
       <Analytics />

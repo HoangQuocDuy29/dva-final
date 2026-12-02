@@ -122,7 +122,7 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
 
     return (
       <div
-        className={`rounded-2xl bg-white/[0.04] backdrop-blur-lg border p-3.5 space-y-2 transition-all ${
+        className={`rounded-2xl bg-white/[0.04] border p-3.5 space-y-2 transition-all ${
           isLive
             ? 'border-red-500 shadow-lg shadow-red-950/30'
             : isCompleted
@@ -285,7 +285,7 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
           : 'bg-sky-500/15 text-sky-300 border-sky-500/30';
 
       return (
-        <div className={`rounded-2xl bg-white/[0.03] backdrop-blur-md border ${accentBorder} p-4 space-y-3`}>
+        <div className={`rounded-2xl bg-white/[0.035] border ${accentBorder} p-4 space-y-3`}>
           <div className="flex items-center justify-between gap-2">
             <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase border ${badgeTone}`}>
               {poolTitle}

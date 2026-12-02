@@ -117,7 +117,7 @@ export const MatchScoreboardRow: React.FC<MatchScoreboardRowProps> = ({
         {renderTeamSide('HOME', homeTeam, match.homeLabel, homeBadge)}
 
         {/* Center VS / Set Scoreline Pill */}
-        <div className="flex flex-col items-center justify-center px-2 sm:px-3.5 py-1 sm:py-1.5 rounded-xl bg-white/[0.06] backdrop-blur-md border border-white/15 min-w-[60px] sm:min-w-[72px] shrink-0">
+        <div className="flex flex-col items-center justify-center px-2 sm:px-3.5 py-1 sm:py-1.5 rounded-xl bg-[#0B0D12]/85 border border-white/15 min-w-[60px] sm:min-w-[72px] shrink-0">
           {showScore ? (
             <>
               <span className="font-mono font-black text-sm sm:text-base leading-tight text-amber-400 tabular-nums whitespace-nowrap">

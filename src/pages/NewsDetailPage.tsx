@@ -6,6 +6,7 @@ import { NewsPost, NEWS_CATEGORIES } from '../types';
 import { newsService } from '../services/api';
 import { ShareButton } from '../components/common/ShareButton';
 import { formatEnglishDate, formatPublishDate } from '../utils/date';
+import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 
 export { formatEnglishDate, formatPublishDate };
 
@@ -178,8 +179,10 @@ export const NewsDetailPage: React.FC = () => {
         {coverImage && (
           <figure className="relative rounded-2xl sm:rounded-3xl overflow-hidden border border-white/10 shadow-2xl bg-slate-950">
             <img
-              src={coverImage}
+              src={optimizeCloudinaryUrl(coverImage, 'detail')}
               alt={article.title}
+              decoding="async"
+              fetchPriority="high"
               referrerPolicy="no-referrer"
               onError={(e) => {
                 e.currentTarget.onerror = null;

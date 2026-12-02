@@ -64,7 +64,7 @@ import {
 } from '../shared/sizeGuide';
 
 const DEFAULT_COURT_PICKUP_ADDRESS = '155 Truong Chinh - Thanh Xuan - Hanoi (DVA Court - BTL Thong Tin)';
-const FALLBACK_PRODUCT_IMAGE = '/courts/btl.png';
+const FALLBACK_PRODUCT_IMAGE = '/courts/btl.webp';
 const CARD_IMAGE_SIZES = '(max-width: 640px) 48vw, (max-width: 1024px) 32vw, 24vw';
 
 const GENDER_BADGE_CLASS: Record<ProductGenderCategory, string> = {
@@ -362,7 +362,7 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
               type="button"
               onClick={handleToggleCardSide}
               aria-label={`Switch to ${wantBack ? 'Front' : 'Back'} view`}
-              className="absolute bottom-2.5 left-2.5 rounded-full px-2.5 py-1 bg-[#0B0D12]/85 hover:bg-[#0B0D12] border border-white/15 text-[11px] font-medium text-slate-100 flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="absolute bottom-2.5 left-2.5 min-h-[36px] rounded-full px-3 bg-[#0B0D12]/85 hover:bg-[#0B0D12] border border-white/15 text-[11px] font-medium text-slate-100 flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <span className={`w-1.5 h-1.5 rounded-full ${wantBack ? 'bg-orange-400' : 'bg-emerald-400'}`} />
               <span>{wantBack ? 'Back' : 'Front'}</span>
@@ -376,10 +376,11 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
               e.stopPropagation();
               onQuickView(product);
             }}
-            className="absolute bottom-2.5 right-2.5 w-8 h-8 rounded-full bg-[#0B0D12]/85 hover:bg-[#0B0D12] border border-white/15 text-orange-400 flex items-center justify-center transition-colors cursor-pointer"
+            aria-label={`Quick view ${product.name}`}
+            className="absolute bottom-2.5 right-2.5 w-9 h-9 rounded-full bg-[#0B0D12]/85 hover:bg-[#0B0D12] border border-white/15 text-orange-400 flex items-center justify-center transition-colors cursor-pointer"
             title="Quick View"
           >
-            <Eye className="w-3.5 h-3.5" />
+            <Eye className="w-4 h-4" />
           </button>
         </div>
 
@@ -606,10 +607,10 @@ export const ShopPage: React.FC = () => {
 
   useEffect(() => {
     let mounted = true;
-    const fetchCatalog = async (showSpinner: boolean) => {
+    const fetchCatalog = async (showSpinner: boolean, forceRefresh = false) => {
       if (showSpinner) setLoading(true);
       try {
-        const res = await storeService.getProducts({ activeOnly: true, forceRefresh: true });
+        const res = await storeService.getProducts({ activeOnly: true, forceRefresh });
         if (mounted) {
           const activeList = Array.isArray(res)
             ? res.filter((p) => p.isActive !== false && p.isPaused !== true)
@@ -622,12 +623,14 @@ export const ShopPage: React.FC = () => {
         if (mounted) setLoading(false);
       }
     };
-    fetchCatalog(!initialCache);
+    if (!initialCache || initialCache.isStale) {
+      fetchCatalog(!initialCache, Boolean(initialCache?.isStale));
+    }
 
     const handleCrossTabSync = (e: StorageEvent) => {
       if (e.key === STORE_PRODUCTS_SYNC_KEY) {
         storeService.invalidateProductsCache(false);
-        fetchCatalog(false);
+        fetchCatalog(false, true);
       }
     };
     window.addEventListener('storage', handleCrossTabSync);
@@ -732,7 +735,7 @@ export const ShopPage: React.FC = () => {
   };
 
   const handleOpenZoom = (product: StoreProduct, initialSide: 'FRONT' | 'BACK' = 'FRONT') => {
-    const front = product.frontImage || product.imageUrl || '/courts/btl.png';
+    const front = product.frontImage || product.imageUrl || '/courts/btl.webp';
     const back = product.backImage && product.backImage !== front ? product.backImage : undefined;
     setZoomLightbox({
       isOpen: true,
@@ -1133,8 +1136,9 @@ export const ShopPage: React.FC = () => {
                       <div className="flex items-center bg-white/[0.05] border border-white/12 rounded-xl p-1">
                         <button
                           type="button"
+                          aria-label="Decrease quantity"
                           onClick={() => setDetailQuantity((q) => Math.max(1, q - 1))}
-                          className="w-8 h-8 rounded-lg bg-white/[0.08] hover:bg-white/15 text-white font-bold flex items-center justify-center cursor-pointer transition-colors"
+                          className="w-9 h-9 rounded-lg bg-white/[0.08] hover:bg-white/15 text-white font-bold flex items-center justify-center cursor-pointer transition-colors"
                         >
                           <Minus className="w-3.5 h-3.5" />
                         </button>
@@ -1143,8 +1147,9 @@ export const ShopPage: React.FC = () => {
                         </span>
                         <button
                           type="button"
+                          aria-label="Increase quantity"
                           onClick={() => setDetailQuantity((q) => Math.min(50, q + 1))}
-                          className="w-8 h-8 rounded-lg bg-white/[0.08] hover:bg-white/15 text-white font-bold flex items-center justify-center cursor-pointer transition-colors"
+                          className="w-9 h-9 rounded-lg bg-white/[0.08] hover:bg-white/15 text-white font-bold flex items-center justify-center cursor-pointer transition-colors"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
@@ -1468,7 +1473,7 @@ export const ShopPage: React.FC = () => {
       {/* ===================================================================== */}
       {quickViewProduct && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md animate-in fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 animate-in fade-in"
           onClick={() => setQuickViewProduct(null)}
         >
           <div
@@ -1491,7 +1496,7 @@ export const ShopPage: React.FC = () => {
                 type="button"
                 onClick={() => setQuickViewProduct(null)}
                 aria-label="Close quick view"
-                className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white transition-colors cursor-pointer shrink-0"
+                className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1740,8 +1745,9 @@ export const ShopPage: React.FC = () => {
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
+                  aria-label="Zoom out"
                   onClick={() => setZoomLightbox((prev) => ({ ...prev, zoomLevel: Math.max(1, prev.zoomLevel - 0.5) }))}
-                  className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 text-white flex items-center justify-center cursor-pointer transition-colors"
+                  className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 text-white flex items-center justify-center cursor-pointer transition-colors"
                   title="Zoom Out"
                 >
                   <ZoomOut className="w-4 h-4" />
@@ -1751,16 +1757,18 @@ export const ShopPage: React.FC = () => {
                 </span>
                 <button
                   type="button"
+                  aria-label="Zoom in"
                   onClick={() => setZoomLightbox((prev) => ({ ...prev, zoomLevel: Math.min(3, prev.zoomLevel + 0.5) }))}
-                  className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 text-white flex items-center justify-center cursor-pointer transition-colors"
+                  className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 text-white flex items-center justify-center cursor-pointer transition-colors"
                   title="Zoom In"
                 >
                   <ZoomIn className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
+                  aria-label="Reset zoom"
                   onClick={() => setZoomLightbox((prev) => ({ ...prev, zoomLevel: 1 }))}
-                  className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 text-white flex items-center justify-center cursor-pointer transition-colors"
+                  className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 text-white flex items-center justify-center cursor-pointer transition-colors"
                   title="Reset Zoom"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
@@ -1776,7 +1784,7 @@ export const ShopPage: React.FC = () => {
       {/* ===================================================================== */}
       {isSizeGuideOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md animate-in fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 animate-in fade-in"
           onClick={() => setIsSizeGuideOpen(false)}
         >
           <div
@@ -1795,8 +1803,9 @@ export const ShopPage: React.FC = () => {
               </div>
               <button
                 type="button"
+                aria-label="Close size guide"
                 onClick={() => setIsSizeGuideOpen(false)}
-                className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white transition-colors cursor-pointer"
+                className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1871,7 +1880,7 @@ export const ShopPage: React.FC = () => {
       {/* ===================================================================== */}
       {selectedProduct && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md animate-in fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 animate-in fade-in"
           onClick={handleCloseBuyNow}
         >
           <div
@@ -1905,7 +1914,7 @@ export const ShopPage: React.FC = () => {
                 type="button"
                 onClick={handleCloseBuyNow}
                 aria-label="Close checkout"
-                className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white transition-colors cursor-pointer shrink-0"
+                className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1997,18 +2006,20 @@ export const ShopPage: React.FC = () => {
                             <span className="text-[11px] text-slate-400 font-bold">Qty:</span>
                             <button
                               type="button"
+                              aria-label="Decrease quantity"
                               onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                              className="w-6 h-6 rounded-lg bg-white/[0.08] hover:bg-white/15 text-white font-bold text-xs cursor-pointer flex items-center justify-center transition-colors"
+                              className="w-9 h-9 rounded-lg bg-white/[0.08] hover:bg-white/15 text-white font-bold text-xs cursor-pointer flex items-center justify-center transition-colors"
                             >
-                              <Minus className="w-3 h-3" />
+                              <Minus className="w-3.5 h-3.5" />
                             </button>
-                            <span className="w-6 text-center text-xs font-black font-sans tabular-nums text-white">{quantity}</span>
+                            <span className="w-7 text-center text-xs font-black font-sans tabular-nums text-white">{quantity}</span>
                             <button
                               type="button"
+                              aria-label="Increase quantity"
                               onClick={() => setQuantity((q) => Math.min(50, q + 1))}
-                              className="w-6 h-6 rounded-lg bg-white/[0.08] hover:bg-white/15 text-white font-bold text-xs cursor-pointer flex items-center justify-center transition-colors"
+                              className="w-9 h-9 rounded-lg bg-white/[0.08] hover:bg-white/15 text-white font-bold text-xs cursor-pointer flex items-center justify-center transition-colors"
                             >
-                              <Plus className="w-3 h-3" />
+                              <Plus className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         </div>
@@ -2035,16 +2046,18 @@ export const ShopPage: React.FC = () => {
                           <span className="text-xs text-slate-400 font-bold">Qty:</span>
                           <button
                             type="button"
+                            aria-label="Decrease quantity"
                             onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                            className="w-7 h-7 rounded-lg bg-white/[0.08] hover:bg-white/15 text-white font-bold text-sm cursor-pointer flex items-center justify-center"
+                            className="w-9 h-9 rounded-lg bg-white/[0.08] hover:bg-white/15 text-white font-bold text-sm cursor-pointer flex items-center justify-center"
                           >
                             <Minus className="w-3.5 h-3.5" />
                           </button>
                           <span className="w-8 text-center text-sm font-black font-sans tabular-nums text-white">{quantity}</span>
                           <button
                             type="button"
+                            aria-label="Increase quantity"
                             onClick={() => setQuantity((q) => Math.min(50, q + 1))}
-                            className="w-7 h-7 rounded-lg bg-white/[0.08] hover:bg-white/15 text-white font-bold text-sm cursor-pointer flex items-center justify-center"
+                            className="w-9 h-9 rounded-lg bg-white/[0.08] hover:bg-white/15 text-white font-bold text-sm cursor-pointer flex items-center justify-center"
                           >
                             <Plus className="w-3.5 h-3.5" />
                           </button>
@@ -2478,10 +2491,11 @@ export const ShopPage: React.FC = () => {
                           <span className="font-mono font-bold text-sky-400">{paymentInfo.accountNo}</span>
                           <button
                             type="button"
+                            aria-label="Copy account number"
                             onClick={() => handleCopyText(paymentInfo.accountNo, 'ACC')}
-                            className="p-1 rounded bg-white/[0.08] hover:bg-white/15 text-slate-300"
+                            className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg bg-white/[0.08] hover:bg-white/15 text-slate-300 cursor-pointer"
                           >
-                            {copiedField === 'ACC' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                            {copiedField === 'ACC' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                           </button>
                         </div>
                       </div>
@@ -2497,10 +2511,11 @@ export const ShopPage: React.FC = () => {
                           </span>
                           <button
                             type="button"
+                            aria-label="Copy transfer amount"
                             onClick={() => handleCopyText(String(paymentInfo.amount), 'AMT')}
-                            className="p-1 rounded bg-white/[0.08] hover:bg-white/15 text-slate-300"
+                            className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg bg-white/[0.08] hover:bg-white/15 text-slate-300 cursor-pointer"
                           >
-                            {copiedField === 'AMT' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                            {copiedField === 'AMT' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                           </button>
                         </div>
                       </div>
@@ -2512,10 +2527,11 @@ export const ShopPage: React.FC = () => {
                           </span>
                           <button
                             type="button"
+                            aria-label="Copy transfer memo"
                             onClick={() => handleCopyText(paymentInfo.transferContent, 'MEMO')}
-                            className="p-1 rounded bg-white/[0.08] hover:bg-white/15 text-slate-300"
+                            className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg bg-white/[0.08] hover:bg-white/15 text-slate-300 cursor-pointer"
                           >
-                            {copiedField === 'MEMO' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                            {copiedField === 'MEMO' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                           </button>
                         </div>
                       </div>
