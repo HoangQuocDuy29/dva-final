@@ -157,11 +157,11 @@ export default function App() {
     <BrowserRouter>
       <GlobalTopLoader />
       <ScrollToTop />
-      <div className="relative min-h-screen flex flex-col bg-[#0B0D12] text-white font-sans selection:bg-red-600 selection:text-white overflow-x-clip w-full max-w-full">
+      <div className="relative min-h-[100dvh] flex flex-col bg-[#0B0D12] text-white font-sans selection:bg-red-600 selection:text-white overflow-x-clip w-full max-w-full">
         {/* Global Public Spatial Ambient Mesh (DVA Orange + Cherry Red) */}
-        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-          <div className="absolute -top-32 -left-20 w-[460px] h-[460px] rounded-full bg-orange-500 blur-[140px] opacity-20" />
-          <div className="absolute top-1/3 -right-24 w-[480px] h-[480px] rounded-full bg-rose-600 blur-[140px] opacity-20" />
+        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden dva-gpu-layer" aria-hidden="true">
+          <div className="absolute -top-24 -left-16 w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-orange-500 blur-3xl opacity-20" />
+          <div className="absolute top-1/3 -right-20 w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-rose-600 blur-3xl opacity-20" />
         </div>
         
         {/* Navbar (Clean international sports club navigation, no internal scripts/sheets buttons) */}

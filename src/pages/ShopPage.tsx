@@ -486,6 +486,13 @@ export const ShopPage: React.FC = () => {
     zoomLevel: 1,
   });
 
+  useEffect(() => {
+    if (!zoomLightbox.isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => e.key === 'Escape' && setZoomLightbox((prev) => ({ ...prev, isOpen: false }));
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [zoomLightbox.isOpen]);
+
   // Buy Now Checkout Modal State
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
   const [checkoutStep, setCheckoutStep] = useState<'FORM' | 'PAYMENT' | 'CONFIRMED'>('FORM');
@@ -1657,89 +1664,37 @@ export const ShopPage: React.FC = () => {
       {/* 4. HIGH-RES IMAGE ZOOM / LIGHTBOX MODAL                               */}
       {/* ===================================================================== */}
       {zoomLightbox.isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/85 backdrop-blur-lg animate-in fade-in">
-          <div className="w-full max-w-4xl dva-glass-modal !bg-[#0B0D12]/90 overflow-hidden flex flex-col max-h-[95vh]">
-            {/* Zoom Toolbar */}
-            <div className="px-6 py-4 bg-white/[0.03] border-b border-white/10 flex items-center justify-between gap-2">
-              <div>
-                <h4 className="font-heading font-black text-sm text-white truncate max-w-md">
-                  {zoomLightbox.title} — High-Res Inspection
+        <div
+          onClick={() => setZoomLightbox((prev) => ({ ...prev, isOpen: false }))}
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-[#07090E]/92 backdrop-blur-2xl animate-in fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[92vw] sm:max-w-3xl max-h-[88dvh] rounded-3xl bg-[#0B0D12]/95 border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.85)] overflow-hidden flex flex-col"
+          >
+            {/* Zoom Header */}
+            <div className="px-4 sm:px-6 py-3.5 bg-white/[0.03] border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+              <div className="min-w-0 flex-1 pr-3">
+                <h4 className="font-heading font-black text-sm text-white truncate">
+                  {zoomLightbox.title}
                 </h4>
-                <p className="text-[11px] text-slate-400">
-                  Inspecting {zoomLightbox.activeSide === 'FRONT' ? 'Front Fabric & Sublimation' : 'Back Player Name Print'}
+                <p className="text-[11px] text-slate-400 truncate">
+                  Inspecting {zoomLightbox.activeSide === 'FRONT' ? 'Front Fabric & Sublimation' : 'Back Design'}
                 </p>
               </div>
 
-              {/* Controls */}
-              <div className="flex items-center gap-2">
-                {zoomLightbox.backImage && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setZoomLightbox((prev) => ({
-                        ...prev,
-                        activeSide: prev.activeSide === 'FRONT' ? 'BACK' : 'FRONT',
-                      }))
-                    }
-                    className="px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/12 text-xs font-bold text-slate-200 cursor-pointer transition-colors"
-                  >
-                    Switch to {zoomLightbox.activeSide === 'FRONT' ? 'Back View' : 'Front View'}
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setZoomLightbox((prev) => ({
-                      ...prev,
-                      zoomLevel: Math.max(1, prev.zoomLevel - 0.5),
-                    }))
-                  }
-                  className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 text-white flex items-center justify-center cursor-pointer transition-colors"
-                  title="Zoom Out"
-                >
-                  <ZoomOut className="w-4 h-4" />
-                </button>
-
-                <span className="text-xs font-mono font-bold text-slate-300 w-12 text-center">
-                  {Math.round(zoomLightbox.zoomLevel * 100)}%
-                </span>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setZoomLightbox((prev) => ({
-                      ...prev,
-                      zoomLevel: Math.min(3, prev.zoomLevel + 0.5),
-                    }))
-                  }
-                  className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 text-white flex items-center justify-center cursor-pointer transition-colors"
-                  title="Zoom In"
-                >
-                  <ZoomIn className="w-4 h-4" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setZoomLightbox((prev) => ({ ...prev, zoomLevel: 1 }))}
-                  className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 text-white flex items-center justify-center cursor-pointer transition-colors"
-                  title="Reset Zoom"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setZoomLightbox((prev) => ({ ...prev, isOpen: false }))}
-                  className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-red-600 border border-white/10 text-white flex items-center justify-center cursor-pointer ml-2 transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+              <button
+                type="button"
+                aria-label="Close zoom view"
+                onClick={() => setZoomLightbox((prev) => ({ ...prev, isOpen: false }))}
+                className="shrink-0 w-9 h-9 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-slate-100 flex items-center justify-center cursor-pointer transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
             {/* Zoom Image Canvas */}
-            <div className="flex-1 overflow-auto no-scrollbar p-4 flex items-center justify-center bg-black/40">
+            <div className="h-[58dvh] sm:h-[65dvh] overflow-auto no-scrollbar p-4 flex items-center justify-center bg-black/40">
               <div
                 style={{
                   transform: `scale(${zoomLightbox.zoomLevel})`,
@@ -1758,8 +1713,58 @@ export const ShopPage: React.FC = () => {
                   fetchPriority="high"
                   loading="eager"
                   shimmerClassName="rounded-xl"
-                  className="max-h-[70vh] w-auto rounded-xl shadow-2xl object-contain select-none"
+                  className="max-h-[52dvh] sm:max-h-[60dvh] max-w-full w-auto rounded-xl shadow-2xl object-contain select-none"
                 />
+              </div>
+            </div>
+
+            {/* Zoom Controls Footer */}
+            <div className="px-4 sm:px-6 py-2.5 bg-white/[0.03] border-t border-white/10 flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div>
+                {zoomLightbox.backImage && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setZoomLightbox((prev) => ({
+                        ...prev,
+                        activeSide: prev.activeSide === 'FRONT' ? 'BACK' : 'FRONT',
+                      }))
+                    }
+                    className="px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/12 text-xs font-bold text-slate-200 cursor-pointer transition-colors"
+                  >
+                    {zoomLightbox.activeSide === 'FRONT' ? 'Back View' : 'Front View'}
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setZoomLightbox((prev) => ({ ...prev, zoomLevel: Math.max(1, prev.zoomLevel - 0.5) }))}
+                  className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 text-white flex items-center justify-center cursor-pointer transition-colors"
+                  title="Zoom Out"
+                >
+                  <ZoomOut className="w-4 h-4" />
+                </button>
+                <span className="text-xs font-mono font-bold text-slate-300 w-11 text-center">
+                  {Math.round(zoomLightbox.zoomLevel * 100)}%
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setZoomLightbox((prev) => ({ ...prev, zoomLevel: Math.min(3, prev.zoomLevel + 0.5) }))}
+                  className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 text-white flex items-center justify-center cursor-pointer transition-colors"
+                  title="Zoom In"
+                >
+                  <ZoomIn className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setZoomLightbox((prev) => ({ ...prev, zoomLevel: 1 }))}
+                  className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 text-white flex items-center justify-center cursor-pointer transition-colors"
+                  title="Reset Zoom"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
               </div>
             </div>
           </div>

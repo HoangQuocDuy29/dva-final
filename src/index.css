@@ -22,7 +22,9 @@
   }
   html, body {
     overflow-x: clip;
-    max-width: 100vw;
+    width: 100%;
+    max-width: 100%;
+    -webkit-text-size-adjust: 100%;
   }
 
   select.appearance-none::-ms-expand {
@@ -54,6 +56,12 @@
 }
 
 @layer components {
+  .dva-gpu-layer {
+    transform: translate3d(0, 0, 0);
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    will-change: transform;
+  }
   .dva-glass-panel {
     @apply bg-white/[0.035] backdrop-blur-xl border border-white/10 shadow-[0_16px_44px_rgba(0,0,0,0.4)];
   }

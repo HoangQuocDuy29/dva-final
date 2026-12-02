@@ -245,7 +245,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         />
       )}
       <header
-        className={`fixed top-0 left-0 right-0 z-50 bg-transparent border-none shadow-none flex flex-col items-center pointer-events-none ${
+        className={`fixed top-0 left-0 right-0 z-50 dva-gpu-layer bg-transparent border-none shadow-none flex flex-col items-center pointer-events-none ${
           isAdminRoute ? 'pt-0 px-0' : 'px-3 sm:px-6'
         }`}
       >
