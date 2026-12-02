@@ -204,16 +204,21 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
   const [backError, setBackError] = useState(false);
   const frontImgRef = useRef<HTMLImageElement | null>(null);
 
-  const rawFrontSrc = product.frontImage || product.imageUrl || FALLBACK_PRODUCT_IMAGE;
-  const rawBackSrc = product.backImage || rawFrontSrc;
-  const hasDistinctBack = Boolean(rawBackSrc && rawBackSrc !== rawFrontSrc);
+  const rawFrontSrc = (product.frontImage || product.imageUrl || FALLBACK_PRODUCT_IMAGE).trim();
+  const rawBackSrc = product.backImage?.trim() || '';
+  const hasDistinctBack = Boolean(
+    product.backImage &&
+    rawBackSrc &&
+    rawBackSrc !== (product.frontImage || '').trim() &&
+    rawBackSrc !== rawFrontSrc
+  );
 
   const effectiveFrontRaw = frontError ? FALLBACK_PRODUCT_IMAGE : rawFrontSrc;
   const frontSrc = optimizeCloudinaryUrl(effectiveFrontRaw, 'card');
   const frontSrcSet = frontError ? undefined : buildCloudinarySrcSet(rawFrontSrc, [400, 600, 800]);
 
-  const backSrc = optimizeCloudinaryUrl(rawBackSrc, 'card');
-  const backSrcSet = buildCloudinarySrcSet(rawBackSrc, [400, 600, 800]);
+  const backSrc = hasDistinctBack ? optimizeCloudinaryUrl(rawBackSrc, 'card') : '';
+  const backSrcSet = hasDistinctBack ? buildCloudinarySrcSet(rawBackSrc, [400, 600, 800]) : undefined;
 
   useEffect(() => {
     setPinnedSide(null);
@@ -255,7 +260,11 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
   const isProdJersey = isJerseyCategory(product.category);
   const isProdBall = isBallProduct(product);
   const genderFit = resolveProductGender(product);
-  const catCode = getShopCategoryCode(product.category);
+  const specLabel = isProdJersey
+    ? `${Array.isArray(product.sizes) && product.sizes.length > 0 ? `${product.sizes[0]}–${product.sizes[product.sizes.length - 1]}` : 'S–4-5XL'} · Custom Print`
+    : isProdBall
+      ? 'Size 5 · FIVB Match Ball'
+      : (Array.isArray(product.sizes) && product.sizes.length > 0 ? product.sizes : ['Standard']).join(' · ');
   const productPath = getProductUrlPath(product);
 
   return (
@@ -264,7 +273,7 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
       onMouseLeave={handleDeactivateBackView}
       onFocus={handleActivateBackView}
       onBlur={handleDeactivateBackView}
-      className="group dva-glass-card hover:border-red-500/50 overflow-hidden flex flex-col justify-between hover:shadow-xl hover:shadow-red-950/20 hover:-translate-y-1 h-full"
+      className="group rounded-3xl bg-white/[0.03] hover:bg-white/[0.05] border border-white/10 hover:border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] transition-colors duration-200 overflow-hidden flex flex-col justify-between h-full"
     >
       <div className="flex flex-col flex-1">
         {/* COMPACT IMAGE CONTAINER (aspect-[4/5]) */}
@@ -325,97 +334,75 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
 
           <div className="absolute inset-0 bg-gradient-to-t from-[#0E1524]/70 via-transparent to-black/25 pointer-events-none" />
 
-          {/* Top Badges */}
-          <div className="absolute top-2 left-2 right-2 flex items-center justify-between gap-1 pointer-events-none">
-            <div className="flex items-center gap-1 min-w-0">
-              <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-black/80 text-slate-200 border border-white/15 truncate">
-                {catCode}
-              </span>
-              {genderFit && (
-                <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border bg-black/75 ${GENDER_BADGE_CLASS[genderFit]}`}>
-                  {genderFit === 'MALE' ? 'Men' : 'Women'}
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-1">
-              {discountPct && (
-                <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-red-600 text-white shadow">
-                  -{discountPct}%
-                </span>
-              )}
-              {product.isPaused ? (
-                <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-amber-500 text-black shadow">
-                  Out
-                </span>
-              ) : product.badge ? (
-                <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-orange-600 text-white shadow truncate max-w-[80px]">
-                  {product.badge}
-                </span>
-              ) : null}
-            </div>
-          </div>
+          {/* Top-left: Discount Badge (max 1) */}
+          {discountPct && (
+            <span className="absolute top-2.5 left-2.5 pointer-events-none rounded-full px-2.5 py-0.5 bg-rose-600/95 text-white text-[10px] font-bold shadow-sm">
+              -{discountPct}%
+            </span>
+          )}
 
-          {/* Floating Quick View Action Button */}
+          {/* Top-right: Gender Fit Badge */}
+          {genderFit && (
+            <span
+              className={`absolute top-2.5 right-2.5 pointer-events-none rounded-full px-2.5 py-0.5 bg-[#0B0D12]/85 border text-[10px] font-bold tracking-wider ${
+                genderFit === 'MALE'
+                  ? 'border-sky-400/50 text-sky-300'
+                  : 'border-pink-400/50 text-pink-300'
+              }`}
+            >
+              {genderFit === 'MALE' ? 'MEN' : 'WOMEN'}
+            </span>
+          )}
+
+          {/* Bottom-left: Front / Back Toggle (distinct back image only) */}
+          {hasDistinctBack && (
+            <button
+              type="button"
+              onClick={handleToggleCardSide}
+              aria-label={`Switch to ${wantBack ? 'Front' : 'Back'} view`}
+              className="absolute bottom-2.5 left-2.5 rounded-full px-2.5 py-1 bg-[#0B0D12]/85 hover:bg-[#0B0D12] border border-white/15 text-[11px] font-medium text-slate-100 flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${wantBack ? 'bg-orange-400' : 'bg-emerald-400'}`} />
+              <span>{wantBack ? 'Back' : 'Front'}</span>
+            </button>
+          )}
+
+          {/* Bottom-right: Quick View Action Button */}
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               onQuickView(product);
             }}
-            className="absolute bottom-2 right-2 p-1.5 sm:p-2 rounded-xl bg-black/80 hover:bg-red-600 text-white border border-white/15 shadow-lg transition-colors cursor-pointer opacity-90 sm:opacity-0 sm:group-hover:opacity-100"
+            className="absolute bottom-2.5 right-2.5 w-8 h-8 rounded-full bg-[#0B0D12]/85 hover:bg-[#0B0D12] border border-white/15 text-orange-400 flex items-center justify-center transition-colors cursor-pointer"
             title="Quick View"
           >
-            <Eye className="w-3.5 h-3.5 text-orange-400 group-hover:text-white transition-colors" />
+            <Eye className="w-3.5 h-3.5" />
           </button>
-
-          {/* Interactive Front / Back Toggle */}
-          {hasDistinctBack && (
-            <button
-              type="button"
-              onClick={handleToggleCardSide}
-              aria-label={`Switch to ${wantBack ? 'Front' : 'Back'} view`}
-              className="absolute bottom-2 left-2 px-2 py-1 rounded-full text-[9px] font-bold bg-black/80 hover:bg-black text-slate-200 border border-white/15 flex items-center gap-1.5 cursor-pointer transition-colors"
-            >
-              <span className={`w-1.5 h-1.5 rounded-full ${wantBack ? 'bg-orange-400' : 'bg-emerald-400'}`} />
-              <span>{wantBack ? 'Back' : 'Front'}</span>
-            </button>
-          )}
         </div>
 
         {/* CARD BODY: Clean & Minimalist (No description snippet!) */}
-        <div className="p-2.5 sm:p-3.5 space-y-1.5 flex-1 flex flex-col justify-between">
+        <div className="p-2.5 sm:p-3.5 space-y-2 flex-1 flex flex-col justify-between">
           <Link to={productPath} className="block group/title">
-            <h3 className="font-heading font-black text-xs sm:text-sm text-white group-hover/title:text-red-400 transition-colors leading-snug line-clamp-2 min-h-[2rem] sm:min-h-[2.5rem]">
+            <h3 className="font-heading font-black text-xs sm:text-sm text-white group-hover/title:text-orange-400 transition-colors leading-snug line-clamp-2 min-h-[2rem] sm:min-h-[2.5rem]">
               {product.name}
             </h3>
           </Link>
 
-          {/* Compact Attribute Tag */}
-          <div className="flex items-center gap-1 text-[10px] text-slate-400 truncate">
-            {isProdJersey ? (
-              <span className="px-1.5 py-0.5 rounded bg-slate-800/80 text-slate-300 font-semibold border border-slate-700/60 truncate">
-                {Array.isArray(product.sizes) && product.sizes.length > 0
-                  ? `${product.sizes[0]}–${product.sizes[product.sizes.length - 1]}`
-                  : 'S–4-5XL'} · Custom Print
-              </span>
-            ) : isProdBall ? (
-              <span className="px-1.5 py-0.5 rounded bg-emerald-950/60 text-emerald-300 font-bold border border-emerald-800/60 truncate">
-                Size 5 · FIVB Match Ball
-              </span>
-            ) : (
-              <span className="px-1.5 py-0.5 rounded bg-slate-800/80 text-slate-300 font-semibold border border-slate-700/60 truncate">
-                {(Array.isArray(product.sizes) && product.sizes.length > 0 ? product.sizes : ['Standard']).join(' · ')}
-              </span>
-            )}
+          {/* Compact Attribute Pill */}
+          <div className="min-w-0">
+            <span className="inline-flex items-center rounded-full px-2.5 py-1 bg-white/[0.05] border border-white/10 text-[11px] text-slate-300 truncate max-w-full">
+              <span className="truncate">{specLabel}</span>
+            </span>
           </div>
         </div>
       </div>
 
       {/* CARD FOOTER: Compact Price & Buy Now */}
-      <div className="px-2.5 pb-2.5 sm:px-3.5 sm:pb-3.5 pt-2 border-t border-slate-800/80 flex items-center justify-between gap-1.5 shrink-0">
+      <div className="px-2.5 pb-2.5 sm:px-3.5 sm:pb-3.5 pt-2.5 border-t border-white/10 flex items-center justify-between gap-1 sm:gap-1.5 shrink-0">
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-1 sm:gap-1.5 flex-wrap">
-            <span className="font-heading font-bold text-xs sm:text-sm md:text-base text-emerald-400 whitespace-nowrap">
+            <span className="font-heading font-bold text-[11px] sm:text-sm md:text-base text-emerald-400 whitespace-nowrap">
               {Number(product.price || 0).toLocaleString('vi-VN')} đ
             </span>
             {product.originalPrice && product.originalPrice > product.price && (
@@ -430,14 +417,14 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
           type="button"
           disabled={Boolean(product.isPaused)}
           onClick={() => onBuyNow(product)}
-          className={`px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg font-heading font-black text-[11px] uppercase tracking-wider flex items-center gap-1 shadow transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+          className={`h-8 px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             product.isPaused
-              ? 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700'
-              : 'bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-500 hover:to-orange-500 text-white shadow-red-950/40'
+              ? 'bg-white/[0.05] text-slate-500 cursor-not-allowed border border-white/10'
+              : 'bg-gradient-to-r from-rose-600 to-orange-500 hover:brightness-110 text-white shadow-[0_0_16px_rgba(249,115,22,0.3)]'
           }`}
         >
-          <ShoppingBag className="w-3 h-3" />
-          <span>{product.isPaused ? 'Paused' : 'Buy'}</span>
+          <ShoppingBag className="w-3.5 h-3.5" />
+          <span>{product.isPaused ? 'Paused' : 'BUY'}</span>
         </button>
       </div>
     </div>
