@@ -2656,13 +2656,13 @@ export async function sendShopOrderConfirmationEmail(
     const itemsRowsHtml = (order.items || [])
       .map((item) => {
         const sizeBadge = [item.size, item.color].filter(Boolean).join(' / ') || 'Free Size';
-        const hasJerseyCustom = Boolean(item.customName || item.customNumber || item.height || item.weight);
-        const customHtml = hasJerseyCustom
-          ? `<div style="margin-top:4px;font-size:11.5px;color:#cbd5e1;">
-               ${item.customName ? `Tên in / Print Name: <strong style="color:#facc15;">${escapeHtml(item.customName)}</strong> ` : ''}
-               ${item.customNumber !== undefined && item.customNumber !== '' ? `| Số áo / No: <strong style="color:#38bdf8;">#${escapeHtml(item.customNumber)}</strong> ` : ''}
-               ${item.height || item.weight ? `| Thông số: ${escapeHtml(item.height || '--')}cm / ${escapeHtml(item.weight || '--')}kg` : ''}
-             </div>`
+        const customParts = [
+          item.customName ? `Tên in / Print Name: <strong style="color:#facc15;">${escapeHtml(item.customName)}</strong>` : '',
+          item.customNumber !== undefined && item.customNumber !== '' ? `Số áo / No: <strong style="color:#38bdf8;">#${escapeHtml(item.customNumber)}</strong>` : '',
+          item.height || item.weight ? `Thông số: ${escapeHtml(item.height || '--')}cm / ${escapeHtml(item.weight || '--')}kg` : '',
+        ].filter(Boolean);
+        const customHtml = customParts.length > 0
+          ? `<div style="margin-top:4px;font-size:11.5px;color:#cbd5e1;">${customParts.join(' | ')}</div>`
           : '';
         return `
           <tr>
@@ -2853,9 +2853,8 @@ export async function sendShopOrderShippingEmail(
 
     const itemsSummary = (order.items || [])
       .map((item) => {
-        const customTag = item.customName
-          ? ` [In tên: ${item.customName}]`
-          : (item.customNumber ? ` [Số áo: #${item.customNumber}]` : '');
+        const printSpec = [item.customName, item.customNumber ? `#${item.customNumber}` : ''].filter(Boolean).join(' ');
+        const customTag = printSpec ? ` [In áo: ${printSpec}]` : '';
         return `• <strong>${escapeHtml(item.productName)}</strong> (${escapeHtml(item.size || 'Free Size')}) ×${item.quantity}${escapeHtml(customTag)}`;
       })
       .join('<br />');

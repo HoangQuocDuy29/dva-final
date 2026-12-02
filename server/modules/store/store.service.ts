@@ -323,8 +323,8 @@ export async function createOrder(data: Record<string, any>) {
       weight: isJersey && rawItem.weight ? Number(rawItem.weight) : null,
       customName: isJersey && rawItem.customName ? String(rawItem.customName).trim().toUpperCase().slice(0, 24) : null,
       customNumber:
-        isJersey && rawItem.customNumber !== undefined && rawItem.customNumber !== null && String(rawItem.customNumber).trim() !== ''
-          ? String(rawItem.customNumber).trim().slice(0, 4)
+        isJersey && rawItem.customNumber !== undefined && rawItem.customNumber !== null && /^\d{1,2}$/.test(String(rawItem.customNumber).trim())
+          ? String(rawItem.customNumber).trim()
           : null,
     };
   });
@@ -431,11 +431,14 @@ export async function confirmOrderPayment(id: string) {
     email: orderDto.customerEmail,
     amount: orderDto.totalAmount,
     transferContent: orderDto.transferContent,
-    details: `${orderDto.productName} | Size: ${orderDto.size} | SL: ${orderDto.quantity || 1} | Nhận: ${
-      orderDto.deliveryMethod === 'HOME_DELIVERY'
-        ? `Ship COD (${orderDto.shippingAddress || 'Theo địa chỉ'})`
-        : 'Sân BTL Thông Tin (155 Trường Chinh)'
-    }`,
+    details: [
+      `${orderDto.productName} | Size: ${orderDto.size} | SL: ${orderDto.quantity || 1}`,
+      orderDto.customName || orderDto.customNumber
+        ? `In áo: ${[orderDto.customName, orderDto.customNumber ? `#${orderDto.customNumber}` : ''].filter(Boolean).join(' ')}`
+        : '',
+      `Nhận: ${orderDto.deliveryMethod === 'HOME_DELIVERY' ? `Ship COD (${orderDto.shippingAddress || 'Theo địa chỉ'})` : 'Sân BTL Thông Tin (155 Trường Chinh)'}`,
+      orderDto.notes ? `Ghi chú: ${orderDto.notes}` : '',
+    ].filter(Boolean).join(' | '),
   }).catch((err: any) => {
     console.warn('[Admin Alert Error - Shop Order Confirm]:', err?.message || err);
   });

@@ -507,13 +507,15 @@ export const ShopPage: React.FC = () => {
   const [heightCm, setHeightCm] = useState<string>('');
   const [weightKg, setWeightKg] = useState<string>('');
   const [enableCustomPrint, setEnableCustomPrint] = useState<boolean>(true);
-  const [customName, setCustomName] = useState<string>(''); // ONLY PLAYER NAME
+  const [customName, setCustomName] = useState<string>('');
+  const [customNumber, setCustomNumber] = useState<string>('');
 
   // Customer & Delivery Fields
   const [customerName, setCustomerName] = useState<string>('');
   const [phone, setPhone] = useState<string>('');
   const [email, setEmail] = useState<string>('');
   const [socialLink, setSocialLink] = useState<string>('');
+  const [usePhoneAsZalo, setUsePhoneAsZalo] = useState<boolean>(false);
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('COURT_PICKUP');
   const [shippingAddress, setShippingAddress] = useState<string>('');
   const [orderNotes, setOrderNotes] = useState<string>('');
@@ -575,6 +577,7 @@ export const ShopPage: React.FC = () => {
   const [detailSelectedSize, setDetailSelectedSize] = useState<string>('L');
   const [detailQuantity, setDetailQuantity] = useState<number>(1);
   const [detailPlayerName, setDetailPlayerName] = useState<string>('');
+  const [detailPlayerNumber, setDetailPlayerNumber] = useState<string>('');
   const [detailHeight, setDetailHeight] = useState<string>('');
   const [detailWeight, setDetailWeight] = useState<string>('');
   const [detailDelivery, setDetailDelivery] = useState<DeliveryMethod>('COURT_PICKUP');
@@ -670,6 +673,7 @@ export const ShopPage: React.FC = () => {
       setDetailSelectedSize(sizes.includes('L') ? 'L' : sizes[0]);
       setDetailQuantity(1);
       setDetailPlayerName('');
+      setDetailPlayerNumber('');
       setDetailHeight('');
       setDetailWeight('');
       setDetailDelivery('COURT_PICKUP');
@@ -695,7 +699,7 @@ export const ShopPage: React.FC = () => {
 
   const handleOpenBuyNow = (
     product: StoreProduct,
-    preset?: { size?: string; quantity?: number; playerName?: string; height?: string; weight?: string; delivery?: DeliveryMethod; address?: string }
+    preset?: { size?: string; quantity?: number; playerName?: string; playerNumber?: string; height?: string; weight?: string; delivery?: DeliveryMethod; address?: string }
   ) => {
     if (product.isPaused) return; // Prevent order when paused
     setSelectedProduct(product);
@@ -715,6 +719,7 @@ export const ShopPage: React.FC = () => {
     setQuantity(preset?.quantity && preset.quantity > 0 ? preset.quantity : 1);
     setEnableCustomPrint(isJerseyCategory(product.category));
     setCustomName(preset?.playerName ? preset.playerName.toUpperCase() : '');
+    setCustomNumber(preset?.playerNumber ? preset.playerNumber.replace(/\D/g, '').slice(0, 2) : '');
     setHeightCm(preset?.height || '');
     setWeightKg(preset?.weight || '');
     setDeliveryMethod(preset?.delivery || 'COURT_PICKUP');
@@ -787,11 +792,12 @@ export const ShopPage: React.FC = () => {
 
     setSubmitting(true);
     try {
+      const resolvedSocial = usePhoneAsZalo && phone.trim() ? `Zalo: ${phone.trim()}` : socialLink.trim() || undefined;
       const response = await storeService.createOrder({
         customerName: customerName.trim(),
         phone: phone.trim(),
         email: email.trim().toLowerCase(),
-        socialLink: socialLink.trim() || undefined,
+        socialLink: resolvedSocial,
         deliveryMethod,
         shippingAddress: deliveryMethod === 'HOME_DELIVERY' ? shippingAddress.trim() : undefined,
         notes: orderNotes.trim() || undefined,
@@ -807,6 +813,9 @@ export const ShopPage: React.FC = () => {
             ...(isJersey && weightKg ? { weight: Number(weightKg) } : {}),
             ...(isJersey && enableCustomPrint && customName.trim()
               ? { customName: customName.trim().toUpperCase() }
+              : {}),
+            ...(isJersey && enableCustomPrint && /^\d{1,2}$/.test(customNumber.trim())
+              ? { customNumber: customNumber.trim() }
               : {}),
           },
         ],
@@ -1161,29 +1170,39 @@ export const ShopPage: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Jersey Customization: ONLY "PLAYER NAME" */}
+                  {/* Jersey Customization: Player Name & Jersey Number (0-99) */}
                   {isJerseyCategory(currentDetailProduct.category) && (
                     <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/12 space-y-3">
                       <div className="flex items-center gap-2 text-xs font-black uppercase text-orange-400">
                         <Shirt className="w-4 h-4" />
                         <span>Custom Jersey Back Printing</span>
                       </div>
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-300 mb-1">
-                          PLAYER NAME (Competition Jersey Back Name) — Optional
-                        </label>
-                        <input
-                          type="text"
-                          maxLength={24}
-                          value={detailPlayerName}
-                          onChange={(e) => setDetailPlayerName(e.target.value.toUpperCase())}
-                          placeholder="e.g. HOANG DUY, NATHAN, HOANG QUOC..."
-                          className="dva-glass-input w-full px-4 py-2.5 text-xs font-mono uppercase tracking-wider"
-                        />
-                        <span className="text-[10px] text-slate-500 mt-1 block">
-                          Only competition player name is printed. Jersey number input has been removed for tournament standard compliance.
-                        </span>
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                        <div className="sm:col-span-8">
+                          <label className="block text-[11px] font-bold text-slate-300 mb-1">PLAYER NAME — Optional</label>
+                          <input
+                            type="text"
+                            maxLength={24}
+                            value={detailPlayerName}
+                            onChange={(e) => setDetailPlayerName(e.target.value.toUpperCase())}
+                            placeholder="e.g. HOANG DUY, NATHAN..."
+                            className="dva-glass-input w-full px-4 py-2.5 text-xs font-mono uppercase tracking-wider"
+                          />
+                        </div>
+                        <div className="sm:col-span-4">
+                          <label className="block text-[11px] font-bold text-slate-300 mb-1">JERSEY NUMBER (0–99)</label>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={2}
+                            value={detailPlayerNumber}
+                            onChange={(e) => /^\d{0,2}$/.test(e.target.value) && setDetailPlayerNumber(e.target.value)}
+                            placeholder="e.g. 11"
+                            className="dva-glass-input w-full px-4 py-2.5 text-xs font-mono tabular-nums tracking-wider"
+                          />
+                        </div>
                       </div>
+                      <span className="text-[10px] text-slate-500 block">Leave blank if ordering a plain jersey without name or number printing.</span>
                     </div>
                   )}
 
@@ -1247,6 +1266,7 @@ export const ShopPage: React.FC = () => {
                       size: detailSelectedSize,
                       quantity: detailQuantity,
                       playerName: detailPlayerName,
+                      playerNumber: detailPlayerNumber,
                       delivery: detailDelivery,
                       address: detailShippingAddress,
                     })
@@ -2053,7 +2073,7 @@ export const ShopPage: React.FC = () => {
                             onChange={(e) => setEnableCustomPrint(e.target.checked)}
                             className="rounded border-slate-600 text-orange-500 focus:ring-orange-500"
                           />
-                          <span>Add Player Name Print</span>
+                          <span>Add Name / Number Print</span>
                         </label>
                       </div>
 
@@ -2089,21 +2109,33 @@ export const ShopPage: React.FC = () => {
                       </div>
 
                       {enableCustomPrint && (
-                        <div>
-                          <label className="block text-[11px] font-bold text-orange-300 mb-1">
-                            PLAYER NAME (Competition Jersey Back Name)
-                          </label>
-                          <input
-                            type="text"
-                            maxLength={24}
-                            placeholder="e.g. HOANG DUY, NATHAN, VAN A..."
-                            value={customName}
-                            onChange={(e) => setCustomName(e.target.value.toUpperCase())}
-                            className="dva-glass-input w-full px-3.5 py-2.5 !border-orange-500/40 text-[16px] sm:text-xs font-sans uppercase tracking-wider"
-                          />
-                          <span className="text-[10px] text-slate-500 mt-1 block">
-                            Competition back-name only. Jersey number input has been removed per official club guidelines.
-                          </span>
+                        <div className="space-y-1.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                            <div className="sm:col-span-8">
+                              <label className="block text-[11px] font-bold text-orange-300 mb-1">PLAYER NAME (Optional)</label>
+                              <input
+                                type="text"
+                                maxLength={24}
+                                placeholder="e.g. HOANG DUY, NATHAN..."
+                                value={customName}
+                                onChange={(e) => setCustomName(e.target.value.toUpperCase())}
+                                className="dva-glass-input w-full px-3.5 py-2.5 !border-orange-500/40 text-[16px] sm:text-xs font-sans uppercase tracking-wider"
+                              />
+                            </div>
+                            <div className="sm:col-span-4">
+                              <label className="block text-[11px] font-bold text-sky-300 mb-1">JERSEY NUMBER (0–99)</label>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={2}
+                                placeholder="e.g. 11"
+                                value={customNumber}
+                                onChange={(e) => /^\d{0,2}$/.test(e.target.value) && setCustomNumber(e.target.value)}
+                                className="dva-glass-input w-full px-3.5 py-2.5 !border-sky-500/40 text-[16px] sm:text-xs font-mono tabular-nums tracking-wider"
+                              />
+                            </div>
+                          </div>
+                          <span className="text-[10px] text-slate-500 block">Leave blank if you want a plain jersey without name or number.</span>
                         </div>
                       )}
                     </div>
@@ -2178,17 +2210,27 @@ export const ShopPage: React.FC = () => {
                         </div>
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-400 mb-1">
-                          Instagram / Facebook Profile (Optional)
-                        </label>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <label className="text-[11px] font-bold text-slate-400">Zalo / IG / FB (Optional)</label>
+                          <label className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-sky-300 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={usePhoneAsZalo}
+                              onChange={(e) => setUsePhoneAsZalo(e.target.checked)}
+                              className="rounded border-slate-600 text-sky-500 focus:ring-sky-500"
+                            />
+                            <span>Use phone above as Zalo</span>
+                          </label>
+                        </div>
                         <div className="relative">
                           <Instagram className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
                           <input
                             type="text"
-                            placeholder="@your.ig (or enter 'None' if not applicable)"
-                            value={socialLink}
+                            disabled={usePhoneAsZalo}
+                            placeholder={usePhoneAsZalo ? 'Synced with phone number above' : '@your.ig or Facebook link'}
+                            value={usePhoneAsZalo ? (phone.trim() ? `Zalo: ${phone.trim()}` : '') : socialLink}
                             onChange={(e) => setSocialLink(e.target.value)}
-                            className="dva-glass-input w-full pl-9 pr-3.5 py-2.5 text-[16px] sm:text-xs"
+                            className="dva-glass-input w-full pl-9 pr-3.5 py-2.5 text-[16px] sm:text-xs disabled:opacity-70"
                           />
                         </div>
                       </div>
@@ -2376,7 +2418,7 @@ export const ShopPage: React.FC = () => {
                     </label>
                     <input
                       type="text"
-                      placeholder="Special instructions or pickup requests..."
+                      placeholder="e.g. Print font preference, evening court pickup time..."
                       value={orderNotes}
                       onChange={(e) => setOrderNotes(e.target.value)}
                       className="dva-glass-input w-full px-3.5 py-2.5 text-[16px] sm:text-xs"

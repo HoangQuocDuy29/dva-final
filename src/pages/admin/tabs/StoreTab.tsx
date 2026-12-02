@@ -810,6 +810,11 @@ export const StoreTab: React.FC = () => {
                             ) : (
                               <span className="text-slate-400">{o.productName || 'DVA Merchandise'}</span>
                             )}
+                            {o.notes && (
+                              <p className="text-[10px] text-slate-400 italic truncate max-w-[240px]" title={o.notes}>
+                                Note: {o.notes}
+                              </p>
+                            )}
                           </td>
 
                           {/* Delivery Method */}
@@ -1699,9 +1704,9 @@ export const StoreTab: React.FC = () => {
                           Size: {it.size || 'Free Size'}
                         </span>
                         <span className="text-slate-400 font-bold">×{it.quantity || 1}</span>
-                        {it.customName && (
+                        {(it.customName || it.customNumber) && (
                           <span className="text-[10px] text-amber-300 font-semibold bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">
-                            Print Name: {it.customName}
+                            Print: {[it.customName, it.customNumber ? `#${it.customNumber}` : ''].filter(Boolean).join(' ')}
                           </span>
                         )}
                       </div>

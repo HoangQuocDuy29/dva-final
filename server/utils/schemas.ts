@@ -543,6 +543,14 @@ export const SIZE_GUIDE_CONFIG_SCHEMA: Schema = {
   female: SIZE_GUIDE_ROWS,
 };
 
+const OPTIONAL_CUSTOM_NUMBER: Rule = (v, k) => {
+  if (v === undefined || v === null) return undefined;
+  const clean = String(v).trim();
+  if (!clean) return undefined;
+  if (!/^\d{1,2}$/.test(clean)) throw new HttpError(400, `${k} must be a jersey number from 0 to 99`);
+  return clean;
+};
+
 const ORDER_ITEM_RULE: Rule = (v, k) => {
   if (!Array.isArray(v)) throw new HttpError(400, `${k} must be an array`);
   return v.slice(0, 20).map((raw, idx) => {
@@ -567,10 +575,7 @@ const ORDER_ITEM_RULE: Rule = (v, k) => {
         obj.customName !== undefined && obj.customName !== null
           ? S(40)(String(obj.customName), `${k}[${idx}].customName`)
           : undefined,
-      customNumber:
-        obj.customNumber !== undefined && obj.customNumber !== null
-          ? S(10)(String(obj.customNumber), `${k}[${idx}].customNumber`)
-          : undefined,
+      customNumber: OPTIONAL_CUSTOM_NUMBER(obj.customNumber, `${k}[${idx}].customNumber`),
     };
   });
 };
@@ -583,7 +588,7 @@ export const ORDER_CREATE_SCHEMA: Schema = {
   height: N(80, 250),
   weight: N(20, 220),
   customName: S(40),
-  customNumber: S(10),
+  customNumber: OPTIONAL_CUSTOM_NUMBER,
   customerName: S(100, 2),
   customerPhone: PH,
   phone: PH,
