@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { Prisma } from '@prisma/client';
 import { env } from '../../config/env';
 import { prisma, toOrderDto, toProductDto } from '../../config/prisma';
 import { getOrSetCache, invalidateCache } from '../../utils/cache';
@@ -16,7 +17,7 @@ import {
   slugifyProductName,
   StoreOrder,
 } from '../../../src/types';
-import { normalizeSizeGuideConfig, ShopSizeGuideConfig } from '../../../src/shared/sizeGuide';
+import { normalizeProductCustomSizeGuide, normalizeSizeGuideConfig, ShopSizeGuideConfig } from '../../../src/shared/sizeGuide';
 import {
   buildShopOrderSheetPayload,
   dispatchGoogleSheetsWebhookAsync,
@@ -129,6 +130,7 @@ export async function createProduct(data: Record<string, any>) {
   }
 
   const generatedSlug = data.slug ? String(data.slug).trim() : slugifyProductName(data.name);
+  const customSizeGuide = normalizeProductCustomSizeGuide(data.customSizeGuide);
 
   const created = await prisma.product.create({
     data: {
@@ -144,6 +146,7 @@ export async function createProduct(data: Record<string, any>) {
       backImage,
       description: data.description || '',
       sizes: Array.isArray(data.sizes) && data.sizes.length > 0 ? data.sizes : defaultSizes,
+      customSizeGuide: customSizeGuide ? (customSizeGuide as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
       colors: Array.isArray(data.colors) ? data.colors : [],
       stock: data.stock !== undefined ? Math.round(Number(data.stock)) : 50,
       badge: data.badge ? String(data.badge).trim() : null,
@@ -161,11 +164,15 @@ export async function updateProduct(id: string, data: Record<string, any>) {
   const existing = await prisma.product.findUnique({ where: { id }, select: { id: true } });
   if (!existing) throw new HttpError(404, 'Product not found');
 
-  const { imageUrl, ...rest } = data;
+  const { imageUrl, customSizeGuide: rawCustomSizeGuide, ...rest } = data;
+  const customSizeGuide = rawCustomSizeGuide !== undefined ? normalizeProductCustomSizeGuide(rawCustomSizeGuide) : undefined;
   const updated = await prisma.product.update({
     where: { id },
     data: {
       ...rest,
+      ...(rawCustomSizeGuide !== undefined
+        ? { customSizeGuide: customSizeGuide ? (customSizeGuide as unknown as Prisma.InputJsonValue) : Prisma.DbNull }
+        : {}),
       ...(rest.badge !== undefined ? { badge: rest.badge ? String(rest.badge).trim() : null } : {}),
       ...(rest.allowCustomPrint !== undefined ? { allowCustomPrint: Boolean(rest.allowCustomPrint) } : {}),
       ...(rest.sortOrder !== undefined ? { sortOrder: Math.round(Number(rest.sortOrder)) } : {}),

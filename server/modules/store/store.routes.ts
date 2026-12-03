@@ -82,6 +82,7 @@ storeRouter.post(
     if (rawBody.backImage === null) rawBody.backImage = '';
     if (rawBody.genderCategory === null) rawBody.genderCategory = '';
     const data = sanitize(rawBody, PRODUCT_SCHEMA, { required: ['name', 'category', 'price'] });
+    if (rawBody.customSizeGuide === null) data.customSizeGuide = null;
     const created = await createProduct(data);
     res.status(201).json(created);
   })
@@ -93,6 +94,7 @@ const handleUpdateProduct = ah(async (req, res) => {
   if (rawBody.backImage === null) rawBody.backImage = '';
   if (rawBody.genderCategory === null) rawBody.genderCategory = '';
   const data = sanitize(rawBody, PRODUCT_SCHEMA, { partial: true });
+  if (rawBody.customSizeGuide === null) data.customSizeGuide = null;
   const updated = await updateProduct(req.params.id, data);
   res.json(updated);
 });

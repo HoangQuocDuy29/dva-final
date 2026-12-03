@@ -39,7 +39,7 @@ import {
   slugifyProductName,
 } from '../../../types';
 import { storeService } from '../../../services/api';
-import { DEFAULT_SHOP_SIZE_GUIDE, resolveProductGender, type ProductGenderCategory, type ShopSizeGuideConfig, type SizeGuideRow } from '../../../shared/sizeGuide';
+import { DEFAULT_SHOP_SIZE_GUIDE, normalizeProductCustomSizeGuide, resolveProductGender, type ProductCustomSizeGuide, type ProductGenderCategory, type ShopSizeGuideConfig, type SizeGuideRow } from '../../../shared/sizeGuide';
 import { optimizeCloudinaryUrl, uploadToCloudinary } from '../../../utils/cloudinary';
 import { Pagination } from '../../../components/common/Pagination';
 import { useAdminDashboard } from '../context/AdminDashboardContext';
@@ -133,6 +133,7 @@ interface ProductFormState {
   backImage: string;
   description: string;
   sizesInput: string;
+  customSizeGuide: ProductCustomSizeGuide | null;
   badge: string;
   allowCustomPrint: boolean;
   isPaused: boolean;
@@ -163,6 +164,7 @@ const createInitialProductForm = (product?: StoreProduct | null): ProductFormSta
           : product.category === 'VOLLEYBALLS'
           ? 'Size 5'
           : 'S/M, L/XL',
+      customSizeGuide: normalizeProductCustomSizeGuide(product.customSizeGuide),
       badge: product.badge || '',
       allowCustomPrint:
         product.allowCustomPrint !== undefined
@@ -186,6 +188,7 @@ const createInitialProductForm = (product?: StoreProduct | null): ProductFormSta
     backImage: '',
     description: '',
     sizesInput: 'S, M, L, XL, 2XL, 3XL, 4-5XL',
+    customSizeGuide: null,
     badge: 'NEW RELEASE',
     allowCustomPrint: true,
     isPaused: false,
@@ -242,10 +245,24 @@ export const StoreTab: React.FC = () => {
   const [sizeGuideLoaded, setSizeGuideLoaded] = useState(false);
 
   useEffect(() => {
-    if (storeSubView === 'SIZE_GUIDE' && !sizeGuideLoaded) {
+    if ((storeSubView === 'SIZE_GUIDE' || isProductModalOpen) && !sizeGuideLoaded) {
       storeService.getSizeGuide().then((cfg) => { setSizeGuide(cfg); setSizeGuideLoaded(true); });
     }
-  }, [storeSubView, sizeGuideLoaded]);
+  }, [storeSubView, isProductModalOpen, sizeGuideLoaded]);
+
+  const patchCustomGuide = (fn: (g: ProductCustomSizeGuide) => ProductCustomSizeGuide) =>
+    setProductForm((prev) => (prev.customSizeGuide ? { ...prev, customSizeGuide: fn(prev.customSizeGuide) } : prev));
+
+  const buildCustomGuideRows = (form: ProductFormState, existing?: SizeGuideRow[]): SizeGuideRow[] => {
+    const tpl = sizeGuide[resolveProductGender(form) === 'FEMALE' ? 'female' : 'male'];
+    const lookup = new Map<string, SizeGuideRow>();
+    tpl.forEach((r) => lookup.set(r.size.trim().toUpperCase(), r));
+    existing?.forEach((r) => { if (r.size.trim()) lookup.set(r.size.trim().toUpperCase(), r); });
+    const parsed = form.sizesInput.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 15);
+    return parsed.length === 0
+      ? tpl.map((r) => ({ ...r }))
+      : parsed.map((sz) => { const m = lookup.get(sz.toUpperCase()); return m ? { ...m, size: sz } : { size: sz, weight: '', height: '' }; });
+  };
 
   const updateSizeRow = (idx: number, field: keyof SizeGuideRow, val: string) =>
     setSizeGuide((prev) => ({ ...prev, [sizeGuideTab]: prev[sizeGuideTab].map((r, i) => (i === idx ? { ...r, [field]: val } : r)) }));
@@ -367,6 +384,7 @@ export const StoreTab: React.FC = () => {
         backImage: productForm.backImage.trim() || '',
         description: productForm.description.trim(),
         sizes: parsedSizes.length > 0 ? parsedSizes : ['S', 'M', 'L', 'XL', '2XL'],
+        customSizeGuide: productForm.customSizeGuide ? normalizeProductCustomSizeGuide(productForm.customSizeGuide) : null,
         badge: productForm.badge.trim() || undefined,
         allowCustomPrint: productForm.allowCustomPrint,
         isPaused: productForm.isPaused,
@@ -1079,8 +1097,13 @@ export const StoreTab: React.FC = () => {
                               </span>
                             )}
                           </td>
-                          <td className="py-3 px-3 text-[11px] text-slate-400">
-                            {(Array.isArray(p.sizes) ? p.sizes : []).join(', ')}
+                          <td className="py-3 px-3 text-[11px] text-slate-400 space-y-1">
+                            <div>{(Array.isArray(p.sizes) ? p.sizes : []).join(', ')}</div>
+                            {p.customSizeGuide && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-500/15 text-orange-300 border border-orange-500/35">
+                                <Ruler className="w-2.5 h-2.5" /> Size riêng
+                              </span>
+                            )}
                           </td>
                           <td className="py-3 px-3 whitespace-nowrap">
                             <span className="font-mono font-bold text-[#FACC15] block">
@@ -1484,6 +1507,71 @@ export const StoreTab: React.FC = () => {
                     placeholder="S, M, L, XL, 2XL"
                     className="w-full px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/10 focus:border-orange-500/40 focus:outline-none text-white transition-colors"
                   />
+                </div>
+
+                <div className="sm:col-span-2 rounded-2xl bg-white/[0.03] border border-white/10 p-3.5 space-y-2.5">
+                  {!productForm.customSizeGuide ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-slate-300 font-semibold">
+                        <Ruler className="w-3.5 h-3.5 text-orange-400" />
+                        Đang dùng bảng size chuẩn ({resolveProductGender(productForm) === 'FEMALE' ? 'Form Nữ' : 'Form Nam'})
+                      </span>
+                      <button type="button" onClick={() => setProductForm((prev) => ({ ...prev, customSizeGuide: { rows: buildCustomGuideRows(prev) } }))} className="px-3 py-1.5 rounded-full bg-orange-500/15 hover:bg-orange-500/25 border border-orange-400/40 text-orange-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors">
+                        <Plus className="w-3 h-3" /> Tùy chỉnh bảng size riêng cho áo này
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-bold text-orange-300">
+                          <Ruler className="w-3.5 h-3.5" /> Bảng size riêng của áo này
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button type="button" onClick={() => patchCustomGuide((g) => ({ ...g, rows: buildCustomGuideRows(productForm, g.rows) }))} className="px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/12 border border-white/12 text-slate-200 text-[10px] font-bold cursor-pointer">
+                            Đồng bộ theo Sizes
+                          </button>
+                          <button type="button" onClick={() => setProductForm((prev) => ({ ...prev, customSizeGuide: null }))} className="px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-rose-500/20 border border-white/12 hover:border-rose-400/40 text-slate-300 hover:text-rose-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer">
+                            <RotateCcw className="w-3 h-3" /> Quay về bảng chuẩn
+                          </button>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input type="text" maxLength={40} value={productForm.customSizeGuide.col1Label || ''} onChange={(e) => patchCustomGuide((g) => ({ ...g, col1Label: e.target.value }))} placeholder="Cột 1 (mặc định: Cân nặng / Weight)" className="dva-glass-input w-full px-3 py-1.5 text-[11px]" />
+                        <input type="text" maxLength={40} value={productForm.customSizeGuide.col2Label || ''} onChange={(e) => patchCustomGuide((g) => ({ ...g, col2Label: e.target.value }))} placeholder="Cột 2 (mặc định: Chiều cao / Height)" className="dva-glass-input w-full px-3 py-1.5 text-[11px]" />
+                      </div>
+                      <div className="max-h-52 overflow-y-auto no-scrollbar rounded-xl border border-white/10">
+                        <table className="w-full text-[11px] text-left border-collapse">
+                          <thead className="bg-white/[0.04] text-slate-400 border-b border-white/10 sticky top-0">
+                            <tr>
+                              <th className="py-1.5 px-2 w-24">Size</th>
+                              <th className="py-1.5 px-2">{productForm.customSizeGuide.col1Label?.trim() || 'Cân nặng'}</th>
+                              <th className="py-1.5 px-2">{productForm.customSizeGuide.col2Label?.trim() || 'Chiều cao'}</th>
+                              <th className="py-1.5 px-1 w-8" />
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-white/[0.06]">
+                            {productForm.customSizeGuide.rows.map((row, idx) => (
+                              <tr key={idx}>
+                                {(['size', 'weight', 'height'] as const).map((field) => (
+                                  <td key={field} className="py-1 px-1.5">
+                                    <input value={row[field]} onChange={(e) => patchCustomGuide((g) => ({ ...g, rows: g.rows.map((r, i) => (i === idx ? { ...r, [field]: e.target.value } : r)) }))} className={`dva-glass-input w-full px-2.5 py-1 text-[11px] ${field === 'size' ? 'font-bold text-orange-300' : ''}`} />
+                                  </td>
+                                ))}
+                                <td className="py-1 px-1 text-right">
+                                  <button type="button" disabled={productForm.customSizeGuide!.rows.length <= 1} onClick={() => patchCustomGuide((g) => ({ ...g, rows: g.rows.filter((_, i) => i !== idx) }))} className="p-1 rounded-lg bg-red-950/40 hover:bg-red-500/20 disabled:opacity-30 text-red-300 cursor-pointer"><Trash2 className="w-3 h-3" /></button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      {productForm.customSizeGuide.rows.length < 15 && (
+                        <button type="button" onClick={() => patchCustomGuide((g) => ({ ...g, rows: [...g.rows, { size: '', weight: '', height: '' }] }))} className="px-3 py-1 rounded-xl bg-white/[0.06] hover:bg-white/12 border border-white/12 text-slate-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer">
+                          <Plus className="w-3 h-3" /> Thêm dòng size
+                        </button>
+                      )}
+                    </>
+                  )}
                 </div>
               </div>
 

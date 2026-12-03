@@ -11,6 +11,12 @@ export interface ShopSizeGuideConfig {
   female: SizeGuideRow[];
 }
 
+export interface ProductCustomSizeGuide {
+  col1Label?: string;
+  col2Label?: string;
+  rows: SizeGuideRow[];
+}
+
 export const DEFAULT_SHOP_SIZE_GUIDE: ShopSizeGuideConfig = {
   male: [
     { size: 'S', weight: '39 – 45 kg', height: '≤ 1m50' },
@@ -50,6 +56,25 @@ export function normalizeSizeGuideConfig(raw?: unknown): ShopSizeGuideConfig {
     male: sanitizeRows(src.male, DEFAULT_SHOP_SIZE_GUIDE.male),
     female: sanitizeRows(src.female, DEFAULT_SHOP_SIZE_GUIDE.female),
   };
+}
+
+export function normalizeProductCustomSizeGuide(raw?: unknown): ProductCustomSizeGuide | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const rowsInput = Array.isArray(raw) ? raw : (raw as Record<string, unknown>).rows;
+  if (!Array.isArray(rowsInput)) return null;
+  const rows = rowsInput
+    .slice(0, 15)
+    .map((item: any) => ({
+      size: String(item?.size ?? '').trim().slice(0, 20),
+      weight: String(item?.weight ?? '').trim().slice(0, 40),
+      height: String(item?.height ?? '').trim().slice(0, 40),
+    }))
+    .filter((r) => r.size.length > 0);
+  if (rows.length === 0) return null;
+  const src = Array.isArray(raw) ? {} : (raw as Record<string, unknown>);
+  const col1Label = String(src.col1Label ?? '').trim().slice(0, 40);
+  const col2Label = String(src.col2Label ?? '').trim().slice(0, 40);
+  return { ...(col1Label ? { col1Label } : {}), ...(col2Label ? { col2Label } : {}), rows };
 }
 
 export function resolveProductGender(

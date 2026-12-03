@@ -26,6 +26,7 @@ import {
   TournamentOfficial as DbTournamentOfficial,
 } from '@prisma/client';
 import { normalizePositionQuotas } from '../../src/shared/tournaments';
+import { normalizeProductCustomSizeGuide } from '../../src/shared/sizeGuide';
 import {
   Booking,
   BookingAddons,
@@ -662,6 +663,7 @@ export function toProductDto(p: DbProduct | any): StoreProduct {
     backImage: backImage || undefined,
     imageUrl: frontImage,
     sizes: Array.isArray(p.sizes) ? p.sizes : ['S', 'M', 'L', 'XL', '2XL'],
+    customSizeGuide: normalizeProductCustomSizeGuide(p.customSizeGuide),
     colors: Array.isArray(p.colors) ? p.colors : [],
     badge: p.badge ? String(p.badge).trim() : undefined,
     allowCustomPrint: p.allowCustomPrint !== false,

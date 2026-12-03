@@ -510,8 +510,8 @@ export type OrderStatus = 'PENDING' | 'PAID' | 'SHIPPED' | 'COMPLETED' | 'CANCEL
 
 export type DeliveryMethod = 'COURT_PICKUP' | 'HOME_DELIVERY';
 
-import type { ProductGenderCategory, ShopSizeGuideConfig, SizeGuideRow } from '../shared/sizeGuide';
-export type { ProductGenderCategory, ShopSizeGuideConfig, SizeGuideRow };
+import type { ProductCustomSizeGuide, ProductGenderCategory, ShopSizeGuideConfig, SizeGuideRow } from '../shared/sizeGuide';
+export type { ProductCustomSizeGuide, ProductGenderCategory, ShopSizeGuideConfig, SizeGuideRow };
 export type StoreSubView = 'PRODUCTS' | 'ORDERS' | 'CATEGORIES' | 'SIZE_GUIDE';
 
 export interface ShopCategoryMeta {
@@ -638,6 +638,7 @@ export interface StoreProduct {
   backImage?: string;
   imageUrl?: string; // alias of frontImage for backward compatibility
   sizes?: string[];
+  customSizeGuide?: ProductCustomSizeGuide | null;
   colors?: string[];
   badge?: string;
   allowCustomPrint?: boolean;

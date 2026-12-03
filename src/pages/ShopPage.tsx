@@ -448,12 +448,14 @@ export const ShopPage: React.FC = () => {
   const [activeCategory, setActiveCategory] = useState<'ALL' | StoreCategoryId>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Size Guide Modal (Dynamic Male/Female)
+  // Size Guide Modal (Per-Product Custom Guide with Global Male/Female Fallback)
   const [isSizeGuideOpen, setIsSizeGuideOpen] = useState<boolean>(false);
   const [sizeGuideGender, setSizeGuideGender] = useState<ProductGenderCategory>('MALE');
+  const [sizeGuideProduct, setSizeGuideProduct] = useState<StoreProduct | null>(null);
   const [sizeGuide, setSizeGuide] = useState<ShopSizeGuideConfig>(DEFAULT_SHOP_SIZE_GUIDE);
 
   const openSizeGuide = (product?: StoreProduct | null) => {
+    setSizeGuideProduct(product ?? null);
     setSizeGuideGender(resolveProductGender(product) ?? 'MALE');
     setIsSizeGuideOpen(true);
   };
@@ -1098,7 +1100,7 @@ export const ShopPage: React.FC = () => {
                           className="px-3 py-1 rounded-full bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/30 text-xs font-bold text-orange-300 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
                           <Ruler className="w-3.5 h-3.5" />
-                          <span>{resolveProductGender(currentDetailProduct) === 'FEMALE' ? "Women's Size Guide" : "Men's Size Guide"}</span>
+                          <span>{currentDetailProduct.customSizeGuide ? 'Size Guide' : resolveProductGender(currentDetailProduct) === 'FEMALE' ? "Women's Size Guide" : "Men's Size Guide"}</span>
                         </button>
                       </div>
 
@@ -1603,7 +1605,7 @@ export const ShopPage: React.FC = () => {
                           className="text-[11px] font-bold text-orange-400 hover:text-orange-300 inline-flex items-center gap-1 cursor-pointer"
                         >
                           <Ruler className="w-3.5 h-3.5" />
-                          <span>{resolveProductGender(quickViewProduct) === 'FEMALE' ? "Women's Size Guide" : "Men's Size Guide"}</span>
+                          <span>{quickViewProduct.customSizeGuide ? 'Size Guide' : resolveProductGender(quickViewProduct) === 'FEMALE' ? "Women's Size Guide" : "Men's Size Guide"}</span>
                         </button>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
@@ -1782,7 +1784,12 @@ export const ShopPage: React.FC = () => {
       {/* ===================================================================== */}
       {/* 5. SIZE GUIDE MODAL (STRICTLY STARTING FROM S - NO XS)               */}
       {/* ===================================================================== */}
-      {isSizeGuideOpen && (
+      {isSizeGuideOpen && (() => {
+        const customGuide = sizeGuideProduct?.customSizeGuide?.rows?.length ? sizeGuideProduct.customSizeGuide : null;
+        const col1Title = customGuide?.col1Label || 'Weight';
+        const col2Title = customGuide?.col2Label || 'Height';
+        const rows = customGuide ? customGuide.rows : sizeGuideGender === 'FEMALE' ? sizeGuide.female : sizeGuide.male;
+        return (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 animate-in fade-in"
           onClick={() => setIsSizeGuideOpen(false)}
@@ -1791,58 +1798,66 @@ export const ShopPage: React.FC = () => {
             className="w-full max-w-2xl dva-glass-modal !bg-[#0B0D12]/90 overflow-hidden text-white flex flex-col max-h-[90dvh]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 sm:px-6 py-4 bg-white/[0.03] border-b border-white/10 flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-2.5">
-                <Ruler className="w-5 h-5 text-orange-400" />
-                <div>
-                  <h3 className="font-heading font-black text-base text-white">
-                    {sizeGuideGender === 'FEMALE' ? "Women's Size Guide" : "Men's Size Guide"}
+            <div className="px-5 sm:px-6 py-4 bg-white/[0.03] border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Ruler className="w-5 h-5 text-orange-400 shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="font-heading font-black text-base text-white truncate">
+                    {customGuide && sizeGuideProduct
+                      ? `${sizeGuideProduct.name} — Size Guide`
+                      : sizeGuideGender === 'FEMALE'
+                        ? "Women's Size Guide"
+                        : "Men's Size Guide"}
                   </h3>
-                  <p className="text-xs text-slate-400">Weight &amp; height fit reference</p>
+                  <p className="text-xs text-slate-400">
+                    {customGuide ? `${col1Title} & ${col2Title} fit reference` : 'Weight & height fit reference'}
+                  </p>
                 </div>
               </div>
               <button
                 type="button"
                 aria-label="Close size guide"
                 onClick={() => setIsSizeGuideOpen(false)}
-                className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white transition-colors cursor-pointer"
+                className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="p-5 sm:p-6 overflow-y-auto no-scrollbar space-y-5">
-              <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white/[0.05] border border-white/12">
-                {(['MALE', 'FEMALE'] as ProductGenderCategory[]).map((g) => (
-                  <button
-                    key={g}
-                    type="button"
-                    onClick={() => setSizeGuideGender(g)}
-                    className={`px-4 py-1.5 rounded-full text-xs font-black transition-colors cursor-pointer ${
-                      sizeGuideGender === g
-                        ? g === 'MALE'
-                          ? 'bg-sky-500/20 text-sky-200 border border-sky-400/50'
-                          : 'bg-pink-500/20 text-pink-200 border border-pink-400/50'
-                        : 'text-slate-400 hover:text-white border border-transparent'
-                    }`}
-                  >
-                    {GENDER_LABEL[g]}
-                  </button>
-                ))}
-              </div>
+              {!customGuide && (
+                <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white/[0.05] border border-white/12">
+                  {(['MALE', 'FEMALE'] as ProductGenderCategory[]).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => setSizeGuideGender(g)}
+                      className={`px-4 py-1.5 rounded-full text-xs font-black transition-colors cursor-pointer ${
+                        sizeGuideGender === g
+                          ? g === 'MALE'
+                            ? 'bg-sky-500/20 text-sky-200 border border-sky-400/50'
+                            : 'bg-pink-500/20 text-pink-200 border border-pink-400/50'
+                          : 'text-slate-400 hover:text-white border border-transparent'
+                      }`}
+                    >
+                      {GENDER_LABEL[g]}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <div className="rounded-2xl border border-white/10 overflow-hidden bg-white/[0.02]">
                 <table className="w-full text-left text-xs text-slate-300">
                   <thead className="bg-white/[0.04] text-slate-200 uppercase font-black tracking-wider text-[11px] border-b border-white/10">
                     <tr>
                       <th className="py-3 px-4">Size</th>
-                      <th className="py-3 px-4">Weight</th>
-                      <th className="py-3 px-4">Height</th>
+                      <th className="py-3 px-4">{col1Title}</th>
+                      <th className="py-3 px-4">{col2Title}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.07]">
-                    {(sizeGuideGender === 'FEMALE' ? sizeGuide.female : sizeGuide.male).map((row) => (
-                      <tr key={row.size} className="hover:bg-white/[0.04] transition-colors">
+                    {rows.map((row, idx) => (
+                      <tr key={`${row.size}-${idx}`} className="hover:bg-white/[0.04] transition-colors">
                         <td className="py-2.5 px-4 font-black text-orange-400">{row.size}</td>
                         <td className="py-2.5 px-4 font-sans tabular-nums">{row.weight}</td>
                         <td className="py-2.5 px-4 font-sans tabular-nums">{row.height}</td>
@@ -1852,28 +1867,31 @@ export const ShopPage: React.FC = () => {
                 </table>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="p-3.5 rounded-2xl bg-white/[0.035] border border-white/10">
-                  <span className="font-bold text-white block mb-1">Knee Pads Sizing</span>
-                  <p className="text-slate-400 text-[11px]">
-                    <strong>S/M:</strong> Athletes 45–68 kg (Knee circumference 32–37 cm)
-                    <br />
-                    <strong>L/XL:</strong> Athletes 68–95 kg (Knee circumference 37–44 cm)
-                  </p>
+              {!customGuide && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="p-3.5 rounded-2xl bg-white/[0.035] border border-white/10">
+                    <span className="font-bold text-white block mb-1">Knee Pads Sizing</span>
+                    <p className="text-slate-400 text-[11px]">
+                      <strong>S/M:</strong> Athletes 45–68 kg (Knee circumference 32–37 cm)
+                      <br />
+                      <strong>L/XL:</strong> Athletes 68–95 kg (Knee circumference 37–44 cm)
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-white/[0.035] border border-white/10">
+                    <span className="font-bold text-white block mb-1">Compression Crew Socks</span>
+                    <p className="text-slate-400 text-[11px]">
+                      <strong>Size M:</strong> EU 36–40 (Women & Youth)
+                      <br />
+                      <strong>Size L:</strong> EU 41–45 (Men & Senior)
+                    </p>
+                  </div>
                 </div>
-                <div className="p-3.5 rounded-2xl bg-white/[0.035] border border-white/10">
-                  <span className="font-bold text-white block mb-1">Compression Crew Socks</span>
-                  <p className="text-slate-400 text-[11px]">
-                    <strong>Size M:</strong> EU 36–40 (Women & Youth)
-                    <br />
-                    <strong>Size L:</strong> EU 41–45 (Men & Senior)
-                  </p>
-                </div>
-              </div>
+              )}
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* ===================================================================== */}
       {/* 6. GUEST BUY-NOW & VIETQR CHECKOUT MODAL                              */}
@@ -1976,7 +1994,7 @@ export const ShopPage: React.FC = () => {
                             className="rounded-full bg-orange-500/10 border border-orange-500/30 hover:bg-orange-500/20 px-3 py-1 text-xs font-medium text-orange-200 hover:text-white flex items-center gap-1 cursor-pointer transition-all"
                           >
                             <Ruler className="w-3.5 h-3.5" />
-                            <span>{resolveProductGender(selectedProduct) === 'FEMALE' ? "Women's Size Guide" : "Men's Size Guide"}</span>
+                            <span>{selectedProduct.customSizeGuide ? 'Size Guide' : resolveProductGender(selectedProduct) === 'FEMALE' ? "Women's Size Guide" : "Men's Size Guide"}</span>
                           </button>
                         </div>
 
