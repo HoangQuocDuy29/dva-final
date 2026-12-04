@@ -1756,6 +1756,12 @@ export const storeService = {
     return updated;
   },
 
+  async reorderProducts(items: { id: string; sortOrder: number }[]): Promise<{ success: boolean }> {
+    const res = await request<{ success: boolean }>('/store/products/reorder', { method: 'PATCH', body: JSON.stringify({ items }) });
+    this.invalidateProductsCache();
+    return res;
+  },
+
   async deleteProduct(productId: string): Promise<{ success: boolean; softDeleted?: boolean; product?: StoreProduct }> {
     const res = await request<{ success: boolean; softDeleted?: boolean; product?: StoreProduct }>(
       `/store/products/${productId}`,

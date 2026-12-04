@@ -23,6 +23,7 @@ import {
   getShopSizeGuide,
   listOrders,
   listProducts,
+  reorderProducts,
   sendOrderShippingEmail,
   toggleProductActive,
   toggleProductPaused,
@@ -98,6 +99,12 @@ const handleUpdateProduct = ah(async (req, res) => {
   const updated = await updateProduct(req.params.id, data);
   res.json(updated);
 });
+
+storeRouter.patch('/store/products/reorder', requireSuperAdmin, ah(async (req, res) => {
+  const raw = Array.isArray(req.body?.items) ? req.body.items : [];
+  const items = raw.slice(0, 200).map((it: any) => ({ id: String(it?.id || '').trim(), sortOrder: Math.round(Number(it?.sortOrder) || 0) })).filter((it: any) => it.id);
+  res.json(await reorderProducts(items));
+}));
 
 storeRouter.put('/store/products/:id', requireSuperAdmin, handleUpdateProduct);
 storeRouter.patch('/store/products/:id', requireSuperAdmin, handleUpdateProduct);

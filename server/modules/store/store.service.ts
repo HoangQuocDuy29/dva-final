@@ -79,7 +79,7 @@ export async function listProducts(opts: {
     }
     const products = await prisma.product.findMany({
       where,
-      orderBy: [{ isActive: 'desc' }, { sortOrder: 'desc' }, { createdAt: 'desc' }],
+      orderBy: [{ sortOrder: 'desc' }, { createdAt: 'desc' }],
     });
     return products.map(toProductDto);
   };
@@ -224,6 +224,15 @@ export async function toggleProductPaused(id: string, isPaused?: boolean) {
   const updated = await prisma.product.update({ where: { id }, data: { isPaused: nextPaused } });
   invalidateCache('store');
   return toProductDto(updated);
+}
+
+export async function reorderProducts(items: { id: string; sortOrder: number }[]) {
+  if (!Array.isArray(items) || items.length === 0) throw new HttpError(400, 'Reorder items required.');
+  await prisma.$transaction(
+    items.map((it) => prisma.product.update({ where: { id: it.id }, data: { sortOrder: Math.round(Number(it.sortOrder) || 0) } }))
+  );
+  invalidateCache('store');
+  return { success: true };
 }
 
 export async function deleteProduct(id: string) {

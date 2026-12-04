@@ -24,6 +24,8 @@ import {
   AlertTriangle,
   Ruler,
   RotateCcw,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react';
 import {
   OrderStatus,
@@ -215,6 +217,7 @@ export const StoreTab: React.FC = () => {
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | StoreCategoryId>('ALL');
   const [productQuery, setProductQuery] = useState('');
   const [productsPage, setProductsPage] = useState(1);
+  const [reordering, setReordering] = useState(false);
 
   const [orderStatusFilter, setOrderStatusFilter] = useState<'ALL' | OrderStatus>('ALL');
   const [orderQuery, setOrderQuery] = useState('');
@@ -276,9 +279,15 @@ export const StoreTab: React.FC = () => {
     finally { setSavingSizeGuide(false); }
   };
 
+  const sortedProducts = useMemo(
+    () => [...storeProducts].sort((a, b) => (Number(b.sortOrder) || 0) - (Number(a.sortOrder) || 0) || (b.createdAt || '').localeCompare(a.createdAt || '')),
+    [storeProducts]
+  );
+  const canReorderProducts = categoryFilter === 'ALL' && !productQuery.trim();
+
   const filteredProducts = useMemo(() => {
     const q = productQuery.trim().toLowerCase();
-    return storeProducts.filter((product) => {
+    return sortedProducts.filter((product) => {
       if (categoryFilter !== 'ALL' && product.category !== categoryFilter) return false;
       if (!q) return true;
       return (
@@ -287,7 +296,7 @@ export const StoreTab: React.FC = () => {
         getShopCategoryLabel(product.category).toLowerCase().includes(q)
       );
     });
-  }, [storeProducts, categoryFilter, productQuery]);
+  }, [sortedProducts, categoryFilter, productQuery]);
 
   const filteredOrders = useMemo(() => {
     const q = orderQuery.trim().toLowerCase();
@@ -324,8 +333,25 @@ export const StoreTab: React.FC = () => {
   );
 
   const handleOpenCreateProduct = () => {
-    setProductForm(createInitialProductForm(null));
+    const maxOrder = storeProducts.reduce((max, p) => Math.max(max, Number(p.sortOrder) || 0), 0);
+    setProductForm({ ...createInitialProductForm(null), sortOrder: maxOrder + 1 });
     setIsProductModalOpen(true);
+  };
+
+  const handleMoveProduct = async (globalIdx: number, delta: -1 | 1) => {
+    const targetIdx = globalIdx + delta;
+    if (!canReorderProducts || reordering || targetIdx < 0 || targetIdx >= sortedProducts.length) return;
+    const prevList = sortedProducts;
+    const swapped = [...prevList];
+    [swapped[globalIdx], swapped[targetIdx]] = [swapped[targetIdx], swapped[globalIdx]];
+    const normalized = swapped.map((item, idx) => ({ ...item, sortOrder: swapped.length - idx }));
+    const changed = normalized.filter((item, idx) => item.sortOrder !== (Number(swapped[idx].sortOrder) || 0)).map(({ id, sortOrder }) => ({ id, sortOrder: sortOrder! }));
+    setStoreProducts(normalized);
+    if (changed.length === 0) return;
+    setReordering(true);
+    try { await storeService.reorderProducts(changed); }
+    catch (err: any) { setStoreProducts(prevList); notify(err?.message || 'Không thể cập nhật thứ tự sản phẩm.'); }
+    finally { setReordering(false); }
   };
 
   const handleOpenEditProduct = (product: StoreProduct) => {
@@ -582,7 +608,7 @@ export const StoreTab: React.FC = () => {
       case 'COMPLETED':
         return 'bg-purple-950 text-purple-300 border border-purple-800';
       case 'CANCELLED':
-        return 'bg-slate-800 text-slate-400 border border-slate-700';
+        return 'bg-white/[0.06] text-slate-400 border border-white/10';
       default:
         return 'bg-amber-950 text-amber-300 border border-amber-800';
     }
@@ -614,14 +640,14 @@ export const StoreTab: React.FC = () => {
             href="/shop"
             target="_blank"
             rel="noreferrer"
-            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#111827] hover:bg-[#1E293B] text-slate-200 border border-[#1E293B] transition-colors"
+            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-white/[0.04] hover:bg-white/[0.08] text-slate-200 border border-white/10 transition-colors duration-150"
           >
             View Public /shop
           </a>
           <button
             type="button"
             onClick={handleOpenCreateProduct}
-            className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 text-white flex items-center gap-1.5 shadow cursor-pointer"
+            className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-rose-600 to-orange-500 hover:brightness-110 text-white flex items-center gap-1.5 shadow-[0_0_18px_rgba(249,115,22,0.28)] transition-colors duration-150 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add Product</span>
@@ -632,7 +658,7 @@ export const StoreTab: React.FC = () => {
       {/* Store KPI Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {kpis.map(({ icon: Icon, label, value, tone }) => (
-          <div key={label} className="rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-xl p-5 space-y-1">
+          <div key={label} className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl p-5 space-y-1">
             <div className="flex items-center justify-between">
               <span className="text-xs text-slate-400 font-semibold">{label}</span>
               <Icon className="w-4 h-4 text-slate-500" />
@@ -646,7 +672,7 @@ export const StoreTab: React.FC = () => {
       <div
         role="tablist"
         aria-label="DVA Store views"
-        className="inline-flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-[#111827] border border-[#1E293B]"
+        className="inline-flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-white/[0.03] border border-white/10"
       >
         {SUB_TABS.map(({ id, label, icon: Icon }) => {
           const active = storeSubView === id;
@@ -663,10 +689,10 @@ export const StoreTab: React.FC = () => {
               role="tab"
               aria-selected={active}
               onClick={() => setStoreSubView(id)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 border transition-colors duration-150 cursor-pointer ${
                 active
-                  ? 'bg-gradient-to-r from-[#8B0000] to-[#F97316] text-white shadow'
-                  : 'text-slate-400 hover:text-white hover:bg-[#1E293B]'
+                  ? 'bg-gradient-to-r from-rose-600 to-orange-500 border-orange-400/40 text-white shadow-[0_0_16px_rgba(249,115,22,0.25)]'
+                  : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/10 text-slate-300 hover:text-white'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -691,8 +717,8 @@ export const StoreTab: React.FC = () => {
       {/* SUB-VIEW 1: ORDERS MANAGEMENT & VIETQR                              */}
       {/* =================================================================== */}
       {storeSubView === 'ORDERS' && (
-        <div className="rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-xl p-6 space-y-4">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#1E293B] pb-4">
+        <div className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl p-6 space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-white/10 pb-4">
             <div className="flex flex-wrap items-center gap-1.5">
               {ORDER_STATUS_FILTERS.map((st) => {
                 const count =
@@ -707,10 +733,10 @@ export const StoreTab: React.FC = () => {
                       setOrderStatusFilter(st.id);
                       setOrdersPage(1);
                     }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors duration-150 cursor-pointer flex items-center gap-1.5 ${
                       orderStatusFilter === st.id
-                        ? 'bg-[#F97316] text-white'
-                        : 'bg-[#0B0F19] text-slate-400 hover:text-white border border-[#1E293B]'
+                        ? 'bg-gradient-to-r from-rose-600 to-orange-500 border-orange-400/40 text-white'
+                        : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/10 text-slate-300 hover:text-white'
                     }`}
                   >
                     <span>{st.label}</span>
@@ -730,7 +756,7 @@ export const StoreTab: React.FC = () => {
                   setOrdersPage(1);
                 }}
                 placeholder="Order code, customer, phone, VietQR memo…"
-                className="w-full h-9 pl-8 pr-3 rounded-xl bg-[#0B0F19] border border-[#1E293B] text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#38BDF8]/60"
+                className="w-full h-9 pl-8 pr-3 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-orange-500/40 transition-colors duration-150"
               />
             </div>
           </div>
@@ -747,10 +773,10 @@ export const StoreTab: React.FC = () => {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto -mx-3 px-3 sm:mx-0 sm:px-0 no-scrollbar">
+              <div className="overflow-x-auto -mx-3 px-3 sm:mx-0 sm:px-0 no-scrollbar rounded-2xl border border-white/10">
                 <table className="w-full min-w-[960px] text-xs text-left border-collapse">
                   <thead>
-                    <tr className="bg-[#0B0F19] text-slate-400 font-bold border-b border-[#1E293B]">
+                    <tr className="bg-white/[0.04] text-slate-400 font-bold border-b border-white/10">
                       <th className="py-3 px-3">Order / VietQR Syntax</th>
                       <th className="py-3 px-3">Customer</th>
                       <th className="py-3 px-3">Items & Custom Specs</th>
@@ -760,7 +786,7 @@ export const StoreTab: React.FC = () => {
                       <th className="py-3 px-3 min-w-[260px] text-right">Actions & Stage 2 Email</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#1E293B] text-slate-300">
+                  <tbody className="divide-y divide-white/[0.08] text-slate-300">
                     {paginatedOrders.map((o) => {
                       const effectiveStatus = (o.status || o.paymentStatus || 'PENDING') as OrderStatus;
                       const isUpdating = updatingOrderId === o.id;
@@ -768,7 +794,7 @@ export const StoreTab: React.FC = () => {
                       const isDeleteLocked = ['PAID', 'SHIPPED', 'COMPLETED'].includes(effectiveStatus);
 
                       return (
-                        <tr key={o.id} className="hover:bg-slate-800/30 align-top">
+                        <tr key={o.id} className="hover:bg-white/[0.03] transition-colors duration-150 align-top">
                           {/* Order Code & Transfer Content */}
                           <td className="py-3.5 px-3 font-mono space-y-1">
                             <span className="font-bold text-white block">{o.orderCode}</span>
@@ -812,11 +838,11 @@ export const StoreTab: React.FC = () => {
                                     <span className="text-orange-400 font-mono">×{item.quantity}</span>
                                   </div>
                                   <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                                    <span className="px-1.5 py-0.5 rounded bg-[#0B0F19] border border-slate-700 text-slate-300 font-bold">
+                                    <span className="px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/10 text-slate-300 font-bold">
                                       Size: {item.size}
                                     </span>
                                     {(item.height || item.weight) && (
-                                      <span className="px-1.5 py-0.5 rounded bg-[#0B0F19] border border-slate-800 text-slate-400">
+                                      <span className="px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/10 text-slate-400">
                                         {item.height || '?'}cm / {item.weight || '?'}kg
                                       </span>
                                     )}
@@ -993,8 +1019,8 @@ export const StoreTab: React.FC = () => {
       {/* SUB-VIEW 2: PRODUCTS & INVENTORY                                    */}
       {/* =================================================================== */}
       {storeSubView === 'PRODUCTS' && (
-        <div className="rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-xl p-6 space-y-4">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#1E293B] pb-4">
+        <div className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl p-6 space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-white/10 pb-4">
             <div className="flex flex-wrap items-center gap-1.5">
               {CATEGORY_OPTIONS.map((opt) => (
                 <button
@@ -1004,10 +1030,10 @@ export const StoreTab: React.FC = () => {
                     setCategoryFilter(opt.id);
                     setProductsPage(1);
                   }}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors duration-150 cursor-pointer ${
                     categoryFilter === opt.id
-                      ? 'bg-[#F97316] text-white'
-                      : 'bg-[#0B0F19] text-slate-400 hover:text-white border border-[#1E293B]'
+                      ? 'bg-gradient-to-r from-rose-600 to-orange-500 border-orange-400/40 text-white'
+                      : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/10 text-slate-300 hover:text-white'
                   }`}
                 >
                   {opt.label}
@@ -1025,7 +1051,7 @@ export const StoreTab: React.FC = () => {
                   setProductsPage(1);
                 }}
                 placeholder="Search product or category…"
-                className="w-full h-9 pl-8 pr-3 rounded-xl bg-[#0B0F19] border border-[#1E293B] text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#38BDF8]/60"
+                className="w-full h-9 pl-8 pr-3 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-orange-500/40 transition-colors duration-150"
               />
             </div>
           </div>
@@ -1042,10 +1068,11 @@ export const StoreTab: React.FC = () => {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto -mx-3 px-3 sm:mx-0 sm:px-0 no-scrollbar">
-                <table className="w-full min-w-[760px] text-xs text-left border-collapse">
+              <div className="overflow-x-auto -mx-3 px-3 sm:mx-0 sm:px-0 no-scrollbar rounded-2xl border border-white/10">
+                <table className="w-full min-w-[840px] text-xs text-left border-collapse">
                   <thead>
-                    <tr className="bg-[#0B0F19] text-slate-400 font-bold border-b border-[#1E293B]">
+                    <tr className="bg-white/[0.04] text-slate-400 font-bold border-b border-white/10">
+                      <th className="py-3 px-3 w-[112px] uppercase tracking-wider text-[10px]">Thứ tự</th>
                       <th className="py-3 px-3">Front / Back Preview</th>
                       <th className="py-3 px-3">Product Name & Slug</th>
                       <th className="py-3 px-3">Category</th>
@@ -1055,15 +1082,46 @@ export const StoreTab: React.FC = () => {
                       <th className="py-3 px-3 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#1E293B] text-slate-300">
-                    {paginatedProducts.map((p) => {
+                  <tbody className="divide-y divide-white/[0.08] text-slate-300">
+                    {paginatedProducts.map((p, rowIdx) => {
+                      const globalIdx = (safeProductsPage - 1) * PRODUCTS_PAGE_SIZE + rowIdx;
+                      const gender = resolveProductGender(p);
+                      const isJerseyRow = isJerseyCategory(p.category);
+                      const hasMetaBadges = Boolean(gender || isJerseyRow || p.customSizeGuide);
                       const discountPct =
                         p.originalPrice && p.originalPrice > p.price
                           ? Math.round(((p.originalPrice - p.price) / p.originalPrice) * 100)
                           : null;
                       return (
-                        <tr key={p.id} className="hover:bg-slate-800/30">
-                          <td className="py-3 px-3">
+                        <tr key={p.id} className="hover:bg-white/[0.03] transition-colors duration-150">
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={!canReorderProducts || globalIdx === 0 || reordering}
+                                onClick={() => handleMoveProduct(globalIdx, -1)}
+                                title={!canReorderProducts ? 'Chuyển về All Categories để sắp xếp thứ tự' : 'Đưa lên trên'}
+                                aria-label={`Move ${p.name} up`}
+                                className="w-7 h-7 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] disabled:opacity-30 disabled:cursor-not-allowed text-slate-200 flex items-center justify-center transition-colors duration-150 cursor-pointer"
+                              >
+                                <ArrowUp className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!canReorderProducts || globalIdx === sortedProducts.length - 1 || reordering}
+                                onClick={() => handleMoveProduct(globalIdx, 1)}
+                                title={!canReorderProducts ? 'Chuyển về All Categories để sắp xếp thứ tự' : 'Đưa xuống dưới'}
+                                aria-label={`Move ${p.name} down`}
+                                className="w-7 h-7 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] disabled:opacity-30 disabled:cursor-not-allowed text-slate-200 flex items-center justify-center transition-colors duration-150 cursor-pointer"
+                              >
+                                <ArrowDown className="w-3.5 h-3.5" />
+                              </button>
+                              <span className="ml-1 font-mono font-black text-xs text-orange-300 tabular-nums">
+                                #{globalIdx + 1}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3">
                             <div className="flex items-center gap-2">
                               <img
                                 src={optimizeCloudinaryUrl(p.frontImage || p.imageUrl || '/courts/btl.webp', 'thumb')}
@@ -1072,42 +1130,48 @@ export const StoreTab: React.FC = () => {
                                 height={44}
                                 loading="lazy"
                                 decoding="async"
-                                className="w-11 h-11 rounded-lg object-cover border border-slate-700"
+                                className="w-11 h-11 rounded-lg object-cover border border-white/10"
                                 title="Front Image"
                               />
                               {p.backImage && p.backImage !== (p.frontImage || p.imageUrl) ? (
-                                <img src={optimizeCloudinaryUrl(p.backImage, 'thumb')} alt={`${p.name} back`} width={44} height={44} loading="lazy" decoding="async" className="w-11 h-11 rounded-lg object-cover border border-slate-700 opacity-85" title="Back Image" />
+                                <img src={optimizeCloudinaryUrl(p.backImage, 'thumb')} alt={`${p.name} back`} width={44} height={44} loading="lazy" decoding="async" className="w-11 h-11 rounded-lg object-cover border border-white/10 opacity-85" title="Back Image" />
                               ) : (
                                 <span className="w-11 h-11 rounded-lg border border-dashed border-white/15 bg-white/[0.02] flex items-center justify-center text-[9px] text-slate-500">No back</span>
                               )}
                             </div>
                           </td>
-                          <td className="py-3 px-3">
+                          <td className="py-2.5 px-3">
                             <span className="font-bold text-white block">{p.name}</span>
                             <span className="font-mono text-[10px] text-slate-500 block truncate max-w-xs">
                               Slug: {p.slug || slugifyProductName(p.name)} {p.badge ? `· Badge: ${p.badge}` : ''}
                             </span>
                           </td>
-                          <td className="py-3 px-3 space-y-1">
-                            <span className="px-2 py-0.5 rounded bg-[#0B0F19] border border-slate-800 text-slate-300 font-semibold text-[11px] inline-block">{getShopCategoryLabel(p.category)} ({getShopCategoryCode(p.category)})</span>
-                            {resolveProductGender(p) && (
-                              <span className={`block w-fit px-2 py-0.5 rounded-full text-[10px] font-bold border ${resolveProductGender(p) === 'MALE' ? 'bg-sky-500/15 text-sky-300 border-sky-500/35' : 'bg-pink-500/15 text-pink-300 border-pink-500/35'}`}>
-                                {resolveProductGender(p) === 'MALE' ? '♂ Form Nam' : '♀ Form Nữ'}
-                              </span>
-                            )}
-                            {isJerseyCategory(p.category) && (
-                              <span className={`block w-fit px-2 py-0.5 rounded-full text-[10px] font-bold border ${p.allowCustomPrint !== false ? 'bg-orange-500/15 text-orange-300 border-orange-500/35' : 'bg-white/[0.05] text-slate-400 border-white/12'}`}>
-                                {p.allowCustomPrint !== false ? 'In tên/số: BẬT' : 'In tên/số: TẮT'}
-                              </span>
+                          <td className="py-2.5 px-3">
+                            <span className="font-semibold text-slate-200 text-xs block">
+                              {getShopCategoryLabel(p.category)} <span className="text-slate-400 font-mono text-[10px]">({getShopCategoryCode(p.category)})</span>
+                            </span>
+                            {hasMetaBadges && (
+                              <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                {gender && (
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${gender === 'MALE' ? 'bg-sky-500/15 text-sky-300 border-sky-500/35' : 'bg-pink-500/15 text-pink-300 border-pink-500/35'}`}>
+                                    {gender === 'MALE' ? '♂ Form Nam' : '♀ Form Nữ'}
+                                  </span>
+                                )}
+                                {isJerseyRow && (
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${p.allowCustomPrint !== false ? 'bg-orange-500/15 text-orange-300 border-orange-500/35' : 'bg-white/[0.04] text-slate-400 border-white/10'}`}>
+                                    {p.allowCustomPrint !== false ? 'In tên/số: BẬT' : 'In tên/số: TẮT'}
+                                  </span>
+                                )}
+                                {p.customSizeGuide && (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-500/15 text-orange-300 border border-orange-500/35">
+                                    <Ruler className="w-2.5 h-2.5" /> Size riêng
+                                  </span>
+                                )}
+                              </div>
                             )}
                           </td>
-                          <td className="py-3 px-3 text-[11px] text-slate-400 space-y-1">
-                            <div>{(Array.isArray(p.sizes) ? p.sizes : []).join(', ')}</div>
-                            {p.customSizeGuide && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-500/15 text-orange-300 border border-orange-500/35">
-                                <Ruler className="w-2.5 h-2.5" /> Size riêng
-                              </span>
-                            )}
+                          <td className="py-2.5 px-3 text-[11px] text-slate-400">
+                            {(Array.isArray(p.sizes) ? p.sizes : []).join(', ')}
                           </td>
                           <td className="py-3 px-3 whitespace-nowrap">
                             <span className="font-mono font-bold text-[#FACC15] block">
@@ -1201,8 +1265,8 @@ export const StoreTab: React.FC = () => {
       {/* SUB-VIEW 3: CATEGORIES & MERCH                                      */}
       {/* =================================================================== */}
       {storeSubView === 'CATEGORIES' && (
-        <div>
-          <h3 className="font-bold text-sm text-white mb-3">DVA Store Categories & VietQR Prefix Codes</h3>
+        <div className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl p-6 space-y-4">
+          <h3 className="font-bold text-sm text-white">DVA Store Categories & VietQR Prefix Codes</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {CATEGORIES_OVERVIEW.map(({ id, icon: Icon, title, body }) => {
               const count = storeProducts.filter((p) => p.category === id).length;
@@ -1214,7 +1278,7 @@ export const StoreTab: React.FC = () => {
                     setCategoryFilter(id);
                     setStoreSubView('PRODUCTS');
                   }}
-                  className="dva-glass-card hover:border-[#FACC15]/50 p-6 text-left space-y-2 cursor-pointer"
+                  className="rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/10 hover:border-orange-400/40 p-5 text-left space-y-2 transition-colors duration-150 cursor-pointer"
                 >
                   <div className="flex items-center justify-between">
                     <Icon className="w-7 h-7 text-[#FACC15]" />
@@ -1235,7 +1299,7 @@ export const StoreTab: React.FC = () => {
       )}
 
       {storeSubView === 'SIZE_GUIDE' && (
-        <div className="dva-glass-panel rounded-3xl p-6 space-y-4">
+        <div className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
             <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white/[0.05] border border-white/12">
               {(['male', 'female'] as const).map((g) => (
@@ -1245,18 +1309,18 @@ export const StoreTab: React.FC = () => {
               ))}
             </div>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => setSizeGuide((prev) => ({ ...prev, [sizeGuideTab]: DEFAULT_SHOP_SIZE_GUIDE[sizeGuideTab].map((r) => ({ ...r })) }))} className="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/12 text-slate-300 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
+              <button type="button" onClick={() => setSizeGuide((prev) => ({ ...prev, [sizeGuideTab]: DEFAULT_SHOP_SIZE_GUIDE[sizeGuideTab].map((r) => ({ ...r })) }))} className="px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-300 text-xs font-bold inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer">
                 <RotateCcw className="w-3.5 h-3.5" /> Mặc định
               </button>
-              <button type="button" disabled={savingSizeGuide} onClick={handleSaveSizeGuide} className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 disabled:opacity-50 text-white text-xs font-bold cursor-pointer">
+              <button type="button" disabled={savingSizeGuide} onClick={handleSaveSizeGuide} className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-orange-500 hover:brightness-110 disabled:opacity-50 text-white text-xs font-bold cursor-pointer">
                 {savingSizeGuide ? 'Đang lưu...' : 'Lưu Bảng Size'}
               </button>
             </div>
           </div>
-          <div className="overflow-x-auto no-scrollbar">
+          <div className="overflow-x-auto no-scrollbar rounded-2xl border border-white/10">
             <table className="w-full text-xs text-left border-collapse">
               <thead>
-                <tr className="text-slate-400 border-b border-white/10">
+                <tr className="bg-white/[0.04] text-slate-400 border-b border-white/10">
                   <th className="py-2 px-2 w-28">Size</th>
                   <th className="py-2 px-2">Cân nặng (Weight)</th>
                   <th className="py-2 px-2">Chiều cao (Height)</th>
