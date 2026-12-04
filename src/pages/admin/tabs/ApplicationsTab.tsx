@@ -124,16 +124,17 @@ export const ApplicationsTab: React.FC = () => {
     }
   };
 
-  const [actionMenu, setActionMenu] = useState<{ app: MemberApplication; fee: number; top: number; right: number } | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const openMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!actionMenu) return undefined;
-    const close = () => setActionMenu(null);
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('resize', close);
-    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('resize', close); };
-  }, [actionMenu]);
+    if (!openMenuId) return;
+    const onDown = (e: MouseEvent) => { if (!openMenuRef.current?.contains(e.target as Node)) setOpenMenuId(null); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpenMenuId(null); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [openMenuId]);
 
   const startEditName = (app: MemberApplication) => {
     if (!isSuperAdmin || savingNameId) return;
@@ -545,7 +546,7 @@ export const ApplicationsTab: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                paginatedApplications.map((app) => {
+                paginatedApplications.map((app, index) => {
                   const payStatus: TryoutPaymentStatus =
                     app.paymentStatus === 'PAID' || app.paymentStatus === 'FREE'
                       ? app.paymentStatus
@@ -957,20 +958,67 @@ export const ApplicationsTab: React.FC = () => {
                           </button>
 
                           {(!isApproved || isSuperAdmin) && (
-                            <button
-                              type="button"
-                              aria-label="Thao tác khác"
-                              aria-expanded={actionMenu?.app.id === app.id}
-                              onClick={(e) => {
-                                if (actionMenu?.app.id === app.id) return setActionMenu(null);
-                                const rect = e.currentTarget.getBoundingClientRect();
-                                const top = rect.bottom + 150 > window.innerHeight ? Math.max(12, rect.top - 136) : rect.bottom + 6;
-                                setActionMenu({ app, fee, top, right: Math.max(12, window.innerWidth - rect.right) });
-                              }}
-                              className="w-8 h-8 rounded-full bg-white/[0.06] border border-white/12 hover:bg-white/[0.12] text-slate-200 hover:text-white inline-flex items-center justify-center cursor-pointer transition-colors duration-150 shrink-0"
+                            <div
+                              ref={openMenuId === app.id ? openMenuRef : undefined}
+                              className="relative inline-flex"
                             >
-                              <MoreHorizontal className="w-4 h-4" />
-                            </button>
+                              <button
+                                type="button"
+                                aria-label="Tùy chọn hồ sơ"
+                                aria-expanded={openMenuId === app.id}
+                                onClick={() => setOpenMenuId((prev) => (prev === app.id ? null : app.id))}
+                                className="w-8 h-8 rounded-full bg-white/[0.06] border border-white/12 hover:bg-white/[0.12] text-slate-200 hover:text-white inline-flex items-center justify-center cursor-pointer transition-colors duration-150 shrink-0"
+                              >
+                                <MoreHorizontal className="w-4 h-4" />
+                              </button>
+                              {openMenuId === app.id && (
+                                <div
+                                  role="menu"
+                                  className={`absolute right-0 z-30 min-w-[148px] whitespace-nowrap rounded-2xl bg-[#0B0D12]/95 border border-white/15 shadow-[0_12px_32px_rgba(0,0,0,0.85)] p-1.5 space-y-0.5 text-xs ${
+                                    paginatedApplications.length > 2 && index >= paginatedApplications.length - 2
+                                      ? 'bottom-full mb-1.5'
+                                      : 'top-full mt-1.5'
+                                  }`}
+                                >
+                                  {!isApproved && (
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => { setOpenMenuId(null); setSchedulingApp(app); }}
+                                      className="w-full px-3 py-2 rounded-xl text-left text-indigo-300 hover:text-white hover:bg-indigo-500/20 font-semibold flex items-center gap-2 cursor-pointer"
+                                    >
+                                      <Calendar className="w-3.5 h-3.5 shrink-0" />
+                                      <span>{app.scheduledDate ? 'Hẹn lại Try-Out' : 'Hẹn Try-Out'}</span>
+                                    </button>
+                                  )}
+                                  {isSuperAdmin && !isApproved && app.status !== 'REJECTED' && (
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => { setOpenMenuId(null); handleRejectApplication(app.id); }}
+                                      className="w-full px-3 py-2 rounded-xl text-left text-amber-300 hover:text-white hover:bg-amber-500/15 font-semibold flex items-center gap-2 cursor-pointer"
+                                    >
+                                      <X className="w-3.5 h-3.5 shrink-0" />
+                                      <span>Reject</span>
+                                    </button>
+                                  )}
+                                  {isSuperAdmin && (
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setOpenMenuId(null);
+                                        handleDeleteApplication(app.id, app.fullName, isApproved, fee);
+                                      }}
+                                      className="w-full px-3 py-2 rounded-xl text-left text-rose-400 hover:text-rose-200 hover:bg-rose-500/15 font-semibold flex items-center gap-2 cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                                      <span>Xóa hồ sơ</span>
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
                           )}
                         </div>
                       </td>
@@ -1008,55 +1056,6 @@ export const ApplicationsTab: React.FC = () => {
           onUpdated={handleApplicationUpdated}
         />
       </div>
-
-      {actionMenu && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setActionMenu(null)} aria-hidden="true" />
-          <div
-            role="menu"
-            style={{ top: actionMenu.top, right: actionMenu.right }}
-            className="fixed z-50 w-44 rounded-2xl bg-[#111520]/95 backdrop-blur-2xl border border-white/15 shadow-2xl p-1.5 space-y-0.5 text-xs animate-in fade-in duration-100"
-          >
-            {actionMenu.app.status !== 'APPROVED' && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => { const target = actionMenu.app; setActionMenu(null); setSchedulingApp(target); }}
-                className="w-full px-3 py-2 rounded-xl text-left text-indigo-300 hover:text-white hover:bg-indigo-500/20 font-semibold flex items-center gap-2 cursor-pointer"
-              >
-                <Calendar className="w-3.5 h-3.5 shrink-0" />
-                <span>{actionMenu.app.scheduledDate ? 'Hẹn lại Try-Out' : 'Hẹn Try-Out'}</span>
-              </button>
-            )}
-            {isSuperAdmin && actionMenu.app.status !== 'APPROVED' && actionMenu.app.status !== 'REJECTED' && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => { const id = actionMenu.app.id; setActionMenu(null); handleRejectApplication(id); }}
-                className="w-full px-3 py-2 rounded-xl text-left text-amber-300 hover:text-white hover:bg-amber-500/15 font-semibold flex items-center gap-2 cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5 shrink-0" />
-                <span>Reject</span>
-              </button>
-            )}
-            {isSuperAdmin && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  const { app: target, fee: f } = actionMenu;
-                  setActionMenu(null);
-                  handleDeleteApplication(target.id, target.fullName, target.status === 'APPROVED', f);
-                }}
-                className="w-full px-3 py-2 rounded-xl text-left text-rose-400 hover:text-rose-200 hover:bg-rose-500/15 font-semibold flex items-center gap-2 cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                <span>Xóa hồ sơ</span>
-              </button>
-            )}
-          </div>
-        </>
-      )}
 
       {levelToast && (
         <div
