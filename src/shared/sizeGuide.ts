@@ -77,14 +77,39 @@ export function normalizeProductCustomSizeGuide(raw?: unknown): ProductCustomSiz
   return { ...(col1Label ? { col1Label } : {}), ...(col2Label ? { col2Label } : {}), rows };
 }
 
+const APPAREL_CATEGORIES = new Set(['SLEEVELESS', 'SHORT_SLEEVE', 'WOMEN', 'JERSEYS']);
+
 export function resolveProductGender(
   product?: { genderCategory?: string | null; category?: string | null } | null
 ): ProductGenderCategory | null {
   if (!product) return null;
+  const cat = String(product.category || '').trim().toUpperCase();
+  if (cat && !APPAREL_CATEGORIES.has(cat)) return null;
   const g = String(product.genderCategory || '').trim().toUpperCase();
   if (g === 'MALE' || g === 'FEMALE') return g;
-  const cat = String(product.category || '').trim().toUpperCase();
   if (cat === 'WOMEN') return 'FEMALE';
-  if (cat === 'SLEEVELESS' || cat === 'SHORT_SLEEVE' || cat === 'JERSEYS') return 'MALE';
+  if (APPAREL_CATEGORIES.has(cat)) return 'MALE';
   return null;
+}
+
+export function getAccessorySizeGuidePreset(category?: string | null): ProductCustomSizeGuide {
+  const cat = String(category || '').trim().toUpperCase();
+  if (cat === 'KNEE_PADS') return {
+    col1Label: 'Chu vi vòng gối (cm)', col2Label: 'Khuyến nghị / Chiều cao',
+    rows: [
+      { size: 'XS/S', weight: '30 – 35 cm', height: 'Vòng gối nhỏ / Thanh thiếu niên' },
+      { size: 'S/M', weight: '33 – 38 cm', height: 'Vòng gối trung bình' },
+      { size: 'M/L', weight: '35 – 41 cm', height: 'Vòng gối tiêu chuẩn' },
+      { size: 'L/XL', weight: '38 – 45 cm', height: 'Vòng gối trung bình – lớn' },
+      { size: 'XL', weight: '41 – 48 cm', height: 'Vòng gối lớn' },
+    ],
+  };
+  if (cat === 'SOCKS') return {
+    col1Label: 'Size giày (EU)', col2Label: 'Chiều dài bàn chân (cm)',
+    rows: [
+      { size: 'M (36-40)', weight: 'EU 36 – 40', height: '22.5 – 25.5 cm' },
+      { size: 'L (41-45)', weight: 'EU 41 – 45', height: '26.0 – 29.5 cm' },
+    ],
+  };
+  return { col1Label: 'Thông số / Kích thước', col2Label: 'Ghi chú / Tiêu chuẩn', rows: [] };
 }

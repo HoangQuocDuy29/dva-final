@@ -545,6 +545,7 @@ export function isBallProduct(productOrCategory?: any): boolean {
       : productOrCategory.category || ''
   ).toUpperCase().trim();
   if (category === 'VOLLEYBALLS' || category === 'BALL' || category === 'BALLS') return true;
+  if (category === 'KNEE_PADS' || category === 'SOCKS' || isJerseyCategory(category)) return false;
   const name = (
     typeof productOrCategory === 'object' && productOrCategory.name ? productOrCategory.name : ''
   ).toLowerCase();

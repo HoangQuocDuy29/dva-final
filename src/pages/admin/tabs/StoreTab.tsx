@@ -39,7 +39,7 @@ import {
   slugifyProductName,
 } from '../../../types';
 import { storeService } from '../../../services/api';
-import { DEFAULT_SHOP_SIZE_GUIDE, normalizeProductCustomSizeGuide, resolveProductGender, type ProductCustomSizeGuide, type ProductGenderCategory, type ShopSizeGuideConfig, type SizeGuideRow } from '../../../shared/sizeGuide';
+import { DEFAULT_SHOP_SIZE_GUIDE, getAccessorySizeGuidePreset, normalizeProductCustomSizeGuide, resolveProductGender, type ProductCustomSizeGuide, type ProductGenderCategory, type ShopSizeGuideConfig, type SizeGuideRow } from '../../../shared/sizeGuide';
 import { optimizeCloudinaryUrl, uploadToCloudinary } from '../../../utils/cloudinary';
 import { Pagination } from '../../../components/common/Pagination';
 import { useAdminDashboard } from '../context/AdminDashboardContext';
@@ -149,7 +149,7 @@ const createInitialProductForm = (product?: StoreProduct | null): ProductFormSta
       sku: product.sku || '',
       slug: product.slug || '',
       category: product.category || 'SHORT_SLEEVE',
-      genderCategory: product.genderCategory ?? (product.category === 'WOMEN' ? 'FEMALE' : isJerseyCategory(product.category) ? 'MALE' : ''),
+      genderCategory: isJerseyCategory(product.category) ? (product.genderCategory ?? (product.category === 'WOMEN' ? 'FEMALE' : 'MALE')) : '',
       originalPrice: product.originalPrice ?? '',
       price: Number(product.price) || 350000,
       stock: Number(product.stock ?? 50),
@@ -167,10 +167,7 @@ const createInitialProductForm = (product?: StoreProduct | null): ProductFormSta
           : 'S/M, L/XL',
       customSizeGuide: normalizeProductCustomSizeGuide(product.customSizeGuide),
       badge: product.badge || '',
-      allowCustomPrint:
-        product.allowCustomPrint !== undefined
-          ? Boolean(product.allowCustomPrint)
-          : isJerseyCategory(product.category),
+      allowCustomPrint: isJerseyCategory(product.category) && (product.allowCustomPrint !== undefined ? Boolean(product.allowCustomPrint) : true),
       isPaused: Boolean(product.isPaused),
       isComingSoon: Boolean(product.isComingSoon),
       isActive: product.isActive !== false,
@@ -257,13 +254,15 @@ export const StoreTab: React.FC = () => {
     setProductForm((prev) => (prev.customSizeGuide ? { ...prev, customSizeGuide: fn(prev.customSizeGuide) } : prev));
 
   const buildCustomGuideRows = (form: ProductFormState, existing?: SizeGuideRow[]): SizeGuideRow[] => {
-    const tpl = sizeGuide[resolveProductGender(form) === 'FEMALE' ? 'female' : 'male'];
+    const tpl = isJerseyCategory(form.category)
+      ? sizeGuide[resolveProductGender(form) === 'FEMALE' ? 'female' : 'male']
+      : getAccessorySizeGuidePreset(form.category).rows;
     const lookup = new Map<string, SizeGuideRow>();
     tpl.forEach((r) => lookup.set(r.size.trim().toUpperCase(), r));
     existing?.forEach((r) => { if (r.size.trim()) lookup.set(r.size.trim().toUpperCase(), r); });
     const parsed = form.sizesInput.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 15);
     return parsed.length === 0
-      ? tpl.map((r) => ({ ...r }))
+      ? (tpl.length > 0 ? tpl.map((r) => ({ ...r })) : [{ size: 'Standard', weight: '', height: '' }])
       : parsed.map((sz) => { const m = lookup.get(sz.toUpperCase()); return m ? { ...m, size: sz } : { size: sz, weight: '', height: '' }; });
   };
 
@@ -373,12 +372,13 @@ export const StoreTab: React.FC = () => {
           ? Math.max(0, Math.round(Number(productForm.originalPrice) || 0))
           : undefined;
 
+      const isApparel = isJerseyCategory(productForm.category);
       const payload: Partial<StoreProduct> = {
         name: productForm.name.trim(),
         sku: productForm.sku.trim().toUpperCase() || undefined,
         slug: productForm.slug.trim() || undefined,
         category: productForm.category,
-        genderCategory: productForm.genderCategory || null,
+        genderCategory: isApparel ? (productForm.genderCategory || null) : null,
         originalPrice: parsedOrigPrice,
         price: Math.max(0, Math.round(Number(productForm.price) || 0)),
         stock: Math.max(0, Math.round(Number(productForm.stock) || 0)),
@@ -389,7 +389,7 @@ export const StoreTab: React.FC = () => {
         sizes: parsedSizes.length > 0 ? parsedSizes : ['S', 'M', 'L', 'XL', '2XL'],
         customSizeGuide: productForm.customSizeGuide ? normalizeProductCustomSizeGuide(productForm.customSizeGuide) : null,
         badge: productForm.badge.trim() || undefined,
-        allowCustomPrint: productForm.allowCustomPrint,
+        allowCustomPrint: isApparel ? productForm.allowCustomPrint : false,
         isPaused: productForm.isPaused,
         isComingSoon: productForm.isComingSoon,
         isActive: productForm.isActive,
@@ -1369,8 +1369,8 @@ export const StoreTab: React.FC = () => {
                           : nextCat === 'VOLLEYBALLS'
                           ? 'Size 5'
                           : nextCat === 'KNEE_PADS'
-                          ? 'S/M (Black), L/XL (Black)'
-                          : 'M (EU 36-40), L (EU 41-45)',
+                          ? 'XS/S, M/L, XL'
+                          : 'M (36-40), L (41-45)',
                       }));
                     }}
                     className="w-full px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/10 focus:border-orange-500/40 focus:outline-none text-white [&>option]:bg-[#0B0D12] transition-colors"
@@ -1383,6 +1383,7 @@ export const StoreTab: React.FC = () => {
                   </select>
                 </div>
 
+                {isJerseyCategory(productForm.category) && (
                 <div className="sm:col-span-2">
                   <label className="block font-bold text-slate-300 mb-1.5">Phân loại Form áo (Nam / Nữ)</label>
                   <div className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-full bg-white/[0.04] border border-white/12">
@@ -1393,6 +1394,7 @@ export const StoreTab: React.FC = () => {
                     ))}
                   </div>
                 </div>
+                )}
 
                 <div>
                   <label className="block font-bold text-slate-300 mb-1">Badge Label (Optional)</label>
@@ -1507,13 +1509,13 @@ export const StoreTab: React.FC = () => {
 
                 <div className="sm:col-span-2">
                   <label className="block font-bold text-slate-300 mb-1">
-                    Available Sizes / Variants (Comma-separated, S and up)
+                    {isJerseyCategory(productForm.category) ? 'Available Sizes / Variants (Comma-separated, S and up)' : 'Available Sizes / Variants (Comma-separated)'}
                   </label>
                   <input
                     type="text"
                     value={productForm.sizesInput}
                     onChange={(e) => setProductForm((prev) => ({ ...prev, sizesInput: e.target.value }))}
-                    placeholder="S, M, L, XL, 2XL"
+                    placeholder={isJerseyCategory(productForm.category) ? 'S, M, L, XL, 2XL' : productForm.category === 'KNEE_PADS' ? 'XS/S, M/L, XL' : productForm.category === 'VOLLEYBALLS' ? 'Size 5' : 'M (36-40), L (41-45)'}
                     className="w-full px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/10 focus:border-orange-500/40 focus:outline-none text-white transition-colors"
                   />
                 </div>
@@ -1523,38 +1525,47 @@ export const StoreTab: React.FC = () => {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 text-slate-300 font-semibold">
                         <Ruler className="w-3.5 h-3.5 text-orange-400" />
-                        Đang dùng bảng size chuẩn ({resolveProductGender(productForm) === 'FEMALE' ? 'Form Nữ' : 'Form Nam'})
+                        {isJerseyCategory(productForm.category)
+                          ? `Đang dùng bảng size chuẩn (${resolveProductGender(productForm) === 'FEMALE' ? 'Form Nữ' : 'Form Nam'})`
+                          : 'Bảng size / thông số phụ kiện (Mặc định: Chưa gán bảng riêng)'}
                       </span>
-                      <button type="button" onClick={() => setProductForm((prev) => ({ ...prev, customSizeGuide: { rows: buildCustomGuideRows(prev) } }))} className="px-3 py-1.5 rounded-full bg-orange-500/15 hover:bg-orange-500/25 border border-orange-400/40 text-orange-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors">
-                        <Plus className="w-3 h-3" /> Tùy chỉnh bảng size riêng cho áo này
+                      <button
+                        type="button"
+                        onClick={() => setProductForm((prev) => {
+                          const preset = isJerseyCategory(prev.category) ? null : getAccessorySizeGuidePreset(prev.category);
+                          return { ...prev, customSizeGuide: { ...(preset?.col1Label ? { col1Label: preset.col1Label } : {}), ...(preset?.col2Label ? { col2Label: preset.col2Label } : {}), rows: buildCustomGuideRows(prev) } };
+                        })}
+                        className="px-3 py-1.5 rounded-full bg-orange-500/15 hover:bg-orange-500/25 border border-orange-400/40 text-orange-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <Plus className="w-3 h-3" /> {isJerseyCategory(productForm.category) ? 'Tùy chỉnh bảng size riêng cho áo này' : 'Thiết lập bảng size riêng cho sản phẩm này'}
                       </button>
                     </div>
                   ) : (
                     <>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 font-bold text-orange-300">
-                          <Ruler className="w-3.5 h-3.5" /> Bảng size riêng của áo này
+                          <Ruler className="w-3.5 h-3.5" /> {isJerseyCategory(productForm.category) ? 'Bảng size riêng của áo này' : 'Bảng size / thông số riêng của sản phẩm'}
                         </span>
                         <div className="flex items-center gap-1.5">
-                          <button type="button" onClick={() => patchCustomGuide((g) => ({ ...g, rows: buildCustomGuideRows(productForm, g.rows) }))} className="px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/12 border border-white/12 text-slate-200 text-[10px] font-bold cursor-pointer">
+                          <button type="button" onClick={() => patchCustomGuide((g) => { const p = isJerseyCategory(productForm.category) ? null : getAccessorySizeGuidePreset(productForm.category); return { ...g, col1Label: g.col1Label || p?.col1Label || '', col2Label: g.col2Label || p?.col2Label || '', rows: buildCustomGuideRows(productForm, g.rows) }; })} className="px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/12 border border-white/12 text-slate-200 text-[10px] font-bold cursor-pointer">
                             Đồng bộ theo Sizes
                           </button>
                           <button type="button" onClick={() => setProductForm((prev) => ({ ...prev, customSizeGuide: null }))} className="px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-rose-500/20 border border-white/12 hover:border-rose-400/40 text-slate-300 hover:text-rose-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer">
-                            <RotateCcw className="w-3 h-3" /> Quay về bảng chuẩn
+                            <RotateCcw className="w-3 h-3" /> {isJerseyCategory(productForm.category) ? 'Quay về bảng chuẩn' : 'Gỡ bảng riêng'}
                           </button>
                         </div>
                       </div>
                       <div className="grid grid-cols-2 gap-2">
-                        <input type="text" maxLength={40} value={productForm.customSizeGuide.col1Label || ''} onChange={(e) => patchCustomGuide((g) => ({ ...g, col1Label: e.target.value }))} placeholder="Cột 1 (mặc định: Cân nặng / Weight)" className="dva-glass-input w-full px-3 py-1.5 text-[11px]" />
-                        <input type="text" maxLength={40} value={productForm.customSizeGuide.col2Label || ''} onChange={(e) => patchCustomGuide((g) => ({ ...g, col2Label: e.target.value }))} placeholder="Cột 2 (mặc định: Chiều cao / Height)" className="dva-glass-input w-full px-3 py-1.5 text-[11px]" />
+                        <input type="text" maxLength={40} value={productForm.customSizeGuide.col1Label || ''} onChange={(e) => patchCustomGuide((g) => ({ ...g, col1Label: e.target.value }))} placeholder={isJerseyCategory(productForm.category) ? 'Cột 1 (mặc định: Cân nặng / Weight)' : 'Cột 1 (VD: Chu vi vòng gối (cm))'} className="dva-glass-input w-full px-3 py-1.5 text-[11px]" />
+                        <input type="text" maxLength={40} value={productForm.customSizeGuide.col2Label || ''} onChange={(e) => patchCustomGuide((g) => ({ ...g, col2Label: e.target.value }))} placeholder={isJerseyCategory(productForm.category) ? 'Cột 2 (mặc định: Chiều cao / Height)' : 'Cột 2 (VD: Khuyến nghị / Chiều cao)'} className="dva-glass-input w-full px-3 py-1.5 text-[11px]" />
                       </div>
                       <div className="max-h-52 overflow-y-auto no-scrollbar rounded-xl border border-white/10">
                         <table className="w-full text-[11px] text-left border-collapse">
                           <thead className="bg-white/[0.04] text-slate-400 border-b border-white/10 sticky top-0">
                             <tr>
                               <th className="py-1.5 px-2 w-24">Size</th>
-                              <th className="py-1.5 px-2">{productForm.customSizeGuide.col1Label?.trim() || 'Cân nặng'}</th>
-                              <th className="py-1.5 px-2">{productForm.customSizeGuide.col2Label?.trim() || 'Chiều cao'}</th>
+                              <th className="py-1.5 px-2">{productForm.customSizeGuide.col1Label?.trim() || (isJerseyCategory(productForm.category) ? 'Cân nặng' : 'Thông số 1')}</th>
+                              <th className="py-1.5 px-2">{productForm.customSizeGuide.col2Label?.trim() || (isJerseyCategory(productForm.category) ? 'Chiều cao' : 'Thông số 2')}</th>
                               <th className="py-1.5 px-1 w-8" />
                             </tr>
                           </thead>
@@ -1588,7 +1599,7 @@ export const StoreTab: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                 <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 focus-within:border-orange-500/40 space-y-2 transition-colors">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-white">Front Image (Default View) *</span>
+                    <span className="font-bold text-white">{isJerseyCategory(productForm.category) ? 'Front Image (Default View) *' : 'Main Image (Ảnh chính) *'}</span>
                     <label className="px-3 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-orange-300 font-bold text-[11px] flex items-center gap-1 cursor-pointer transition-colors">
                       {uploadingSide === 'FRONT' ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1623,7 +1634,7 @@ export const StoreTab: React.FC = () => {
 
                 <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 focus-within:border-orange-500/40 space-y-2 transition-colors">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-white">Back Image (Mặt sau — Tùy chọn)</span>
+                    <span className="font-bold text-white">{isJerseyCategory(productForm.category) ? 'Back Image (Mặt sau — Tùy chọn)' : 'Secondary Image (Ảnh góc phụ / chi tiết — Tùy chọn)'}</span>
                     <div className="flex items-center gap-1.5">
                       {productForm.backImage && (
                         <button type="button" onClick={() => setProductForm((prev) => ({ ...prev, backImage: '' }))} className="px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-rose-300 font-bold text-[11px] cursor-pointer transition-colors">Xóa</button>
@@ -1697,6 +1708,7 @@ export const StoreTab: React.FC = () => {
                   <span>Coming Soon (Show on /shop as Preview Only — Disable Buy Now)</span>
                 </label>
 
+                {isJerseyCategory(productForm.category) && (
                 <label className="flex items-center gap-2.5 font-bold text-slate-200 cursor-pointer">
                   <input
                     type="checkbox"
@@ -1708,6 +1720,7 @@ export const StoreTab: React.FC = () => {
                   />
                   <span>Allow Player Name &amp; Number Printing on Jersey</span>
                 </label>
+                )}
               </div>
 
               <div className="pt-4 border-t border-white/10 flex items-center justify-end gap-2.5">

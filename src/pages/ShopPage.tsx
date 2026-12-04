@@ -467,6 +467,9 @@ export const ShopPage: React.FC = () => {
   const [sizeGuideProduct, setSizeGuideProduct] = useState<StoreProduct | null>(null);
   const [sizeGuide, setSizeGuide] = useState<ShopSizeGuideConfig>(DEFAULT_SHOP_SIZE_GUIDE);
 
+  const productHasSizeGuide = (product?: StoreProduct | null) =>
+    Boolean(product && (product.customSizeGuide?.rows?.length || isJerseyCategory(product.category)));
+
   const openSizeGuide = (product?: StoreProduct | null) => {
     setSizeGuideProduct(product ?? null);
     setSizeGuideGender(resolveProductGender(product) ?? 'MALE');
@@ -1130,14 +1133,16 @@ export const ShopPage: React.FC = () => {
                         <label className="text-xs font-black uppercase tracking-wider text-slate-200">
                           Select Size
                         </label>
-                        <button
-                          type="button"
-                          onClick={() => openSizeGuide(currentDetailProduct)}
-                          className="px-3 py-1 rounded-full bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/30 text-xs font-bold text-orange-300 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
-                        >
-                          <Ruler className="w-3.5 h-3.5" />
-                          <span>{currentDetailProduct.customSizeGuide ? 'Size Guide' : resolveProductGender(currentDetailProduct) === 'FEMALE' ? "Women's Size Guide" : "Men's Size Guide"}</span>
-                        </button>
+                        {productHasSizeGuide(currentDetailProduct) && (
+                          <button
+                            type="button"
+                            onClick={() => openSizeGuide(currentDetailProduct)}
+                            className="px-3 py-1 rounded-full bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/30 text-xs font-bold text-orange-300 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <Ruler className="w-3.5 h-3.5" />
+                            <span>{currentDetailProduct.customSizeGuide ? 'Size Guide' : resolveProductGender(currentDetailProduct) === 'FEMALE' ? "Women's Size Guide" : "Men's Size Guide"}</span>
+                          </button>
+                        )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
@@ -1654,14 +1659,16 @@ export const ShopPage: React.FC = () => {
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold uppercase text-slate-300">Available Sizes</span>
-                        <button
-                          type="button"
-                          onClick={() => openSizeGuide(quickViewProduct)}
-                          className="text-[11px] font-bold text-orange-400 hover:text-orange-300 inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <Ruler className="w-3.5 h-3.5" />
-                          <span>{quickViewProduct.customSizeGuide ? 'Size Guide' : resolveProductGender(quickViewProduct) === 'FEMALE' ? "Women's Size Guide" : "Men's Size Guide"}</span>
-                        </button>
+                        {productHasSizeGuide(quickViewProduct) && (
+                          <button
+                            type="button"
+                            onClick={() => openSizeGuide(quickViewProduct)}
+                            className="text-[11px] font-bold text-orange-400 hover:text-orange-300 inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Ruler className="w-3.5 h-3.5" />
+                            <span>{quickViewProduct.customSizeGuide ? 'Size Guide' : resolveProductGender(quickViewProduct) === 'FEMALE' ? "Women's Size Guide" : "Men's Size Guide"}</span>
+                          </button>
+                        )}
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {(Array.isArray(quickViewProduct.sizes) && quickViewProduct.sizes.length > 0
@@ -2056,14 +2063,16 @@ export const ShopPage: React.FC = () => {
                           <label className="text-xs font-extrabold uppercase tracking-wider text-slate-200">
                             1. Select {isJersey ? 'Jersey Size' : 'Size / Variant'} & Quantity
                           </label>
-                          <button
-                            type="button"
-                            onClick={() => openSizeGuide(selectedProduct)}
-                            className="rounded-full bg-orange-500/10 border border-orange-500/30 hover:bg-orange-500/20 px-3 py-1 text-xs font-medium text-orange-200 hover:text-white flex items-center gap-1 cursor-pointer transition-all"
-                          >
-                            <Ruler className="w-3.5 h-3.5" />
-                            <span>{selectedProduct.customSizeGuide ? 'Size Guide' : resolveProductGender(selectedProduct) === 'FEMALE' ? "Women's Size Guide" : "Men's Size Guide"}</span>
-                          </button>
+                          {productHasSizeGuide(selectedProduct) && (
+                            <button
+                              type="button"
+                              onClick={() => openSizeGuide(selectedProduct)}
+                              className="rounded-full bg-orange-500/10 border border-orange-500/30 hover:bg-orange-500/20 px-3 py-1 text-xs font-medium text-orange-200 hover:text-white flex items-center gap-1 cursor-pointer transition-all"
+                            >
+                              <Ruler className="w-3.5 h-3.5" />
+                              <span>{selectedProduct.customSizeGuide ? 'Size Guide' : resolveProductGender(selectedProduct) === 'FEMALE' ? "Women's Size Guide" : "Men's Size Guide"}</span>
+                            </button>
+                          )}
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
