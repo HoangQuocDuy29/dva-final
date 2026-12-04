@@ -485,6 +485,7 @@ model Product {
   sortOrder     Int         @default(0) // Thứ tự ưu tiên hiển thị (số lớn hơn xếp trước)
   description   String?     @db.Text
   isPaused      Boolean     @default(false) // Tạm dừng bán (Temporarily Out of Stock / Coming Back Soon)
+  isComingSoon  Boolean     @default(false) // Sắp mở bán (Hiển thị xem trước trên /shop, khóa đặt mua)
   isActive      Boolean     @default(true)
 
   // Relations

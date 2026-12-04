@@ -537,6 +537,7 @@ export const PRODUCT_SCHEMA: Schema = {
   sortOrder: I(-9999, 99999),
   description: S(5000),
   isPaused: B,
+  isComingSoon: B,
   isActive: B,
 };
 

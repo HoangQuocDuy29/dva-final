@@ -645,6 +645,7 @@ export interface StoreProduct {
   sortOrder?: number;
   description?: string;
   isPaused?: boolean;
+  isComingSoon?: boolean;
   isActive: boolean;
   createdAt?: string;
   updatedAt?: string;

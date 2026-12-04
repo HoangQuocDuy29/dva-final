@@ -137,6 +137,7 @@ interface ProductFormState {
   badge: string;
   allowCustomPrint: boolean;
   isPaused: boolean;
+  isComingSoon: boolean;
   isActive: boolean;
 }
 
@@ -171,6 +172,7 @@ const createInitialProductForm = (product?: StoreProduct | null): ProductFormSta
           ? Boolean(product.allowCustomPrint)
           : isJerseyCategory(product.category),
       isPaused: Boolean(product.isPaused),
+      isComingSoon: Boolean(product.isComingSoon),
       isActive: product.isActive !== false,
     };
   }
@@ -192,6 +194,7 @@ const createInitialProductForm = (product?: StoreProduct | null): ProductFormSta
     badge: 'NEW RELEASE',
     allowCustomPrint: true,
     isPaused: false,
+    isComingSoon: false,
     isActive: true,
   };
 };
@@ -388,6 +391,7 @@ export const StoreTab: React.FC = () => {
         badge: productForm.badge.trim() || undefined,
         allowCustomPrint: productForm.allowCustomPrint,
         isPaused: productForm.isPaused,
+        isComingSoon: productForm.isComingSoon,
         isActive: productForm.isActive,
       };
 
@@ -1121,7 +1125,7 @@ export const StoreTab: React.FC = () => {
                             )}
                           </td>
                           <td className="py-3 px-3 space-y-1">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => handleToggleProductActive(p.id, !p.isActive)}
@@ -1145,6 +1149,11 @@ export const StoreTab: React.FC = () => {
                               >
                                 {p.isPaused ? 'PAUSED' : 'IN STOCK'}
                               </button>
+                              {p.isComingSoon && (
+                                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-violet-500/15 text-violet-300 border-violet-500/40">
+                                  COMING SOON
+                                </span>
+                              )}
                             </div>
                             <span className="text-[10px] text-slate-400 block font-mono">
                               Stock: {p.stock}
@@ -1676,6 +1685,16 @@ export const StoreTab: React.FC = () => {
                     className="w-4 h-4 rounded text-amber-500 focus:ring-amber-400"
                   />
                   <span>Temporarily Paused / Out of Stock (Disable Buy Now on Storefront)</span>
+                </label>
+
+                <label className="flex items-center gap-2.5 font-bold text-violet-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={productForm.isComingSoon}
+                    onChange={(e) => setProductForm((prev) => ({ ...prev, isComingSoon: e.target.checked }))}
+                    className="w-4 h-4 rounded text-violet-500 focus:ring-violet-400"
+                  />
+                  <span>Coming Soon (Show on /shop as Preview Only — Disable Buy Now)</span>
                 </label>
 
                 <label className="flex items-center gap-2.5 font-bold text-slate-200 cursor-pointer">

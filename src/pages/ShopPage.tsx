@@ -267,6 +267,7 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
     : isProdBall
       ? 'Size 5 · FIVB Match Ball'
       : (Array.isArray(product.sizes) && product.sizes.length > 0 ? product.sizes : ['Standard']).join(' · ');
+  const isComingSoon = Boolean(product.isComingSoon);
   const productPath = getProductUrlPath(product);
 
   return (
@@ -336,11 +337,21 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
 
           <div className="absolute inset-0 bg-gradient-to-t from-[#0E1524]/70 via-transparent to-black/25 pointer-events-none" />
 
-          {/* Top-left: Discount Badge (max 1) */}
-          {discountPct && (
-            <span className="absolute top-2.5 left-2.5 pointer-events-none rounded-full px-2.5 py-0.5 bg-rose-600/95 text-white text-[10px] font-bold shadow-sm">
-              -{discountPct}%
-            </span>
+          {/* Top-left: Coming Soon & Discount Stack */}
+          {(isComingSoon || discountPct) && (
+            <div className="absolute top-2.5 left-2.5 pointer-events-none flex flex-col items-start gap-1">
+              {isComingSoon && (
+                <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 bg-[#130D26]/90 border border-violet-400/55 text-violet-200 text-[10px] font-extrabold tracking-wider shadow-[0_4px_14px_rgba(139,92,246,0.3)]">
+                  <Clock className="w-2.5 h-2.5 text-violet-300" />
+                  <span>COMING SOON</span>
+                </span>
+              )}
+              {discountPct && (
+                <span className="rounded-full px-2.5 py-0.5 bg-rose-600/95 text-white text-[10px] font-bold shadow-sm">
+                  -{discountPct}%
+                </span>
+              )}
+            </div>
           )}
 
           {/* Top-right: Gender Fit Badge */}
@@ -418,16 +429,18 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
 
         <button
           type="button"
-          disabled={Boolean(product.isPaused)}
+          disabled={isComingSoon || Boolean(product.isPaused)}
           onClick={() => onBuyNow(product)}
-          className={`h-8 px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-            product.isPaused
-              ? 'bg-white/[0.05] text-slate-500 cursor-not-allowed border border-white/10'
-              : 'bg-gradient-to-r from-rose-600 to-orange-500 hover:brightness-110 text-white shadow-[0_0_16px_rgba(249,115,22,0.3)]'
+          className={`rounded-full font-semibold inline-flex items-center transition-all whitespace-nowrap shrink-0 ${
+            isComingSoon
+              ? 'h-7 sm:h-8 px-2 sm:px-3 text-[10px] sm:text-xs gap-1 bg-violet-500/12 text-violet-200 border border-violet-400/35 cursor-not-allowed'
+              : product.isPaused
+                ? 'h-8 px-3.5 text-xs gap-1.5 bg-white/[0.05] text-slate-500 cursor-not-allowed border border-white/10'
+                : 'h-8 px-3.5 text-xs gap-1.5 cursor-pointer bg-gradient-to-r from-rose-600 to-orange-500 hover:brightness-110 text-white shadow-[0_0_16px_rgba(249,115,22,0.3)]'
           }`}
         >
-          <ShoppingBag className="w-3.5 h-3.5" />
-          <span>{product.isPaused ? 'Paused' : 'BUY'}</span>
+          {isComingSoon ? <Clock className="w-3 h-3 text-violet-300" /> : <ShoppingBag className="w-3.5 h-3.5" />}
+          <span>{isComingSoon ? 'COMING SOON' : product.isPaused ? 'Paused' : 'BUY'}</span>
         </button>
       </div>
     </div>
@@ -699,7 +712,7 @@ export const ShopPage: React.FC = () => {
     product: StoreProduct,
     preset?: { size?: string; quantity?: number; playerName?: string; playerNumber?: string; height?: string; weight?: string; delivery?: DeliveryMethod; address?: string }
   ) => {
-    if (product.isPaused) return; // Prevent order when paused
+    if (product.isComingSoon || product.isPaused) return; // Prevent order when coming soon or paused
     setSelectedProduct(product);
     setCheckoutStep('FORM');
     setFormError(null);
@@ -763,6 +776,10 @@ export const ShopPage: React.FC = () => {
   const handleCreateOrderSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedProduct) return;
+    if (selectedProduct.isComingSoon) {
+      setFormError('This product is Coming Soon and not yet available for order.');
+      return;
+    }
     if (selectedProduct.isPaused) {
       setFormError('This product is temporarily out of stock.');
       return;
@@ -917,13 +934,18 @@ export const ShopPage: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Paused Badge */}
-                  {currentDetailProduct.isPaused && (
+                  {/* Coming Soon / Paused Badge */}
+                  {currentDetailProduct.isComingSoon ? (
+                    <div className="absolute top-3 right-3 px-3 py-1 rounded-full bg-[#130D26]/90 border border-violet-400/55 text-violet-200 text-[11px] font-black uppercase tracking-wider shadow-[0_4px_16px_rgba(139,92,246,0.35)] flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-violet-300" />
+                      <span>COMING SOON</span>
+                    </div>
+                  ) : currentDetailProduct.isPaused ? (
                     <div className="absolute top-3 right-3 px-3 py-1 rounded-full bg-amber-500/95 text-black text-[11px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5" />
                       <span>Temporarily Out of Stock</span>
                     </div>
-                  )}
+                  ) : null}
 
                   {/* Front / Back Floating Pill Switcher */}
                   {currentDetailProduct.backImage && currentDetailProduct.backImage !== currentDetailProduct.frontImage && (
@@ -1038,6 +1060,12 @@ export const ShopPage: React.FC = () => {
                   <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-white/[0.05] text-slate-300 border border-white/12">
                     SKU: {currentDetailProduct.sku || 'DVA-STORE'}
                   </span>
+                  {currentDetailProduct.isComingSoon && (
+                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-violet-500/15 text-violet-200 border border-violet-400/45">
+                      <Clock className="w-3 h-3 text-violet-300" />
+                      <span>COMING SOON</span>
+                    </span>
+                  )}
                   {currentDetailProduct.badge && (
                     <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-orange-500/20 text-orange-200 border border-orange-400/40">
                       {currentDetailProduct.badge}
@@ -1071,8 +1099,16 @@ export const ShopPage: React.FC = () => {
                     'Official DVA Volleyball Club competitive kit engineered for intense training approaches and tournament performance.'}
                 </p>
 
-                {/* Status Notice if Paused */}
-                {currentDetailProduct.isPaused && (
+                {/* Status Notice if Coming Soon or Paused */}
+                {currentDetailProduct.isComingSoon ? (
+                  <div className="p-4 rounded-2xl bg-violet-500/10 border border-violet-400/35 text-violet-200 text-xs flex items-start gap-3">
+                    <Clock className="w-5 h-5 text-violet-300 shrink-0 mt-0.5" />
+                    <div>
+                      <strong className="block text-sm font-bold text-white mb-0.5">Coming Soon — Preview Only</strong>
+                      <span>This product is currently available for preview (Front/Back photos, specs &amp; Size Guide). Ordering will open soon.</span>
+                    </div>
+                  </div>
+                ) : currentDetailProduct.isPaused && (
                   <div className="p-4 rounded-2xl bg-amber-950/40 border border-amber-800/80 text-amber-200 text-xs flex items-start gap-3">
                     <Clock className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
                     <div>
@@ -1128,6 +1164,7 @@ export const ShopPage: React.FC = () => {
                     </div>
                   )}
 
+                  {!currentDetailProduct.isComingSoon && (<>
                   {/* Quantity Selector with Clear Multi-item Note */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-white/[0.04] border border-white/12">
                     <div>
@@ -1258,6 +1295,7 @@ export const ShopPage: React.FC = () => {
                       </div>
                     )}
                   </div>
+                  </>)}
                 </div>
               </div>
 
@@ -1265,7 +1303,7 @@ export const ShopPage: React.FC = () => {
               <div className="pt-6 border-t border-white/10 flex items-center gap-4">
                 <button
                   type="button"
-                  disabled={Boolean(currentDetailProduct.isPaused)}
+                  disabled={Boolean(currentDetailProduct.isComingSoon || currentDetailProduct.isPaused)}
                   onClick={() => {
                     const canPrint = currentDetailProduct.allowCustomPrint !== false && isJerseyCategory(currentDetailProduct.category);
                     handleOpenBuyNow(currentDetailProduct, {
@@ -1277,17 +1315,21 @@ export const ShopPage: React.FC = () => {
                       address: detailShippingAddress,
                     });
                   }}
-                  className={`flex-1 py-4 px-6 rounded-full font-heading font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                    currentDetailProduct.isPaused
-                      ? 'bg-white/[0.05] text-slate-500 cursor-not-allowed border border-white/10'
-                      : 'bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_12px_28px_rgba(249,115,22,0.35)] active:scale-[0.99]'
+                  className={`flex-1 py-4 px-5 sm:px-6 rounded-full font-heading font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
+                    currentDetailProduct.isComingSoon
+                      ? 'bg-violet-500/12 text-violet-200 border border-violet-400/35 cursor-not-allowed'
+                      : currentDetailProduct.isPaused
+                        ? 'bg-white/[0.05] text-slate-500 cursor-not-allowed border border-white/10'
+                        : 'cursor-pointer bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_12px_28px_rgba(249,115,22,0.35)] active:scale-[0.99]'
                   }`}
                 >
-                  <ShoppingBag className="w-4 h-4" />
-                  <span className="whitespace-nowrap">
-                    {currentDetailProduct.isPaused
-                      ? 'Temporarily Out of Stock'
-                      : `Buy Now · ${(currentDetailProduct.price * Math.max(1, detailQuantity)).toLocaleString('vi-VN')} đ`}
+                  {currentDetailProduct.isComingSoon ? <Clock className="w-4 h-4 text-violet-300 shrink-0" /> : <ShoppingBag className="w-4 h-4 shrink-0" />}
+                  <span className={currentDetailProduct.isComingSoon ? 'text-center leading-snug' : 'whitespace-nowrap'}>
+                    {currentDetailProduct.isComingSoon
+                      ? 'COMING SOON — NOT YET AVAILABLE FOR ORDER'
+                      : currentDetailProduct.isPaused
+                        ? 'Temporarily Out of Stock'
+                        : `Buy Now · ${(currentDetailProduct.price * Math.max(1, detailQuantity)).toLocaleString('vi-VN')} đ`}
                   </span>
                 </button>
               </div>
@@ -1492,6 +1534,12 @@ export const ShopPage: React.FC = () => {
                     {GENDER_LABEL[resolveProductGender(quickViewProduct)!]}
                   </span>
                 )}
+                {quickViewProduct.isComingSoon && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-violet-500/15 text-violet-200 border border-violet-400/45">
+                    <Clock className="w-3 h-3 text-violet-300" />
+                    <span>COMING SOON</span>
+                  </span>
+                )}
                 <span className="text-xs text-slate-400 font-sans tabular-nums">SKU: {quickViewProduct.sku || 'DVA'}</span>
               </div>
               <button
@@ -1523,6 +1571,13 @@ export const ShopPage: React.FC = () => {
                       loading="eager"
                       className="w-full h-full object-cover object-center"
                     />
+
+                    {quickViewProduct.isComingSoon && (
+                      <div className="absolute top-3 left-3 px-3 py-1 rounded-full bg-[#130D26]/90 border border-violet-400/55 text-violet-200 text-[11px] font-black uppercase tracking-wider shadow-[0_4px_16px_rgba(139,92,246,0.35)] flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-violet-300" />
+                        <span>COMING SOON</span>
+                      </div>
+                    )}
 
                     {/* Zoom Button */}
                     <button
@@ -1621,7 +1676,12 @@ export const ShopPage: React.FC = () => {
                     </div>
                   ) : null}
 
-                  {quickViewProduct.isPaused && (
+                  {quickViewProduct.isComingSoon ? (
+                    <div className="p-3 rounded-2xl bg-violet-500/10 border border-violet-400/35 text-violet-200 text-xs flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-violet-300 shrink-0" />
+                      <span>Coming Soon — Preview Only (Not yet available for order)</span>
+                    </div>
+                  ) : quickViewProduct.isPaused && (
                     <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/35 text-amber-200 text-xs flex items-center gap-2">
                       <Clock className="w-4 h-4 text-amber-400 shrink-0" />
                       <span>Temporarily Out of Stock / Coming Back Soon</span>
@@ -1631,20 +1691,28 @@ export const ShopPage: React.FC = () => {
                   <div className="pt-4 border-t border-white/10 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                     <button
                       type="button"
-                      disabled={Boolean(quickViewProduct.isPaused)}
+                      disabled={Boolean(quickViewProduct.isComingSoon || quickViewProduct.isPaused)}
                       onClick={() => {
                         const prod = quickViewProduct;
                         setQuickViewProduct(null);
                         handleOpenBuyNow(prod);
                       }}
-                      className={`flex-1 py-3 px-5 rounded-full font-heading font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-[0.98] ${
-                        quickViewProduct.isPaused
-                          ? 'bg-white/[0.05] text-slate-500 cursor-not-allowed border border-white/10'
-                          : 'bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_24px_rgba(249,115,22,0.3)]'
+                      className={`flex-1 py-3 px-4 sm:px-5 rounded-full font-heading font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
+                        quickViewProduct.isComingSoon
+                          ? 'bg-violet-500/12 text-violet-200 border border-violet-400/35 cursor-not-allowed'
+                          : quickViewProduct.isPaused
+                            ? 'bg-white/[0.05] text-slate-500 cursor-not-allowed border border-white/10'
+                            : 'cursor-pointer active:scale-[0.98] bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_24px_rgba(249,115,22,0.3)]'
                       }`}
                     >
-                      <ShoppingBag className="w-4 h-4" />
-                      <span>{quickViewProduct.isPaused ? 'Out of Stock' : 'Buy Now Directly'}</span>
+                      {quickViewProduct.isComingSoon ? <Clock className="w-4 h-4 text-violet-300 shrink-0" /> : <ShoppingBag className="w-4 h-4 shrink-0" />}
+                      <span className={quickViewProduct.isComingSoon ? 'text-center leading-tight' : ''}>
+                        {quickViewProduct.isComingSoon
+                          ? 'COMING SOON — NOT YET AVAILABLE FOR ORDER'
+                          : quickViewProduct.isPaused
+                            ? 'Out of Stock'
+                            : 'Buy Now Directly'}
+                      </span>
                     </button>
 
                     <button

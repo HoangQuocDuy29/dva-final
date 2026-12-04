@@ -670,6 +670,7 @@ export function toProductDto(p: DbProduct | any): StoreProduct {
     sortOrder: Number(p.sortOrder) || 0,
     description: p.description ?? undefined,
     isPaused: Boolean(p.isPaused),
+    isComingSoon: Boolean(p.isComingSoon),
     isActive: p.isActive !== false,
     createdAt: safeIsoString(p.createdAt),
     updatedAt: safeIsoString(p.updatedAt),

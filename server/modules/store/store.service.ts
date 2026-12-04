@@ -153,6 +153,7 @@ export async function createProduct(data: Record<string, any>) {
       allowCustomPrint: data.allowCustomPrint !== undefined ? Boolean(data.allowCustomPrint) : true,
       sortOrder: data.sortOrder !== undefined ? Math.round(Number(data.sortOrder)) : 0,
       isPaused: data.isPaused !== undefined ? Boolean(data.isPaused) : false,
+      isComingSoon: data.isComingSoon !== undefined ? Boolean(data.isComingSoon) : false,
       isActive: data.isActive !== undefined ? Boolean(data.isActive) : true,
     },
   });
@@ -180,6 +181,7 @@ export async function updateProduct(id: string, data: Record<string, any>) {
       ...(rest.price !== undefined ? { price: Math.round(Number(rest.price)) } : {}),
       ...(rest.stock !== undefined ? { stock: Math.round(Number(rest.stock)) } : {}),
       ...(rest.isPaused !== undefined ? { isPaused: Boolean(rest.isPaused) } : {}),
+      ...(rest.isComingSoon !== undefined ? { isComingSoon: Boolean(rest.isComingSoon) } : {}),
       ...(rest.frontImage !== undefined ? { frontImage: rest.frontImage } : imageUrl ? { frontImage: imageUrl } : {}),
       ...(rest.backImage !== undefined ? { backImage: rest.backImage ? String(rest.backImage).trim() : null } : {}),
     },
@@ -310,6 +312,7 @@ export async function createOrder(data: Record<string, any>) {
     const dbProd = productMap.get(String(rawItem.productId));
     if (!dbProd) throw new HttpError(404, `Product not found: ${rawItem.productId}`);
     if (!dbProd.isActive) throw new HttpError(400, `Product "${dbProd.name}" is currently unavailable.`);
+    if (dbProd.isComingSoon) throw new HttpError(400, `Product "${dbProd.name}" is Coming Soon and not yet available for order.`);
     if (dbProd.isPaused) throw new HttpError(400, `Product "${dbProd.name}" is temporarily paused / out of stock.`);
 
     const category = dbProd.category;
