@@ -24,6 +24,7 @@ const BookingsTab = lazy(() => import('./tabs/BookingsTab').then((m) => ({ defau
 const ApplicationsTab = lazy(() => import('./tabs/ApplicationsTab').then((m) => ({ default: m.ApplicationsTab })));
 const PlayersTab = lazy(() => import('./tabs/PlayersTab').then((m) => ({ default: m.PlayersTab })));
 const TrainingTab = lazy(() => import('./tabs/TrainingTab').then((m) => ({ default: m.TrainingTab })));
+const PracticeTab = lazy(() => import('./tabs/PracticeTab').then((m) => ({ default: m.PracticeTab })));
 const CoachesTab = lazy(() => import('./tabs/CoachesTab').then((m) => ({ default: m.CoachesTab })));
 const LeadershipTab = lazy(() => import('./tabs/LeadershipTab').then((m) => ({ default: m.LeadershipTab })));
 const NewsTab = lazy(() => import('./tabs/NewsTab').then((m) => ({ default: m.NewsTab })));
@@ -166,6 +167,13 @@ const AdminDashboardShell: React.FC = () => {
             {visitedModules.has('TRAINING') && isSuperAdmin && (
               <div className={activeModule === 'TRAINING' ? '' : 'hidden'}>
                 <TrainingTab />
+              </div>
+            )}
+
+            {/* MODULE 6B: DVA BASIC PRACTICE (ADMIN + SUPERADMIN) */}
+            {visitedModules.has('PRACTICE') && isAdmin && (
+              <div className={activeModule === 'PRACTICE' ? '' : 'hidden'}>
+                <PracticeTab />
               </div>
             )}
 

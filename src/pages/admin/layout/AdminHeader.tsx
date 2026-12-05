@@ -139,6 +139,7 @@ export const AdminHeader: React.FC = () => {
         ]
       : [
           { id: 'OVERVIEW', label: 'Overview' },
+          { id: 'PRACTICE', label: 'Practice' },
           { id: 'APPLICATIONS', label: 'Tryouts' },
           { id: 'TOURNAMENTS', label: 'Tournaments' },
           { id: 'NEWS', label: 'News' },

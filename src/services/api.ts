@@ -59,6 +59,15 @@ import {
   LeadershipMemberPayload,
   ClubScheduleSlot,
   ClubScheduleSlotPayload,
+  PracticeAttendeeMutationResult,
+  PracticeAttendeePayload,
+  PracticeDrillTemplate,
+  PracticeDrillTemplatePayload,
+  PracticeMemberWallet,
+  PracticeSession,
+  PracticeSessionPayload,
+  PracticeWalletCreatePayload,
+  PracticeWalletTransaction,
   getShopCategoryCode
 } from '../types';
 import { 
@@ -2647,6 +2656,169 @@ export const clubScheduleService = {
     );
     clubSchedulesCache.invalidate();
     return res;
+  },
+};
+
+export const practiceService = {
+  async getSessions(): Promise<{ sessions: PracticeSession[]; defaultPracticeFee: number }> {
+    const res = await request<{ sessions: PracticeSession[]; defaultPracticeFee: number } | PracticeSession[]>('/practice/sessions', { cache: 'no-store' });
+    return Array.isArray(res) ? { sessions: res, defaultPracticeFee: 70000 } : res;
+  },
+
+  async updateSettings(defaultPracticeFee: number): Promise<{ defaultPracticeFee: number }> {
+    return request('/practice/settings', { method: 'PATCH', body: JSON.stringify({ defaultPracticeFee }) });
+  },
+
+  async createSession(payload: PracticeSessionPayload): Promise<PracticeSession> {
+    return request<PracticeSession>('/practice/sessions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateSession(id: string, payload: Partial<PracticeSessionPayload>): Promise<PracticeSession> {
+    return request<PracticeSession>(`/practice/sessions/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async deleteSession(id: string): Promise<{ success: boolean; id: string }> {
+    return request<{ success: boolean; id: string }>(`/practice/sessions/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  async duplicateSession(
+    id: string,
+    payload: { autoFillWalletMembers?: boolean } = {}
+  ): Promise<{ session: PracticeSession; autoFilledCount: number; wallets: PracticeMemberWallet[] }> {
+    return request<{ session: PracticeSession; autoFilledCount: number; wallets: PracticeMemberWallet[] }>(
+      `/practice/sessions/${encodeURIComponent(id)}/duplicate`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    );
+  },
+
+  async markAllAttended(sessionId: string): Promise<{ updatedCount: number; session: PracticeSession }> {
+    return request<{ updatedCount: number; session: PracticeSession }>(
+      `/practice/sessions/${encodeURIComponent(sessionId)}/attendees/mark-all-attended`,
+      { method: 'POST' }
+    );
+  },
+
+  async promoteAttendee(attendeeId: string): Promise<PracticeAttendeeMutationResult> {
+    return request<PracticeAttendeeMutationResult>(
+      `/practice/attendees/${encodeURIComponent(attendeeId)}/promote`,
+      { method: 'POST' }
+    );
+  },
+
+  async addAttendee(
+    sessionId: string,
+    payload: PracticeAttendeePayload & { fullName: string }
+  ): Promise<PracticeAttendeeMutationResult> {
+    return request<PracticeAttendeeMutationResult>(
+      `/practice/sessions/${encodeURIComponent(sessionId)}/attendees`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  async updateAttendee(
+    attendeeId: string,
+    payload: PracticeAttendeePayload
+  ): Promise<PracticeAttendeeMutationResult> {
+    return request<PracticeAttendeeMutationResult>(
+      `/practice/attendees/${encodeURIComponent(attendeeId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  async deleteAttendee(
+    attendeeId: string
+  ): Promise<{ success: boolean; id: string; sessionId: string; wallet: PracticeMemberWallet | null }> {
+    return request<{ success: boolean; id: string; sessionId: string; wallet: PracticeMemberWallet | null }>(
+      `/practice/attendees/${encodeURIComponent(attendeeId)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  async getTemplates(): Promise<PracticeDrillTemplate[]> {
+    return request<PracticeDrillTemplate[]>('/practice/templates', { cache: 'no-store' });
+  },
+
+  async createTemplate(payload: PracticeDrillTemplatePayload): Promise<PracticeDrillTemplate> {
+    return request<PracticeDrillTemplate>('/practice/templates', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateTemplate(
+    id: string,
+    payload: Partial<PracticeDrillTemplatePayload>
+  ): Promise<PracticeDrillTemplate> {
+    return request<PracticeDrillTemplate>(`/practice/templates/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async deleteTemplate(id: string): Promise<{ success: boolean; id: string }> {
+    return request<{ success: boolean; id: string }>(`/practice/templates/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  async getWallets(): Promise<PracticeMemberWallet[]> {
+    return request<PracticeMemberWallet[]>('/practice/wallets', { cache: 'no-store' });
+  },
+
+  async getWalletTransactions(
+    walletId: string
+  ): Promise<{ wallet: PracticeMemberWallet; transactions: PracticeWalletTransaction[] }> {
+    return request<{ wallet: PracticeMemberWallet; transactions: PracticeWalletTransaction[] }>(
+      `/practice/wallets/${encodeURIComponent(walletId)}/transactions`,
+      { cache: 'no-store' }
+    );
+  },
+
+  async createWallet(payload: PracticeWalletCreatePayload): Promise<PracticeMemberWallet> {
+    return request<PracticeMemberWallet>('/practice/wallets', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async topupWallet(
+    id: string,
+    payload: { amount: number; notes?: string | null }
+  ): Promise<PracticeMemberWallet> {
+    return request<PracticeMemberWallet>(`/practice/wallets/${encodeURIComponent(id)}/topup`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateWallet(
+    id: string,
+    payload: { fullName?: string; phone?: string | null; notes?: string | null }
+  ): Promise<PracticeMemberWallet> {
+    return request<PracticeMemberWallet>(`/practice/wallets/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async deleteWallet(id: string): Promise<{ success: boolean; id: string }> {
+    return request<{ success: boolean; id: string }>(`/practice/wallets/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
   },
 };
 

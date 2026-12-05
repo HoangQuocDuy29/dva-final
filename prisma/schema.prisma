@@ -420,10 +420,11 @@ model NewsPost {
 
 /// Cấu hình hệ thống (Webhook Google Apps Script, v.v.)
 model AppConfig {
-  id              String   @id @default("default")
-  googleScriptUrl String   @default("")
-  sizeGuideConfig Json?
-  updatedAt       DateTime @updatedAt
+  id                 String   @id @default("default")
+  googleScriptUrl    String   @default("")
+  sizeGuideConfig    Json?
+  defaultPracticeFee Int      @default(70000)
+  updatedAt          DateTime @updatedAt
 
   @@map("app_config")
 }
@@ -1062,4 +1063,121 @@ model ClubScheduleSlot {
 
   @@index([isActive, sortOrder(sort: Asc), createdAt(sort: Asc)])
   @@map("club_schedule_slots")
+}
+
+// ============================================================================
+// DVA BASIC PRACTICE MODULE (SESSIONS, ATTENDEES, TEMPLATES & MONTHLY WALLETS)
+// ============================================================================
+
+/// Kho giáo án / bài tập mẫu 90 phút tái sử dụng
+model PracticeDrillTemplate {
+  id              String            @id @default(uuid())
+  title           String            // VD: "Đệm bóng bước 1 & Di chuyển"
+  focusArea       String            @default("GENERAL") // "PASSING" | "SETTING" | "SPIKING" | "SERVE_RECEIVE" | "GENERAL"
+  durationMinutes Int               @default(90)
+  content         String            @db.Text
+  equipmentList   String?           @db.Text
+  sortOrder       Int               @default(0)
+
+  sessions        PracticeSession[]
+
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([sortOrder(sort: Asc), createdAt(sort: Desc)])
+  @@map("practice_drill_templates")
+}
+
+/// Ví tiền ảo đóng theo tháng / gói buổi của học viên Basic Practice
+model PracticeMemberWallet {
+  id             String             @id @default(uuid())
+  memberKey      String             @unique // "phone:<digits>" nếu có SĐT, ngược lại "name:<ten_khong_dau>"
+  fullName       String
+  phone          String?
+  balance        Int                @default(0) // Số dư hiện tại (VNĐ, luôn >= 0)
+  totalDeposited Int                @default(0) // Tổng số tiền đã nạp tích lũy (VNĐ)
+  notes          String?            @db.Text
+
+  attendees      PracticeAttendee[]
+  transactions   PracticeWalletTransaction[]
+
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@index([fullName])
+  @@index([phone])
+  @@map("practice_member_wallets")
+}
+
+/// Nhật ký biến động Ví tiền ảo (Nạp / Trừ buổi / Hoàn ví / Điều chỉnh)
+model PracticeWalletTransaction {
+  id           String               @id @default(uuid())
+  walletId     String
+  wallet       PracticeMemberWallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  sessionId    String?
+  type         String               // "TOPUP" | "CHARGE" | "REFUND" | "ADJUST"
+  amount       Int                  // Dương (+) khi nạp/hoàn, Âm (-) khi trừ buổi tập
+  balanceAfter Int                  // Số dư ngay sau giao dịch
+  note         String?
+  createdBy    String?
+  createdAt    DateTime             @default(now())
+
+  @@index([walletId, createdAt(sort: Desc)])
+  @@map("practice_wallet_transactions")
+}
+
+/// Buổi tập cơ bản (mặc định 1 buổi/tuần, 17:30 - 19:00, 70.000đ/người, tối thiểu 10 người)
+model PracticeSession {
+  id                String                 @id @default(uuid())
+  title             String
+  date              String                 // YYYY-MM-DD
+  timeSlot          String                 @default("17:30 - 19:00")
+  courtName         String
+  coachName         String                 @default("")
+  feePerPerson      Int                    @default(70000)
+  minPlayers        Int                    @default(10)
+  maxPlayers        Int                    @default(14)
+  courtCost         Int                    @default(600000) // Chi phí thuê sân nội bộ (mặc định 1.5h x 400k/h; chỉ SUPERADMIN xem/sửa)
+  status            String                 @default("OPEN") // "OPEN" | "CONFIRMED" | "COMPLETED" | "CANCELLED"
+  templateId        String?
+  template          PracticeDrillTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  lessonPlanContent String?                @db.Text
+  equipmentList     String?                @db.Text
+  notes             String?                @db.Text
+  createdBy         String?
+
+  attendees         PracticeAttendee[]
+
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+
+  @@index([status, date(sort: Desc)])
+  @@index([date(sort: Desc), createdAt(sort: Desc)])
+  @@map("practice_sessions")
+}
+
+/// Danh sách học viên đăng ký, thu phí 70k (gồm trừ ví tháng) & điểm danh từng buổi tập
+model PracticeAttendee {
+  id                  String                @id @default(uuid())
+  sessionId           String
+  session             PracticeSession       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  fullName            String
+  phone               String?
+  nationality         String?               // ISO-2 country code (VD: "VN", "KZ", "TM", "KR"...); chỉ SUPERADMIN gán tay
+  desiredPosition     String                @default("ALL_ROUND") // "OH" | "MB" | "OP" | "S" | "L" | "ALL_ROUND"
+  note                String?               @db.Text
+  paymentStatus       String                @default("UNPAID") // "UNPAID" | "PAID_TRANSFER" | "PAID_CASH" | "PAID_WALLET"
+  attendanceStatus    String                @default("REGISTERED") // "REGISTERED" | "ATTENDED" | "WAITLIST" | "CANCELLED" | "NO_SHOW"
+  walletId            String?
+  wallet              PracticeMemberWallet? @relation(fields: [walletId], references: [id], onDelete: SetNull)
+  walletChargedAmount Int                   @default(0)
+
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  @@index([sessionId, createdAt(sort: Asc)])
+  @@index([sessionId, attendanceStatus])
+  @@index([walletId])
+  @@map("practice_attendees")
 }

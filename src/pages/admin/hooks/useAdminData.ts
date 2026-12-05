@@ -102,7 +102,7 @@ export function useAdminData(
   const fetchScopeData = useCallback(
     async (scope: AdminTabId, force: boolean = false) => {
       if ((!isAdmin && !isCaptain) || !authService.hasToken()) return;
-      if (scope === 'OVERVIEW' || scope === 'USERS' || scope === 'LEADERSHIP') return;
+      if (scope === 'OVERVIEW' || scope === 'USERS' || scope === 'LEADERSHIP' || scope === 'PRACTICE') return;
       if (isCaptain && scope !== 'VENUES' && scope !== 'CAPTAIN_PROFILE') return;
       const effectiveScope: AdminTabId = scope === 'CAPTAIN_PROFILE' ? 'VENUES' : scope;
       if (!isSuperAdmin && !isCaptain && !ADMIN_PERMITTED_DATA_TABS.has(effectiveScope)) return;
@@ -337,7 +337,7 @@ export function useAdminData(
   // Lazy-fetch exact dataset whenever the user switches to a new tab (with silent SWR revalidation on revisit)
   useEffect(() => {
     if ((!isAdmin && !isCaptain) || !authService.hasToken()) return;
-    if (activeModule === 'USERS' || activeModule === 'LEADERSHIP') return;
+    if (activeModule === 'USERS' || activeModule === 'LEADERSHIP' || activeModule === 'PRACTICE') return;
     if (isCaptain && activeModule !== 'VENUES' && activeModule !== 'CAPTAIN_PROFILE') return;
     const effectiveScope: AdminTabId = activeModule === 'CAPTAIN_PROFILE' ? 'VENUES' : activeModule;
     if (effectiveScope === 'OVERVIEW') {

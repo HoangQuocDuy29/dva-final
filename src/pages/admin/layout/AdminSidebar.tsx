@@ -46,7 +46,7 @@ export const AdminSidebar: React.FC = () => {
     allItems.length > 3
       ? [
           ['OVERVIEW', 'APPLICATIONS', 'BOOKINGS', 'COURTS', 'VENUES'],
-          ['PLAYERS', 'COACHES', 'LEADERSHIP', 'TRAINING', 'TOURNAMENTS'],
+          ['PLAYERS', 'COACHES', 'LEADERSHIP', 'TRAINING', 'PRACTICE', 'TOURNAMENTS'],
           ['NEWS', 'STORE', 'USERS', 'SHEETS'],
         ]
           .map((ids) => ids.map((id) => itemById.get(id as AdminNavItem['id'])).filter((x): x is AdminNavItem => Boolean(x)))

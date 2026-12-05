@@ -27,6 +27,7 @@ export type AdminTabId =
   | 'APPLICATIONS'
   | 'PLAYERS'
   | 'TRAINING'
+  | 'PRACTICE'
   | 'COACHES'
   | 'LEADERSHIP'
   | 'NEWS'

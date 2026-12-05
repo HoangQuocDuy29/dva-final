@@ -1490,3 +1490,144 @@ export type ClubScheduleSlotPayload = {
   sortOrder?: number;
   isActive?: boolean;
 };
+
+// ============================================================================
+// DVA BASIC PRACTICE MODULE TYPES
+// ============================================================================
+
+export type PracticeSessionStatus = 'OPEN' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
+export type PracticePosition = 'OH' | 'MB' | 'OP' | 'S' | 'L' | 'ALL_ROUND';
+export type PracticePaymentStatus = 'UNPAID' | 'PAID_TRANSFER' | 'PAID_CASH' | 'PAID_WALLET';
+export type PracticeAttendanceStatus = 'REGISTERED' | 'ATTENDED' | 'WAITLIST' | 'CANCELLED' | 'NO_SHOW';
+export type PracticeFocusArea = 'PASSING' | 'SETTING' | 'SPIKING' | 'SERVE_RECEIVE' | 'GENERAL';
+export type PracticeWalletTransactionType = 'TOPUP' | 'CHARGE' | 'REFUND' | 'ADJUST';
+
+export interface PracticeWalletTransaction {
+  id: string;
+  walletId: string;
+  sessionId?: string | null;
+  type: PracticeWalletTransactionType;
+  amount: number;
+  balanceAfter: number;
+  note?: string | null;
+  createdBy?: string | null;
+  createdAt: string;
+}
+
+export interface PracticeDrillTemplate {
+  id: string;
+  title: string;
+  focusArea: PracticeFocusArea;
+  durationMinutes: number;
+  content: string;
+  equipmentList?: string | null;
+  sortOrder: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type PracticeDrillTemplatePayload = {
+  title: string;
+  focusArea?: PracticeFocusArea;
+  durationMinutes?: number;
+  content: string;
+  equipmentList?: string | null;
+  sortOrder?: number;
+};
+
+export interface PracticeMemberWallet {
+  id: string;
+  memberKey: string;
+  fullName: string;
+  phone?: string | null;
+  balance: number;
+  totalDeposited: number;
+  notes?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type PracticeWalletCreatePayload = {
+  fullName: string;
+  phone?: string | null;
+  initialDeposit?: number;
+  notes?: string | null;
+};
+
+export interface PracticeAttendee {
+  id: string;
+  sessionId: string;
+  fullName: string;
+  phone?: string | null;
+  nationality?: string | null;
+  desiredPosition: PracticePosition;
+  note?: string | null;
+  paymentStatus: PracticePaymentStatus;
+  attendanceStatus: PracticeAttendanceStatus;
+  walletId?: string | null;
+  walletChargedAmount: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type PracticeAttendeePayload = {
+  fullName?: string;
+  phone?: string | null;
+  nationality?: string | null;
+  desiredPosition?: PracticePosition;
+  note?: string | null;
+  paymentStatus?: PracticePaymentStatus;
+  attendanceStatus?: PracticeAttendanceStatus;
+  walletId?: string | null;
+};
+
+export interface PracticeSession {
+  id: string;
+  title: string;
+  date: string; // YYYY-MM-DD
+  timeSlot: string;
+  courtName: string;
+  coachName: string;
+  feePerPerson: number;
+  minPlayers: number;
+  maxPlayers?: number;
+  courtCost?: number;
+  status: PracticeSessionStatus;
+  templateId?: string | null;
+  lessonPlanContent?: string | null;
+  equipmentList?: string | null;
+  notes?: string | null;
+  createdBy?: string | null;
+  attendees: PracticeAttendee[];
+  activeCount?: number;
+  attendedCount?: number;
+  paidCount?: number;
+  collectedAmount?: number;
+  expectedAmount?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type PracticeSessionPayload = {
+  title: string;
+  date: string;
+  timeSlot?: string;
+  courtName: string;
+  coachName?: string;
+  feePerPerson?: number;
+  minPlayers?: number;
+  maxPlayers?: number;
+  courtCost?: number;
+  status?: PracticeSessionStatus;
+  templateId?: string | null;
+  lessonPlanContent?: string | null;
+  equipmentList?: string | null;
+  notes?: string | null;
+};
+
+export interface PracticeAttendeeMutationResult {
+  attendee: PracticeAttendee;
+  wallet: PracticeMemberWallet | null;
+  autoWaitlisted?: boolean;
+  suggestedWaitlist?: { id: string; fullName: string } | null;
+}

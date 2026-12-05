@@ -258,6 +258,18 @@ const ADMIN_ALLOWED_RULES: Rule[] = [
   rule('POST', /^\/news\/?$/),
   rule('PUT', /^\/news\/[^/]+\/?$/),
   rule('POST', /^\/cloudinary\/sign-upload\/?$/),
+  // 5. DVA Basic Practice (View/Create/Update upcoming sessions & attendees, View templates & wallets; NO Delete, NO Template/Wallet mutations, NO COMPLETED edits)
+  rule('GET', /^\/practice\/sessions\/?$/),
+  rule('POST', /^\/practice\/sessions\/?$/),
+  rule('PATCH', /^\/practice\/sessions\/[^/]+\/?$/),
+  rule('POST', /^\/practice\/sessions\/[^/]+\/duplicate\/?$/),
+  rule('POST', /^\/practice\/sessions\/[^/]+\/attendees\/?$/),
+  rule('POST', /^\/practice\/sessions\/[^/]+\/attendees\/mark-all-attended\/?$/),
+  rule('PATCH', /^\/practice\/attendees\/[^/]+\/?$/),
+  rule('POST', /^\/practice\/attendees\/[^/]+\/promote\/?$/),
+  rule('GET', /^\/practice\/templates\/?$/),
+  rule('GET', /^\/practice\/wallets\/?$/),
+  rule('GET', /^\/practice\/wallets\/[^/]+\/transactions\/?$/),
 ];
 
 const CAPTAIN_ALLOWED_RULES: Rule[] = [

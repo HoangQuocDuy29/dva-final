@@ -15,6 +15,7 @@ import {
   Award,
   Crown,
   ClipboardList,
+  ClipboardCheck,
   CalendarClock,
   CreditCard,
   ShoppingBag,
@@ -34,6 +35,7 @@ export const VALID_TABS: readonly AdminTabId[] = [
   'APPLICATIONS',
   'PLAYERS',
   'TRAINING',
+  'PRACTICE',
   'COACHES',
   'LEADERSHIP',
   'NEWS',
@@ -44,9 +46,10 @@ export const VALID_TABS: readonly AdminTabId[] = [
   'VENUES',
 ] as const;
 
-/** Strict RBAC: ADMIN role only sees these exact 4 modules. All other modules are SUPERADMIN-only. */
+/** Strict RBAC: ADMIN role only sees these exact 5 modules. All other modules are SUPERADMIN-only. */
 export const ADMIN_ALLOWED_TABS: readonly AdminTabId[] = [
   'OVERVIEW',
+  'PRACTICE',
   'TOURNAMENTS',
   'NEWS',
   'APPLICATIONS',
@@ -87,6 +90,13 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         label: 'Training & Scrimmages',
         icon: Dumbbell,
         keywords: ['training', 'courses', 'scrimmage', 'academy', 'students', 'weekly', 'arena', 'schedule', 'lịch hoạt động'],
+      },
+      {
+        id: 'PRACTICE',
+        label: 'Practice / Basic Training',
+        icon: ClipboardCheck,
+        keywords: ['practice', 'basic', 'training', 'tap co ban', 'buoi tap', 'giao an', 'vi thang', '70k', 'diem danh'],
+        status: 'NEW',
       },
       { id: 'COACHES', label: 'Coaching Staff', icon: Award, keywords: ['coaches', 'staff', 'coaching'] },
       {

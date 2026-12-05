@@ -1238,3 +1238,86 @@ export const CLUB_SCHEDULE_SLOT_SCHEMA: Schema = {
   sortOrder: I(0, 9999),
   isActive: B,
 };
+
+// ============================================================================
+// DVA BASIC PRACTICE MODULE SCHEMAS
+// ============================================================================
+
+export const PRACTICE_SESSION_STATUS_LIST = ['OPEN', 'CONFIRMED', 'COMPLETED', 'CANCELLED'] as const;
+export const PRACTICE_POSITION_LIST = ['OH', 'MB', 'OP', 'S', 'L', 'ALL_ROUND'] as const;
+export const PRACTICE_PAYMENT_STATUS_LIST = ['UNPAID', 'PAID_TRANSFER', 'PAID_CASH', 'PAID_WALLET'] as const;
+export const PRACTICE_ATTENDANCE_STATUS_LIST = ['REGISTERED', 'ATTENDED', 'WAITLIST', 'CANCELLED', 'NO_SHOW'] as const;
+export const PRACTICE_FOCUS_AREA_LIST = ['PASSING', 'SETTING', 'SPIKING', 'SERVE_RECEIVE', 'GENERAL'] as const;
+
+const OPTIONAL_NULLABLE_TEXT = (max: number): Rule => (v, k) => {
+  if (v === null || v === undefined) return null;
+  if (typeof v !== 'string') throw new HttpError(400, `${k} must be a string`);
+  const clean = v.trim();
+  if (!clean) return null;
+  if (clean.length > max) throw new HttpError(400, `${k} must be at most ${max} characters`);
+  return clean;
+};
+
+const UPPER_ENUM = <T extends readonly string[]>(allowed: T): Rule => (v, k) => {
+  if (typeof v !== 'string') throw new HttpError(400, `${k} must be one of: ${allowed.join(', ')}`);
+  const upper = v.trim().toUpperCase();
+  if (!allowed.includes(upper)) throw new HttpError(400, `${k} must be one of: ${allowed.join(', ')}`);
+  return upper;
+};
+
+export const PRACTICE_SESSION_SCHEMA: Schema = {
+  title: S(160, 2),
+  date: D,
+  timeSlot: S(60, 3),
+  courtName: S(200, 2),
+  coachName: S(120),
+  feePerPerson: I(0, 5_000_000),
+  minPlayers: I(1, 60),
+  maxPlayers: I(1, 60),
+  courtCost: I(0, 50_000_000),
+  status: UPPER_ENUM(PRACTICE_SESSION_STATUS_LIST),
+  templateId: OPTIONAL_NULLABLE_TEXT(80),
+  lessonPlanContent: OPTIONAL_NULLABLE_TEXT(8000),
+  equipmentList: OPTIONAL_NULLABLE_TEXT(1000),
+  notes: OPTIONAL_NULLABLE_TEXT(2000),
+};
+
+export const PRACTICE_ATTENDEE_SCHEMA: Schema = {
+  fullName: S(120, 1),
+  phone: OPTIONAL_NULLABLE_TEXT(40),
+  nationality: OPTIONAL_NULLABLE_TEXT(10),
+  desiredPosition: UPPER_ENUM(PRACTICE_POSITION_LIST),
+  note: OPTIONAL_NULLABLE_TEXT(500),
+  paymentStatus: UPPER_ENUM(PRACTICE_PAYMENT_STATUS_LIST),
+  attendanceStatus: UPPER_ENUM(PRACTICE_ATTENDANCE_STATUS_LIST),
+  walletId: OPTIONAL_NULLABLE_TEXT(80),
+};
+
+export const PRACTICE_TEMPLATE_SCHEMA: Schema = {
+  title: S(160, 2),
+  focusArea: UPPER_ENUM(PRACTICE_FOCUS_AREA_LIST),
+  durationMinutes: I(15, 300),
+  content: S(8000, 5),
+  equipmentList: OPTIONAL_NULLABLE_TEXT(1000),
+  sortOrder: I(0, 9999),
+};
+
+export const PRACTICE_WALLET_SCHEMA: Schema = {
+  fullName: S(120, 1),
+  phone: OPTIONAL_NULLABLE_TEXT(40),
+  initialDeposit: I(0, 50_000_000),
+  notes: OPTIONAL_NULLABLE_TEXT(500),
+};
+
+export const PRACTICE_WALLET_TOPUP_SCHEMA: Schema = {
+  amount: I(-50_000_000, 50_000_000),
+  notes: OPTIONAL_NULLABLE_TEXT(500),
+};
+
+export const PRACTICE_SETTINGS_SCHEMA: Schema = {
+  defaultPracticeFee: I(0, 5_000_000),
+};
+
+export const PRACTICE_DUPLICATE_SCHEMA: Schema = {
+  autoFillWalletMembers: B,
+};

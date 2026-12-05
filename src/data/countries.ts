@@ -1572,3 +1572,9 @@ export function searchCountries(query: string, source: CountryOption[] = ALL_COU
 export function formatCountryLabel(country: CountryOption): string {
   return `${country.flag} ${country.name} (${country.code})`;
 }
+
+/** Returns a crisp CORS-friendly PNG flag URL for any 2-letter ISO country code in ALL_COUNTRIES. */
+export function getFlagImageUrl(code?: string | null): string | null {
+  const clean = String(code || '').trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(clean) ? `https://flagcdn.com/w80/${clean.toLowerCase()}.png` : null;
+}
