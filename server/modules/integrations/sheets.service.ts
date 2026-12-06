@@ -13,7 +13,7 @@ import {
   toRegistrationDto,
 } from '../../config/prisma';
 import { isDatabaseUnavailableError } from '../../utils/bookingHolds';
-import { getShopCategoryLabel, StoreOrder } from '../../../src/types';
+import { getShopCategoryLabel, isGuestRevenueSession, StoreOrder } from '../../../src/types';
 
 export const isAllowedScriptUrl = (url: string) =>
   /^https:\/\/script\.google(usercontent)?\.com\//i.test(url);
@@ -505,9 +505,10 @@ export async function getAdminOverviewSummary(isSuperAdminUser: boolean) {
     if (bucket) bucket.store += Number(o.totalAmount) || 0;
   }
 
-  const paidGuests = guestSessionsRaw.filter((g) => g.paymentStatus === 'PAID');
-  const guestSessionRevenue = paidGuests.reduce((s, g) => s + (Number(g.amount) || 0), 0);
-  for (const g of paidGuests) {
+  // Count each real cash payment strictly once (original PAID / CREDITED / USED_CREDIT without appliedFromBookingId)
+  const revenueGuests = guestSessionsRaw.filter(isGuestRevenueSession);
+  const guestSessionRevenue = revenueGuests.reduce((s, g) => s + (Number(g.amount) || 0), 0);
+  for (const g of revenueGuests) {
     const bucket = bucketByKey.get(toMonthKey(g.paidAt ?? g.sessionDate) ?? '');
     if (bucket) bucket.guest += Number(g.amount) || 0;
   }
@@ -556,7 +557,7 @@ export async function getAdminOverviewSummary(isSuperAdminUser: boolean) {
     paidStoreOrdersCount: paidOrderRows.length,
     pendingStoreOrdersCount,
     totalGuestSessionsCount,
-    paidGuestSessionsCount: paidGuests.length,
+    paidGuestSessionsCount: revenueGuests.length,
     pendingGuestSessionsCount,
     totalTrainingRegsCount,
     confirmedTrainingCount: confirmedRegRows.length,

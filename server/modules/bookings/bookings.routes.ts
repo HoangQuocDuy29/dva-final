@@ -19,7 +19,9 @@ import {
   COURSE_SCHEMA,
   COURT_MAINTENANCE_TOGGLE_SCHEMA,
   COURT_SCHEMA,
+  GUEST_SESSION_APPLY_CREDIT_SCHEMA,
   GUEST_SESSION_CREATE_SCHEMA,
+  GUEST_SESSION_CREDIT_SCHEMA,
   GUEST_SESSION_STATUS_SCHEMA,
   TRAINING_REGISTER_SCHEMA,
   TRAINING_REGISTRATION_STATUS_SCHEMA,
@@ -29,11 +31,13 @@ import {
 } from '../../utils/schemas';
 import { parseSlotLabel } from '../../../src/shared/schedule';
 import {
+  applyGuestSessionCredit,
   confirmBookingPayment,
   createAndSendGuestSessionEmail,
   createBooking,
   createCourt,
   createTrainingCourse,
+  creditGuestSession,
   deleteBooking,
   deleteCourt,
   deleteGuestSession,
@@ -351,6 +355,26 @@ bookingsRouter.patch(
     const { paymentStatus } = sanitize(req.body, GUEST_SESSION_STATUS_SCHEMA, { required: ['paymentStatus'] });
     const updated = await updateGuestSessionStatus(req.params.id, paymentStatus);
     res.json(updated);
+  })
+);
+
+bookingsRouter.post(
+  '/admin/guest-sessions/:id/credit',
+  requireSuperAdmin,
+  ah(async (req, res) => {
+    const { creditNote } = sanitize(req.body ?? {}, GUEST_SESSION_CREDIT_SCHEMA, { partial: true });
+    const updated = await creditGuestSession(req.params.id, creditNote);
+    res.json(updated);
+  })
+);
+
+bookingsRouter.post(
+  '/admin/guest-sessions/:id/apply-credit',
+  requireSuperAdmin,
+  ah(async (req, res) => {
+    const { sourceSessionId } = sanitize(req.body ?? {}, GUEST_SESSION_APPLY_CREDIT_SCHEMA, { partial: true });
+    const result = await applyGuestSessionCredit(req.params.id, sourceSessionId);
+    res.json(result);
   })
 );
 

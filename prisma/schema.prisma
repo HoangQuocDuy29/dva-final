@@ -44,6 +44,8 @@ enum PaymentStatus {
   PENDING
   PAID
   CANCELLED
+  CREDITED
+  USED_CREDIT
 }
 
 enum RegistrationStatus {
@@ -582,9 +584,12 @@ model GuestSession {
   courtAddress      String?
   amount            Int           // Phí giữ chỗ linh hoạt (VNĐ: 60000, 70000, 150000...)
   transferContent   String        @unique // Cú pháp VietQR duy nhất: "SCRIM <NAME> <DDMM> <HHMM> <POS> <RAND>"
-  paymentStatus     PaymentStatus @default(PENDING)
-  notes             String?       @db.Text
-  paidAt            DateTime?     // Thời điểm xác nhận đã thu tiền (thủ công hoặc webhook)
+  paymentStatus        PaymentStatus @default(PENDING)
+  notes                String?       @db.Text
+  creditNote           String?       @db.Text // Ghi chú lý do bảo lưu / lịch sử cấn trừ (spec 021)
+  appliedFromBookingId String?       // ID đơn GuestSession bảo lưu gốc đã cấn trừ vào đơn này
+  creditRemaining      Int?          // Số dư bảo lưu còn lại (VNĐ) khi ở trạng thái CREDITED
+  paidAt               DateTime?     // Thời điểm xác nhận đã thu tiền (thủ công hoặc webhook)
   emailSentAt       DateTime      @default(now())
 
   createdAt         DateTime      @default(now())

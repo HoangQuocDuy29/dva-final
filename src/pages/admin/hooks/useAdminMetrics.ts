@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { isGuestRevenueSession } from '../../../types';
 import { useAdminDashboard } from '../context/AdminDashboardContext';
 
 export interface MonthlyRevenuePoint {
@@ -229,12 +230,13 @@ export function useAdminMetrics(): AdminMetrics {
       : toNumber(summary?.totalStoreOrdersCount);
 
     // 3. Guest Sessions (preloaded into Overview from summary.guestSessions)
-    const paidGuestSessions = guestSessions.filter((g) => g.paymentStatus === 'PAID');
+    // Count each real cash payment strictly once (original PAID / CREDITED / USED_CREDIT without appliedFromBookingId)
+    const revenueGuestSessions = guestSessions.filter(isGuestRevenueSession);
     const guestSessionRevenue = guestLoaded
-      ? paidGuestSessions.reduce((sum, g) => sum + toNumber(g.amount), 0)
+      ? revenueGuestSessions.reduce((sum, g) => sum + toNumber(g.amount), 0)
       : toNumber(summary?.guestSessionRevenue);
     const paidGuestSessionsCount = guestLoaded
-      ? paidGuestSessions.length
+      ? revenueGuestSessions.length
       : toNumber(summary?.paidGuestSessionsCount);
     const pendingGuestSessionsCount = guestLoaded
       ? guestSessions.filter((g) => g.paymentStatus === 'PENDING').length
@@ -349,7 +351,7 @@ export function useAdminMetrics(): AdminMetrics {
       baseMonthly.forEach((b) => {
         b.guest = 0;
       });
-      paidGuestSessions.forEach((g) => {
+      revenueGuestSessions.forEach((g) => {
         const bucket = bucketByKey.get(toMonthKey(g.paidAt ?? g.sessionDate) ?? '');
         if (bucket) bucket.guest += toNumber(g.amount);
       });

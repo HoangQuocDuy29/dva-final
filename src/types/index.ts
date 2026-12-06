@@ -472,6 +472,8 @@ export interface GuestSessionPayload {
   forceDuplicate?: boolean;
 }
 
+export type GuestSessionPaymentStatus = PaymentStatus | 'CREDITED' | 'USED_CREDIT';
+
 export interface GuestSessionRecord {
   id: string;
   guestName: string;
@@ -487,12 +489,76 @@ export interface GuestSessionRecord {
   courtAddress?: string;
   amount: number;
   transferContent: string;
-  paymentStatus: PaymentStatus;
+  paymentStatus: GuestSessionPaymentStatus;
   notes?: string;
+  creditNote?: string;
+  appliedFromBookingId?: string;
+  creditRemaining?: number;
   paidAt?: string;
   emailSentAt: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface GuestSessionApplyCreditResult {
+  outcome: 'FULL_EXACT' | 'PARTIAL_TOPUP' | 'FULL_WITH_REMAINDER';
+  appliedAmount: number;
+  remainingFee: number;
+  remainingCredit: number;
+  sourceSession: GuestSessionRecord;
+  targetSession: GuestSessionRecord;
+}
+
+/** Normalize Vietnamese phone numbers for guest identity matching (+84/84 → 0, digits only). */
+export function normalizeGuestPhone(phone?: string | null): string {
+  if (!phone) return '';
+  let cleaned = String(phone).replace(/[\s\-().]/g, '');
+  if (cleaned.startsWith('+84')) {
+    cleaned = '0' + cleaned.slice(3);
+  } else if (cleaned.startsWith('84') && cleaned.length >= 10) {
+    cleaned = '0' + cleaned.slice(2);
+  }
+  return cleaned.replace(/\D/g, '');
+}
+
+/** Returns true if two GuestSession records belong to the same guest by email or normalized phone. */
+export function isSameGuestIdentity(
+  a: { guestEmail?: string | null; phone?: string | null },
+  b: { guestEmail?: string | null; phone?: string | null }
+): boolean {
+  const emailA = (a.guestEmail || '').trim().toLowerCase();
+  const emailB = (b.guestEmail || '').trim().toLowerCase();
+  if (emailA && emailB && emailA === emailB) return true;
+  const phoneA = normalizeGuestPhone(a.phone);
+  const phoneB = normalizeGuestPhone(b.phone);
+  return phoneA.length >= 8 && phoneA === phoneB;
+}
+
+/** Available credit balance for a CREDITED GuestSession record. */
+export function getGuestCreditBalance(g: {
+  paymentStatus?: string | null;
+  creditRemaining?: number | null;
+  amount?: number | null;
+}): number {
+  if (g.paymentStatus !== 'CREDITED') return 0;
+  const raw = g.creditRemaining !== null && g.creditRemaining !== undefined ? g.creditRemaining : g.amount;
+  return Math.max(0, Number(raw) || 0);
+}
+
+/**
+ * Cashflow-safe revenue predicate: count each real customer payment strictly ONCE.
+ * Counts original PAID, CREDITED, and USED_CREDIT sessions (excluding sessions fully paid via credit).
+ */
+export function isGuestRevenueSession(g: {
+  paymentStatus?: string | null;
+  appliedFromBookingId?: string | null;
+}): boolean {
+  if (g.appliedFromBookingId) return false;
+  return (
+    g.paymentStatus === 'PAID' ||
+    g.paymentStatus === 'CREDITED' ||
+    g.paymentStatus === 'USED_CREDIT'
+  );
 }
 
 export type StoreCategoryId =

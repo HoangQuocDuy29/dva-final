@@ -612,6 +612,12 @@ export function toGuestSessionDto(g: DbGuestSession | any): GuestSessionRecord {
     transferContent: g.transferContent,
     paymentStatus: (g.paymentStatus || 'PENDING') as GuestSessionRecord['paymentStatus'],
     notes: g.notes ?? undefined,
+    creditNote: g.creditNote ?? undefined,
+    appliedFromBookingId: g.appliedFromBookingId ?? undefined,
+    creditRemaining:
+      g.creditRemaining !== null && g.creditRemaining !== undefined
+        ? Number(g.creditRemaining)
+        : undefined,
     paidAt: g.paidAt ? safeIsoString(g.paidAt) : undefined,
     emailSentAt: safeIsoString(g.emailSentAt),
     createdAt: safeIsoString(g.createdAt),

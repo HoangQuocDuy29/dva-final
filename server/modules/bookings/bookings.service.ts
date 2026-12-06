@@ -35,6 +35,12 @@ import {
   dispatchGoogleSheetsWebhookAsync,
 } from '../integrations/sheets.service';
 import { toOrderDto } from '../../config/prisma';
+import {
+  getGuestCreditBalance,
+  GuestSessionApplyCreditResult,
+  GuestSessionPaymentStatus,
+  isSameGuestIdentity,
+} from '../../../src/types';
 
 const todayVN = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
 const nowMinutesVN = () => {
@@ -1069,10 +1075,18 @@ async function generateUniqueGuestSessionTransferContent(
   return `${generateGuestSessionTransferDescription(fullName, sessionDate, sessionTime, position)} ${crypto.randomInt(100, 999)}`;
 }
 
+const GUEST_SESSION_STATUS_FILTERS: readonly GuestSessionPaymentStatus[] = [
+  'PENDING',
+  'PAID',
+  'CANCELLED',
+  'CREDITED',
+  'USED_CREDIT',
+];
+
 export async function listGuestSessions(statusFilter?: string) {
   const where =
-    statusFilter && ['PENDING', 'PAID', 'CANCELLED'].includes(statusFilter)
-      ? { paymentStatus: statusFilter as 'PENDING' | 'PAID' | 'CANCELLED' }
+    statusFilter && (GUEST_SESSION_STATUS_FILTERS as readonly string[]).includes(statusFilter)
+      ? { paymentStatus: statusFilter as GuestSessionPaymentStatus }
       : undefined;
   const rows = await prisma.guestSession.findMany({
     where,
@@ -1085,6 +1099,9 @@ export async function listGuestSessions(statusFilter?: string) {
 export async function updateGuestSessionStatus(id: string, paymentStatus: 'PENDING' | 'PAID' | 'CANCELLED') {
   const existing = await prisma.guestSession.findUnique({ where: { id } });
   if (!existing) throw new HttpError(404, 'Guest session not found');
+  if (existing.paymentStatus === 'CREDITED' || existing.paymentStatus === 'USED_CREDIT') {
+    throw new HttpError(400, 'Không thể đổi trạng thái trực tiếp phiên đang/đã dùng bảo lưu');
+  }
   if (existing.paymentStatus === 'CANCELLED' && paymentStatus === 'PAID') {
     throw new HttpError(400, 'Không thể đánh dấu đã thanh toán cho phiên đã bị hủy');
   }
@@ -1096,6 +1113,230 @@ export async function updateGuestSessionStatus(id: string, paymentStatus: 'PENDI
     },
   });
   return toGuestSessionDto(updated);
+}
+
+export async function creditGuestSession(id: string, creditNote?: string) {
+  const existing = await prisma.guestSession.findUnique({ where: { id } });
+  if (!existing) throw new HttpError(404, 'Guest session not found');
+  if (existing.paymentStatus !== 'PAID') {
+    throw new HttpError(400, 'Chỉ có thể chuyển bảo lưu các phiên đang ở trạng thái PAID');
+  }
+  const amount = Math.max(0, Number(existing.amount) || 0);
+  if (amount <= 0) {
+    throw new HttpError(400, 'Không thể bảo lưu phiên có mức phí 0đ');
+  }
+
+  const trimmedNote = (creditNote || '').trim() || 'Bảo lưu phí sang buổi tập sau';
+  const result = await prisma.guestSession.updateMany({
+    where: { id, paymentStatus: 'PAID' },
+    data: {
+      paymentStatus: 'CREDITED',
+      creditRemaining: amount,
+      creditNote: trimmedNote,
+    },
+  });
+  if (result.count === 0) {
+    throw new HttpError(409, 'Trạng thái phiên vừa thay đổi, vui lòng tải lại');
+  }
+
+  const updated = await prisma.guestSession.findUnique({ where: { id } });
+  if (!updated) throw new HttpError(404, 'Guest session not found');
+  return toGuestSessionDto(updated);
+}
+
+export async function applyGuestSessionCredit(
+  targetId: string,
+  sourceSessionId?: string
+): Promise<GuestSessionApplyCreditResult> {
+  const formatVnd = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
+  const appendNote = (prev: string | null | undefined, line: string) =>
+    prev && prev.trim() ? `${prev.trim()} | ${line}` : line;
+
+  return prisma.$transaction(async (tx) => {
+    const target = await tx.guestSession.findUnique({ where: { id: targetId } });
+    if (!target) {
+      throw new HttpError(404, 'Không tìm thấy đơn Guest Session cần cấn trừ');
+    }
+    if (target.paymentStatus !== 'PENDING') {
+      throw new HttpError(400, 'Chỉ có thể áp dụng cấn trừ bảo lưu cho đơn đang ở trạng thái PENDING');
+    }
+    const newFee = Math.max(0, Number(target.amount) || 0);
+    if (newFee <= 0) {
+      throw new HttpError(400, 'Đơn mới có mức phí 0đ nên không cần cấn trừ bảo lưu');
+    }
+
+    let source;
+    if (sourceSessionId) {
+      source = await tx.guestSession.findUnique({ where: { id: sourceSessionId } });
+      if (!source || source.id === target.id) {
+        throw new HttpError(404, 'Không tìm thấy đơn bảo lưu nguồn hợp lệ');
+      }
+      if (source.paymentStatus !== 'CREDITED') {
+        throw new HttpError(400, 'Đơn bảo lưu nguồn không còn ở trạng thái CREDITED');
+      }
+      if (!isSameGuestIdentity(target, source)) {
+        throw new HttpError(400, 'Đơn bảo lưu nguồn không khớp Email hoặc SĐT của khách hàng này');
+      }
+    } else {
+      const candidates = await tx.guestSession.findMany({
+        where: { paymentStatus: 'CREDITED', id: { not: target.id } },
+        orderBy: { createdAt: 'asc' },
+      });
+      source = candidates.find((c) => getGuestCreditBalance(c) > 0 && isSameGuestIdentity(target, c));
+      if (!source) {
+        throw new HttpError(404, 'Khách hàng này không có khoản bảo lưu nào khả dụng');
+      }
+    }
+
+    const availableCredit = getGuestCreditBalance(source);
+    if (availableCredit <= 0) {
+      throw new HttpError(400, 'Đơn bảo lưu nguồn đã hết số dư khả dụng');
+    }
+
+    const now = new Date();
+    let outcome: GuestSessionApplyCreditResult['outcome'];
+    let appliedAmount: number;
+    let remainingFee = 0;
+    let remainingCredit = 0;
+
+    if (availableCredit === newFee) {
+      // Case 1: creditAmount === newFee -> source USED_CREDIT, target PAID (full credit)
+      outcome = 'FULL_EXACT';
+      appliedAmount = newFee;
+      remainingFee = 0;
+      remainingCredit = 0;
+
+      const srcRes = await tx.guestSession.updateMany({
+        where: {
+          id: source.id,
+          paymentStatus: 'CREDITED',
+          creditRemaining: source.creditRemaining,
+        },
+        data: {
+          paymentStatus: 'USED_CREDIT',
+          creditRemaining: 0,
+          creditNote: appendNote(
+            source.creditNote,
+            `Đã dùng bảo lưu ${formatVnd(appliedAmount)} cho buổi ${target.sessionDate}`
+          ),
+        },
+      });
+      if (srcRes.count === 0) {
+        throw new HttpError(409, 'Khoản bảo lưu vừa được sử dụng bởi thao tác khác, vui lòng tải lại');
+      }
+
+      const tgtRes = await tx.guestSession.updateMany({
+        where: { id: target.id, paymentStatus: 'PENDING', amount: target.amount },
+        data: {
+          paymentStatus: 'PAID',
+          paidAt: now,
+          appliedFromBookingId: source.id,
+          creditNote: appendNote(
+            target.creditNote,
+            `Cấn trừ bảo lưu ${formatVnd(appliedAmount)} từ buổi ${source.sessionDate}`
+          ),
+        },
+      });
+      if (tgtRes.count === 0) {
+        throw new HttpError(409, 'Đơn đích vừa thay đổi trạng thái, vui lòng tải lại');
+      }
+    } else if (availableCredit < newFee) {
+      // Case 2: creditAmount < newFee -> source USED_CREDIT, target stays PENDING with reduced amount
+      outcome = 'PARTIAL_TOPUP';
+      appliedAmount = availableCredit;
+      remainingFee = newFee - availableCredit;
+      remainingCredit = 0;
+
+      const srcRes = await tx.guestSession.updateMany({
+        where: {
+          id: source.id,
+          paymentStatus: 'CREDITED',
+          creditRemaining: source.creditRemaining,
+        },
+        data: {
+          paymentStatus: 'USED_CREDIT',
+          creditRemaining: 0,
+          creditNote: appendNote(
+            source.creditNote,
+            `Đã dùng hết bảo lưu ${formatVnd(appliedAmount)} cho buổi ${target.sessionDate}`
+          ),
+        },
+      });
+      if (srcRes.count === 0) {
+        throw new HttpError(409, 'Khoản bảo lưu vừa được sử dụng bởi thao tác khác, vui lòng tải lại');
+      }
+
+      const tgtRes = await tx.guestSession.updateMany({
+        where: { id: target.id, paymentStatus: 'PENDING', amount: target.amount },
+        data: {
+          amount: remainingFee,
+          // Keep appliedFromBookingId null so the remaining top-up cash counts once when later marked PAID
+          creditNote: appendNote(
+            target.creditNote,
+            `Đã cấn trừ ${formatVnd(appliedAmount)} bảo lưu (buổi ${source.sessionDate}), còn thu thêm ${formatVnd(remainingFee)}`
+          ),
+        },
+      });
+      if (tgtRes.count === 0) {
+        throw new HttpError(409, 'Đơn đích vừa thay đổi trạng thái, vui lòng tải lại');
+      }
+    } else {
+      // Case 3: creditAmount > newFee -> target PAID (full credit), source stays CREDITED with remainder
+      outcome = 'FULL_WITH_REMAINDER';
+      appliedAmount = newFee;
+      remainingFee = 0;
+      remainingCredit = availableCredit - newFee;
+
+      const srcRes = await tx.guestSession.updateMany({
+        where: {
+          id: source.id,
+          paymentStatus: 'CREDITED',
+          creditRemaining: source.creditRemaining,
+        },
+        data: {
+          paymentStatus: 'CREDITED',
+          creditRemaining: remainingCredit,
+          creditNote: appendNote(
+            source.creditNote,
+            `Đã cấn trừ ${formatVnd(appliedAmount)} cho buổi ${target.sessionDate} (còn bảo lưu ${formatVnd(remainingCredit)})`
+          ),
+        },
+      });
+      if (srcRes.count === 0) {
+        throw new HttpError(409, 'Khoản bảo lưu vừa được sử dụng bởi thao tác khác, vui lòng tải lại');
+      }
+
+      const tgtRes = await tx.guestSession.updateMany({
+        where: { id: target.id, paymentStatus: 'PENDING', amount: target.amount },
+        data: {
+          paymentStatus: 'PAID',
+          paidAt: now,
+          appliedFromBookingId: source.id,
+          creditNote: appendNote(
+            target.creditNote,
+            `Cấn trừ bảo lưu ${formatVnd(appliedAmount)} từ buổi ${source.sessionDate}`
+          ),
+        },
+      });
+      if (tgtRes.count === 0) {
+        throw new HttpError(409, 'Đơn đích vừa thay đổi trạng thái, vui lòng tải lại');
+      }
+    }
+
+    const [updatedSource, updatedTarget] = await Promise.all([
+      tx.guestSession.findUniqueOrThrow({ where: { id: source.id } }),
+      tx.guestSession.findUniqueOrThrow({ where: { id: target.id } }),
+    ]);
+
+    return {
+      outcome,
+      appliedAmount,
+      remainingFee,
+      remainingCredit,
+      sourceSession: toGuestSessionDto(updatedSource),
+      targetSession: toGuestSessionDto(updatedTarget),
+    };
+  });
 }
 
 export async function deleteGuestSession(id: string) {

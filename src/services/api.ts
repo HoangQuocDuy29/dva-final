@@ -19,6 +19,7 @@ import {
   User, 
   UserRole,
   ManagedUserRole,
+  GuestSessionApplyCreditResult,
   GuestSessionPayload,
   GuestSessionRecord,
   OrderStatus,
@@ -1682,6 +1683,18 @@ export const adminService = {
     request<GuestSessionRecord>(`/admin/guest-sessions/${id}/status`, {
       method: 'PATCH',
       body: JSON.stringify({ paymentStatus }),
+    }),
+
+  creditGuestSession: (id: string, creditNote?: string) =>
+    request<GuestSessionRecord>(`/admin/guest-sessions/${id}/credit`, {
+      method: 'POST',
+      body: JSON.stringify({ creditNote }),
+    }),
+
+  applyGuestSessionCredit: (id: string, sourceSessionId?: string) =>
+    request<GuestSessionApplyCreditResult>(`/admin/guest-sessions/${id}/apply-credit`, {
+      method: 'POST',
+      body: JSON.stringify(sourceSessionId ? { sourceSessionId } : {}),
     }),
 
   deleteGuestSession: (id: string) =>

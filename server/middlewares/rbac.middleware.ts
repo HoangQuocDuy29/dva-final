@@ -69,6 +69,9 @@ const SENSITIVE_FIELD_KEYS = new Set([
   'trainingRevenue',
   'storeRevenue',
   'guestSessionRevenue',
+  'creditNote',
+  'appliedFromBookingId',
+  'creditRemaining',
   'tryoutRevenue',
   'tournamentRevenue',
 ]);

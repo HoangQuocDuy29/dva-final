@@ -631,6 +631,14 @@ export const GUEST_SESSION_STATUS_SCHEMA: Schema = {
   paymentStatus: E(PAYMENT_STATUSES),
 };
 
+export const GUEST_SESSION_CREDIT_SCHEMA: Schema = {
+  creditNote: S(500),
+};
+
+export const GUEST_SESSION_APPLY_CREDIT_SCHEMA: Schema = {
+  sourceSessionId: S(100),
+};
+
 export const GUEST_SESSION_CREATE_SCHEMA: Schema = {
   guestEmail: EM,
   fullName: S(100, 2),
