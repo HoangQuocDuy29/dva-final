@@ -691,6 +691,62 @@ export function getProductUrlPath(product: { category: string; slug?: string; id
   return `/shop/${catSlug}/${prodSlug}`;
 }
 
+export interface ProductGalleryItem {
+  url: string;
+  role: 'FRONT' | 'BACK' | 'DETAIL';
+  label: string;
+  subtitle: string;
+}
+
+export function getProductGalleryItems(
+  product?: Pick<StoreProduct, 'frontImage' | 'backImage' | 'imageUrl' | 'galleryImages' | 'category' | 'allowCustomPrint'> | null,
+  fallbackImage = '/courts/btl.webp'
+): ProductGalleryItem[] {
+  if (!product) return [];
+  const items: ProductGalleryItem[] = [];
+  const seen = new Set<string>();
+  const isJersey = isJerseyCategory(product.category);
+  const canCustomPrint = product.allowCustomPrint !== false && isJersey;
+
+  const front = (product.frontImage || product.imageUrl || fallbackImage).trim();
+  if (front) {
+    seen.add(front);
+    items.push({
+      url: front,
+      role: 'FRONT',
+      label: 'Front',
+      subtitle: isJersey ? 'Match Layout' : 'Main Angle',
+    });
+  }
+
+  const back = (product.backImage || '').trim();
+  if (back && !seen.has(back)) {
+    seen.add(back);
+    items.push({
+      url: back,
+      role: 'BACK',
+      label: 'Back',
+      subtitle: canCustomPrint ? 'Player Name Print' : 'Back Design',
+    });
+  }
+
+  const extra = Array.isArray(product.galleryImages) ? product.galleryImages : [];
+  for (const raw of extra) {
+    const clean = typeof raw === 'string' ? raw.trim() : '';
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    const angleNum = items.length + 1;
+    items.push({
+      url: clean,
+      role: 'DETAIL',
+      label: `Detail #${angleNum}`,
+      subtitle: 'Close-Up Angle',
+    });
+  }
+
+  return items;
+}
+
 export interface StoreProduct {
   id: string;
   sku?: string;
@@ -703,6 +759,7 @@ export interface StoreProduct {
   stock: number;
   frontImage: string;
   backImage?: string;
+  galleryImages?: string[];
   imageUrl?: string; // alias of frontImage for backward compatibility
   sizes?: string[];
   customSizeGuide?: ProductCustomSizeGuide | null;

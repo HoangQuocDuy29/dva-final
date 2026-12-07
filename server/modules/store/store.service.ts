@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { env } from '../../config/env';
 import { prisma, toOrderDto, toProductDto } from '../../config/prisma';
 import { getOrSetCache, invalidateCache } from '../../utils/cache';
+import { deleteCloudinaryImagesByUrls } from '../../utils/cloudinary';
 import { HttpError } from '../../utils/validation';
 import {
   buildBookingVietQrUrl,
@@ -110,9 +111,70 @@ export async function getProductByIdOrSlug(idOrSlug: string, isStaffUser: boolea
   return loader();
 }
 
+function normalizeGalleryImages(
+  rawGallery: unknown,
+  frontImage: string,
+  backImage: string | null
+): string[] {
+  if (!Array.isArray(rawGallery)) return [];
+  return Array.from(
+    new Set(
+      rawGallery
+        .map((u) => (typeof u === 'string' ? u.trim() : ''))
+        .filter((u) => Boolean(u) && u !== frontImage && u !== (backImage || ''))
+    )
+  );
+}
+
+function collectProductImageUrls(product: {
+  frontImage?: string | null;
+  backImage?: string | null;
+  galleryImages?: string[] | null;
+}): string[] {
+  const urls: string[] = [];
+  if (product.frontImage?.trim()) urls.push(product.frontImage.trim());
+  if (product.backImage?.trim()) urls.push(product.backImage.trim());
+  if (Array.isArray(product.galleryImages)) {
+    for (const u of product.galleryImages) {
+      if (typeof u === 'string' && u.trim()) urls.push(u.trim());
+    }
+  }
+  return Array.from(new Set(urls));
+}
+
+async function filterUnreferencedProductImageUrls(
+  excludeProductId: string,
+  candidateUrls: string[]
+): Promise<string[]> {
+  if (candidateUrls.length === 0) return [];
+  try {
+    const others = await prisma.product.findMany({
+      where: {
+        id: { not: excludeProductId },
+        OR: [
+          { frontImage: { in: candidateUrls } },
+          { backImage: { in: candidateUrls } },
+          { galleryImages: { hasSome: candidateUrls } },
+        ],
+      },
+      select: { frontImage: true, backImage: true, galleryImages: true },
+    });
+    if (others.length === 0) return candidateUrls;
+    const stillUsed = new Set<string>();
+    for (const p of others) {
+      for (const u of collectProductImageUrls(p)) stillUsed.add(u);
+    }
+    return candidateUrls.filter((u) => !stillUsed.has(u));
+  } catch (err: any) {
+    console.warn('[Store Cloudinary Guard Warning] Could not verify shared image references:', err?.message || err);
+    return candidateUrls;
+  }
+}
+
 export async function createProduct(data: Record<string, any>) {
   const frontImage = (data.frontImage || data.imageUrl || '/courts/btl.webp').trim();
   const backImage = data.backImage ? String(data.backImage).trim() || null : null;
+  const galleryImages = normalizeGalleryImages(data.galleryImages, frontImage, backImage);
   const defaultSizes = isJerseyCategory(data.category)
     ? ['S', 'M', 'L', 'XL', '2XL', '3XL', '4-5XL']
     : data.category === 'KNEE_PADS'
@@ -144,6 +206,7 @@ export async function createProduct(data: Record<string, any>) {
       price: Math.round(Number(data.price)),
       frontImage,
       backImage,
+      galleryImages,
       description: data.description || '',
       sizes: Array.isArray(data.sizes) && data.sizes.length > 0 ? data.sizes : defaultSizes,
       customSizeGuide: customSizeGuide ? (customSizeGuide as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
@@ -162,11 +225,38 @@ export async function createProduct(data: Record<string, any>) {
 }
 
 export async function updateProduct(id: string, data: Record<string, any>) {
-  const existing = await prisma.product.findUnique({ where: { id }, select: { id: true } });
+  const existing = await prisma.product.findUnique({
+    where: { id },
+    select: { id: true, frontImage: true, backImage: true, galleryImages: true },
+  });
   if (!existing) throw new HttpError(404, 'Product not found');
 
-  const { imageUrl, customSizeGuide: rawCustomSizeGuide, ...rest } = data;
+  const oldUrls = collectProductImageUrls(existing);
+  const { imageUrl, customSizeGuide: rawCustomSizeGuide, galleryImages: rawGalleryImages, ...rest } = data;
   const customSizeGuide = rawCustomSizeGuide !== undefined ? normalizeProductCustomSizeGuide(rawCustomSizeGuide) : undefined;
+
+  const nextFrontImage =
+    rest.frontImage !== undefined
+      ? String(rest.frontImage).trim()
+      : imageUrl
+        ? String(imageUrl).trim()
+        : existing.frontImage;
+  const nextBackImage =
+    rest.backImage !== undefined
+      ? rest.backImage
+        ? String(rest.backImage).trim()
+        : null
+      : existing.backImage;
+  const shouldUpdateGallery =
+    rawGalleryImages !== undefined || rest.frontImage !== undefined || rest.backImage !== undefined || Boolean(imageUrl);
+  const nextGalleryImages = shouldUpdateGallery
+    ? normalizeGalleryImages(
+        rawGalleryImages !== undefined ? rawGalleryImages : existing.galleryImages,
+        nextFrontImage,
+        nextBackImage
+      )
+    : undefined;
+
   const updated = await prisma.product.update({
     where: { id },
     data: {
@@ -182,11 +272,26 @@ export async function updateProduct(id: string, data: Record<string, any>) {
       ...(rest.stock !== undefined ? { stock: Math.round(Number(rest.stock)) } : {}),
       ...(rest.isPaused !== undefined ? { isPaused: Boolean(rest.isPaused) } : {}),
       ...(rest.isComingSoon !== undefined ? { isComingSoon: Boolean(rest.isComingSoon) } : {}),
-      ...(rest.frontImage !== undefined ? { frontImage: rest.frontImage } : imageUrl ? { frontImage: imageUrl } : {}),
-      ...(rest.backImage !== undefined ? { backImage: rest.backImage ? String(rest.backImage).trim() : null } : {}),
+      ...(rest.frontImage !== undefined || imageUrl ? { frontImage: nextFrontImage } : {}),
+      ...(rest.backImage !== undefined ? { backImage: nextBackImage } : {}),
+      ...(nextGalleryImages !== undefined ? { galleryImages: nextGalleryImages } : {}),
     },
   });
   invalidateCache('store');
+
+  const newUrlSet = new Set(collectProductImageUrls(updated));
+  const removedUrls = oldUrls.filter((url) => !newUrlSet.has(url));
+  if (removedUrls.length > 0) {
+    try {
+      const safeToDelete = await filterUnreferencedProductImageUrls(id, removedUrls);
+      if (safeToDelete.length > 0) {
+        await deleteCloudinaryImagesByUrls(safeToDelete, { label: `shop product update (${id})` });
+      }
+    } catch (err: any) {
+      console.warn(`[Store Update Cloudinary Cleanup Warning] (${id}):`, err?.message || err);
+    }
+  }
+
   return toProductDto(updated);
 }
 
@@ -236,7 +341,10 @@ export async function reorderProducts(items: { id: string; sortOrder: number }[]
 }
 
 export async function deleteProduct(id: string) {
-  const existing = await prisma.product.findUnique({ where: { id }, select: { id: true } });
+  const existing = await prisma.product.findUnique({
+    where: { id },
+    select: { id: true, frontImage: true, backImage: true, galleryImages: true },
+  });
   if (!existing) throw new HttpError(404, 'Product not found');
   const linkedOrdersCount = await prisma.orderItem.count({ where: { productId: id } });
   if (linkedOrdersCount > 0) {
@@ -249,12 +357,30 @@ export async function deleteProduct(id: string) {
       product: toProductDto(archived),
     };
   }
+
+  const allUrls = collectProductImageUrls(existing);
   await prisma.product.delete({ where: { id } });
   invalidateCache('store');
+
+  let cloudinaryCleanup = undefined;
+  if (allUrls.length > 0) {
+    try {
+      const safeToDelete = await filterUnreferencedProductImageUrls(id, allUrls);
+      if (safeToDelete.length > 0) {
+        cloudinaryCleanup = await deleteCloudinaryImagesByUrls(safeToDelete, {
+          label: `shop product delete (${id})`,
+        });
+      }
+    } catch (err: any) {
+      console.warn(`[Store Delete Cloudinary Cleanup Warning] (${id}):`, err?.message || err);
+    }
+  }
+
   return {
     success: true,
     softDeleted: false,
     message: 'Product permanently deleted.',
+    ...(cloudinaryCleanup ? { cloudinary: cloudinaryCleanup } : {}),
   };
 }
 

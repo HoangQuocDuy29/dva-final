@@ -31,6 +31,7 @@ import {
   Maximize2,
   Minus,
   Plus,
+  ChevronLeft,
   ChevronRight,
   BadgePercent,
   Clock,
@@ -46,8 +47,10 @@ import {
   getShopCategoryCode,
   getShopCategoryLabel,
   getProductUrlPath,
+  getProductGalleryItems,
   slugifyProductName,
   StoreOrder,
+  type ProductGalleryItem,
 } from '../types';
 import { storeService, STORE_PRODUCTS_SYNC_KEY } from '../services/api';
 import type { AdministrativeProvince } from '../data/vietnamAddressData';
@@ -486,28 +489,42 @@ export const ShopPage: React.FC = () => {
 
   // Quick View Modal
   const [quickViewProduct, setQuickViewProduct] = useState<StoreProduct | null>(null);
-  const [quickViewActiveImage, setQuickViewActiveImage] = useState<'FRONT' | 'BACK'>('FRONT');
+  const [quickViewImageIndex, setQuickViewImageIndex] = useState<number>(0);
 
   // High-Res Image Zoom / Lightbox Modal
   const [zoomLightbox, setZoomLightbox] = useState<{
     isOpen: boolean;
     title: string;
-    frontImage: string;
-    backImage?: string;
-    activeSide: 'FRONT' | 'BACK';
+    images: ProductGalleryItem[];
+    activeIndex: number;
     zoomLevel: number;
   }>({
     isOpen: false,
     title: '',
-    frontImage: '',
-    backImage: undefined,
-    activeSide: 'FRONT',
+    images: [],
+    activeIndex: 0,
     zoomLevel: 1,
   });
 
   useEffect(() => {
     if (!zoomLightbox.isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => e.key === 'Escape' && setZoomLightbox((prev) => ({ ...prev, isOpen: false }));
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setZoomLightbox((prev) => ({ ...prev, isOpen: false }));
+      } else if (e.key === 'ArrowLeft') {
+        setZoomLightbox((prev) =>
+          prev.images.length > 1
+            ? { ...prev, activeIndex: (prev.activeIndex - 1 + prev.images.length) % prev.images.length }
+            : prev
+        );
+      } else if (e.key === 'ArrowRight') {
+        setZoomLightbox((prev) =>
+          prev.images.length > 1
+            ? { ...prev, activeIndex: (prev.activeIndex + 1) % prev.images.length }
+            : prev
+        );
+      }
+    };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [zoomLightbox.isOpen]);
@@ -588,7 +605,7 @@ export const ShopPage: React.FC = () => {
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
   // Dedicated Product Detail View State (when URL matches /shop/:categorySlug/:productSlug)
-  const [detailActiveSide, setDetailActiveSide] = useState<'FRONT' | 'BACK'>('FRONT');
+  const [detailImageIndex, setDetailImageIndex] = useState<number>(0);
   const [detailSelectedSize, setDetailSelectedSize] = useState<string>('L');
   const [detailQuantity, setDetailQuantity] = useState<number>(1);
   const [detailPlayerName, setDetailPlayerName] = useState<string>('');
@@ -675,10 +692,20 @@ export const ShopPage: React.FC = () => {
     );
   }, [products, productSlug]);
 
+  const detailGallery = useMemo(
+    () => getProductGalleryItems(currentDetailProduct, FALLBACK_PRODUCT_IMAGE),
+    [currentDetailProduct]
+  );
+
+  const quickViewGallery = useMemo(
+    () => getProductGalleryItems(quickViewProduct, FALLBACK_PRODUCT_IMAGE),
+    [quickViewProduct]
+  );
+
   // Synchronize default detail states when product changes
   useEffect(() => {
     if (currentDetailProduct) {
-      setDetailActiveSide('FRONT');
+      setDetailImageIndex(0);
       const sizes = Array.isArray(currentDetailProduct.sizes) && currentDetailProduct.sizes.length > 0
         ? currentDetailProduct.sizes
         : isJerseyCategory(currentDetailProduct.category)
@@ -749,18 +776,17 @@ export const ShopPage: React.FC = () => {
 
   const handleOpenQuickView = (product: StoreProduct) => {
     setQuickViewProduct(product);
-    setQuickViewActiveImage('FRONT');
+    setQuickViewImageIndex(0);
   };
 
-  const handleOpenZoom = (product: StoreProduct, initialSide: 'FRONT' | 'BACK' = 'FRONT') => {
-    const front = product.frontImage || product.imageUrl || '/courts/btl.webp';
-    const back = product.backImage && product.backImage !== front ? product.backImage : undefined;
+  const handleOpenZoom = (product: StoreProduct, initialIndex = 0) => {
+    const gallery = getProductGalleryItems(product, FALLBACK_PRODUCT_IMAGE);
+    const safeIdx = Math.max(0, Math.min(initialIndex, Math.max(0, gallery.length - 1)));
     setZoomLightbox({
       isOpen: true,
       title: product.name,
-      frontImage: front,
-      backImage: back,
-      activeSide: back ? initialSide : 'FRONT',
+      images: gallery,
+      activeIndex: safeIdx,
       zoomLevel: 1.5,
     });
   };
@@ -909,144 +935,188 @@ export const ShopPage: React.FC = () => {
             </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 dva-glass-panel rounded-3xl bg-white/[0.03] backdrop-blur-xl border border-white/10 p-5 sm:p-8 lg:p-10 shadow-[0_24px_64px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.06)]">
-            {/* LEFT: GALLERY & HIGH-RES ZOOM VIEWER (5 cols) */}
-            <div className="lg:col-span-5 space-y-4">
-              <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-3">
-                <div className="w-full aspect-[4/5] relative overflow-hidden rounded-xl bg-white/[0.04] group">
-                  <ShopFadeImage
-                    src={
-                      detailActiveSide === 'BACK' && currentDetailProduct.backImage
-                        ? currentDetailProduct.backImage
-                        : currentDetailProduct.frontImage || currentDetailProduct.imageUrl || FALLBACK_PRODUCT_IMAGE
-                    }
-                    alt={currentDetailProduct.name}
-                    preset="detail"
-                    width={1000}
-                    height={1250}
-                    fetchPriority="high"
-                    loading="eager"
-                    shimmerClassName="rounded-xl"
-                    className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
-                  />
+            {/* LEFT: MULTI-ANGLE GALLERY & HIGH-RES ZOOM VIEWER (5 cols) */}
+            {(() => {
+              const safeIdx = Math.min(detailImageIndex, Math.max(0, detailGallery.length - 1));
+              const activeItem = detailGallery[safeIdx] || {
+                url: FALLBACK_PRODUCT_IMAGE,
+                role: 'FRONT' as const,
+                label: 'Front',
+                subtitle: 'Match Layout',
+              };
+              const totalImages = detailGallery.length;
+              const goPrev = () =>
+                setDetailImageIndex((prev) => (prev - 1 + totalImages) % totalImages);
+              const goNext = () =>
+                setDetailImageIndex((prev) => (prev + 1) % totalImages);
 
-                  {/* Discount Badge */}
-                  {getDiscountPercent(currentDetailProduct.originalPrice, currentDetailProduct.price) && (
-                    <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-red-600/95 text-white text-[11px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1">
-                      <BadgePercent className="w-3.5 h-3.5" />
-                      <span>-{getDiscountPercent(currentDetailProduct.originalPrice, currentDetailProduct.price)}% OFF</span>
-                    </div>
-                  )}
+              return (
+                <div className="lg:col-span-5 space-y-4">
+                  <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-3">
+                    <div className="w-full aspect-[4/5] relative overflow-hidden rounded-xl bg-white/[0.04] group">
+                      <ShopFadeImage
+                        src={activeItem.url}
+                        alt={`${currentDetailProduct.name} — ${activeItem.label}`}
+                        preset="detail"
+                        width={1000}
+                        height={1250}
+                        fetchPriority="high"
+                        loading="eager"
+                        shimmerClassName="rounded-xl"
+                        className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                      />
 
-                  {/* Coming Soon / Paused Badge */}
-                  {currentDetailProduct.isComingSoon ? (
-                    <div className="absolute top-3 right-3 px-3 py-1 rounded-full bg-[#130D26]/90 border border-violet-400/55 text-violet-200 text-[11px] font-black uppercase tracking-wider shadow-[0_4px_16px_rgba(139,92,246,0.35)] flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-violet-300" />
-                      <span>COMING SOON</span>
-                    </div>
-                  ) : currentDetailProduct.isPaused ? (
-                    <div className="absolute top-3 right-3 px-3 py-1 rounded-full bg-amber-500/95 text-black text-[11px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" />
-                      <span>Temporarily Out of Stock</span>
-                    </div>
-                  ) : null}
+                      {/* Discount Badge */}
+                      {getDiscountPercent(currentDetailProduct.originalPrice, currentDetailProduct.price) && (
+                        <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-red-600/95 text-white text-[11px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1">
+                          <BadgePercent className="w-3.5 h-3.5" />
+                          <span>-{getDiscountPercent(currentDetailProduct.originalPrice, currentDetailProduct.price)}% OFF</span>
+                        </div>
+                      )}
 
-                  {/* Front / Back Floating Pill Switcher */}
-                  {currentDetailProduct.backImage && currentDetailProduct.backImage !== currentDetailProduct.frontImage && (
-                    <div className="absolute bottom-3 left-3 inline-flex items-center gap-0.5 p-1 rounded-full bg-[#0B0D12]/80 border border-white/15 shadow-xl">
-                      {(['FRONT', 'BACK'] as const).map((side) => (
+                      {/* Coming Soon / Paused Badge */}
+                      {currentDetailProduct.isComingSoon ? (
+                        <div className="absolute top-3 right-3 px-3 py-1 rounded-full bg-[#130D26]/90 border border-violet-400/55 text-violet-200 text-[11px] font-black uppercase tracking-wider shadow-[0_4px_16px_rgba(139,92,246,0.35)] flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-violet-300" />
+                          <span>COMING SOON</span>
+                        </div>
+                      ) : currentDetailProduct.isPaused ? (
+                        <div className="absolute top-3 right-3 px-3 py-1 rounded-full bg-amber-500/95 text-black text-[11px] font-black uppercase tracking-wider shadow-lg flex items-center gap-1">
+                          <Clock className="w-3.5 h-3.5" />
+                          <span>Temporarily Out of Stock</span>
+                        </div>
+                      ) : null}
+
+                      {/* Left / Right Angle Navigation Arrows */}
+                      {totalImages > 1 && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={goPrev}
+                            aria-label="Previous angle"
+                            className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#0B0D12]/80 hover:bg-[#0B0D12] border border-white/15 text-white flex items-center justify-center shadow-xl transition-colors cursor-pointer"
+                          >
+                            <ChevronLeft className="w-5 h-5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={goNext}
+                            aria-label="Next angle"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#0B0D12]/80 hover:bg-[#0B0D12] border border-white/15 text-white flex items-center justify-center shadow-xl transition-colors cursor-pointer"
+                          >
+                            <ChevronRight className="w-5 h-5" />
+                          </button>
+                        </>
+                      )}
+
+                      {/* Active Angle Counter Pill */}
+                      {totalImages > 1 && (
+                        <div className="absolute bottom-3 left-3 px-3 py-1.5 rounded-full bg-[#0B0D12]/85 border border-white/15 text-[11px] font-extrabold text-slate-100 shadow-xl flex items-center gap-1.5">
+                          <span className={`w-1.5 h-1.5 rounded-full ${activeItem.role === 'FRONT' ? 'bg-emerald-400' : activeItem.role === 'BACK' ? 'bg-orange-400' : 'bg-sky-400'}`} />
+                          <span>{activeItem.label}</span>
+                          <span className="text-slate-400 font-mono">
+                            {safeIdx + 1}/{totalImages}
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Zoom Trigger Button */}
+                      <button
+                        type="button"
+                        onClick={() => handleOpenZoom(currentDetailProduct, safeIdx)}
+                        className="absolute bottom-3 right-3 px-3.5 py-1.5 rounded-full bg-[#0B0D12]/80 hover:bg-[#0B0D12] text-slate-100 text-xs font-bold border border-white/15 flex items-center gap-1.5 transition-colors shadow-xl cursor-pointer"
+                        title="Click to Zoom & Inspect High-Resolution Details"
+                      >
+                        <Maximize2 className="w-3.5 h-3.5 text-orange-400" />
+                        <span>Zoom / Inspect</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Multi-Angle Thumbnail Strip (Zero backdrop-blur for GPU Single-Layer compliance) */}
+                  {totalImages <= 2 ? (
+                    <div className="grid grid-cols-2 gap-3">
+                      {detailGallery.map((item, idx) => (
                         <button
-                          key={side}
+                          key={`${item.url}-${idx}`}
                           type="button"
-                          onClick={() => setDetailActiveSide(side)}
-                          className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold transition-colors cursor-pointer ${
-                            detailActiveSide === side
-                              ? 'bg-gradient-to-r from-[#B91C1C] to-orange-500 text-white'
-                              : 'text-slate-300 hover:text-white'
+                          onClick={() => setDetailImageIndex(idx)}
+                          className={`p-2 rounded-2xl border flex items-center gap-3 transition-colors cursor-pointer ${
+                            safeIdx === idx
+                              ? 'bg-orange-500/15 border-orange-500/50 shadow-[0_0_18px_rgba(249,115,22,0.18)]'
+                              : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08] text-slate-400'
                           }`}
                         >
-                          {side === 'FRONT' ? 'Front' : 'Back'}
+                          <img
+                            src={optimizeCloudinaryUrl(item.url, 'thumb')}
+                            alt={item.label}
+                            width={64}
+                            height={80}
+                            loading="lazy"
+                            decoding="async"
+                            className="w-12 h-16 rounded-xl object-cover object-center border border-white/15 shrink-0"
+                          />
+                          <div className="text-left min-w-0">
+                            <span className="block text-xs font-extrabold text-white truncate">{item.label} View</span>
+                            <span className="text-[10px] text-slate-400 truncate block">{item.subtitle}</span>
+                          </div>
                         </button>
                       ))}
+                      {totalImages === 1 && (
+                        <div className="p-2 rounded-2xl border border-dashed border-white/10 bg-white/[0.02] flex items-center justify-center text-[11px] text-slate-500">
+                          Single View Angle
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] text-slate-400 px-1">
+                        <span className="font-bold uppercase tracking-wider">All Angles ({totalImages})</span>
+                        <span>Click thumbnail to inspect</span>
+                      </div>
+                      <div className="flex items-stretch gap-2.5 overflow-x-auto pb-1 no-scrollbar">
+                        {detailGallery.map((item, idx) => {
+                          const isActive = safeIdx === idx;
+                          return (
+                            <button
+                              key={`${item.url}-${idx}`}
+                              type="button"
+                              onClick={() => setDetailImageIndex(idx)}
+                              aria-label={`View ${item.label}`}
+                              aria-pressed={isActive}
+                              className={`w-[78px] sm:w-[86px] shrink-0 p-1.5 rounded-2xl border transition-colors cursor-pointer flex flex-col items-center gap-1.5 ${
+                                isActive
+                                  ? 'bg-orange-500/15 border-orange-500/70 shadow-[0_0_16px_rgba(249,115,22,0.22)]'
+                                  : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08] hover:border-white/25'
+                              }`}
+                            >
+                              <div className="w-full aspect-[4/5] rounded-xl overflow-hidden bg-slate-900 border border-white/10">
+                                <img
+                                  src={optimizeCloudinaryUrl(item.url, 'thumb')}
+                                  alt={`${currentDetailProduct.name} — ${item.label}`}
+                                  width={86}
+                                  height={108}
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="w-full h-full object-cover object-center"
+                                />
+                              </div>
+                              <span
+                                className={`text-[10px] font-extrabold truncate w-full text-center ${
+                                  isActive ? 'text-orange-300' : 'text-slate-300'
+                                }`}
+                              >
+                                {item.label}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
-
-                  {/* Zoom Trigger Button */}
-                  <button
-                    type="button"
-                    onClick={() => handleOpenZoom(currentDetailProduct, detailActiveSide)}
-                    className="absolute bottom-3 right-3 px-3.5 py-1.5 rounded-full bg-[#0B0D12]/80 hover:bg-[#0B0D12] text-slate-100 text-xs font-bold border border-white/15 flex items-center gap-1.5 transition-colors shadow-xl cursor-pointer"
-                    title="Click to Zoom & Inspect High-Resolution Details"
-                  >
-                    <Maximize2 className="w-3.5 h-3.5 text-orange-400" />
-                    <span>Zoom / Inspect</span>
-                  </button>
                 </div>
-              </div>
-
-              {/* Thumbnails Switcher */}
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setDetailActiveSide('FRONT')}
-                  className={`p-2 rounded-2xl border flex items-center gap-3 transition-colors cursor-pointer ${
-                    detailActiveSide === 'FRONT'
-                      ? 'bg-orange-500/15 border-orange-500/50 shadow-[0_0_18px_rgba(249,115,22,0.18)]'
-                      : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08] text-slate-400'
-                  }`}
-                >
-                  <img
-                    src={optimizeCloudinaryUrl(
-                      currentDetailProduct.frontImage || currentDetailProduct.imageUrl || FALLBACK_PRODUCT_IMAGE,
-                      'thumb'
-                    )}
-                    alt="Front View"
-                    width={64}
-                    height={80}
-                    loading="lazy"
-                    decoding="async"
-                    className="w-12 h-16 rounded-xl object-cover object-center border border-white/15 shrink-0"
-                  />
-                  <div className="text-left">
-                    <span className="block text-xs font-extrabold text-white">Front View</span>
-                    <span className="text-[10px] text-slate-400">Match Layout</span>
-                  </div>
-                </button>
-
-                {currentDetailProduct.backImage && currentDetailProduct.backImage !== currentDetailProduct.frontImage ? (
-                  <button
-                    type="button"
-                    onClick={() => setDetailActiveSide('BACK')}
-                    className={`p-2 rounded-2xl border flex items-center gap-3 transition-colors cursor-pointer ${
-                      detailActiveSide === 'BACK'
-                        ? 'bg-orange-500/15 border-orange-500/50 shadow-[0_0_18px_rgba(249,115,22,0.18)]'
-                        : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08] text-slate-400'
-                    }`}
-                  >
-                    <img
-                      src={optimizeCloudinaryUrl(currentDetailProduct.backImage, 'thumb')}
-                      alt="Back View"
-                      width={64}
-                      height={80}
-                      loading="lazy"
-                      decoding="async"
-                      className="w-12 h-16 rounded-xl object-cover object-center border border-white/15 shrink-0"
-                    />
-                    <div className="text-left">
-                      <span className="block text-xs font-extrabold text-white">Back View</span>
-                      <span className="text-[10px] text-slate-400">
-                        {currentDetailProduct.allowCustomPrint !== false && isJerseyCategory(currentDetailProduct.category)
-                          ? 'Player Name Print'
-                          : 'Back Design'}
-                      </span>
-                    </div>
-                  </button>
-                ) : (
-                  <div className="p-2 rounded-2xl border border-dashed border-white/10 bg-white/[0.02] flex items-center justify-center text-[11px] text-slate-500">
-                    Single View Angle
-                  </div>
-                )}
-              </div>
-            </div>
+              );
+            })()}
 
             {/* RIGHT: SPECS & BUY NOW CONFIGURATION (7 cols) */}
             <div className="lg:col-span-7 flex flex-col justify-between space-y-6">
@@ -1559,69 +1629,110 @@ export const ShopPage: React.FC = () => {
 
             <div className="p-5 sm:p-6 overflow-y-auto no-scrollbar space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* Images */}
-                <div className="space-y-3">
-                  <div className="w-full aspect-[4/5] relative overflow-hidden rounded-2xl bg-white/[0.03] border border-white/10 shadow-inner">
-                    <ShopFadeImage
-                      src={
-                        quickViewActiveImage === 'BACK' && quickViewProduct.backImage
-                          ? quickViewProduct.backImage
-                          : quickViewProduct.frontImage || quickViewProduct.imageUrl || FALLBACK_PRODUCT_IMAGE
-                      }
-                      alt={quickViewProduct.name}
-                      preset="detail"
-                      width={1000}
-                      height={1250}
-                      fetchPriority="high"
-                      loading="eager"
-                      className="w-full h-full object-cover object-center"
-                    />
+                {/* Multi-Angle Gallery */}
+                {(() => {
+                  const safeQvIdx = Math.min(quickViewImageIndex, Math.max(0, quickViewGallery.length - 1));
+                  const activeQvItem = quickViewGallery[safeQvIdx] || {
+                    url: FALLBACK_PRODUCT_IMAGE,
+                    role: 'FRONT' as const,
+                    label: 'Front',
+                    subtitle: 'Main Angle',
+                  };
+                  const totalQv = quickViewGallery.length;
+                  return (
+                    <div className="space-y-3">
+                      <div className="w-full aspect-[4/5] relative overflow-hidden rounded-2xl bg-white/[0.03] border border-white/10 shadow-inner">
+                        <ShopFadeImage
+                          src={activeQvItem.url}
+                          alt={`${quickViewProduct.name} — ${activeQvItem.label}`}
+                          preset="detail"
+                          width={1000}
+                          height={1250}
+                          fetchPriority="high"
+                          loading="eager"
+                          className="w-full h-full object-cover object-center"
+                        />
 
-                    {quickViewProduct.isComingSoon && (
-                      <div className="absolute top-3 left-3 px-3 py-1 rounded-full bg-[#130D26]/90 border border-violet-400/55 text-violet-200 text-[11px] font-black uppercase tracking-wider shadow-[0_4px_16px_rgba(139,92,246,0.35)] flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 text-violet-300" />
-                        <span>COMING SOON</span>
+                        {quickViewProduct.isComingSoon && (
+                          <div className="absolute top-3 left-3 px-3 py-1 rounded-full bg-[#130D26]/90 border border-violet-400/55 text-violet-200 text-[11px] font-black uppercase tracking-wider shadow-[0_4px_16px_rgba(139,92,246,0.35)] flex items-center gap-1.5">
+                            <Clock className="w-3.5 h-3.5 text-violet-300" />
+                            <span>COMING SOON</span>
+                          </div>
+                        )}
+
+                        {totalQv > 1 && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setQuickViewImageIndex((prev) => (prev - 1 + totalQv) % totalQv)}
+                              aria-label="Previous angle"
+                              className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#0B0D12]/80 hover:bg-[#0B0D12] border border-white/15 text-white flex items-center justify-center shadow-lg transition-colors cursor-pointer"
+                            >
+                              <ChevronLeft className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setQuickViewImageIndex((prev) => (prev + 1) % totalQv)}
+                              aria-label="Next angle"
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#0B0D12]/80 hover:bg-[#0B0D12] border border-white/15 text-white flex items-center justify-center shadow-lg transition-colors cursor-pointer"
+                            >
+                              <ChevronRight className="w-4 h-4" />
+                            </button>
+                            <div className="absolute bottom-3 left-3 px-2.5 py-1 rounded-full bg-[#0B0D12]/85 border border-white/15 text-[11px] font-extrabold text-slate-100 flex items-center gap-1.5 shadow-lg">
+                              <span>{activeQvItem.label}</span>
+                              <span className="text-slate-400 font-mono">{safeQvIdx + 1}/{totalQv}</span>
+                            </div>
+                          </>
+                        )}
+
+                        {/* Zoom Button */}
+                        <button
+                          type="button"
+                          onClick={() => handleOpenZoom(quickViewProduct, safeQvIdx)}
+                          className="absolute bottom-3 right-3 px-3.5 py-1.5 rounded-full bg-[#0B0D12]/80 hover:bg-[#0B0D12] text-white text-xs font-bold border border-white/15 flex items-center gap-1.5 shadow-xl cursor-pointer transition-colors"
+                        >
+                          <ZoomIn className="w-3.5 h-3.5 text-orange-400" />
+                          <span>Zoom</span>
+                        </button>
                       </div>
-                    )}
 
-                    {/* Zoom Button */}
-                    <button
-                      type="button"
-                      onClick={() => handleOpenZoom(quickViewProduct, quickViewActiveImage)}
-                      className="absolute bottom-3 right-3 px-3.5 py-1.5 rounded-full bg-[#0B0D12]/80 hover:bg-[#0B0D12] text-white text-xs font-bold border border-white/15 flex items-center gap-1.5 shadow-xl cursor-pointer transition-colors"
-                    >
-                      <ZoomIn className="w-3.5 h-3.5 text-orange-400" />
-                      <span>Zoom</span>
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setQuickViewActiveImage('FRONT')}
-                      className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                        quickViewActiveImage === 'FRONT'
-                          ? 'border-orange-500/60 bg-orange-500/15 text-white shadow-[0_0_18px_rgba(249,115,22,0.18)]'
-                          : 'bg-white/[0.04] border-white/10 text-slate-300 hover:bg-white/[0.08] hover:text-white'
-                      }`}
-                    >
-                      <span>Front</span>
-                    </button>
-                    {quickViewProduct.backImage && quickViewProduct.backImage !== quickViewProduct.frontImage && (
-                      <button
-                        type="button"
-                        onClick={() => setQuickViewActiveImage('BACK')}
-                        className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                          quickViewActiveImage === 'BACK'
-                            ? 'border-orange-500/60 bg-orange-500/15 text-white shadow-[0_0_18px_rgba(249,115,22,0.18)]'
-                            : 'bg-white/[0.04] border-white/10 text-slate-300 hover:bg-white/[0.08] hover:text-white'
-                        }`}
-                      >
-                        <span>Back</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
+                      {totalQv > 1 && (
+                        <div className="flex items-stretch gap-2 overflow-x-auto pb-1 no-scrollbar">
+                          {quickViewGallery.map((item, idx) => {
+                            const isActive = safeQvIdx === idx;
+                            return (
+                              <button
+                                key={`${item.url}-${idx}`}
+                                type="button"
+                                onClick={() => setQuickViewImageIndex(idx)}
+                                className={`w-16 shrink-0 p-1 rounded-xl border transition-colors cursor-pointer flex flex-col items-center gap-1 ${
+                                  isActive
+                                    ? 'border-orange-500/70 bg-orange-500/15'
+                                    : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08]'
+                                }`}
+                              >
+                                <div className="w-full aspect-[4/5] rounded-lg overflow-hidden bg-slate-900">
+                                  <img
+                                    src={optimizeCloudinaryUrl(item.url, 'thumb')}
+                                    alt={item.label}
+                                    width={64}
+                                    height={80}
+                                    loading="lazy"
+                                    decoding="async"
+                                    className="w-full h-full object-cover object-center"
+                                  />
+                                </div>
+                                <span className={`text-[9px] font-extrabold truncate w-full text-center ${isActive ? 'text-orange-300' : 'text-slate-300'}`}>
+                                  {item.label}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Details */}
                 <div className="space-y-4">
@@ -1745,7 +1856,16 @@ export const ShopPage: React.FC = () => {
       {/* ===================================================================== */}
       {/* 4. HIGH-RES IMAGE ZOOM / LIGHTBOX MODAL                               */}
       {/* ===================================================================== */}
-      {zoomLightbox.isOpen && (
+      {zoomLightbox.isOpen && (() => {
+        const totalZoom = zoomLightbox.images.length;
+        const safeZoomIdx = Math.min(zoomLightbox.activeIndex, Math.max(0, totalZoom - 1));
+        const activeZoomItem = zoomLightbox.images[safeZoomIdx] || {
+          url: FALLBACK_PRODUCT_IMAGE,
+          role: 'FRONT' as const,
+          label: 'Front',
+          subtitle: 'Main Angle',
+        };
+        return (
         <div
           onClick={() => setZoomLightbox((prev) => ({ ...prev, isOpen: false }))}
           className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-[#07090E]/92 backdrop-blur-2xl animate-in fade-in"
@@ -1761,7 +1881,7 @@ export const ShopPage: React.FC = () => {
                   {zoomLightbox.title}
                 </h4>
                 <p className="text-[11px] text-slate-400 truncate">
-                  Inspecting {zoomLightbox.activeSide === 'FRONT' ? 'Front Fabric & Sublimation' : 'Back Design'}
+                  Inspecting {activeZoomItem.label}{totalZoom > 1 ? ` · ${safeZoomIdx + 1} / ${totalZoom}` : ''}
                 </p>
               </div>
 
@@ -1776,7 +1896,7 @@ export const ShopPage: React.FC = () => {
             </div>
 
             {/* Zoom Image Canvas */}
-            <div className="h-[58dvh] sm:h-[65dvh] overflow-auto no-scrollbar p-4 flex items-center justify-center bg-black/40">
+            <div className="h-[58dvh] sm:h-[65dvh] overflow-auto no-scrollbar p-4 flex items-center justify-center bg-black/40 relative">
               <div
                 style={{
                   transform: `scale(${zoomLightbox.zoomLevel})`,
@@ -1785,12 +1905,8 @@ export const ShopPage: React.FC = () => {
                 className="origin-center max-w-full relative"
               >
                 <ShopFadeImage
-                  src={
-                    zoomLightbox.activeSide === 'BACK' && zoomLightbox.backImage
-                      ? zoomLightbox.backImage
-                      : zoomLightbox.frontImage
-                  }
-                  alt={zoomLightbox.title}
+                  src={activeZoomItem.url}
+                  alt={`${zoomLightbox.title} — ${activeZoomItem.label}`}
                   preset="zoom"
                   fetchPriority="high"
                   loading="eager"
@@ -1802,20 +1918,39 @@ export const ShopPage: React.FC = () => {
 
             {/* Zoom Controls Footer */}
             <div className="px-4 sm:px-6 py-2.5 bg-white/[0.03] border-t border-white/10 flex flex-wrap items-center justify-between gap-2 shrink-0">
-              <div>
-                {zoomLightbox.backImage && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setZoomLightbox((prev) => ({
-                        ...prev,
-                        activeSide: prev.activeSide === 'FRONT' ? 'BACK' : 'FRONT',
-                      }))
-                    }
-                    className="px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/12 text-xs font-bold text-slate-200 cursor-pointer transition-colors"
-                  >
-                    {zoomLightbox.activeSide === 'FRONT' ? 'Back View' : 'Front View'}
-                  </button>
+              <div className="flex items-center gap-1.5">
+                {totalZoom > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Previous angle"
+                      onClick={() =>
+                        setZoomLightbox((prev) => ({
+                          ...prev,
+                          activeIndex: (prev.activeIndex - 1 + totalZoom) % totalZoom,
+                        }))
+                      }
+                      className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/12 text-slate-200 flex items-center justify-center cursor-pointer transition-colors"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <span className="px-2.5 py-1 rounded-full bg-white/[0.05] border border-white/10 text-xs font-bold text-slate-200">
+                      {activeZoomItem.label} ({safeZoomIdx + 1}/{totalZoom})
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Next angle"
+                      onClick={() =>
+                        setZoomLightbox((prev) => ({
+                          ...prev,
+                          activeIndex: (prev.activeIndex + 1) % totalZoom,
+                        }))
+                      }
+                      className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/12 text-slate-200 flex items-center justify-center cursor-pointer transition-colors"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </>
                 )}
               </div>
 
@@ -1854,7 +1989,8 @@ export const ShopPage: React.FC = () => {
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* ===================================================================== */}
       {/* 5. SIZE GUIDE MODAL (STRICTLY STARTING FROM S - NO XS)               */}

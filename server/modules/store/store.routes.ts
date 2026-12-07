@@ -81,6 +81,7 @@ storeRouter.post(
     const rawBody = req.body && typeof req.body === 'object' ? { ...req.body } : {};
     if (!rawBody.frontImage && rawBody.imageUrl) rawBody.frontImage = rawBody.imageUrl;
     if (rawBody.backImage === null) rawBody.backImage = '';
+    if (rawBody.galleryImages === null) rawBody.galleryImages = [];
     if (rawBody.genderCategory === null) rawBody.genderCategory = '';
     const data = sanitize(rawBody, PRODUCT_SCHEMA, { required: ['name', 'category', 'price'] });
     if (rawBody.customSizeGuide === null) data.customSizeGuide = null;
@@ -93,6 +94,7 @@ const handleUpdateProduct = ah(async (req, res) => {
   const rawBody = req.body && typeof req.body === 'object' ? { ...req.body } : {};
   if (rawBody.imageUrl && !rawBody.frontImage) rawBody.frontImage = rawBody.imageUrl;
   if (rawBody.backImage === null) rawBody.backImage = '';
+  if (rawBody.galleryImages === null) rawBody.galleryImages = [];
   if (rawBody.genderCategory === null) rawBody.genderCategory = '';
   const data = sanitize(rawBody, PRODUCT_SCHEMA, { partial: true });
   if (rawBody.customSizeGuide === null) data.customSizeGuide = null;

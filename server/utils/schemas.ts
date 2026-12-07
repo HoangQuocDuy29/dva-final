@@ -517,6 +517,18 @@ const CUSTOM_SIZE_GUIDE: Rule = (v, k) => {
   return { ...(col1Label ? { col1Label } : {}), ...(col2Label ? { col2Label } : {}), rows };
 };
 
+const IMAGE_URL_ARRAY = (maxItems = 12): Rule => (v, k) => {
+  if (!Array.isArray(v)) throw new HttpError(400, `${k} must be an array`);
+  if (v.length > maxItems) throw new HttpError(400, `${k} can contain at most ${maxItems} images`);
+  return Array.from(
+    new Set(
+      v
+        .map((item, idx) => U(item, `${k}[${idx}]`))
+        .filter((u: string) => Boolean(u))
+    )
+  );
+};
+
 export const PRODUCT_SCHEMA: Schema = {
   sku: S(60, 2),
   slug: S(150),
@@ -528,6 +540,7 @@ export const PRODUCT_SCHEMA: Schema = {
   stock: I(0, 100_000),
   frontImage: U,
   backImage: U,
+  galleryImages: IMAGE_URL_ARRAY(12),
   imageUrl: U,
   sizes: SA(20, 40),
   customSizeGuide: CUSTOM_SIZE_GUIDE,

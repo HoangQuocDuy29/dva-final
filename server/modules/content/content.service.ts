@@ -4,6 +4,11 @@ import path from 'path';
 import { DATA_DIR, env } from '../../config/env';
 import { prisma, toCourtDto, toNewsDto, toPlayerDto } from '../../config/prisma';
 import { getOrSetCache, invalidateCache } from '../../utils/cache';
+import {
+  CloudinaryPurgeReport,
+  destroyCloudinaryPublicIds,
+  extractCloudinaryPublicId,
+} from '../../utils/cloudinary';
 import { HttpError } from '../../utils/validation';
 
 const NEWS_JSON_PATH = path.join(DATA_DIR, 'news.json');
@@ -297,67 +302,17 @@ export function generateCloudinaryUploadSignature(folder?: string) {
   };
 }
 
-const CLOUDINARY_TRANSFORM_PREFIX_RE = /^(f|q|w|h|c|g|dpr|ar|b|e|l|o|r|t|x|y|fl|bo|co|cs|dn|pg|u|a|z)_/;
-
 /**
  * Extract a Cloudinary `public_id` strictly scoped to `dva_club/tournaments/` to prevent
  * accidental deletion of shared club assets or official Squad Player avatars (`dva_club/players/...`).
  */
 export function extractSafeTournamentCloudinaryPublicId(rawUrl?: string | null): string | null {
-  const trimmed = (rawUrl || '').trim();
-  if (!trimmed) return null;
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    return null;
-  }
-  if (parsed.hostname.toLowerCase() !== 'res.cloudinary.com') return null;
-
-  const uploadMarker = '/upload/';
-  const uploadIdx = parsed.pathname.indexOf(uploadMarker);
-  if (uploadIdx === -1) return null;
-
-  const afterUpload = parsed.pathname.slice(uploadIdx + uploadMarker.length);
-  const rawSegments = afterUpload.split('/').filter(Boolean);
-  if (rawSegments.length === 0) return null;
-
-  // Strip leading transformation segments and version segment (v1234567890)
-  let startIdx = 0;
-  while (startIdx < rawSegments.length) {
-    const seg = rawSegments[startIdx];
-    if (/^v\d+$/.test(seg) || seg.includes(',') || CLOUDINARY_TRANSFORM_PREFIX_RE.test(seg)) {
-      startIdx += 1;
-    } else {
-      break;
-    }
-  }
-
-  const assetPath = rawSegments.slice(startIdx).join('/');
-  if (!assetPath) return null;
-
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(assetPath);
-  } catch {
-    decoded = assetPath;
-  }
-
-  const publicId = decoded.replace(/\.[a-zA-Z0-9]+$/, '');
-  if (!publicId || publicId.includes('..')) return null;
-
-  // Strict allowlist: ONLY assets under dva_club/tournaments/ may ever be purged by tournament deletion
-  if (!publicId.startsWith('dva_club/tournaments/')) return null;
+  const publicId = extractCloudinaryPublicId(rawUrl, env.cloudinary?.cloudName);
+  if (!publicId || !publicId.startsWith('dva_club/tournaments/')) return null;
   return publicId;
 }
 
-export interface CloudinaryPurgeReport {
-  attempted: number;
-  purged: number;
-  failed: number;
-  skipped: boolean;
-  purgedPublicIds: string[];
-}
+export type { CloudinaryPurgeReport };
 
 /**
  * Permanently delete a batch of validated Cloudinary image `public_id`s using signed REST destroy.
@@ -366,76 +321,6 @@ export interface CloudinaryPurgeReport {
 export async function purgeCloudinaryImagesByPublicIds(
   publicIds: string[]
 ): Promise<CloudinaryPurgeReport> {
-  const uniqueIds = Array.from(
-    new Set(publicIds.filter((id) => typeof id === 'string' && id.startsWith('dva_club/tournaments/')))
-  );
-  if (uniqueIds.length === 0) {
-    return { attempted: 0, purged: 0, failed: 0, skipped: false, purgedPublicIds: [] };
-  }
-
-  const cfg = env.cloudinary;
-  if (!cfg) {
-    console.warn(
-      `[Cloudinary Purge] Skipping destroy for ${uniqueIds.length} tournament asset(s) because CLOUDINARY_* env vars are not configured.`
-    );
-    return { attempted: uniqueIds.length, purged: 0, failed: 0, skipped: true, purgedPublicIds: [] };
-  }
-
-  const destroyUrl = `https://api.cloudinary.com/v1_1/${cfg.cloudName}/image/destroy`;
-  const results = await Promise.allSettled(
-    uniqueIds.map(async (publicId) => {
-      const timestamp = Math.floor(Date.now() / 1000);
-      const signBase = `invalidate=true&public_id=${publicId}&timestamp=${timestamp}${cfg.apiSecret}`;
-      const signature = crypto.createHash('sha1').update(signBase).digest('hex');
-
-      const body = new URLSearchParams({
-        public_id: publicId,
-        invalidate: 'true',
-        timestamp: String(timestamp),
-        api_key: cfg.apiKey,
-        signature,
-      });
-
-      const res = await fetch(destroyUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: body.toString(),
-        signal: AbortSignal.timeout(6000),
-      });
-
-      const json = (await res.json().catch(() => ({}))) as { result?: string; error?: { message?: string } };
-      if (!res.ok || (json.result && json.result !== 'ok' && json.result !== 'not found')) {
-        throw new Error(json?.error?.message || json?.result || `HTTP ${res.status}`);
-      }
-      return publicId;
-    })
-  );
-
-  const purgedPublicIds: string[] = [];
-  let failed = 0;
-  results.forEach((r, idx) => {
-    if (r.status === 'fulfilled') {
-      purgedPublicIds.push(r.value);
-    } else {
-      failed += 1;
-      console.warn(
-        `[Cloudinary Purge Warning] Failed to destroy "${uniqueIds[idx]}":`,
-        r.reason?.message || r.reason
-      );
-    }
-  });
-
-  if (purgedPublicIds.length > 0) {
-    console.log(
-      `[Cloudinary Purge] ✅ Destroyed ${purgedPublicIds.length}/${uniqueIds.length} tournament image(s).`
-    );
-  }
-
-  return {
-    attempted: uniqueIds.length,
-    purged: purgedPublicIds.length,
-    failed,
-    skipped: false,
-    purgedPublicIds,
-  };
+  const scopedIds = publicIds.filter((id) => typeof id === 'string' && id.startsWith('dva_club/tournaments/'));
+  return destroyCloudinaryPublicIds(scopedIds, { label: 'tournament image' });
 }

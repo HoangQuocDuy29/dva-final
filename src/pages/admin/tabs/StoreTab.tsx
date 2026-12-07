@@ -26,6 +26,9 @@ import {
   RotateCcw,
   ArrowUp,
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  Images,
 } from 'lucide-react';
 import {
   OrderStatus,
@@ -49,6 +52,7 @@ import { useAdminMetrics } from '../hooks/useAdminMetrics';
 
 const PRODUCTS_PAGE_SIZE = 8;
 const ORDERS_PAGE_SIZE = 10;
+const MAX_PRODUCT_IMAGES = 12;
 
 const SUB_TABS: { id: StoreSubView; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'ORDERS', label: 'Orders Management & VietQR', icon: Receipt },
@@ -131,8 +135,7 @@ interface ProductFormState {
   price: number;
   stock: number;
   sortOrder: number | string;
-  frontImage: string;
-  backImage: string;
+  images: string[];
   description: string;
   sizesInput: string;
   customSizeGuide: ProductCustomSizeGuide | null;
@@ -145,6 +148,17 @@ interface ProductFormState {
 
 const createInitialProductForm = (product?: StoreProduct | null): ProductFormState => {
   if (product) {
+    const initialImages = Array.from(
+      new Set(
+        [
+          product.frontImage || product.imageUrl || '',
+          product.backImage || '',
+          ...(Array.isArray(product.galleryImages) ? product.galleryImages : []),
+        ]
+          .map((u) => (typeof u === 'string' ? u.trim() : ''))
+          .filter(Boolean)
+      )
+    );
     return {
       id: product.id,
       name: product.name,
@@ -156,8 +170,7 @@ const createInitialProductForm = (product?: StoreProduct | null): ProductFormSta
       price: Number(product.price) || 350000,
       stock: Number(product.stock ?? 50),
       sortOrder: product.sortOrder ?? 0,
-      frontImage: product.frontImage || product.imageUrl || '/courts/btl.webp',
-      backImage: product.backImage && product.backImage !== (product.frontImage || product.imageUrl) ? product.backImage : '',
+      images: initialImages.length > 0 ? initialImages : ['/courts/btl.webp'],
       description: product.description || '',
       sizesInput:
         Array.isArray(product.sizes) && product.sizes.length > 0
@@ -185,8 +198,7 @@ const createInitialProductForm = (product?: StoreProduct | null): ProductFormSta
     price: 350000,
     stock: 50,
     sortOrder: 0,
-    frontImage: '/courts/btl.webp',
-    backImage: '',
+    images: [],
     description: '',
     sizesInput: 'S, M, L, XL, 2XL, 3XL, 4-5XL',
     customSizeGuide: null,
@@ -227,7 +239,8 @@ export const StoreTab: React.FC = () => {
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [productForm, setProductForm] = useState<ProductFormState>(() => createInitialProductForm(null));
   const [savingProduct, setSavingProduct] = useState(false);
-  const [uploadingSide, setUploadingSide] = useState<'FRONT' | 'BACK' | null>(null);
+  const [uploadingImages, setUploadingImages] = useState<{ current: number; total: number } | null>(null);
+  const [imageUrlDraft, setImageUrlDraft] = useState('');
 
   // Order Shipping Email & Dedicated Dispatch Modal State
   const [dispatchModalOrder, setDispatchModalOrder] = useState<StoreOrder | null>(null);
@@ -335,6 +348,7 @@ export const StoreTab: React.FC = () => {
   const handleOpenCreateProduct = () => {
     const maxOrder = storeProducts.reduce((max, p) => Math.max(max, Number(p.sortOrder) || 0), 0);
     setProductForm({ ...createInitialProductForm(null), sortOrder: maxOrder + 1 });
+    setImageUrlDraft('');
     setIsProductModalOpen(true);
   };
 
@@ -356,28 +370,86 @@ export const StoreTab: React.FC = () => {
 
   const handleOpenEditProduct = (product: StoreProduct) => {
     setProductForm(createInitialProductForm(product));
+    setImageUrlDraft('');
     setIsProductModalOpen(true);
   };
 
-  const handleImageFileUpload = async (side: 'FRONT' | 'BACK', file?: File) => {
-    if (!file) return;
-    setUploadingSide(side);
-    try {
-      const result = await uploadToCloudinary(file, 'shop');
-      const uploadedUrl = result.secure_url || result.url;
-      setProductForm((prev) =>
-        side === 'FRONT' ? { ...prev, frontImage: uploadedUrl } : { ...prev, backImage: uploadedUrl }
-      );
-      if (result.source === 'local_fallback') {
-        notify(`${side === 'FRONT' ? 'Front' : 'Back'} image saved using local fallback (Cloudinary unreachable).`);
-      } else {
-        notify(`${side === 'FRONT' ? 'Front' : 'Back'} product image uploaded to Cloudinary (${result.folder}).`);
-      }
-    } catch {
-      notify('Image upload failed. Please try again or paste a direct image URL.');
-    } finally {
-      setUploadingSide(null);
+  const handleProductImagesUpload = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const remainingSlots = MAX_PRODUCT_IMAGES - productForm.images.length;
+    if (remainingSlots <= 0) {
+      notify(`Mỗi sản phẩm tối đa ${MAX_PRODUCT_IMAGES} ảnh.`);
+      return;
     }
+    const files = Array.from(fileList).slice(0, remainingSlots);
+    setUploadingImages({ current: 0, total: files.length });
+    const uploadedUrls: string[] = [];
+    let fallbackCount = 0;
+    let failedCount = 0;
+
+    try {
+      for (let i = 0; i < files.length; i++) {
+        setUploadingImages({ current: i + 1, total: files.length });
+        try {
+          const result = await uploadToCloudinary(files[i], 'shop');
+          const url = (result.secure_url || result.url || '').trim();
+          if (url) uploadedUrls.push(url);
+          if (result.source === 'local_fallback') fallbackCount += 1;
+        } catch {
+          failedCount += 1;
+        }
+      }
+
+      if (uploadedUrls.length > 0) {
+        setProductForm((prev) => ({
+          ...prev,
+          images: Array.from(new Set([...prev.images, ...uploadedUrls])).slice(0, MAX_PRODUCT_IMAGES),
+        }));
+        if (fallbackCount > 0) {
+          notify(`Đã tải ${uploadedUrls.length} ảnh (${fallbackCount} ảnh lưu local fallback do Cloudinary không phản hồi).`);
+        } else {
+          notify(`Đã tải ${uploadedUrls.length} ảnh sản phẩm lên Cloudinary (dva_club/shop).`);
+        }
+      }
+      if (failedCount > 0) {
+        notify(`${failedCount} ảnh tải lên thất bại. Vui lòng thử lại hoặc dán URL ảnh trực tiếp.`);
+      }
+    } finally {
+      setUploadingImages(null);
+    }
+  };
+
+  const handleAddImageUrl = () => {
+    const clean = imageUrlDraft.trim();
+    if (!clean) return;
+    if (productForm.images.length >= MAX_PRODUCT_IMAGES) {
+      notify(`Mỗi sản phẩm tối đa ${MAX_PRODUCT_IMAGES} ảnh.`);
+      return;
+    }
+    if (productForm.images.includes(clean)) {
+      notify('Ảnh này đã có trong danh sách.');
+      setImageUrlDraft('');
+      return;
+    }
+    setProductForm((prev) => ({ ...prev, images: [...prev.images, clean] }));
+    setImageUrlDraft('');
+  };
+
+  const handleMoveProductImage = (idx: number, delta: -1 | 1) => {
+    setProductForm((prev) => {
+      const target = idx + delta;
+      if (target < 0 || target >= prev.images.length) return prev;
+      const next = [...prev.images];
+      [next[idx], next[target]] = [next[target], next[idx]];
+      return { ...prev, images: next };
+    });
+  };
+
+  const handleRemoveProductImage = (idx: number) => {
+    setProductForm((prev) => ({
+      ...prev,
+      images: prev.images.filter((_, i) => i !== idx),
+    }));
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {
@@ -399,6 +471,13 @@ export const StoreTab: React.FC = () => {
           : undefined;
 
       const isApparel = isJerseyCategory(productForm.category);
+      const cleanImages = Array.from(
+        new Set(productForm.images.map((u) => u.trim()).filter(Boolean))
+      ).slice(0, MAX_PRODUCT_IMAGES);
+      const frontImage = cleanImages[0] || '/courts/btl.webp';
+      const backImage = cleanImages[1] || '';
+      const galleryImages = cleanImages.slice(2);
+
       const payload: Partial<StoreProduct> = {
         name: productForm.name.trim(),
         sku: productForm.sku.trim().toUpperCase() || undefined,
@@ -409,8 +488,9 @@ export const StoreTab: React.FC = () => {
         price: Math.max(0, Math.round(Number(productForm.price) || 0)),
         stock: Math.max(0, Math.round(Number(productForm.stock) || 0)),
         sortOrder: Math.round(Number(productForm.sortOrder) || 0),
-        frontImage: productForm.frontImage.trim() || '/courts/btl.webp',
-        backImage: productForm.backImage.trim() || '',
+        frontImage,
+        backImage,
+        galleryImages,
         description: productForm.description.trim(),
         sizes: parsedSizes.length > 0 ? parsedSizes : ['S', 'M', 'L', 'XL', '2XL'],
         customSizeGuide: productForm.customSizeGuide ? normalizeProductCustomSizeGuide(productForm.customSizeGuide) : null,
@@ -1138,6 +1218,14 @@ export const StoreTab: React.FC = () => {
                               ) : (
                                 <span className="w-11 h-11 rounded-lg border border-dashed border-white/15 bg-white/[0.02] flex items-center justify-center text-[9px] text-slate-500">No back</span>
                               )}
+                              {Array.isArray(p.galleryImages) && p.galleryImages.length > 0 && (
+                                <span
+                                  className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-500/15 text-orange-300 border border-orange-500/35 whitespace-nowrap"
+                                  title={`${p.galleryImages.length} ảnh góc chi tiết bổ sung`}
+                                >
+                                  +{p.galleryImages.length} góc
+                                </span>
+                              )}
                             </div>
                           </td>
                           <td className="py-2.5 px-3">
@@ -1659,73 +1747,167 @@ export const StoreTab: React.FC = () => {
                 </div>
               </div>
 
-              {/* Dual Image Uploaders (Front & Back) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 focus-within:border-orange-500/40 space-y-2 transition-colors">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-white">{isJerseyCategory(productForm.category) ? 'Front Image (Default View) *' : 'Main Image (Ảnh chính) *'}</span>
-                    <label className="px-3 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-orange-300 font-bold text-[11px] flex items-center gap-1 cursor-pointer transition-colors">
-                      {uploadingSide === 'FRONT' ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Upload className="w-3.5 h-3.5" />
-                      )}
-                      <span>Upload</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => handleImageFileUpload('FRONT', e.target.files?.[0])}
-                      />
-                    </label>
+              {/* Multi-Angle Product Gallery Manager */}
+              <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Images className="w-4 h-4 text-orange-400" />
+                      <span className="font-bold text-white">
+                        Thư viện ảnh sản phẩm ({productForm.images.length}/{MAX_PRODUCT_IMAGES})
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      Ảnh #1 (<strong className="text-emerald-300">Mặt trước / Front</strong>) &amp; Ảnh #2 (<strong className="text-sky-300">Mặt sau / Back</strong>) hiển thị ngoài danh sách. Ảnh #3+ hiển thị trong Gallery chi tiết. Ảnh bị xóa sẽ tự động dọn khỏi Cloudinary khi lưu.
+                    </p>
                   </div>
-                  <input
-                    type="text"
-                    value={productForm.frontImage}
-                    onChange={(e) => setProductForm((prev) => ({ ...prev, frontImage: e.target.value }))}
-                    placeholder="https://res.cloudinary.com/..."
-                    className="w-full px-3 py-1.5 rounded-2xl bg-white/[0.04] border border-white/12 focus:border-orange-500/40 focus:outline-none text-[11px] text-white font-mono transition-colors"
-                  />
-                  {productForm.frontImage && (
-                    <img
-                      src={optimizeCloudinaryUrl(productForm.frontImage, 'card')}
-                      alt="Front preview"
-                      decoding="async"
-                      className="w-full h-32 object-cover rounded-xl border border-white/10"
+
+                  <label
+                    className={`px-3.5 py-2 rounded-full border font-bold text-[11px] inline-flex items-center gap-1.5 transition-colors ${
+                      uploadingImages || productForm.images.length >= MAX_PRODUCT_IMAGES
+                        ? 'bg-white/[0.03] border-white/10 text-slate-500 cursor-not-allowed'
+                        : 'bg-gradient-to-r from-rose-600/80 to-orange-500/80 hover:brightness-110 border-orange-400/40 text-white cursor-pointer'
+                    }`}
+                  >
+                    {uploadingImages ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Đang tải {uploadingImages.current}/{uploadingImages.total}…</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Tải lên nhiều ảnh</span>
+                      </>
+                    )}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      disabled={Boolean(uploadingImages) || productForm.images.length >= MAX_PRODUCT_IMAGES}
+                      className="hidden"
+                      onChange={(e) => {
+                        void handleProductImagesUpload(e.target.files);
+                        e.target.value = '';
+                      }}
                     />
-                  )}
+                  </label>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 focus-within:border-orange-500/40 space-y-2 transition-colors">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-white">{isJerseyCategory(productForm.category) ? 'Back Image (Mặt sau — Tùy chọn)' : 'Secondary Image (Ảnh góc phụ / chi tiết — Tùy chọn)'}</span>
-                    <div className="flex items-center gap-1.5">
-                      {productForm.backImage && (
-                        <button type="button" onClick={() => setProductForm((prev) => ({ ...prev, backImage: '' }))} className="px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-rose-300 font-bold text-[11px] cursor-pointer transition-colors">Xóa</button>
-                      )}
-                      <label className="px-3 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-orange-300 font-bold text-[11px] flex items-center gap-1 cursor-pointer transition-colors">
-                        {uploadingSide === 'BACK' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                        <span>Upload</span>
-                        <input type="file" accept="image/*" className="hidden" onChange={(e) => handleImageFileUpload('BACK', e.target.files?.[0])} />
-                      </label>
-                    </div>
-                  </div>
+                {/* Direct URL Quick-Add */}
+                <div className="flex items-center gap-2">
                   <input
                     type="text"
-                    value={productForm.backImage}
-                    onChange={(e) => setProductForm((prev) => ({ ...prev, backImage: e.target.value }))}
-                    placeholder="https://res.cloudinary.com/..."
-                    className="w-full px-3 py-1.5 rounded-2xl bg-white/[0.04] border border-white/12 focus:border-orange-500/40 focus:outline-none text-[11px] text-white font-mono transition-colors"
+                    value={imageUrlDraft}
+                    onChange={(e) => setImageUrlDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddImageUrl();
+                      }
+                    }}
+                    placeholder="Hoặc dán URL ảnh Cloudinary / local rồi bấm Thêm URL..."
+                    className="flex-1 px-3.5 py-2 rounded-2xl bg-white/[0.04] border border-white/12 focus:border-orange-500/40 focus:outline-none text-[11px] text-white font-mono transition-colors"
                   />
-                  {productForm.backImage && (
-                    <img
-                      src={optimizeCloudinaryUrl(productForm.backImage, 'card')}
-                      alt="Back preview"
-                      decoding="async"
-                      className="w-full h-32 object-cover rounded-xl border border-white/10"
-                    />
-                  )}
+                  <button
+                    type="button"
+                    onClick={handleAddImageUrl}
+                    disabled={!imageUrlDraft.trim() || productForm.images.length >= MAX_PRODUCT_IMAGES}
+                    className="px-3.5 py-2 rounded-2xl bg-white/[0.06] hover:bg-white/[0.12] disabled:opacity-40 disabled:cursor-not-allowed border border-white/15 text-orange-300 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Thêm URL</span>
+                  </button>
                 </div>
+
+                {/* Ordered Thumbnail Grid (Zero backdrop-blur for GPU Single-Layer compliance) */}
+                {productForm.images.length === 0 ? (
+                  <div className="py-6 px-4 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] text-center text-slate-400 text-[11px]">
+                    Chưa có ảnh nào. Bấm <strong className="text-orange-300">Tải lên nhiều ảnh</strong> (chọn 1 hoặc nhiều góc chụp cùng lúc) hoặc dán URL ảnh vào ô trên.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {productForm.images.map((url, idx) => {
+                      const isFront = idx === 0;
+                      const isBack = idx === 1;
+                      const roleLabel = isFront
+                        ? 'Ảnh #1 · Mặt trước / Front'
+                        : isBack
+                          ? 'Ảnh #2 · Mặt sau / Back'
+                          : `Góc chi tiết #${idx + 1}`;
+                      const roleBadgeClass = isFront
+                        ? 'bg-emerald-950/90 text-emerald-300 border-emerald-500/45'
+                        : isBack
+                          ? 'bg-sky-950/90 text-sky-300 border-sky-500/45'
+                          : 'bg-[#0B0D12]/90 text-slate-200 border-white/20';
+
+                      return (
+                        <div
+                          key={`${url}-${idx}`}
+                          className={`rounded-2xl border p-2 space-y-2 transition-colors ${
+                            isFront
+                              ? 'bg-emerald-500/[0.05] border-emerald-500/35'
+                              : isBack
+                                ? 'bg-sky-500/[0.04] border-sky-500/30'
+                                : 'bg-white/[0.02] border-white/10'
+                          }`}
+                        >
+                          <div className="relative aspect-[4/5] w-full rounded-xl overflow-hidden bg-slate-900 border border-white/10">
+                            <img
+                              src={optimizeCloudinaryUrl(url, 'card')}
+                              alt={roleLabel}
+                              loading="lazy"
+                              decoding="async"
+                              className="w-full h-full object-cover object-center"
+                            />
+                            <span
+                              className={`absolute top-1.5 left-1.5 right-1.5 px-2 py-0.5 rounded-lg border text-[10px] font-extrabold truncate ${roleBadgeClass}`}
+                              title={roleLabel}
+                            >
+                              {roleLabel}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-1">
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() => handleMoveProductImage(idx, -1)}
+                                title="Đưa lên trước"
+                                aria-label={`Move image ${idx + 1} earlier`}
+                                className="w-7 h-7 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] disabled:opacity-30 disabled:cursor-not-allowed border border-white/12 text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+                              >
+                                <ArrowLeft className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === productForm.images.length - 1}
+                                onClick={() => handleMoveProductImage(idx, 1)}
+                                title="Đưa xuống sau"
+                                aria-label={`Move image ${idx + 1} later`}
+                                className="w-7 h-7 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] disabled:opacity-30 disabled:cursor-not-allowed border border-white/12 text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+                              >
+                                <ArrowRight className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveProductImage(idx)}
+                              title="Xóa ảnh này"
+                              aria-label={`Remove image ${idx + 1}`}
+                              className="px-2 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-600/30 border border-rose-500/35 text-rose-300 hover:text-rose-200 text-[10px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              <span>Xóa</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <div>
@@ -1797,10 +1979,10 @@ export const StoreTab: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  disabled={savingProduct}
-                  className="px-5 py-2 rounded-full bg-gradient-to-r from-rose-600 to-orange-500 hover:brightness-110 text-white font-bold shadow-[0_0_18px_rgba(249,115,22,0.3)] transition-all cursor-pointer"
+                  disabled={savingProduct || Boolean(uploadingImages)}
+                  className="px-5 py-2 rounded-full bg-gradient-to-r from-rose-600 to-orange-500 hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold shadow-[0_0_18px_rgba(249,115,22,0.3)] transition-all cursor-pointer"
                 >
-                  {savingProduct ? 'Saving...' : productForm.id ? 'Update Product' : 'Create Product'}
+                  {savingProduct ? 'Saving...' : uploadingImages ? 'Uploading...' : productForm.id ? 'Update Product' : 'Create Product'}
                 </button>
               </div>
             </form>

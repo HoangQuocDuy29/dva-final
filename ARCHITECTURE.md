@@ -292,7 +292,7 @@ Hệ thống hoạt động theo mô hình Monorepo lai (Fullstack TypeScript) p
 
 ### 3.9. Kiến trúc Module DVA Shop (Phase 2 & Phase 2.1 Refinements)
 - **Data Models (`prisma/schema.prisma`):**
-  - `Product`: `id`, `slug` (URL slug thân thiện SEO), `name`, `categoryId`, `price`, `originalPrice` (giá gốc trước giảm), `isPaused` (tạm dừng kinh doanh/hết hàng tạm thời), `frontImage`, `backImage`, `sizes` (mặc định `["S", "M", "L", "XL", "2XL"]`), `description`.
+  - `Product`: `id`, `slug` (URL slug thân thiện SEO), `name`, `categoryId`, `price`, `originalPrice` (giá gốc trước giảm), `isPaused` (tạm dừng kinh doanh/hết hàng tạm thời), `frontImage`, `backImage`, `galleryImages String[] @default([])` (Spec 022 — ảnh bổ sung đa góc độ), `sizes` (mặc định `["S", "M", "L", "XL", "2XL"]`), `description`.
   - `Order`: `id`, `orderCode`, `quantity` (số lượng mua), `totalAmount`, `status` (`PENDING` | `PAID` | `SHIPPED` | `CANCELLED`), `transferContent` (`DVA [CAT_CODE] [SUFFIX]`), `customName` (chỉ in Player Name), `fulfillmentType` (`COURT_PICKUP` | `HOME_DELIVERY`), `pickupLocation`, `shippingAddress`, `note`.
 - **Định tuyến & Phân cấp URL (`src/App.tsx`, `src/types/index.ts`):**
   - Trang cửa hàng chính: `/shop` (hoặc alias `/services/shop`).
@@ -315,7 +315,10 @@ Hệ thống hoạt động theo mô hình Monorepo lai (Fullstack TypeScript) p
   - Cơ chế **Idempotent Upsert** theo `Mã đơn hàng`: Khi cập nhật trạng thái đơn sang `PAID` hoặc `SHIPPED`, hệ thống tự ghi đè cập nhật đúng dòng tương ứng, tuyệt đối không sinh dòng rác trùng lặp.
 - **Quản trị Cửa hàng (`StoreTab.tsx`):**
   - Tab con quản lý: `Orders Management & VietQR`, `Products & Inventory`, `Categories & Merch`, `Bảng Size (Nam / Nữ)` (`SIZE_GUIDE` lưu vào `AppConfig.sizeGuideConfig` qua `GET/PUT /api/store/size-guide`, default & helpers dùng chung tại `src/shared/sizeGuide.ts`).
-  - Form sản phẩm: Chỉnh sửa Tiêu đề, Slug, phân loại Form Nam/Nữ (`Product.genderCategory`: `MALE` | `FEMALE` | `null`), ảnh 2 mặt `frontImage`/`backImage` (cho phép xóa ảnh mặt sau), Rich Text/Markdown Description, Giá gốc & Giá bán thực tế, Toggle trạng thái kinh doanh (`isPaused`).
+  - Form sản phẩm: Chỉnh sửa Tiêu đề, Slug, phân loại Form Nam/Nữ (`Product.genderCategory`: `MALE` | `FEMALE` | `null`), **Thư viện ảnh đa góc độ** (`Spec 022` — tải lên nhiều file cùng lúc hoặc dán URL, gắn nhãn `Ảnh #1 · Mặt trước / Front`, `Ảnh #2 · Mặt sau / Back`, `Góc chi tiết #3...`, nút đưa lên trước/xuống sau & xóa lẻ từng ảnh), Rich Text/Markdown Description, Giá gốc & Giá bán thực tế, Toggle trạng thái kinh doanh (`isPaused`).
+  - **Gallery Đa Góc & Tự Động Dọn Dẹp Ảnh Cloudinary (`Spec 022` — `specs/022-shop-multi-angle-gallery-cloudinary-cleanup/`):**
+    - `ShopProductCard` ngoài `/shop` giữ gọn chỉ tải `Front` (#1) & lazy `Back` (#2); Trang Chi Tiết (`/shop/:categorySlug/:productSlug`), Quick View Modal và Lightbox Zoom gom `[frontImage, backImage, ...galleryImages]` qua `getProductGalleryItems()` hiển thị đầy đủ các góc với nút Trái/Phải và dải thumbnail bên dưới (zero `backdrop-blur` trên thumbnail).
+    - `server/utils/cloudinary.ts` (`extractCloudinaryPublicId`, `destroyCloudinaryPublicIds`, `deleteCloudinaryImagesByUrls`, zero dependency): lọc đúng `res.cloudinary.com` của cloud hiện tại, tách `public_id` chuẩn (bỏ transformation, version `/v.../` và đuôi mở rộng), xóa song song qua `Promise.allSettled` bọc `try/catch`. Gắn vào `updateProduct()` (diff `oldUrls` vs `newUrls`) và `deleteProduct()` (khi xóa vĩnh viễn không còn `OrderItem`), tự động bỏ qua ảnh đang được sản phẩm khác tham chiếu.
   - Quản lý đơn hàng: Tra cứu theo mã đơn, lọc theo trạng thái, nút duyệt thanh toán (`PAID`), nút xác nhận giao hàng (`SHIPPED`) và kích hoạt gửi email Chặng 2.
 
 ### 3.10. Kiến trúc Module Tournaments & Leagues (Spec 008)

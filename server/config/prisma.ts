@@ -655,6 +655,15 @@ export function toNewsDto(
 export function toProductDto(p: DbProduct | any): StoreProduct {
   const frontImage = (p.frontImage || p.imageUrl || '').trim();
   const backImage = p.backImage ? String(p.backImage).trim() : undefined;
+  const galleryImages: string[] = Array.isArray(p.galleryImages)
+    ? Array.from(
+        new Set<string>(
+          p.galleryImages
+            .map((u: unknown) => (typeof u === 'string' ? u.trim() : ''))
+            .filter((u: string) => Boolean(u) && u !== frontImage && u !== backImage)
+        )
+      )
+    : [];
   return {
     id: p.id,
     sku: p.sku,
@@ -667,6 +676,7 @@ export function toProductDto(p: DbProduct | any): StoreProduct {
     stock: Number(p.stock) || 0,
     frontImage,
     backImage: backImage || undefined,
+    galleryImages,
     imageUrl: frontImage,
     sizes: Array.isArray(p.sizes) ? p.sizes : ['S', 'M', 'L', 'XL', '2XL'],
     customSizeGuide: normalizeProductCustomSizeGuide(p.customSizeGuide),

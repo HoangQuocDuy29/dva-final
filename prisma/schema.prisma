@@ -480,6 +480,7 @@ model Product {
   stock         Int         @default(50)
   frontImage    String      // URL ảnh mặt trước (Cloudinary / local)
   backImage     String?     // URL ảnh mặt sau (hiển thị khi hover / zoom)
+  galleryImages String[]    @default([]) // Danh sách ảnh bổ sung đa góc độ (cận vải, logo, tay áo, góc nghiêng...)
   sizes         String[]    @default(["S", "M", "L", "XL", "2XL"])
   customSizeGuide Json?     // Bảng size riêng của sản phẩm (null = kế thừa AppConfig.sizeGuideConfig)
   colors        String[]    @default([])
