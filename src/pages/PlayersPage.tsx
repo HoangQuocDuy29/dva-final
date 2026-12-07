@@ -18,6 +18,7 @@ import { SKILL_RANK_LIST, getSkillRankMeta, UNRANKED_BADGE_CLASS } from '../shar
 import { playerService } from '../services/api';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import { SlowServerPill } from '../components/common/GlassLoading';
+import { matchAndScorePlayer, normalizeSearchText } from '../utils/vietnameseSearch';
 
 interface PlayersPageProps {
   currentUser: UserType;
@@ -167,28 +168,20 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
   // Filter helper: giữ nguyên thứ tự chuẩn từ Backend/Database
   // (theo từng level: Captain đứng đầu, sau đó đến số áo tăng dần)
   const filterPlayers = (list: Player[]) => {
-    return list.filter((p) => {
+    const q = normalizeSearchText(search);
+    const matched = list.filter((p) => {
       if (p.isActive === false) return false;
       if (selectedPosition !== 'ALL' && p.position !== selectedPosition) return false;
       if (selectedGender !== 'ALL' && p.gender !== selectedGender) return false;
       if (selectedRank === 'UNRANKED' && p.skillRank) return false;
       if (selectedRank !== 'ALL' && selectedRank !== 'UNRANKED' && p.skillRank !== selectedRank) return false;
-      if (search.trim()) {
-        const q = search.toLowerCase();
-        return (
-          p.fullName.toLowerCase().includes(q) ||
-          String(p.jerseyNumber).includes(q) ||
-          p.position.toLowerCase().includes(q) ||
-          (p.skillRank && p.skillRank.toLowerCase().includes(q)) ||
-          (p.bio && p.bio.toLowerCase().includes(q)) ||
-          p.hometownCountry.toLowerCase().includes(q) ||
-          (p.country && p.country.toLowerCase().includes(q)) ||
-          (p.countryName && p.countryName.toLowerCase().includes(q)) ||
-          (p.countryCode && p.countryCode.toLowerCase().includes(q))
-        );
-      }
-      return true;
+      if (!q) return true;
+      return (
+        matchAndScorePlayer(search, p.fullName) > 0 ||
+        normalizeSearchText(`${p.jerseyNumber} ${p.position} ${p.skillRank || ''} ${p.bio || ''} ${p.hometownCountry} ${p.country || ''} ${p.countryName || ''} ${p.countryCode || ''}`).includes(q)
+      );
     });
+    return q ? matched.sort((a, b) => matchAndScorePlayer(search, b.fullName) - matchAndScorePlayer(search, a.fullName)) : matched;
   };
 
   // Squad counts by level (sử dụng trực tiếp thứ tự đã sắp xếp từ API)

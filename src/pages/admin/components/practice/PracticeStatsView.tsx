@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { FileText, Receipt, Search, Trash2, Wallet } from 'lucide-react';
 import type { PracticeMemberWallet, PracticeSession } from '../../../../types';
-import { normalizePracticeName, normalizePracticePhone } from '../../../../shared/practiceKey';
+import { matchAndScorePlayer } from '../../../../utils/vietnameseSearch';
 import { PRACTICE_POSITION_LABEL, PRACTICE_POSITION_SHORT, computeSessionStats, formatPracticeDateVi, formatVnd } from './practiceExport';
 import type { MemberStatRow, MemberStatsFilter } from './practiceUi';
 
@@ -47,18 +47,18 @@ export const PracticeStatsView: React.FC<PracticeStatsViewProps> = React.memo(
     }, [memberStats]);
 
     const filteredRows = useMemo(() => {
-      const q = normalizePracticeName(search), qDigits = normalizePracticePhone(search);
-      return memberStats.filter((row) => {
-        if (filter === 'UNPAID' && row.unpaidAmount <= 0) return false;
-        if (filter === 'HAS_WALLET' && (!row.wallet || row.wallet.balance <= 0)) return false;
-        if (filter === 'HIGH_CANCEL' && (row.cancelRate < 30 || row.totalRegistrations === 0)) return false;
-        if (q || qDigits) {
-          const matchName = q ? normalizePracticeName(row.fullName).includes(q) : false;
-          const matchPhone = qDigits.length >= 3 && normalizePracticePhone(row.phone).includes(qDigits);
-          if (!matchName && !matchPhone) return false;
-        }
-        return true;
-      });
+      const q = search.trim();
+      const base = memberStats.filter((row) =>
+        (filter !== 'UNPAID' || row.unpaidAmount > 0) &&
+        (filter !== 'HAS_WALLET' || (Boolean(row.wallet) && row.wallet!.balance > 0)) &&
+        (filter !== 'HIGH_CANCEL' || (row.cancelRate >= 30 && row.totalRegistrations > 0))
+      );
+      if (!q) return base;
+      return base
+        .map((row) => ({ row, score: matchAndScorePlayer(q, row.fullName, row.phone) }))
+        .filter((x) => x.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .map((x) => x.row);
     }, [memberStats, filter, search]);
 
     const renderWalletActions = (row: MemberStatRow, mobile = false) =>

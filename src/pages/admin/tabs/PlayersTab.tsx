@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus, Search, X, Edit3, Trash2, Eye, EyeOff, ImageOff, Users, ChevronDown, Check } from 'lucide-react';
 import { Player, PlayerGender, SkillRank, countryCodeToFlagEmoji } from '../../../types';
@@ -11,6 +11,7 @@ import { createDefaultPlayerForm } from '../constants';
 import { AthleteRosterAvatar } from '../components/AthleteRosterAvatar';
 import { PlayerFormModal } from '../components/players/PlayerFormModal';
 import { SlowServerPill } from '../../../components/common/GlassLoading';
+import { matchAndScorePlayer, normalizeSearchText } from '../../../utils/vietnameseSearch';
 
 const PLAYERS_PAGE_SIZE = 12;
 
@@ -225,48 +226,25 @@ export const PlayersTab: React.FC = () => {
   const missingAvatarCount = players.filter((p) => !p.avatarUrl || p.avatarUrl.trim() === '').length;
   const missingGenderCount = players.filter((p) => !p.gender).length;
 
-  const filteredPlayers = players.filter((p) => {
-    // Status Filter (All | Active | Hidden)
-    if (statusFilter === 'ACTIVE' && p.isActive === false) return false;
-    if (statusFilter === 'HIDDEN' && p.isActive !== false) return false;
-
-    // Missing Avatar Filter
-    if (missingAvatarOnly && p.avatarUrl && p.avatarUrl.trim() !== '') return false;
-
-    // Missing Gender Filter
-    if (missingGenderOnly && p.gender) return false;
-
-    // USAV Skill Rank Filter
-    if (rankFilter === 'UNRANKED' && p.skillRank) return false;
-    if (rankFilter !== 'ALL' && rankFilter !== 'UNRANKED' && p.skillRank !== rankFilter) return false;
-
-    if (!playerSearchQuery.trim()) return true;
-    const q = playerSearchQuery.toLowerCase().trim();
-    const matchName = p.fullName.toLowerCase().includes(q);
-    const matchJersey = String(p.jerseyNumber).includes(q) || `#${p.jerseyNumber}`.includes(q);
-    const matchPos = p.position.toLowerCase().includes(q);
-    const matchLevel = p.level.toLowerCase().includes(q);
-    const matchRank = (p.skillRank || 'unranked').toLowerCase().includes(q);
-    const genderSearchText =
-      p.gender === 'MALE' ? 'male nam' : p.gender === 'FEMALE' ? 'female nữ nu' : 'chưa rõ unknown';
-    const matchGender = genderSearchText.includes(q);
-    const matchHometown = (p.hometownCountry || '').toLowerCase().includes(q);
-    const matchCountry =
-      (p.country || p.countryName || '').toLowerCase().includes(q) ||
-      (p.countryCode || '').toLowerCase().includes(q);
-    const matchJoined = String(p.joined ?? p.joinedYear ?? '').includes(q);
-    return (
-      matchName ||
-      matchJersey ||
-      matchPos ||
-      matchLevel ||
-      matchRank ||
-      matchGender ||
-      matchHometown ||
-      matchCountry ||
-      matchJoined
-    );
-  });
+  const filteredPlayers = useMemo(() => {
+    const q = normalizeSearchText(playerSearchQuery);
+    const matched = players.filter((p) => {
+      if (statusFilter === 'ACTIVE' && p.isActive === false) return false;
+      if (statusFilter === 'HIDDEN' && p.isActive !== false) return false;
+      if (missingAvatarOnly && p.avatarUrl?.trim()) return false;
+      if (missingGenderOnly && p.gender) return false;
+      if (rankFilter === 'UNRANKED' && p.skillRank) return false;
+      if (rankFilter !== 'ALL' && rankFilter !== 'UNRANKED' && p.skillRank !== rankFilter) return false;
+      if (!q) return true;
+      const genderText = p.gender === 'MALE' ? 'male nam' : p.gender === 'FEMALE' ? 'female nu' : 'chua ro unknown';
+      return (
+        matchAndScorePlayer(playerSearchQuery, p.fullName) > 0 ||
+        String(p.jerseyNumber).includes(q) || `#${p.jerseyNumber}`.includes(q) ||
+        normalizeSearchText(`${p.position} ${p.level} ${p.skillRank || 'unranked'} ${genderText} ${p.hometownCountry || ''} ${p.country || p.countryName || ''} ${p.countryCode || ''} ${p.joined ?? p.joinedYear ?? ''}`).includes(q)
+      );
+    });
+    return q ? matched.sort((a, b) => matchAndScorePlayer(playerSearchQuery, b.fullName) - matchAndScorePlayer(playerSearchQuery, a.fullName)) : matched;
+  }, [players, statusFilter, missingAvatarOnly, missingGenderOnly, rankFilter, playerSearchQuery]);
 
   useEffect(() => {
     setCurrentPage(1);

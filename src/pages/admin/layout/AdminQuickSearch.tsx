@@ -3,6 +3,7 @@ import { Search, LayoutGrid, User, CalendarCheck, ShoppingBag, Receipt, Trophy }
 import { useAdminDashboard } from '../context/AdminDashboardContext';
 import { getVisibleNavGroups } from '../constants';
 import { AdminTabId } from '../types';
+import { matchAndScorePlayer } from '../../../utils/vietnameseSearch';
 
 interface QuickSearchResult {
   kind: 'MODULE' | 'PLAYER' | 'BOOKING' | 'STORE_ORDER' | 'STORE_PRODUCT' | 'TOURNAMENT';
@@ -143,12 +144,14 @@ export const AdminQuickSearch: React.FC<{ autoFocus?: boolean; enableHotkey?: bo
 
     const athletes: QuickSearchResult[] = isSuperAdmin
       ? players
-          .filter(
-            (p) =>
-              (p.fullName || '').toLowerCase().includes(q) || String(p.jerseyNumber ?? '') === q.replace('#', '')
-          )
-          .slice(0, MAX_PER_KIND)
           .map((p) => ({
+            p,
+            score: String(p.jerseyNumber ?? '') === q.replace('#', '') ? 5 : matchAndScorePlayer(query, p.fullName),
+          }))
+          .filter((x) => x.score > 0)
+          .sort((a, b) => b.score - a.score)
+          .slice(0, MAX_PER_KIND)
+          .map(({ p }) => ({
             kind: 'PLAYER' as const,
             id: `player-${p.id}`,
             title: p.fullName,

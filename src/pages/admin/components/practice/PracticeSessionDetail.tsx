@@ -7,7 +7,8 @@ import type {
   PracticeAttendee, PracticeAttendeePayload, PracticeMemberWallet, PracticePaymentStatus,
   PracticePosition, PracticeSession, PracticeSessionStatus,
 } from '../../../../types';
-import { normalizePracticeName, normalizePracticePhone } from '../../../../shared/practiceKey';
+import { normalizePracticeName } from '../../../../shared/practiceKey';
+import { matchAndScorePlayer } from '../../../../utils/vietnameseSearch';
 import {
   PRACTICE_POSITION_SHORT, PRACTICE_STATUS_LABEL, type SessionStats, formatDateDdMmYyyy,
   formatPracticeDateVi, formatPracticeRosterZaloText, formatVnd, renderPracticeRosterToClipboardPng,
@@ -141,9 +142,14 @@ export const PracticeSessionDetail: React.FC<PracticeSessionDetailProps> = React
     const statusOptions = useMemo(() => (isSuperAdmin ? (['OPEN', 'CONFIRMED', 'COMPLETED', 'CANCELLED'] as const) : (['OPEN', 'CONFIRMED'] as const)).map((st) => ({ value: st, label: PRACTICE_STATUS_LABEL[st] })), [isSuperAdmin]);
 
     const filteredSuggestions = useMemo(() => {
-      const q = normalizePracticeName(draft.fullName), qDigits = normalizePracticePhone(draft.phone || draft.fullName);
-      if (!q && !qDigits) return autocompletePool.slice(0, 6);
-      return autocompletePool.filter((c) => (q && normalizePracticeName(c.fullName).includes(q)) || (qDigits.length >= 3 && normalizePracticePhone(c.phone).includes(qDigits))).slice(0, 7);
+      const q = draft.fullName.trim() || draft.phone.trim();
+      if (!q) return autocompletePool.slice(0, 6);
+      return autocompletePool
+        .map((c) => ({ c, score: matchAndScorePlayer(q, c.fullName, c.phone) }))
+        .filter((x) => x.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 10)
+        .map((x) => x.c);
     }, [draft.fullName, draft.phone, autocompletePool]);
 
     const matchedDraftWallet = useMemo(() => (draft.fullName.trim() ? findWalletForMember(draft.fullName, draft.phone, null) : null), [draft.fullName, draft.phone, findWalletForMember]);
@@ -337,7 +343,7 @@ export const PracticeSessionDetail: React.FC<PracticeSessionDetailProps> = React
                   onFocus={() => { onEnsureAutocomplete(); setShowSuggestions(true); }}
                   onBlur={() => setTimeout(() => setShowSuggestions(false), 160)}
                   onChange={(e) => { setDraft((d) => ({ ...d, fullName: e.target.value })); setShowSuggestions(true); }}
-                  placeholder="Họ tên (gõ để gợi ý tự động) *" className="w-full px-3 min-h-[38px] text-xs dva-glass-input"
+                  placeholder="Họ tên / SĐT (gõ không dấu để gợi ý) *" className="w-full px-3 min-h-[38px] text-xs dva-glass-input"
                 />
                 {showSuggestions && filteredSuggestions.length > 0 && (
                   <div className="absolute left-0 right-0 top-full mt-1 z-30 rounded-2xl bg-[#111520] border border-white/15 shadow-2xl overflow-hidden max-h-56 overflow-y-auto">
