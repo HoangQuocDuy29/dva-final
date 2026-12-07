@@ -18,7 +18,7 @@ import {
   Check,
 } from 'lucide-react';
 import { VolleyballPosition, PlayerGender, PlayerLevel, RotationKnowledge, MemberApplication } from '../types';
-import { memberService, googleScriptSyncService } from '../services/api';
+import { ApiError, memberService, googleScriptSyncService } from '../services/api';
 
 type PageLang = 'vi' | 'en';
 
@@ -32,8 +32,40 @@ type FormField =
   | 'zalo'
   | NumericField;
 
-type FieldErrorCode = 'required' | 'integer' | 'range' | 'format';
+type FieldErrorCode = 'required' | 'integer' | 'range' | 'format' | 'logic';
 type FormAlertCode = 'validation' | 'submitFailed' | null;
+
+const FIELD_ORDER: readonly FormField[] = [
+  'fullName',
+  'dob',
+  'desiredJerseyNumber',
+  'gender',
+  'hometownCountry',
+  'height',
+  'weight',
+  'spikeReach',
+  'blockReach',
+  'gmail',
+  'zalo',
+];
+
+const FIELD_ELEMENT_IDS: Record<FormField, string> = {
+  fullName: 'register-fullname',
+  dob: 'register-dob',
+  desiredJerseyNumber: 'register-jersey',
+  gender: 'register-gender-label',
+  hometownCountry: 'register-hometown',
+  height: 'register-height',
+  weight: 'register-weight',
+  spikeReach: 'register-spike',
+  blockReach: 'register-block',
+  gmail: 'register-email',
+  zalo: 'register-tel',
+};
+
+const INVISIBLE_INPUT_CHARS_RE = /[\u200B-\u200F\u202A-\u202E\uFEFF]/g;
+const cleanTextInput = (value: string): string =>
+  value.replace(INVISIBLE_INPUT_CHARS_RE, '').replace(/\u00A0/g, ' ').trim();
 
 interface RotationOptionCopy {
   id: RotationKnowledge;
@@ -98,6 +130,8 @@ interface RegisterCopy {
   submitIdle: string;
   submitLoading: string;
   submitLoadingSub: string;
+  inAppBrowserHintPrefix: string;
+  inAppBrowserHintAction: string;
   formAlerts: Record<Exclude<FormAlertCode, null>, string>;
   errors: Record<FormField, Partial<Record<FieldErrorCode, string>>>;
   pass: {
@@ -228,6 +262,8 @@ const CONTENT: Record<PageLang, RegisterCopy> = {
     submitIdle: 'Gửi Hồ Sơ Đăng Ký →',
     submitLoading: 'Đang gửi hồ sơ...',
     submitLoadingSub: 'Đang đồng bộ thông tin thành viên...',
+    inAppBrowserHintPrefix: 'Nếu gặp lỗi trên Messenger/Zalo, hãy bấm dấu ••• góc trên và chọn ',
+    inAppBrowserHintAction: 'Mở bằng trình duyệt (Safari/Chrome)',
     formAlerts: {
       validation: 'Vui lòng kiểm tra lại các trường bắt buộc (*) và điền đúng định dạng trước khi gửi.',
       submitFailed: 'Không thể gửi hồ sơ đăng ký lúc này. Vui lòng thử lại sau.',
@@ -235,9 +271,11 @@ const CONTENT: Record<PageLang, RegisterCopy> = {
     errors: {
       fullName: {
         required: 'Vui lòng nhập họ và tên của bạn',
+        range: 'Họ và tên cần từ 2 đến 100 ký tự',
       },
       dob: {
         required: 'Vui lòng chọn ngày sinh',
+        format: 'Ngày sinh chưa đúng định dạng (YYYY-MM-DD)',
       },
       gender: {
         required: 'Vui lòng chọn giới tính của bạn',
@@ -267,14 +305,17 @@ const CONTENT: Record<PageLang, RegisterCopy> = {
         required: 'Vui lòng nhập tầm đập bóng (cm)',
         integer: 'Chỉ nhập số nguyên theo cm (VD: 305 thay vì 3.05m)',
         range: 'Tầm đập bóng cần nằm trong khoảng 140 – 420 cm',
+        logic: 'Tầm đập bóng (sức bật) phải luôn lớn hơn tầm chắn bóng',
       },
       blockReach: {
         required: 'Vui lòng nhập tầm chắn bóng (cm)',
         integer: 'Chỉ nhập số nguyên theo cm (VD: 290 thay vì 2.90m)',
         range: 'Tầm chắn bóng cần nằm trong khoảng 130 – 400 cm',
+        logic: 'Tầm chắn bóng phải nhỏ hơn tầm đập bóng (sức bật)',
       },
       desiredJerseyNumber: {
         integer: 'Số áo chỉ gồm chữ số nguyên (VD: 15)',
+        range: 'Số áo cần nằm trong khoảng 0 – 99',
       },
     },
     pass: {
@@ -418,6 +459,8 @@ const CONTENT: Record<PageLang, RegisterCopy> = {
     submitIdle: 'Submit Registration →',
     submitLoading: 'Submitting Application...',
     submitLoadingSub: 'Syncing your member profile...',
+    inAppBrowserHintPrefix: 'If you encounter issues on Messenger/Zalo, tap ••• at the top right and select ',
+    inAppBrowserHintAction: 'Open in Browser (Safari/Chrome)',
     formAlerts: {
       validation: 'Please fill in all required fields (*) with valid values before submitting.',
       submitFailed: 'Failed to submit application. Please try again.',
@@ -425,9 +468,11 @@ const CONTENT: Record<PageLang, RegisterCopy> = {
     errors: {
       fullName: {
         required: 'Please enter your Full Name',
+        range: 'Full Name must be between 2 and 100 characters',
       },
       dob: {
         required: 'Please select your Date of Birth',
+        format: 'Please enter a valid Date of Birth (YYYY-MM-DD)',
       },
       gender: {
         required: 'Please select your Gender',
@@ -457,14 +502,17 @@ const CONTENT: Record<PageLang, RegisterCopy> = {
         required: 'Please enter your Spike Reach (cm)',
         integer: 'Please enter a whole number only (e.g., 305 instead of 3.05m)',
         range: 'Spike Reach must be between 140 and 420 cm',
+        logic: 'Spike Reach must always be strictly greater than Block Reach',
       },
       blockReach: {
         required: 'Please enter your Block Reach (cm)',
         integer: 'Please enter a whole number only (e.g., 290 instead of 2.90m)',
         range: 'Block Reach must be between 130 and 400 cm',
+        logic: 'Block Reach must be lower than Spike Reach',
       },
       desiredJerseyNumber: {
         integer: 'Please enter a whole number only (e.g., 15)',
+        range: 'Jersey number must be between 0 and 99',
       },
     },
     pass: {
@@ -570,7 +618,18 @@ export const MemberRegisterPage: React.FC = () => {
   const [formData, setFormData] = useState(() => createInitialFormData(initialLevel));
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<FormField, FieldErrorCode>>>({});
   const [formAlert, setFormAlert] = useState<FormAlertCode>(null);
+  const [submitErrorDetail, setSubmitErrorDetail] = useState<string | null>(null);
+  const [validationToast, setValidationToast] = useState<{ title: string; items: string[] } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
   const [levelMenuOpen, setLevelMenuOpen] = useState(false);
   const levelDropdownRef = useRef<HTMLDivElement | null>(null);
 
@@ -602,6 +661,25 @@ export const MemberRegisterPage: React.FC = () => {
     }
   });
 
+  const getFieldLabel = (field: FormField): string =>
+    copy.labels[field].replace(/\s*\*$/, '').trim();
+
+  const scrollToField = (field: FormField) => {
+    const id = FIELD_ELEMENT_IDS[field];
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (el instanceof HTMLInputElement || el instanceof HTMLButtonElement) {
+      window.setTimeout(() => {
+        try {
+          el.focus({ preventScroll: true });
+        } catch {
+          // ignore
+        }
+      }, 250);
+    }
+  };
+
   const getFieldError = (field: FormField): string | undefined => {
     const code = fieldErrors[field];
     return code ? copy.errors[field][code] : undefined;
@@ -615,7 +693,64 @@ export const MemberRegisterPage: React.FC = () => {
         return next;
       });
     }
-    if (formAlert) setFormAlert(null);
+    if (formAlert) {
+      setFormAlert(null);
+      setSubmitErrorDetail(null);
+    }
+  };
+
+  const formatSubmitError = (err: unknown): string => {
+    if (err instanceof ApiError) {
+      const serverMsg = (err.message || '').trim();
+      if (err.status === 408) {
+        return lang === 'vi'
+          ? 'Kết nối tới máy chủ mất quá nhiều thời gian (máy chủ đang khởi động). Vui lòng bấm gửi lại sau vài giây.'
+          : 'The request timed out while waking up the server. Please tap Submit again in a few seconds.';
+      }
+      if (err.status === 0) {
+        return lang === 'vi'
+          ? 'Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng hoặc mở trang bằng Safari/Chrome.'
+          : 'Cannot reach the server. Please check your internet connection or open this page in Safari/Chrome.';
+      }
+      if (err.status === 429) {
+        return lang === 'vi'
+          ? 'Bạn đã gửi quá nhiều yêu cầu trong thời gian ngắn. Vui lòng đợi ít phút rồi thử lại.'
+          : 'Too many submissions in a short time. Please wait a few minutes and try again.';
+      }
+      if (err.status === 409) {
+        return serverMsg || (lang === 'vi'
+          ? 'Email hoặc SĐT này đã đăng ký trước đó. Vui lòng kiểm tra lại.'
+          : 'This email or phone number has already been registered.');
+      }
+      if (err.status === 400 && serverMsg) {
+        const lower = serverMsg.toLowerCase();
+        if (lang === 'vi') {
+          if (lower.includes('fullname')) return 'Họ và tên chưa hợp lệ (cần từ 2 đến 100 ký tự).';
+          if (lower.includes('dob')) return 'Ngày sinh chưa đúng định dạng (YYYY-MM-DD). Vui lòng chọn lại ngày sinh.';
+          if (lower.includes('gender')) return 'Vui lòng chọn giới tính (Nam / Nữ).';
+          if (lower.includes('desiredjerseynumber')) return 'Số áo mong muốn phải là số nguyên từ 0 đến 99.';
+          if (lower.includes('spikereach') && lower.includes('blockreach')) {
+            return 'Tầm đập bóng (sức bật) phải luôn lớn hơn tầm chắn bóng.';
+          }
+          if (lower.includes('spikereach')) return 'Tầm đập bóng cần nằm trong khoảng 140 – 420 cm.';
+          if (lower.includes('blockreach')) return 'Tầm chắn bóng cần nằm trong khoảng 130 – 400 cm.';
+          if (lower.includes('height')) return 'Chiều cao cần nằm trong khoảng 100 – 250 cm.';
+          if (lower.includes('weight')) return 'Cân nặng cần nằm trong khoảng 25 – 180 kg.';
+          if (lower.includes('gmail')) return 'Địa chỉ email chưa đúng định dạng. Vui lòng kiểm tra lại.';
+          if (lower.includes('zalo')) return 'Số điện thoại / Zalo chưa hợp lệ (cần 8 – 15 chữ số).';
+          if (lower.includes('hometowncountry')) return 'Vui lòng nhập quê quán / tỉnh thành hợp lệ.';
+          if (lower.includes('rotationknowledge')) return 'Vui lòng chọn lại mục am hiểu chiến thuật xoay vòng.';
+        }
+        return serverMsg;
+      }
+      if (err.status >= 500) {
+        return lang === 'vi'
+          ? 'Hệ thống đang bận tạm thời. Vui lòng thử lại sau ít phút.'
+          : 'The server is temporarily busy. Please try again in a moment.';
+      }
+      if (serverMsg) return serverMsg;
+    }
+    return copy.formAlerts.submitFailed;
   };
 
   const handleClosePass = () => {
@@ -632,22 +767,61 @@ export const MemberRegisterPage: React.FC = () => {
     setFormData(createInitialFormData(initialLevel));
     setFieldErrors({});
     setFormAlert(null);
+    setSubmitErrorDetail(null);
+    setValidationToast(null);
   };
 
   const handleNumericInput = (field: NumericField, val: string) => {
+    const nextForm = { ...formData, [field]: val };
+    setFormData(nextForm);
+
     if (val === '') {
-      setFormData((prev) => ({ ...prev, [field]: '' }));
       clearFieldError(field);
+      if (field === 'spikeReach' || field === 'blockReach') {
+        const paired: NumericField = field === 'spikeReach' ? 'blockReach' : 'spikeReach';
+        setFieldErrors((prev) => {
+          if (prev[paired] !== 'logic') return prev;
+          const next = { ...prev };
+          delete next[paired];
+          return next;
+        });
+      }
       return;
     }
 
     if (!/^\d+$/.test(val)) {
       setFieldErrors((prev) => ({ ...prev, [field]: 'integer' }));
-      setFormData((prev) => ({ ...prev, [field]: val }));
-    } else {
-      clearFieldError(field);
-      setFormData((prev) => ({ ...prev, [field]: val }));
+      return;
     }
+
+    if (field === 'spikeReach' || field === 'blockReach') {
+      const spikeVal = cleanTextInput(String(nextForm.spikeReach));
+      const blockVal = cleanTextInput(String(nextForm.blockReach));
+      const spikeOk = /^\d+$/.test(spikeVal);
+      const blockOk = /^\d+$/.test(blockVal);
+      if (spikeOk && blockOk) {
+        const s = parseInt(spikeVal, 10);
+        const b = parseInt(blockVal, 10);
+        if (s >= 140 && s <= 420 && b >= 130 && b <= 400 && s <= b) {
+          setFieldErrors((prev) => ({ ...prev, spikeReach: 'logic', blockReach: 'logic' }));
+          return;
+        }
+      }
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        const paired: NumericField = field === 'spikeReach' ? 'blockReach' : 'spikeReach';
+        if (next[paired] === 'logic') delete next[paired];
+        return next;
+      });
+      if (formAlert) {
+        setFormAlert(null);
+        setSubmitErrorDetail(null);
+      }
+      return;
+    }
+
+    clearFieldError(field);
   };
 
   const handleNumericKeyDown = (
@@ -681,35 +855,46 @@ export const MemberRegisterPage: React.FC = () => {
 
     const errors: Partial<Record<FormField, FieldErrorCode>> = {};
 
-    if (!formData.fullName.trim()) {
+    const fullNameStr = cleanTextInput(formData.fullName);
+    if (!fullNameStr) {
       errors.fullName = 'required';
+    } else if (fullNameStr.length < 2 || fullNameStr.length > 100) {
+      errors.fullName = 'range';
     }
-    if (!formData.dob) {
+
+    const dobRaw = cleanTextInput(formData.dob);
+    const dobStr = dobRaw.length > 10 && /^\d{4}-\d{2}-\d{2}[T\s]/.test(dobRaw) ? dobRaw.slice(0, 10) : dobRaw;
+    if (!dobStr) {
       errors.dob = 'required';
+    } else if (!/^\d{4}-\d{2}-\d{2}$/.test(dobStr)) {
+      errors.dob = 'format';
     }
+
     if (!formData.gender) {
       errors.gender = 'required';
     }
-    if (!formData.hometownCountry.trim()) {
+
+    const hometownStr = cleanTextInput(formData.hometownCountry);
+    if (!hometownStr) {
       errors.hometownCountry = 'required';
     }
 
-    const emailStr = formData.gmail.trim();
+    const emailStr = cleanTextInput(formData.gmail).toLowerCase();
     if (!emailStr) {
       errors.gmail = 'required';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailStr)) {
       errors.gmail = 'format';
     }
 
-    const phoneStr = formData.zalo.trim();
-    const phoneDigits = phoneStr.replace(/\D/g, '');
-    if (!phoneStr) {
+    const phoneRaw = cleanTextInput(formData.zalo);
+    const phoneNormalized = phoneRaw.replace(/[\s.\-()]/g, '');
+    if (!phoneRaw) {
       errors.zalo = 'required';
-    } else if (!/^[+\d\s().-]+$/.test(phoneStr) || phoneDigits.length < 8 || phoneDigits.length > 15) {
+    } else if (!/^\+?\d{8,15}$/.test(phoneNormalized)) {
       errors.zalo = 'format';
     }
 
-    const heightStr = String(formData.height).trim();
+    const heightStr = cleanTextInput(String(formData.height));
     if (!heightStr) {
       errors.height = 'required';
     } else if (!/^\d+$/.test(heightStr)) {
@@ -719,7 +904,7 @@ export const MemberRegisterPage: React.FC = () => {
       if (h < 100 || h > 250) errors.height = 'range';
     }
 
-    const weightStr = String(formData.weight).trim();
+    const weightStr = cleanTextInput(String(formData.weight));
     if (!weightStr) {
       errors.weight = 'required';
     } else if (!/^\d+$/.test(weightStr)) {
@@ -729,7 +914,8 @@ export const MemberRegisterPage: React.FC = () => {
       if (w < 25 || w > 180) errors.weight = 'range';
     }
 
-    const spikeStr = String(formData.spikeReach).trim();
+    const spikeStr = cleanTextInput(String(formData.spikeReach));
+    let validSpike: number | null = null;
     if (!spikeStr) {
       errors.spikeReach = 'required';
     } else if (!/^\d+$/.test(spikeStr)) {
@@ -737,9 +923,11 @@ export const MemberRegisterPage: React.FC = () => {
     } else {
       const s = parseInt(spikeStr, 10);
       if (s < 140 || s > 420) errors.spikeReach = 'range';
+      else validSpike = s;
     }
 
-    const blockStr = String(formData.blockReach).trim();
+    const blockStr = cleanTextInput(String(formData.blockReach));
+    let validBlock: number | null = null;
     if (!blockStr) {
       errors.blockReach = 'required';
     } else if (!/^\d+$/.test(blockStr)) {
@@ -747,21 +935,58 @@ export const MemberRegisterPage: React.FC = () => {
     } else {
       const b = parseInt(blockStr, 10);
       if (b < 130 || b > 400) errors.blockReach = 'range';
+      else validBlock = b;
     }
 
-    const jerseyStr = String(formData.desiredJerseyNumber).trim();
-    if (jerseyStr && !/^\d+$/.test(jerseyStr)) {
-      errors.desiredJerseyNumber = 'integer';
+    if (validSpike !== null && validBlock !== null && validSpike <= validBlock) {
+      errors.spikeReach = 'logic';
+      errors.blockReach = 'logic';
+    }
+
+    const jerseyStr = cleanTextInput(String(formData.desiredJerseyNumber));
+    if (jerseyStr) {
+      if (!/^\d+$/.test(jerseyStr)) {
+        errors.desiredJerseyNumber = 'integer';
+      } else {
+        const j = parseInt(jerseyStr, 10);
+        if (j < 0 || j > 99) errors.desiredJerseyNumber = 'range';
+      }
     }
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       setFormAlert('validation');
+      setSubmitErrorDetail(null);
+
+      const orderedInvalid = FIELD_ORDER.filter((f) => Boolean(errors[f]));
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      setValidationToast({
+        title:
+          lang === 'vi'
+            ? `Vui lòng kiểm tra lại ${orderedInvalid.length} mục chưa hợp lệ:`
+            : `Please check ${orderedInvalid.length} missing or invalid field${orderedInvalid.length > 1 ? 's' : ''}:`,
+        items: orderedInvalid.map((f) => {
+          const code = errors[f]!;
+          return `${getFieldLabel(f)} — ${copy.errors[f][code] || ''}`;
+        }),
+      });
+      toastTimerRef.current = window.setTimeout(() => {
+        setValidationToast(null);
+        toastTimerRef.current = null;
+      }, 7000);
+
+      if (orderedInvalid.length > 0) {
+        scrollToField(orderedInvalid[0]);
+      }
       return;
     }
 
     setFieldErrors({});
     setFormAlert(null);
+    setSubmitErrorDetail(null);
+    setValidationToast(null);
     setIsSubmitting(true);
     try {
       const parsedJersey = jerseyStr ? parseInt(jerseyStr, 10) : 0;
@@ -769,16 +994,22 @@ export const MemberRegisterPage: React.FC = () => {
       const parsedWeight = parseInt(weightStr, 10);
       const parsedSpike = parseInt(spikeStr, 10);
       const parsedBlock = parseInt(blockStr, 10);
+      const cleanInstagram = cleanTextInput(formData.instagram);
 
       const created = await memberService.register({
         ...formData,
+        fullName: fullNameStr,
+        dob: dobStr,
+        hometownCountry: hometownStr,
+        gmail: emailStr,
+        zalo: phoneNormalized,
         gender: formData.gender || null,
         desiredJerseyNumber: parsedJersey,
         height: parsedHeight,
         weight: parsedWeight,
         spikeReach: parsedSpike,
         blockReach: parsedBlock,
-        instagram: formData.instagram.trim() ? formData.instagram.trim() : 'None',
+        instagram: cleanInstagram ? cleanInstagram : 'None',
       });
       setSubmittedApp(created);
       try {
@@ -789,8 +1020,8 @@ export const MemberRegisterPage: React.FC = () => {
 
       // Realtime Google Sheets Sync (Tab: TuyenThanhVien)
       googleScriptSyncService.syncToGoogleSheet('TuyenThanhVien', {
-        'Họ và tên': formData.fullName,
-        'Ngày sinh': formData.dob,
+        'Họ và tên': fullNameStr,
+        'Ngày sinh': dobStr,
         'Vị trí': formData.position,
         'Cấp độ': formData.level === 'SENIOR' ? 'Senior (Advanced, 3+ yrs)' : formData.level === 'JUNIOR' ? 'Junior (Intermediate)' : 'Youth',
         'Số áo mong muốn': parsedJersey,
@@ -798,16 +1029,18 @@ export const MemberRegisterPage: React.FC = () => {
         'Cân nặng (kg)': parsedWeight,
         'Bật đập (cm)': parsedSpike,
         'Bật chắn (cm)': parsedBlock,
-        'Số Zalo': formData.zalo,
-        'Email': formData.gmail,
-        'Instagram': formData.instagram.trim() || 'None',
+        'Số Zalo': phoneNormalized,
+        'Email': emailStr,
+        'Instagram': cleanInstagram || 'None',
         'Chiến thuật 5-1': formData.rotationKnowledge,
-        'Quê quán': formData.hometownCountry,
+        'Quê quán': hometownStr,
         'Thời gian gửi': new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }),
         'Giới tính': formData.gender === 'MALE' ? 'Nam' : formData.gender === 'FEMALE' ? 'Nữ' : '',
       });
-    } catch {
+    } catch (err) {
+      console.error('[MemberRegister Submit Error]', err);
       setFormAlert('submitFailed');
+      setSubmitErrorDetail(formatSubmitError(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -846,6 +1079,42 @@ export const MemberRegisterPage: React.FC = () => {
 
   return (
     <div className="min-h-screen text-white py-8 sm:py-12">
+      {/* Floating Validation Alert Toast (always visible on mobile after auto-scroll) */}
+      {validationToast && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="fixed top-20 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-1.5rem)] max-w-lg rounded-2xl bg-[#1A0D10]/95 backdrop-blur-2xl border border-red-500/60 shadow-[0_16px_48px_rgba(220,38,38,0.35)] px-4 py-3.5 text-xs sm:text-sm text-red-100 animate-in fade-in"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <p className="font-bold text-red-200 leading-snug">{validationToast.title}</p>
+              <ul className="space-y-0.5 text-[11px] sm:text-xs text-red-200/90 list-disc pl-4 max-h-32 overflow-y-auto">
+                {validationToast.items.slice(0, 5).map((item, idx) => (
+                  <li key={idx} className="leading-snug">{item}</li>
+                ))}
+                {validationToast.items.length > 5 && (
+                  <li className="leading-snug opacity-80">
+                    {lang === 'vi'
+                      ? `và ${validationToast.items.length - 5} mục khác...`
+                      : `and ${validationToast.items.length - 5} more...`}
+                  </li>
+                )}
+              </ul>
+            </div>
+            <button
+              type="button"
+              onClick={() => setValidationToast(null)}
+              aria-label={lang === 'vi' ? 'Đóng thông báo' : 'Dismiss alert'}
+              className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-red-200 hover:text-white flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
         {/* Top Bar: Spatial Glassmorphism Language Switcher (synced with /information/skill-levels) */}
         <div className="flex items-center justify-center sm:justify-end">
@@ -1653,37 +1922,71 @@ export const MemberRegisterPage: React.FC = () => {
           {formAlert && (
             <div
               role="alert"
-              className="rounded-2xl bg-red-500/10 border border-red-500/40 px-4 py-3 text-xs sm:text-sm text-red-300 font-medium flex items-center gap-2.5 animate-in fade-in"
+              className="rounded-2xl bg-red-500/10 border border-red-500/40 px-4 py-3 text-xs sm:text-sm text-red-300 font-medium flex items-start gap-2.5 animate-in fade-in"
             >
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
-              <span>{copy.formAlerts[formAlert]}</span>
+              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+              <div className="space-y-1.5 min-w-0 flex-1">
+                <p>{formAlert === 'submitFailed' && submitErrorDetail ? submitErrorDetail : copy.formAlerts[formAlert]}</p>
+                {formAlert === 'validation' && Object.keys(fieldErrors).length > 0 && (
+                  <ul className="space-y-1 pt-0.5 text-[11px] sm:text-xs text-red-200/90">
+                    {FIELD_ORDER.filter((f) => Boolean(fieldErrors[f])).map((f) => {
+                      const errText = getFieldError(f);
+                      return (
+                        <li key={f}>
+                          <button
+                            type="button"
+                            onClick={() => scrollToField(f)}
+                            className="text-left underline decoration-red-400/50 underline-offset-2 hover:text-white transition-colors cursor-pointer"
+                          >
+                            <span className="font-bold text-red-100">{getFieldLabel(f)}:</span>{' '}
+                            <span>{errText}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {formAlert === 'submitFailed' && (
+                  <p className="text-[11px] text-red-200/80 leading-relaxed">
+                    {copy.inAppBrowserHintPrefix}
+                    <strong className="text-white">{copy.inAppBrowserHintAction}</strong>.
+                  </p>
+                )}
+              </div>
             </div>
           )}
 
           {/* Submit Button */}
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full flex items-center justify-center gap-3 py-3.5 px-6 rounded-full bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_28px_rgba(249,115,22,0.35)] active:scale-[0.98] transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
-          >
-            {isSubmitting ? (
-              <div className="flex flex-col items-center text-center">
-                <span className="text-sm font-bold tracking-wide uppercase leading-tight">
-                  {copy.submitLoading}
-                </span>
-                <span className="text-xs font-medium text-white/90 leading-tight">
-                  {copy.submitLoadingSub}
-                </span>
-              </div>
-            ) : (
-              <>
-                <UserPlus className="w-5 h-5 flex-shrink-0" />
-                <span className="text-sm font-bold tracking-wide uppercase leading-tight text-white">
-                  {copy.submitIdle}
-                </span>
-              </>
-            )}
-          </button>
+          <div className="space-y-2.5">
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full flex items-center justify-center gap-3 py-3.5 px-6 rounded-full bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_28px_rgba(249,115,22,0.35)] active:scale-[0.98] transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+            >
+              {isSubmitting ? (
+                <div className="flex flex-col items-center text-center">
+                  <span className="text-sm font-bold tracking-wide uppercase leading-tight">
+                    {copy.submitLoading}
+                  </span>
+                  <span className="text-xs font-medium text-white/90 leading-tight">
+                    {copy.submitLoadingSub}
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <UserPlus className="w-5 h-5 flex-shrink-0" />
+                  <span className="text-sm font-bold tracking-wide uppercase leading-tight text-white">
+                    {copy.submitIdle}
+                  </span>
+                </>
+              )}
+            </button>
+
+            <p className="text-center text-[11px] sm:text-xs text-slate-400/90 leading-relaxed px-2">
+              {copy.inAppBrowserHintPrefix}
+              <span className="text-slate-200 font-semibold">{copy.inAppBrowserHintAction}</span>.
+            </p>
+          </div>
         </form>
       </div>
     </div>

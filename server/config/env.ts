@@ -41,7 +41,12 @@ export const isProd = () => process.env.NODE_ENV === 'production';
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: parsePositiveInt(process.env.PORT, 5000, 65535),
-  trustProxy: process.env.TRUST_PROXY || '',
+  trustProxy:
+    process.env.TRUST_PROXY !== undefined
+      ? process.env.TRUST_PROXY
+      : isProd() || Boolean(process.env.RENDER)
+        ? '1'
+        : '',
   databaseUrl: process.env.DATABASE_URL || '',
   pgPoolMax: parsePositiveInt(process.env.PG_POOL_MAX, 5, 20),
   pgPoolIdleTimeoutMs: parsePositiveInt(process.env.PG_POOL_IDLE_TIMEOUT_MS, 10_000, 120_000),

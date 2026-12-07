@@ -38,20 +38,72 @@ tryoutsRouter.get(
   })
 );
 
+function maskRegistrationPayload(raw: unknown): Record<string, unknown> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { rawType: typeof raw };
+  }
+  const src = raw as Record<string, unknown>;
+  const maskEmail = (v: unknown) => {
+    if (typeof v !== 'string') return typeof v;
+    const trimmed = v.trim();
+    const at = trimmed.indexOf('@');
+    if (at <= 1) return '***';
+    return `${trimmed.slice(0, 2)}***${trimmed.slice(at)}`;
+  };
+  const maskPhone = (v: unknown) => {
+    if (typeof v !== 'string') return typeof v;
+    const digits = v.replace(/\D/g, '');
+    if (digits.length < 4) return '***';
+    return `${digits.slice(0, 3)}***${digits.slice(-2)} (len=${v.length})`;
+  };
+  return {
+    source: src.source,
+    fullNameLen: typeof src.fullName === 'string' ? src.fullName.trim().length : typeof src.fullName,
+    dob: src.dob,
+    gender: src.gender,
+    position: src.position,
+    level: src.level,
+    desiredJerseyNumber: src.desiredJerseyNumber,
+    height: src.height,
+    weight: src.weight,
+    spikeReach: src.spikeReach,
+    blockReach: src.blockReach,
+    rotationKnowledge: src.rotationKnowledge,
+    hometownLen: typeof src.hometownCountry === 'string' ? src.hometownCountry.trim().length : typeof src.hometownCountry,
+    gmail: maskEmail(src.gmail),
+    zalo: maskPhone(src.zalo),
+    hasInstagram: Boolean(typeof src.instagram === 'string' && src.instagram.trim()),
+  };
+}
+
 tryoutsRouter.post(
   ['/members/register', '/members/apply'],
   publicWriteLimiter,
   ah(async (req, res) => {
-    const isTryoutPage = req.body?.source === 'TRYOUT_PAGE';
-    const data = isTryoutPage
-      ? sanitize(req.body, TRYOUT_REGISTER_SCHEMA, {
-          required: ['fullName', 'position', 'height', 'gmail', 'zalo', 'experience', 'preferredDays'],
-        })
-      : sanitize(req.body, MEMBER_REGISTER_SCHEMA, {
-          required: ['fullName', 'dob', 'gender', 'position', 'hometownCountry', 'level', 'height', 'weight', 'spikeReach', 'blockReach', 'gmail', 'zalo'],
-        });
-    const dto = await registerApplication(data, isTryoutPage);
-    res.status(200).json(dto);
+    try {
+      const isTryoutPage = req.body?.source === 'TRYOUT_PAGE';
+      const data = isTryoutPage
+        ? sanitize(req.body, TRYOUT_REGISTER_SCHEMA, {
+            required: ['fullName', 'position', 'height', 'gmail', 'zalo', 'experience', 'preferredDays'],
+          })
+        : sanitize(req.body, MEMBER_REGISTER_SCHEMA, {
+            required: ['fullName', 'dob', 'gender', 'position', 'hometownCountry', 'level', 'height', 'weight', 'spikeReach', 'blockReach', 'gmail', 'zalo'],
+          });
+      const dto = await registerApplication(data, isTryoutPage);
+      res.status(201).json(dto);
+    } catch (err: any) {
+      console.error('[Registration Error]', {
+        path: req.originalUrl,
+        status: err instanceof HttpError ? err.status : 500,
+        code: err?.code,
+        message: err?.message || String(err),
+        origin: req.headers.origin || null,
+        ip: req.ip,
+        userAgent: String(req.headers['user-agent'] || '').slice(0, 180),
+        payload: maskRegistrationPayload(req.body),
+      });
+      throw err;
+    }
   })
 );
 

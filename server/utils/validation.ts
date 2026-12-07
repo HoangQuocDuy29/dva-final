@@ -17,10 +17,15 @@ const fail = (message: string): never => {
 
 export type Rule = (value: unknown, key: string) => any;
 
+/** Strip invisible zero-width/directional chars (common when copy-pasting from iOS Contacts/Zalo/Messenger). */
+const INVISIBLE_CHARS_RE = /[\u200B-\u200F\u202A-\u202E\uFEFF]/g;
+const normalizeInputString = (raw: string): string =>
+  raw.replace(INVISIBLE_CHARS_RE, '').replace(/\u00A0/g, ' ').trim();
+
 /** String (trimmed, length-bounded). */
 export const S = (max = 200, min = 0): Rule => (v, k) => {
   if (typeof v !== 'string') fail(`${k} must be a string`);
-  const t = (v as string).trim();
+  const t = normalizeInputString(v as string);
   if (t.length < min) fail(`${k} must be at least ${min} characters`);
   if (t.length > max) fail(`${k} must be at most ${max} characters`);
   return t;
@@ -47,8 +52,10 @@ export const B: Rule = (v, k) => {
 };
 
 export const E = (values: readonly string[]): Rule => (v, k) => {
-  if (typeof v !== 'string' || !values.includes(v)) fail(`${k} must be one of: ${values.join(', ')}`);
-  return v;
+  if (typeof v !== 'string') return fail(`${k} must be one of: ${values.join(', ')}`);
+  const clean = normalizeInputString(v);
+  if (!values.includes(clean)) return fail(`${k} must be one of: ${values.join(', ')}`);
+  return clean;
 };
 
 /** URL: http(s), site-relative path, or an inline image data URL. Blocks javascript: etc. */
@@ -75,16 +82,19 @@ export const EM: Rule = (v, k) => {
 
 /** Phone number (8-15 digits, optional leading +). Returns the number without separators. */
 export const PH: Rule = (v, k) => {
-  const t = S(25, 8)(v, k).replace(/[\s.\-()]/g, '');
-  if (!/^\+?\d{8,15}$/.test(t)) fail(`${k} must be a valid phone number`);
+  if (typeof v !== 'string') return fail(`${k} must be a string`);
+  const t = normalizeInputString(v).replace(/[\s.\-()]/g, '');
+  if (!/^\+?\d{8,15}$/.test(t)) return fail(`${k} must be a valid phone number`);
   return t;
 };
 
 export const D: Rule = (v, k) => {
-  const t = S(10, 10)(v, k);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) fail(`${k} must be formatted YYYY-MM-DD`);
+  if (typeof v !== 'string') return fail(`${k} must be a string`);
+  const raw = normalizeInputString(v);
+  const t = raw.length > 10 && /^\d{4}-\d{2}-\d{2}[T\s]/.test(raw) ? raw.slice(0, 10) : raw;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return fail(`${k} must be formatted YYYY-MM-DD`);
   const dt = new Date(`${t}T00:00:00Z`);
-  if (Number.isNaN(dt.getTime()) || dt.toISOString().slice(0, 10) !== t) fail(`${k} is not a valid date`);
+  if (Number.isNaN(dt.getTime()) || dt.toISOString().slice(0, 10) !== t) return fail(`${k} is not a valid date`);
   return t;
 };
 

@@ -33,15 +33,20 @@ const DEFAULT_ALLOWED_ORIGINS = [
   'http://127.0.0.1:3000',
   'http://localhost:4173',
   'http://127.0.0.1:4173',
+  'https://dva-volleyball-hanoi.com',
+  'https://www.dva-volleyball-hanoi.com',
   'https://dvavolleyball.com',
+  'https://www.dvavolleyball.com',
 ];
 
-const allowedOrigins = Array.from(new Set([...DEFAULT_ALLOWED_ORIGINS, ...env.clientUrls]));
+const allowedOrigins = Array.from(
+  new Set([...DEFAULT_ALLOWED_ORIGINS, ...env.clientUrls].map((u) => u.trim().replace(/\/+$/, '').toLowerCase()))
+);
 
 export const corsOptions: CorsOptions = {
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
-    const cleanOrigin = origin.trim().replace(/\/+$/, '');
+    const cleanOrigin = origin.trim().replace(/\/+$/, '').toLowerCase();
     const isWhitelisted = allowedOrigins.includes(cleanOrigin) || /\.vercel\.app$/.test(cleanOrigin);
     const isLocalDev = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(cleanOrigin);
     if (isWhitelisted || isLocalDev) {
@@ -137,7 +142,8 @@ export function rateLimit(opts: {
   }, Math.min(opts.windowMs, 60_000)).unref();
 
   return (req: Request, res: Response, next: NextFunction) => {
-    const key = opts.key ? opts.key(req) : req.ip || 'unknown';
+    const clientIp = req.ip || req.socket?.remoteAddress || 'unknown';
+    const key = opts.key ? opts.key(req) : `${clientIp}|${req.baseUrl}${req.path}`;
     const now = Date.now();
     const entry = hits.get(key);
     if (!entry || entry.reset <= now) {
@@ -169,8 +175,8 @@ export const passwordChangeLimiter = rateLimit({
 
 export const publicWriteLimiter = rateLimit({
   windowMs: 10 * 60_000,
-  max: 30,
-  message: 'Too many submissions. Please slow down.',
+  max: 60,
+  message: 'Bạn đã gửi quá nhiều yêu cầu trong thời gian ngắn. Vui lòng thử lại sau ít phút.',
 });
 
 export const vietQrLimiter = rateLimit({

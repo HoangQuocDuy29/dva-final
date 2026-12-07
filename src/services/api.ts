@@ -185,11 +185,46 @@ const clubSchedulesCache = createSwrCache<ClubScheduleSlot[]>({
 
 const TOKEN_KEY = 'dva_token';
 const CURRENT_USER_KEY = 'dva_current_user';
+const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
+
+function safeStorageGet(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeStorageSet(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage SecurityError / QuotaExceededError in restricted In-App Browsers
+  }
+}
+
+function safeStorageRemove(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Ignore
+  }
+}
+
+type ApiRequestOptions = RequestInit & {
+  timeoutMs?: number;
+  skipAuth?: boolean;
+};
 
 /** In-flight POST deduplication map to prevent duplicate submissions on rapid double-clicks. */
 const inflightSubmissions = new Map<string, Promise<any>>();
 
-function deduplicatedPost<T>(endpoint: string, payload: unknown, fallbackData?: T): Promise<T> {
+function deduplicatedPost<T>(
+  endpoint: string,
+  payload: unknown,
+  fallbackData?: T,
+  extraOptions?: ApiRequestOptions
+): Promise<T> {
   const key = `${endpoint}:${JSON.stringify(payload ?? {})}`;
   const existing = inflightSubmissions.get(key);
   if (existing) {
@@ -198,6 +233,7 @@ function deduplicatedPost<T>(endpoint: string, payload: unknown, fallbackData?: 
   const promise = request<T>(
     endpoint,
     {
+      ...extraOptions,
       method: 'POST',
       body: JSON.stringify(payload),
     },
@@ -220,8 +256,8 @@ export class ApiError extends Error {
 }
 
 function clearSession() {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(CURRENT_USER_KEY);
+  safeStorageRemove(TOKEN_KEY);
+  safeStorageRemove(CURRENT_USER_KEY);
   invalidateAllSwrCaches();
 }
 
@@ -249,29 +285,53 @@ export function subscribeApiLoading(listener: (count: number) => void): () => vo
  * - Throws ApiError for every failed response (409 slot conflicts, 400 validation, 401/403 auth...).
  * - Falls back cleanly when the /api backend is unreachable or returns 404/5xx (e.g. standalone Vite or static hosting).
  */
-async function request<T>(endpoint: string, options?: RequestInit, fallbackData?: T): Promise<T> {
-  const token = localStorage.getItem(TOKEN_KEY);
+async function request<T>(endpoint: string, options?: ApiRequestOptions, fallbackData?: T): Promise<T> {
+  const { timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS, skipAuth = false, ...fetchOptions } = options ?? {};
+  const token = skipAuth ? null : safeStorageGet(TOKEN_KEY);
   const url = getApiUrl(endpoint);
   inflightApiRequests += 1;
   notifyApiLoading();
 
+  const controller = new AbortController();
+  let timedOut = false;
+  const externalSignal = fetchOptions.signal;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+  const timeoutHandle =
+    timeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, timeoutMs)
+      : null;
+
   try {
     let res: Response;
     try {
-      const hasBody = options?.body !== undefined && options?.body !== null;
+      const hasBody = fetchOptions.body !== undefined && fetchOptions.body !== null;
       res = await fetch(url, {
-        ...options,
-        credentials: options?.credentials || 'include',
+        ...fetchOptions,
+        signal: controller.signal,
+        credentials: fetchOptions.credentials ?? 'same-origin',
         headers: {
           ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...options?.headers,
+          ...fetchOptions.headers,
         },
       });
-    } catch (err) {
+    } catch (err: any) {
       if (fallbackData !== undefined) {
         console.warn(`[API] Server unreachable for ${endpoint}, showing offline fallback.`, err);
         return fallbackData;
+      }
+      if (timedOut || err?.name === 'AbortError') {
+        throw new ApiError(408, 'Request timed out. The server may be waking up — please try again.');
       }
       throw new ApiError(0, 'Cannot reach the server. Please check your connection and try again.');
     }
@@ -285,7 +345,7 @@ async function request<T>(endpoint: string, options?: RequestInit, fallbackData?
       } catch {
         // non-JSON error body
       }
-      const currentToken = localStorage.getItem(TOKEN_KEY);
+      const currentToken = safeStorageGet(TOKEN_KEY);
       if (
         res.status === 401 &&
         token &&
@@ -303,6 +363,8 @@ async function request<T>(endpoint: string, options?: RequestInit, fallbackData?
     }
     return await res.json();
   } finally {
+    if (timeoutHandle !== null) clearTimeout(timeoutHandle);
+    if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
     inflightApiRequests = Math.max(0, inflightApiRequests - 1);
     notifyApiLoading();
   }
@@ -310,9 +372,9 @@ async function request<T>(endpoint: string, options?: RequestInit, fallbackData?
 
 export const authService = {
   getCurrentUser(): User {
-    const saved = localStorage.getItem(CURRENT_USER_KEY);
+    const saved = safeStorageGet(CURRENT_USER_KEY);
     // A stored profile without a token is never trusted
-    if (saved && localStorage.getItem(TOKEN_KEY)) {
+    if (saved && safeStorageGet(TOKEN_KEY)) {
       try {
         const parsed = JSON.parse(saved);
         if (parsed && parsed.role) return parsed;
@@ -325,11 +387,11 @@ export const authService = {
   },
 
   setCurrentUser(user: User): void {
-    localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
+    safeStorageSet(CURRENT_USER_KEY, JSON.stringify(user));
   },
 
   hasToken(): boolean {
-    return Boolean(localStorage.getItem(TOKEN_KEY));
+    return Boolean(safeStorageGet(TOKEN_KEY));
   },
 
   logout(): User {
@@ -339,11 +401,11 @@ export const authService = {
 
   /** Re-validates the stored session with the server and returns the fresh profile. */
   async me(): Promise<User> {
-    const tokenAtCall = localStorage.getItem(TOKEN_KEY);
+    const tokenAtCall = safeStorageGet(TOKEN_KEY);
     if (!tokenAtCall) return GUEST_USER;
     const current = this.getCurrentUser();
     const res = await request<{ user: User }>('/auth/me', {}, { user: current });
-    if (localStorage.getItem(TOKEN_KEY) === tokenAtCall) {
+    if (safeStorageGet(TOKEN_KEY) === tokenAtCall) {
       this.setCurrentUser(res.user);
     }
     return res.user;
@@ -356,7 +418,7 @@ export const authService = {
       body: JSON.stringify({ email: normalizedEmail, password }),
     });
     invalidateAllSwrCaches();
-    localStorage.setItem(TOKEN_KEY, res.token);
+    safeStorageSet(TOKEN_KEY, res.token);
     this.setCurrentUser(res.user);
     return res;
   },
@@ -1139,13 +1201,10 @@ export const memberService = {
   async register(
     applicationData: TryoutApplicationRegisterPayload | Partial<MemberApplication>
   ): Promise<MemberApplication> {
-    return deduplicatedPost<MemberApplication>('/members/register', applicationData, {
-      ...applicationData,
-      id: `app-${Date.now()}`,
-      status: 'PENDING',
-      paymentStatus: 'PENDING',
-      createdAt: new Date().toISOString(),
-    } as MemberApplication);
+    return deduplicatedPost<MemberApplication>('/members/register', applicationData, undefined, {
+      timeoutMs: 30_000,
+      skipAuth: true,
+    });
   },
 
   async getApplications(): Promise<MemberApplication[]> {

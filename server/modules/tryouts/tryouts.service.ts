@@ -152,6 +152,15 @@ export async function registerApplication(data: Record<string, any>, isTryoutPag
     throw new HttpError(400, 'Date of birth or birth year is required.');
   }
 
+  const spikeNum = Number(data.spikeReach ?? 0);
+  const blockNum = Number(data.blockReach ?? 0);
+  if (spikeNum > 0 && blockNum > 0 && spikeNum <= blockNum) {
+    throw new HttpError(
+      400,
+      'Tầm đập bóng (spikeReach) phải luôn lớn hơn tầm chắn bóng (blockReach).'
+    );
+  }
+
   const resolvedLevel = data.level || deriveLevelFromExperience(data.experience, data.birthYear);
   const resolvedRotation =
     data.rotationKnowledge || (resolvedLevel === 'SENIOR' ? '5-1' : resolvedLevel === 'YOUTH' ? 'BEGINNER' : '4-2');
@@ -185,102 +194,111 @@ export async function registerApplication(data: Record<string, any>, isTryoutPag
   const dto = toApplicationDto(created, true);
   const clubEntryQr = buildMemberClubEntryVietQr(dto.fullName, dto.zalo || '', dto.entryFee ?? 100000);
 
-  const memberSheetPayload = {
-    'Họ và tên': dto.fullName,
-    'Ngày sinh': dto.dob,
-    'Vị trí': dto.position,
-    'Cấp độ':
-      dto.level === 'SENIOR'
-        ? 'Senior (Advanced, 3+ yrs)'
-        : dto.level === 'JUNIOR'
-          ? 'Junior (Intermediate)'
-          : 'Youth',
-    'Số áo mong muốn': dto.desiredJerseyNumber,
-    'Chiều cao (cm)': dto.height,
-    'Cân nặng (kg)': dto.weight,
-    'Bật đập (cm)': dto.spikeReach,
-    'Bật chắn (cm)': dto.blockReach,
-    'Số Zalo': dto.zalo,
-    Email: dto.gmail || '',
-    Instagram: dto.instagram || 'None',
-    'Chiến thuật 5-1': dto.rotationKnowledge,
-    'Quê quán': dto.hometownCountry,
-    'Thời gian gửi': new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }),
-    'Giới tính': dto.gender === 'MALE' ? 'Nam' : dto.gender === 'FEMALE' ? 'Nữ' : '',
-  };
-  dispatchGoogleSheetsWebhookAsync('Member_Registrations', 'TuyenThanhVien', memberSheetPayload);
+  // Decouple all external I/O (Google Sheets webhook + Resend emails) onto the next tick
+  // so the HTTP response returns immediately after PostgreSQL persistence (< 1s)
+  // and no email/webhook exception can ever fail or delay the customer's registration.
+  setImmediate(() => {
+    try {
+      const memberSheetPayload = {
+        'Họ và tên': dto.fullName,
+        'Ngày sinh': dto.dob,
+        'Vị trí': dto.position,
+        'Cấp độ':
+          dto.level === 'SENIOR'
+            ? 'Senior (Advanced, 3+ yrs)'
+            : dto.level === 'JUNIOR'
+              ? 'Junior (Intermediate)'
+              : 'Youth',
+        'Số áo mong muốn': dto.desiredJerseyNumber,
+        'Chiều cao (cm)': dto.height,
+        'Cân nặng (kg)': dto.weight,
+        'Bật đập (cm)': dto.spikeReach,
+        'Bật chắn (cm)': dto.blockReach,
+        'Số Zalo': dto.zalo,
+        Email: dto.gmail || '',
+        Instagram: dto.instagram || 'None',
+        'Chiến thuật 5-1': dto.rotationKnowledge,
+        'Quê quán': dto.hometownCountry,
+        'Thời gian gửi': new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }),
+        'Giới tính': dto.gender === 'MALE' ? 'Nam' : dto.gender === 'FEMALE' ? 'Nữ' : '',
+      };
+      dispatchGoogleSheetsWebhookAsync('Member_Registrations', 'TuyenThanhVien', memberSheetPayload);
 
-  const memberEmail = (dto.gmail || '').trim();
-  if (memberEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(memberEmail)) {
-    sendMemberRegistrationEmail({
-      id: dto.id,
-      passId: dto.id,
-      fullName: dto.fullName,
-      dob: dto.dob,
-      gender: dto.gender ?? null,
-      position: dto.position,
-      level: dto.level,
-      desiredJerseyNumber: dto.desiredJerseyNumber,
-      height: dto.height,
-      weight: dto.weight,
-      spikeReach: dto.spikeReach,
-      blockReach: dto.blockReach,
-      gmail: dto.gmail || '',
-      zalo: dto.zalo || '',
-      instagram: dto.instagram,
-      rotationKnowledge: dto.rotationKnowledge,
-      hometownCountry: dto.hometownCountry,
-      experience: dto.experience,
-      preferredDays: dto.preferredDays,
-      entryFee: clubEntryQr.amount,
-      transferContent: clubEntryQr.transferContent,
-      vietqrUrl: clubEntryQr.vietqrUrl,
-    }).catch((mailError: any) => {
-      console.error('[Email Service Warning] Gửi mail thất bại cho:', memberEmail, mailError?.message || mailError);
-    });
-  }
+      const memberEmail = (dto.gmail || '').trim();
+      if (memberEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(memberEmail)) {
+        sendMemberRegistrationEmail({
+          id: dto.id,
+          passId: dto.id,
+          fullName: dto.fullName,
+          dob: dto.dob,
+          gender: dto.gender ?? null,
+          position: dto.position,
+          level: dto.level,
+          desiredJerseyNumber: dto.desiredJerseyNumber,
+          height: dto.height,
+          weight: dto.weight,
+          spikeReach: dto.spikeReach,
+          blockReach: dto.blockReach,
+          gmail: dto.gmail || '',
+          zalo: dto.zalo || '',
+          instagram: dto.instagram,
+          rotationKnowledge: dto.rotationKnowledge,
+          hometownCountry: dto.hometownCountry,
+          experience: dto.experience,
+          preferredDays: dto.preferredDays,
+          entryFee: clubEntryQr.amount,
+          transferContent: clubEntryQr.transferContent,
+          vietqrUrl: clubEntryQr.vietqrUrl,
+        }).catch((mailError: any) => {
+          console.error('[Email Service Warning] Gửi mail thất bại cho:', memberEmail, mailError?.message || mailError);
+        });
+      }
 
-  const jerseyDisplay =
-    dto.desiredJerseyNumber !== undefined && dto.desiredJerseyNumber !== null && dto.desiredJerseyNumber > 0
-      ? `#${dto.desiredJerseyNumber}`
-      : 'Chưa chọn';
-  const paymentStatusLabel =
-    dto.paymentStatus === 'PAID'
-      ? 'PAID (Đã thanh toán)'
-      : dto.paymentStatus === 'FREE'
-        ? 'FREE (Miễn phí)'
-        : 'PENDING (Chờ đối soát)';
-  const reachDisplay =
-    dto.spikeReach || dto.blockReach
-      ? `Đập: ${dto.spikeReach || 0}cm | Chắn: ${dto.blockReach || 0}cm`
-      : null;
+      const jerseyDisplay =
+        dto.desiredJerseyNumber !== undefined && dto.desiredJerseyNumber !== null && dto.desiredJerseyNumber > 0
+          ? `#${dto.desiredJerseyNumber}`
+          : 'Chưa chọn';
+      const paymentStatusLabel =
+        dto.paymentStatus === 'PAID'
+          ? 'PAID (Đã thanh toán)'
+          : dto.paymentStatus === 'FREE'
+            ? 'FREE (Miễn phí)'
+            : 'PENDING (Chờ đối soát)';
+      const reachDisplay =
+        dto.spikeReach || dto.blockReach
+          ? `Đập: ${dto.spikeReach || 0}cm | Chắn: ${dto.blockReach || 0}cm`
+          : null;
 
-  sendAdminNotification({
-    type: 'MEMBER',
-    title: isTryoutPage ? 'Đăng Ký Try-Out CLB DVA' : 'Đăng Ký Thành Viên CLB (Phí 100k)',
-    code: dto.id,
-    customerName: dto.fullName,
-    phone: dto.zalo || '',
-    email: dto.gmail || undefined,
-    amount: clubEntryQr.amount,
-    transferContent: clubEntryQr.transferContent,
-    details: [
-      { label: 'Trạng thái phí', value: paymentStatusLabel },
-      { label: 'Vị trí', value: formatMemberPosition(dto.position || 'N/A') },
-      { label: 'Số áo mong muốn', value: jerseyDisplay },
-      { label: 'Cấp độ', value: formatMemberLevel(dto.level) },
-      { label: 'Giới tính', value: dto.gender === 'MALE' ? 'Nam' : dto.gender === 'FEMALE' ? 'Nữ' : null },
-      {
-        label: 'Chiều cao / Cân nặng',
-        value: `${dto.height}cm${dto.weight ? ` / ${dto.weight}kg` : ''}`,
-      },
-      { label: 'Tầm bật', value: reachDisplay },
-      { label: 'Chiến thuật', value: formatMemberTactics(dto.rotationKnowledge) },
-      { label: 'Kinh nghiệm', value: dto.experience || null },
-      { label: 'Ngày mong muốn', value: dto.preferredDays || null },
-      { label: 'Quê quán', value: dto.hometownCountry || 'N/A' },
-    ],
-  }).catch((err) => console.error('[Admin Alert Error - Member Application]:', err?.message || err));
+      sendAdminNotification({
+        type: 'MEMBER',
+        title: isTryoutPage ? 'Đăng Ký Try-Out CLB DVA' : 'Đăng Ký Thành Viên CLB (Phí 100k)',
+        code: dto.id,
+        customerName: dto.fullName,
+        phone: dto.zalo || '',
+        email: dto.gmail || undefined,
+        amount: clubEntryQr.amount,
+        transferContent: clubEntryQr.transferContent,
+        details: [
+          { label: 'Trạng thái phí', value: paymentStatusLabel },
+          { label: 'Vị trí', value: formatMemberPosition(dto.position || 'N/A') },
+          { label: 'Số áo mong muốn', value: jerseyDisplay },
+          { label: 'Cấp độ', value: formatMemberLevel(dto.level) },
+          { label: 'Giới tính', value: dto.gender === 'MALE' ? 'Nam' : dto.gender === 'FEMALE' ? 'Nữ' : null },
+          {
+            label: 'Chiều cao / Cân nặng',
+            value: `${dto.height}cm${dto.weight ? ` / ${dto.weight}kg` : ''}`,
+          },
+          { label: 'Tầm bật', value: reachDisplay },
+          { label: 'Chiến thuật', value: formatMemberTactics(dto.rotationKnowledge) },
+          { label: 'Kinh nghiệm', value: dto.experience || null },
+          { label: 'Ngày mong muốn', value: dto.preferredDays || null },
+          { label: 'Quê quán', value: dto.hometownCountry || 'N/A' },
+        ],
+      }).catch((err) => console.error('[Admin Alert Error - Member Application]:', err?.message || err));
+    } catch (sideEffectErr: any) {
+      console.error('[Registration Post-Save Side-Effect Error]:', sideEffectErr?.message || sideEffectErr);
+    }
+  });
 
   return {
     ...dto,

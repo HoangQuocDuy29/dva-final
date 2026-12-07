@@ -33,8 +33,9 @@ assertSecurityConfig();
 
 export const app = express();
 
-if (env.trustProxy) {
-  app.set('trust proxy', Number(env.trustProxy) || env.trustProxy);
+const rawTrustProxy = String(env.trustProxy || '').trim().toLowerCase();
+if (rawTrustProxy && rawTrustProxy !== '0' && rawTrustProxy !== 'false') {
+  app.set('trust proxy', rawTrustProxy === 'true' ? true : Number(rawTrustProxy) || env.trustProxy);
 }
 app.disable('x-powered-by');
 app.use(securityHeaders);
