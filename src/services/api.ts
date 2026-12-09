@@ -1106,6 +1106,10 @@ export const trainingService = {
     });
   },
 
+  async sendCourtGuide(id: string, payload: { courtName?: string; courtAddress?: string; mapsUrl?: string; gateImageUrl?: string; entryNote?: string; customNote?: string }): Promise<{ success: boolean; email: string; registrationCode: string; emailId?: string }> {
+    return request(`/bookings/registrations/${encodeURIComponent(id)}/send-court-guide`, { method: 'POST', body: JSON.stringify(payload) });
+  },
+
   async deleteRegistration(id: string): Promise<{ success: boolean }> {
     return request<{ success: boolean }>(`/training/registrations/${id}`, {
       method: 'DELETE',

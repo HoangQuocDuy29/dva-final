@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { Router } from 'express';
 import { env } from '../../config/env';
 import { isStaff, isSuperAdmin } from '../../middlewares/auth.middleware';
-import { requireSuperAdmin } from '../../middlewares/rbac.middleware';
+import { requireAdminOrSuperAdmin, requireSuperAdmin } from '../../middlewares/rbac.middleware';
 import {
   ah,
   publicWriteLimiter,
@@ -23,6 +23,7 @@ import {
   GUEST_SESSION_CREATE_SCHEMA,
   GUEST_SESSION_CREDIT_SCHEMA,
   GUEST_SESSION_STATUS_SCHEMA,
+  TRAINING_COURT_GUIDE_SCHEMA,
   TRAINING_REGISTER_SCHEMA,
   TRAINING_REGISTRATION_STATUS_SCHEMA,
   TRAINING_REGISTRATION_UPDATE_SCHEMA,
@@ -52,6 +53,7 @@ import {
   listTrainingRegistrations,
   processPaymentWebhook,
   registerTraining,
+  sendTrainingRegistrationCourtGuide,
   toggleClosedSlot,
   toggleCourtMaintenance,
   toggleTrainingCourseVisibility,
@@ -327,6 +329,10 @@ bookingsRouter.patch(
     res.json(updated);
   })
 );
+
+bookingsRouter.post('/bookings/registrations/:id/send-court-guide', requireAdminOrSuperAdmin, ah(async (req, res) => {
+  res.json(await sendTrainingRegistrationCourtGuide(req.params.id, sanitize(req.body || {}, TRAINING_COURT_GUIDE_SCHEMA, { partial: true })));
+}));
 
 bookingsRouter.delete(
   '/training/registrations/:id',

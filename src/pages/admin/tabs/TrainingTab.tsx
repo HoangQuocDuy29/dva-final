@@ -19,7 +19,7 @@ const COURSES_PAGE_SIZE = 6;
 export const TrainingTab: React.FC = () => {
   const {
     isSuperAdmin,
-    data: { trainingRegs, coursesList },
+    data: { trainingRegs, coursesList, courtsList, venuesList },
     setData: { setTrainingRegs, setCoursesList },
     notify,
   } = useAdminDashboard();
@@ -495,10 +495,13 @@ export const TrainingTab: React.FC = () => {
         mode={regModalMode}
         onModeChange={setRegModalMode}
         courses={coursesList}
+        courts={courtsList}
+        venues={venuesList}
         canEdit={isSuperAdmin}
         onClose={() => setSelectedRegId(null)}
         onSave={handleSaveRegistration}
         onQuickStatusChange={handleUpdateTrainingStatus}
+        onNotify={notify}
       />
     </>
   );

@@ -365,6 +365,8 @@ export const TRAINING_REGISTRATION_UPDATE_SCHEMA: Schema = {
   packageDetails: OPTIONAL_PACKAGE_DETAILS,
 };
 
+export const TRAINING_COURT_GUIDE_SCHEMA: Schema = { courtName: S(150), courtAddress: S(250), mapsUrl: S(400), gateImageUrl: S(500), entryNote: S(400), customNote: S(1000) };
+
 export const MEMBER_REGISTER_SCHEMA: Schema = {
   source: S(30),
   fullName: S(100, 2),

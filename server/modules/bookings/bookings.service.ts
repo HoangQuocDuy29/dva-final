@@ -23,11 +23,15 @@ import {
   toMinutes,
 } from '../../../src/shared/schedule';
 import {
+  COURT_DEFAULT_ADDRESS,
+  COURT_DEFAULT_MAPS_URL,
+  COURT_GATE_IMAGE,
   generateGuestSessionTransferDescription,
   GuestSessionEmailPayload,
   sendAdminNotification,
   sendBookingConfirmationEmail,
   sendGuestSessionEmail,
+  sendTrainingCourtGuideEmail,
   sendTrainingRegistrationEmail,
 } from '../../utils/email.service';
 import {
@@ -1084,6 +1088,27 @@ export async function deleteTrainingRegistration(id: string) {
   const existing = await prisma.trainingRegistration.findUnique({ where: { id }, select: { id: true } });
   if (existing) await prisma.trainingRegistration.delete({ where: { id } });
   return { success: true, message: 'Registration deleted' };
+}
+
+export async function sendTrainingRegistrationCourtGuide(id: string, opts: { courtName?: string; courtAddress?: string; mapsUrl?: string; gateImageUrl?: string; entryNote?: string; customNote?: string } = {}) {
+  const reg = await prisma.trainingRegistration.findUnique({ where: { id }, include: { course: { select: { price: true, title: true } } } });
+  if (!reg) throw new HttpError(404, 'Không tìm thấy đơn đăng ký.');
+  const email = (reg.email || '').trim();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, 'Đơn đăng ký này chưa có địa chỉ email khách hàng');
+  const details = sanitizePackageDetails(reg.packageDetails);
+  const registrationCode = details?.registrationCode || reg.id.slice(0, 10).toUpperCase();
+  const sent = await sendTrainingCourtGuideEmail({
+    email, phone: reg.phone || '', fullName: reg.fullName, registrationCode,
+    packageName: reg.courseTitle || reg.course?.title || 'Gói tập / Scrimmage DVA',
+    level: reg.experienceLevel || 'Intermediate', preferredTime: reg.preferredTimeSlot || 'Linh hoạt',
+    fee: details?.amount ?? reg.course?.price ?? 0,
+    courtName: opts.courtName?.trim() || 'Nhà thi đấu Thông Tin (Sân BTL Thông Tin)',
+    courtAddress: opts.courtAddress?.trim() || COURT_DEFAULT_ADDRESS,
+    mapsUrl: opts.mapsUrl?.trim() || COURT_DEFAULT_MAPS_URL,
+    gateImageUrl: opts.gateImageUrl?.trim() || COURT_GATE_IMAGE,
+    entryNote: opts.entryNote, customNote: opts.customNote, packageDetails: details,
+  });
+  return { success: true, email, registrationCode, emailId: sent.id };
 }
 
 // ============================================================================

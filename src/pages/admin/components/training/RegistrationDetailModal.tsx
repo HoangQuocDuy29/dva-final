@@ -19,8 +19,11 @@ import {
   CheckCircle2,
   XCircle,
   Users,
+  Send,
+  MapPin,
 } from 'lucide-react';
-import { TrainingCourse, TrainingRegistration } from '../../../../types';
+import { Court, TrainingCourse, TrainingRegistration, VolleyballVenue } from '../../../../types';
+import { trainingService } from '../../../../services/api';
 import {
   formatRosterForZaloCopy,
   formatTrainingTransferContent,
@@ -50,6 +53,8 @@ export interface RegistrationDetailModalProps {
   mode: RegistrationModalMode;
   onModeChange: (mode: RegistrationModalMode) => void;
   courses: TrainingCourse[];
+  courts?: Court[];
+  venues?: VolleyballVenue[];
   canEdit: boolean;
   onClose: () => void;
   onSave: (id: string, payload: RegistrationEditPayload) => Promise<void>;
@@ -57,7 +62,11 @@ export interface RegistrationDetailModalProps {
     id: string,
     status: 'PENDING' | 'CONFIRMED' | 'CANCELLED'
   ) => Promise<void>;
+  onNotify?: (msg: string, ms?: number) => void;
 }
+
+const DEFAULT_GATE_IMAGE = 'https://res.cloudinary.com/dsezvx7xf/image/upload/v1793177550/4855e108-747c-4517-8f29-eb130796805b.png';
+const DEFAULT_VENUE = { id: 'dva-btl', courtName: 'Nhà thi đấu Thông Tin (Sân BTL Thông Tin)', courtAddress: '155 Trường Chinh, Thanh Xuân, Hà Nội', mapsUrl: 'https://maps.app.goo.gl/hkqofjzojcUoE39M7', gateImageUrl: DEFAULT_GATE_IMAGE, entryNote: 'Đi thẳng vào cổng chính, gửi xe máy/ô tô ngay trong khuôn viên nhà thi đấu trước khi vào sân.' };
 
 const SKILL_LEVEL_OPTIONS = [
   { value: 'Junior', label: 'Junior — Trung cấp & Nền tảng' },
@@ -146,10 +155,13 @@ export const RegistrationDetailModal: React.FC<RegistrationDetailModalProps> = (
   mode,
   onModeChange,
   courses,
+  courts = [],
+  venues = [],
   canEdit,
   onClose,
   onSave,
   onQuickStatusChange,
+  onNotify,
 }) => {
   const [form, setForm] = useState<RegistrationEditPayload>({
     fullName: '',
@@ -166,6 +178,25 @@ export const RegistrationDetailModal: React.FC<RegistrationDetailModalProps> = (
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<'phone' | 'email' | 'notes' | 'id' | 'transfer' | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [sendingGuide, setSendingGuide] = useState(false);
+  const [selectedVenueId, setSelectedVenueId] = useState(DEFAULT_VENUE.id);
+  const [guideForm, setGuideForm] = useState({ ...DEFAULT_VENUE, customNote: '' });
+
+  const venueOptions = useMemo(() => {
+    const list = [DEFAULT_VENUE];
+    const seen = new Set([DEFAULT_VENUE.courtName.toLowerCase()]);
+    const add = (id: string, name?: string | null, addr?: string | null, img?: string | null, note?: string | null, lat?: number, lng?: number) => {
+      const n = (name || '').trim();
+      if (!n || seen.has(n.toLowerCase())) return;
+      seen.add(n.toLowerCase());
+      const a = (addr || DEFAULT_VENUE.courtAddress).trim();
+      list.push({ id, courtName: n, courtAddress: a, mapsUrl: lat && lng ? `https://www.google.com/maps/search/?api=1&query=${lat},${lng}` : `https://maps.google.com/?q=${encodeURIComponent(`${n}, ${a}`)}`, gateImageUrl: img && /^https?:\/\//i.test(img) ? img : DEFAULT_GATE_IMAGE, entryNote: note?.trim() || DEFAULT_VENUE.entryNote });
+    };
+    courts.forEach((c) => add(`c:${c.id}`, c.name, c.address, c.imageUrl));
+    venues.forEach((v) => !v.isClosed && add(`v:${v.id}`, v.name, v.address, v.coverUrl || v.imageUrl, v.entryNote, v.latitude, v.longitude));
+    return list;
+  }, [courts, venues]);
 
   const [openDropdown, setOpenDropdown] = useState<'course' | 'level' | 'status' | null>(null);
   const courseDropdownRef = useRef<HTMLDivElement>(null);
@@ -188,6 +219,7 @@ export const RegistrationDetailModal: React.FC<RegistrationDetailModalProps> = (
       setOpenDropdown(null);
       setCopiedField(null);
       setErrorMsg(null);
+      setGuideOpen(false);
     }
   }, [isOpen]);
 
@@ -368,6 +400,19 @@ export const RegistrationDetailModal: React.FC<RegistrationDetailModalProps> = (
     } finally {
       setStatusUpdating(false);
     }
+  };
+
+  const handleSendCourtGuide = async () => {
+    if (sendingGuide || !registration.email?.trim()) return;
+    setSendingGuide(true);
+    setErrorMsg(null);
+    try {
+      const res = await trainingService.sendCourtGuide(registration.id, guideForm);
+      onNotify?.(`Đã gửi email hướng dẫn đến sân tới ${res.email}`, 4500);
+      setGuideOpen(false);
+      setGuideForm((p) => ({ ...p, customNote: '' }));
+    } catch (err: any) { setErrorMsg(err?.message || 'Không thể gửi email hướng dẫn đến sân.'); }
+    finally { setSendingGuide(false); }
   };
 
   const selectedStatusMeta =
@@ -773,6 +818,40 @@ export const RegistrationDetailModal: React.FC<RegistrationDetailModalProps> = (
                   </div>
                 ) : null}
               </div>
+
+              {guideOpen && (
+                <div className="rounded-2xl bg-[#101624] border border-emerald-500/35 p-4 space-y-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="font-bold text-emerald-300 flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5" />
+                      <span>Gửi Mail Hướng Dẫn → <span className="font-mono text-white">{registration.email}</span></span>
+                    </div>
+                    <select aria-label="Chọn Venue / Sân thi đấu" value={selectedVenueId} onChange={(e) => { const v = venueOptions.find((o) => o.id === e.target.value); setSelectedVenueId(e.target.value); if (v) setGuideForm((f) => ({ ...f, ...v })); }} className="px-2.5 py-1.5 rounded-xl bg-black/50 border border-emerald-400/35 text-emerald-100 text-[11px] font-semibold cursor-pointer max-w-full">
+                      {venueOptions.map((v) => <option key={v.id} value={v.id} className="bg-[#0B0D12] text-white">{v.courtName}</option>)}
+                    </select>
+                  </div>
+                  <div className="flex items-center gap-3 rounded-xl bg-black/30 border border-white/10 p-2.5">
+                    <img src={guideForm.gateImageUrl || DEFAULT_GATE_IMAGE} alt="Ảnh cổng sân" className="w-20 h-14 rounded-lg object-cover border border-white/15 shrink-0" />
+                    <div className="min-w-0 text-[11px] space-y-0.5">
+                      <div className="font-bold text-white truncate">{guideForm.courtName}</div>
+                      <div className="text-slate-400 truncate">{guideForm.courtAddress}</div>
+                      <div className="text-emerald-300/90 text-[10px]">Ảnh cổng sân &amp; nhắc đến trước 15 phút sẽ được đính kèm trong email</div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {([['courtName', 'Tên sân', ''], ['courtAddress', 'Địa chỉ sân', ''], ['mapsUrl', 'Link Google Maps', 'sm:col-span-2 font-mono'], ['customNote', 'Ghi chú thêm cho đội (tùy chọn)...', 'sm:col-span-2']] as const).map(([k, ph, cls]) => (
+                      <input key={k} type={k === 'mapsUrl' ? 'url' : 'text'} value={guideForm[k]} onChange={(e) => setGuideForm((f) => ({ ...f, [k]: e.target.value }))} placeholder={ph} className={`${cls} w-full px-3 py-2 rounded-xl bg-black/40 border border-white/12 text-white text-xs`} />
+                    ))}
+                  </div>
+                  <div className="flex items-center justify-end gap-2">
+                    <button type="button" disabled={sendingGuide} onClick={() => setGuideOpen(false)} className="h-8 px-3 rounded-full bg-white/[0.06] text-slate-300 text-xs font-semibold cursor-pointer">Hủy</button>
+                    <button type="button" disabled={sendingGuide} onClick={handleSendCourtGuide} className="h-8 px-4 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60">
+                      {sendingGuide ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                      <span>{sendingGuide ? 'Đang gửi...' : 'Xác nhận gửi Email'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Footer (View Mode) */}
@@ -809,6 +888,10 @@ export const RegistrationDetailModal: React.FC<RegistrationDetailModalProps> = (
                   className="h-9 px-4 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/12 text-slate-300 hover:text-white text-xs font-semibold transition-colors duration-150 cursor-pointer"
                 >
                   Đóng
+                </button>
+                <button type="button" disabled={!registration.email?.trim()} title={!registration.email?.trim() ? 'Khách chưa nhập email' : `Gửi hướng dẫn đến sân tới ${registration.email}`} onClick={() => setGuideOpen((v) => !v)} className="h-9 px-4 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Gửi Mail Hướng Dẫn</span>
                 </button>
                 {canEdit && (
                   <button
