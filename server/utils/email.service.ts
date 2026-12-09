@@ -10,7 +10,7 @@ import {
   buildTryoutResultEmailHtml,
   getTryoutDayInfo,
 } from '../../src/shared/tryoutEmail';
-import { isScrimmagePackageType, resolveTrainingPackageType, type TrainingPackageDetails } from '../../src/shared/trainingPackages';
+import { getPackageSpecificFields, isScrimmagePackageType, resolveTrainingPackageType, type TrainingPackageDetails } from '../../src/shared/trainingPackages';
 
 dotenv.config();
 
@@ -142,6 +142,7 @@ export interface TrainingEmailPayload {
   notes?: string | null;
   amount: number | string;
   transferContent?: string;
+  packageDetails?: TrainingPackageDetails | null;
 }
 
 export interface MemberEmailPayload {
@@ -185,6 +186,7 @@ export interface GuestSessionEmailPayload {
   amount: number; // Mức phí giữ chỗ (VND)
   transferContent?: string; // Cú pháp chuyển khoản đã tạo & lưu DB
   notes?: string;
+  alreadyPaid?: boolean;
 }
 
 export interface AdminNotificationDetail {
@@ -905,11 +907,22 @@ export function getTrainingRegistrationHtml(payload: {
   transfer_content: string;
   vietqr_url?: string;
   notes: string;
+  packageDetails?: TrainingPackageDetails | null;
 }): string {
   const hotline = process.env.HOTLINE || '0768 299 329';
   const gateImg = COURT_GATE_IMAGE;
   const mapsLink = COURT_DEFAULT_MAPS_URL;
   const addressText = COURT_DEFAULT_ADDRESS;
+  const pkgType = payload.packageDetails?.packageType || resolveTrainingPackageType({ title: payload.package_name });
+  const isScrimmage = isScrimmagePackageType(pkgType);
+  const specificRowsHtml = isScrimmage && payload.packageDetails
+    ? [
+        ...(pkgType === 'FULL_TEAM_SCRIMMAGE' && payload.packageDetails.teamName
+          ? [{ label: 'Tên Team / CLB', receiptLabel: 'Team / Club', value: `${payload.packageDetails.teamName}${payload.packageDetails.roster?.length ? ` (${payload.packageDetails.roster.length} TV)` : ''}` }]
+          : []),
+        ...getPackageSpecificFields(payload.packageDetails),
+      ].map((f) => `<tr><td style="padding:9px 0;border-bottom:1px solid #1e293b;font-size:13px;color:#94a3b8;">${escapeHtml(f.label)}<br /><span style="font-size:11px;color:#64748b;font-style:italic;">${escapeHtml(f.receiptLabel)}</span></td><td style="padding:9px 0;border-bottom:1px solid #1e293b;font-size:13px;color:#e0f2fe;text-align:right;font-weight:600;">${escapeHtml(f.value)}</td></tr>`).join('')
+    : '';
 
   const cleanTransfer = (payload.transfer_content || `DVA_${payload.order_code}`).trim();
   const trainingQrUrl =
@@ -922,7 +935,7 @@ export function getTrainingRegistrationHtml(payload: {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tiếp nhận đăng ký khóa tập / Training Registration - ${escapeHtml(payload.order_code)}</title>
+  <title>${isScrimmage ? 'Tiếp nhận đăng ký buổi giao lưu / Scrimmage Booking' : 'Tiếp nhận đăng ký khóa tập / Training Registration'} - ${escapeHtml(payload.order_code)}</title>
 </head>
 <body style="margin:0;padding:0;background-color:#0b0f19;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#e2e8f0;">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#0b0f19;padding:32px 16px;">
@@ -937,10 +950,10 @@ export function getTrainingRegistrationHtml(payload: {
                 DVA VOLLEYBALL CLUB
               </div>
               <h1 style="margin:0;font-size:22px;font-weight:900;color:#ffffff;letter-spacing:-0.5px;">
-                TIẾP NHẬN ĐĂNG KÝ KHÓA TẬP
+                ${isScrimmage ? 'TIẾP NHẬN ĐĂNG KÝ BUỔI GIAO LƯU' : 'TIẾP NHẬN ĐĂNG KÝ KHÓA TẬP'}
               </h1>
               <div style="font-size:13px;font-weight:700;color:#bae6fd;margin-top:4px;letter-spacing:0.5px;">
-                TRAINING ENROLLMENT &amp; SCRIMMAGE
+                ${isScrimmage ? 'SCRIMMAGE BOOKING RECEIVED' : 'TRAINING ENROLLMENT &amp; SCRIMMAGE'}
               </div>
               <div style="margin-top:12px;">
                 <span style="display:inline-block;background:rgba(0,0,0,0.35);padding:6px 16px;border-radius:20px;border:1px solid rgba(255,255,255,0.25);font-family:monospace;font-size:13px;color:#e0f2fe;font-weight:700;">
@@ -957,10 +970,14 @@ export function getTrainingRegistrationHtml(payload: {
                 Xin chào / Dear <strong>${escapeHtml(payload.full_name)}</strong>,
               </p>
               <p style="margin:0 0 6px;font-size:14px;line-height:1.6;color:#cbd5e1;">
-                Chào mừng bạn đến với chương trình đào tạo của <strong style="color:#38bdf8;">DVA Volleyball Club</strong>! Chúng tôi đã ghi nhận thông tin đăng ký khóa tập của bạn thành công.
+                ${isScrimmage
+                  ? 'Cảm ơn bạn đã đăng ký tham gia buổi giao lưu bóng chuyền cùng <strong style="color:#38bdf8;">DVA Volleyball Club</strong>! Chúng tôi đã ghi nhận thông tin đặt suất chơi của bạn thành công.'
+                  : 'Chào mừng bạn đến với chương trình đào tạo của <strong style="color:#38bdf8;">DVA Volleyball Club</strong>! Chúng tôi đã ghi nhận thông tin đăng ký khóa tập của bạn thành công.'}
               </p>
               <p style="margin:0 0 24px;font-size:13px;line-height:1.6;color:#94a3b8;font-style:italic;">
-                Welcome to <strong style="color:#38bdf8;">DVA Volleyball Club</strong> training program! We have successfully received your training/scrimmage registration.
+                ${isScrimmage
+                  ? 'Thank you for registering for a volleyball scrimmage session with <strong style="color:#38bdf8;">DVA Volleyball Club</strong>! We have successfully recorded your session booking.'
+                  : 'Welcome to <strong style="color:#38bdf8;">DVA Volleyball Club</strong> training program! We have successfully received your training/scrimmage registration.'}
               </p>
 
               <!-- Thông tin chi tiết gói tập (Song ngữ) -->
@@ -975,7 +992,7 @@ export function getTrainingRegistrationHtml(payload: {
                 </tr>
                 <tr>
                   <td style="padding:9px 0;border-bottom:1px solid #1e293b;font-size:13px;color:#94a3b8;">
-                    Gói tập / Khóa học<br /><span style="font-size:11px;color:#64748b;font-style:italic;">Training Package</span>
+                    ${isScrimmage ? 'Gói giao lưu<br /><span style="font-size:11px;color:#64748b;font-style:italic;">Scrimmage Package</span>' : 'Gói tập / Khóa học<br /><span style="font-size:11px;color:#64748b;font-style:italic;">Training Package</span>'}
                   </td>
                   <td style="padding:9px 0;border-bottom:1px solid #1e293b;font-size:14px;font-weight:700;color:#38bdf8;text-align:right;">
                     ${escapeHtml(payload.package_name)}
@@ -983,7 +1000,7 @@ export function getTrainingRegistrationHtml(payload: {
                 </tr>
                 <tr>
                   <td style="padding:9px 0;border-bottom:1px solid #1e293b;font-size:13px;color:#94a3b8;">
-                    Họ tên học viên<br /><span style="font-size:11px;color:#64748b;font-style:italic;">Trainee Name</span>
+                    ${isScrimmage ? 'Họ tên người chơi<br /><span style="font-size:11px;color:#64748b;font-style:italic;">Player Name</span>' : 'Họ tên học viên<br /><span style="font-size:11px;color:#64748b;font-style:italic;">Trainee Name</span>'}
                   </td>
                   <td style="padding:9px 0;border-bottom:1px solid #1e293b;font-size:13px;font-weight:600;color:#f8fafc;text-align:right;">
                     ${escapeHtml(payload.full_name)}
@@ -1015,20 +1032,20 @@ export function getTrainingRegistrationHtml(payload: {
                 </tr>
                 <tr>
                   <td style="padding:9px 0;border-bottom:1px solid #1e293b;font-size:13px;color:#94a3b8;">
-                    Khung giờ tập<br /><span style="font-size:11px;color:#64748b;font-style:italic;">Training Schedule</span>
+                    ${isScrimmage ? 'Lịch thi đấu<br /><span style="font-size:11px;color:#64748b;font-style:italic;">Session Schedule</span>' : 'Khung giờ tập<br /><span style="font-size:11px;color:#64748b;font-style:italic;">Training Schedule</span>'}
                   </td>
                   <td style="padding:9px 0;border-bottom:1px solid #1e293b;font-size:13px;color:#38bdf8;text-align:right;font-weight:600;">
                     ${escapeHtml(payload.preferred_time || 'Linh hoạt theo lịch CLB / Flexible per Club schedule')}
                   </td>
                 </tr>
-                <tr>
+                ${specificRowsHtml || `<tr>
                   <td style="padding:9px 0;border-bottom:1px solid #1e293b;font-size:13px;color:#94a3b8;">
                     Mục tiêu / Vị trí<br /><span style="font-size:11px;color:#64748b;font-style:italic;">Target Skill &amp; Position</span>
                   </td>
                   <td style="padding:9px 0;border-bottom:1px solid #1e293b;font-size:13px;color:#cbd5e1;text-align:right;">
                     ${escapeHtml(payload.target_skill || 'Linh hoạt / Flexible')}
                   </td>
-                </tr>
+                </tr>`}
                 <tr>
                   <td style="padding:9px 0;border-bottom:1px solid #1e293b;font-size:13px;color:#94a3b8;">
                     Ghi chú<br /><span style="font-size:11px;color:#64748b;font-style:italic;">Notes</span>
@@ -1047,7 +1064,7 @@ export function getTrainingRegistrationHtml(payload: {
                 </tr>
                 <tr>
                   <td style="padding:12px 0 4px;font-size:13px;color:#94a3b8;">
-                    Mức học phí<br /><span style="font-size:11px;color:#64748b;font-style:italic;">Training Fee</span>
+                    ${isScrimmage ? 'Phí giao lưu<br /><span style="font-size:11px;color:#64748b;font-style:italic;">Session Fee</span>' : 'Mức học phí<br /><span style="font-size:11px;color:#64748b;font-style:italic;">Training Fee</span>'}
                   </td>
                   <td style="padding:12px 0 4px;font-size:16px;font-weight:800;color:#4ade80;text-align:right;font-family:monospace;">
                     ${escapeHtml(payload.formatted_amount)}
@@ -1058,25 +1075,25 @@ export function getTrainingRegistrationHtml(payload: {
               <!-- KHỐI MÃ VIETQR THANH TOÁN TỰ ĐỘNG (QR PAYMENT BOX) -->
               <div style="background-color:#0f172a;border:1px solid #1e293b;border-radius:14px;padding:20px;margin-bottom:24px;text-align:center;">
                 <div style="font-size:13px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#38bdf8;margin-bottom:4px;">
-                  💳 MÃ VIETQR THANH TOÁN HỌC PHÍ TỰ ĐỘNG
+                  ${isScrimmage ? '💳 MÃ VIETQR THANH TOÁN PHÍ GIAO LƯU TỰ ĐỘNG' : '💳 MÃ VIETQR THANH TOÁN HỌC PHÍ TỰ ĐỘNG'}
                 </div>
                 <div style="font-size:12px;font-weight:600;color:#94a3b8;margin-bottom:14px;font-style:italic;">
-                  AUTOMATED VIETQR TUITION PAYMENT
+                  ${isScrimmage ? 'AUTOMATED VIETQR SESSION FEE PAYMENT' : 'AUTOMATED VIETQR TUITION PAYMENT'}
                 </div>
 
                 <!-- Dòng nhắc nhở thân thiện (Song ngữ) -->
                 <div style="margin:0 auto 16px auto;padding:12px 16px;background:rgba(2,132,199,0.1);border-radius:10px;border-left:3px solid #38bdf8;text-align:left;max-width:520px;">
                   <p style="margin:0 0 6px;font-size:13px;line-height:1.5;color:#e0f2fe;">
-                    💬 <strong>VI:</strong> Nếu bạn chưa kịp thanh toán trên website, bạn có thể mở ứng dụng ngân hàng và quét mã QR phía trên để hoàn tất học phí bất kỳ lúc nào.
+                    💬 <strong>VI:</strong> Nếu bạn chưa kịp thanh toán trên website, bạn có thể mở ứng dụng ngân hàng và quét mã QR phía dưới để hoàn tất ${isScrimmage ? 'phí giao lưu' : 'học phí'} bất kỳ lúc nào.
                   </p>
                   <p style="margin:0;font-size:12px;line-height:1.5;color:#94a3b8;font-style:italic;">
-                    💬 <strong>EN:</strong> If you haven&#39;t completed the payment on the website, you can scan the QR code above using your banking app to finalize your tuition anytime.
+                    💬 <strong>EN:</strong> If you haven&#39;t completed the payment on the website, you can scan the QR code below using your banking app to finalize your ${isScrimmage ? 'session fee' : 'tuition'} anytime.
                   </p>
                 </div>
 
                 <!-- Ảnh VietQR -->
                 <div style="margin:12px auto;display:inline-block;">
-                  <img src="${escapeHtml(trainingQrUrl)}" alt="Mã VietQR thanh toán học phí" style="max-width:100%;width:240px;height:auto;border-radius:12px;display:block;margin:0 auto;border:1px solid #334155;box-shadow:0 4px 14px rgba(0,0,0,0.4);" />
+                  <img src="${escapeHtml(trainingQrUrl)}" alt="${isScrimmage ? 'Mã VietQR thanh toán phí giao lưu' : 'Mã VietQR thanh toán học phí'}" style="max-width:100%;width:240px;height:auto;border-radius:12px;display:block;margin:0 auto;border:1px solid #334155;box-shadow:0 4px 14px rgba(0,0,0,0.4);" />
                 </div>
                 <p style="margin:6px 0 16px 0;font-size:12px;color:#94a3b8;line-height:1.4;">
                   (Mở app ngân hàng bất kỳ để quét mã VietQR tự động điền số tiền và nội dung)<br />
@@ -1111,7 +1128,7 @@ export function getTrainingRegistrationHtml(payload: {
                   </tr>
                   <tr>
                     <td style="padding:7px 0;border-bottom:1px solid #1e293b;font-size:12.5px;color:#94a3b8;">
-                      Số tiền học phí / Tuition Fee
+                      ${isScrimmage ? 'Phí giao lưu / Session Fee' : 'Số tiền học phí / Tuition Fee'}
                     </td>
                     <td style="padding:7px 0;border-bottom:1px solid #1e293b;font-size:14px;font-weight:800;color:#4ade80;text-align:right;font-family:monospace;">
                       ${escapeHtml(payload.formatted_amount)}
@@ -1138,7 +1155,7 @@ export function getTrainingRegistrationHtml(payload: {
                 
                 <div style="font-size:13.5px;line-height:1.6;color:#e0f2fe;margin-bottom:12px;">
                   <p style="margin:0 0 6px;">
-                    <strong>VI:</strong> Chúng tôi sẽ sớm liên hệ lại với bạn để xếp lịch tập. Nếu cần hỗ trợ gấp hoặc tư vấn thêm, bạn có thể chủ động liên hệ trực tiếp với Quốc Duy qua:
+                    <strong>VI:</strong> ${isScrimmage ? 'Ban tổ chức sẽ kiểm tra danh sách sân và gửi email xác nhận kèm hướng dẫn chi tiết đến sân cho bạn trước giờ bóng lăn. Nếu cần hỗ trợ gấp, bạn có thể chủ động liên hệ trực tiếp với Quốc Duy qua:' : 'Chúng tôi sẽ sớm liên hệ lại với bạn để xếp lịch tập. Nếu cần hỗ trợ gấp hoặc tư vấn thêm, bạn có thể chủ động liên hệ trực tiếp với Quốc Duy qua:'}
                   </p>
                   <ul style="margin:0;padding-left:20px;line-height:1.7;">
                     <li>Instagram: <a href="https://instagram.com/_nathan.hq_" target="_blank" style="color:#38bdf8;font-weight:700;text-decoration:none;">@_nathan.hq_</a></li>
@@ -1149,7 +1166,7 @@ export function getTrainingRegistrationHtml(payload: {
 
                 <div style="font-size:12.5px;line-height:1.6;color:#cbd5e1;font-style:italic;">
                   <p style="margin:0 0 6px;">
-                    <strong>EN:</strong> We will contact you shortly to schedule your session. If you need urgent assistance, feel free to reach out directly to Quoc Duy via:
+                    <strong>EN:</strong> ${isScrimmage ? 'Our organizers will review the court roster and send you a confirmation email with detailed venue directions before the session. If you need urgent assistance, feel free to reach out directly to Quoc Duy via:' : 'We will contact you shortly to schedule your session. If you need urgent assistance, feel free to reach out directly to Quoc Duy via:'}
                   </p>
                   <ul style="margin:0;padding-left:20px;line-height:1.7;">
                     <li>Instagram: <a href="https://instagram.com/_nathan.hq_" target="_blank" style="color:#38bdf8;font-weight:700;text-decoration:none;">@_nathan.hq_</a></li>
@@ -1162,14 +1179,14 @@ export function getTrainingRegistrationHtml(payload: {
               <!-- HƯỚNG DẪN ĐẾN SÂN TẬP (VENUE GUIDE BỔ SUNG: ĐỊA CHỈ, GOOGLE MAPS & ẢNH CỔNG) -->
               <div style="background-color:#0f172a;border:1px solid #1e293b;border-radius:14px;padding:20px;margin-bottom:24px;">
                 <h3 style="margin:0 0 4px;font-size:15px;font-weight:800;color:#f8fafc;letter-spacing:0.5px;">
-                  📍 ĐỊA ĐIỂM SÂN TẬP &amp; HƯỚNG DẪN ĐẾN SÂN
+                  ${isScrimmage ? '📍 ĐỊA ĐIỂM SÂN THI ĐẤU &amp; HƯỚNG DẪN ĐẾN SÂN' : '📍 ĐỊA ĐIỂM SÂN TẬP &amp; HƯỚNG DẪN ĐẾN SÂN'}
                 </h3>
                 <div style="font-size:12px;font-weight:600;color:#94a3b8;margin-bottom:12px;font-style:italic;">
-                  TRAINING VENUE &amp; LOCATION GUIDE
+                  ${isScrimmage ? 'SESSION VENUE &amp; LOCATION GUIDE' : 'TRAINING VENUE &amp; LOCATION GUIDE'}
                 </div>
                 
                 <p style="margin:0 0 6px;font-size:14px;line-height:1.6;color:#cbd5e1;">
-                  🏢 <strong>Địa chỉ sân tập / Training Venue:</strong> <span style="color:#38bdf8;font-weight:700;">${escapeHtml(addressText)}</span>
+                  🏢 <strong>${isScrimmage ? 'Địa chỉ sân thi đấu / Session Venue:' : 'Địa chỉ sân tập / Training Venue:'}</strong> <span style="color:#38bdf8;font-weight:700;">${escapeHtml(addressText)}</span>
                 </p>
 
                 <!-- Nút chỉ đường Google Maps -->
@@ -1196,24 +1213,24 @@ export function getTrainingRegistrationHtml(payload: {
               <!-- Lưu ý khi đi tập (Song ngữ) -->
               <div style="background-color:rgba(2,132,199,0.1);border-left:4px solid #0284c7;border-radius:10px;padding:14px 18px;margin-bottom:24px;">
                 <p style="margin:0 0 6px;font-size:14px;font-weight:700;color:#e0f2fe;line-height:1.5;">
-                  ℹ️ Lưu ý dành cho học viên khi tham gia buổi tập / Important Notes:
+                  ${isScrimmage ? 'ℹ️ Lưu ý dành cho người chơi khi tham gia buổi giao lưu / Important Notes:' : 'ℹ️ Lưu ý dành cho học viên khi tham gia buổi tập / Important Notes:'}
                 </p>
                 <p style="margin:0 0 4px;font-size:13px;color:#cbd5e1;line-height:1.5;">
-                  • Vui lòng có mặt trước giờ tập <strong>10–15 phút</strong> để khởi động kĩ càng.
+                  • Vui lòng có mặt trước giờ ${isScrimmage ? 'bóng lăn' : 'tập'} <strong>10–15 phút</strong> để khởi động kĩ càng.
                 </p>
                 <p style="margin:0 0 8px;font-size:12.5px;color:#94a3b8;line-height:1.5;font-style:italic;">
                   Please arrive <strong>10–15 minutes early</strong> for proper warm-up.
                 </p>
                 <p style="margin:0 0 4px;font-size:13px;color:#cbd5e1;line-height:1.5;">
-                  • Mang theo giày bóng chuyền chuyên dụng, trang phục tập thoải mái và bình nước cá nhân.
+                  • Mang theo giày bóng chuyền chuyên dụng, trang phục ${isScrimmage ? 'thi đấu' : 'tập'} thoải mái và bình nước cá nhân.
                 </p>
                 <p style="margin:0;font-size:12.5px;color:#94a3b8;line-height:1.5;font-style:italic;">
-                  Bring specialized volleyball shoes, comfortable training apparel, and a personal water bottle.
+                  Bring specialized volleyball shoes, comfortable ${isScrimmage ? 'matchplay' : 'training'} apparel, and a personal water bottle.
                 </p>
               </div>
 
               <p style="margin:0;font-size:13px;line-height:1.6;color:#94a3b8;text-align:center;">
-                📞 Hotline / Zalo tư vấn lớp tập / Support: <a href="tel:${escapeHtml(hotline.replace(/\s+/g, ''))}" style="color:#38bdf8;font-weight:700;text-decoration:none;">${escapeHtml(hotline)}</a> (Quốc Duy)
+                📞 ${isScrimmage ? 'Hotline / Zalo hỗ trợ buổi giao lưu' : 'Hotline / Zalo tư vấn lớp tập'} / Support: <a href="tel:${escapeHtml(hotline.replace(/\s+/g, ''))}" style="color:#38bdf8;font-weight:700;text-decoration:none;">${escapeHtml(hotline)}</a> (Quốc Duy)
               </p>
             </td>
           </tr>
@@ -1734,10 +1751,12 @@ export async function sendTrainingRegistrationEmail(
 
     const trainingQrUrl = `https://img.vietqr.io/image/MB-0002090671521-compact2.png?amount=${Number(payload.amount) || 0}&addInfo=${encodeURIComponent(cleanTransfer)}&accountName=HOANG%20QUOC%20DUY`;
 
+    const pkgType = payload.packageDetails?.packageType || resolveTrainingPackageType({ title: payload.packageName });
+    const isScrimmage = isScrimmagePackageType(pkgType);
     const traineeHtml = getTrainingRegistrationHtml({
       order_code: orderCode,
       package_name: payload.packageName || 'Gói tập DVA Volleyball',
-      full_name: payload.fullName || 'Học viên',
+      full_name: payload.fullName || (isScrimmage ? 'Người chơi' : 'Học viên'),
       phone: payload.phone || '',
       email: recipientEmail,
       level: payload.level || 'Junior',
@@ -1748,6 +1767,7 @@ export async function sendTrainingRegistrationEmail(
       transfer_content: cleanTransfer,
       vietqr_url: trainingQrUrl,
       notes: payload.notes || 'Không có',
+      packageDetails: payload.packageDetails,
     });
 
     let traineeMailSent = false;
@@ -1755,7 +1775,9 @@ export async function sendTrainingRegistrationEmail(
       const { data, error } = await client.emails.send({
         from: sender,
         to: recipientEmail,
-        subject: `[DVA Volleyball] Tiếp nhận đăng ký khóa tập / Training Registration - ${payload.packageName || 'Khóa học DVA'}`,
+        subject: isScrimmage
+          ? `[DVA Volleyball Club] Tiếp nhận đăng ký buổi giao lưu — Mã đơn ${orderCode}`
+          : `[DVA Volleyball] Tiếp nhận đăng ký khóa tập / Training Registration - ${payload.packageName || 'Khóa học DVA'}`,
         html: traineeHtml,
         replyTo: admin,
       });
@@ -1821,6 +1843,53 @@ export async function sendTrainingCourtGuideEmail(p: {
   const { data, error } = await getResendClient().emails.send({ from: getSenderEmail(), to: p.email.trim(), subject, html, replyTo: getAdminEmail() });
   if (error) throw new Error(error.message || 'Không thể gửi email qua Resend.');
   return { id: data?.id, subject, html };
+}
+
+export function buildTrainingFullSlotRejectionEmail(p: {
+  fullName: string; registrationCode: string; packageName: string; preferredTime: string;
+  fee: number; resolutionType: 'REFUND' | 'ROLLOVER' | 'NOT_PAID'; nextAvailableNote?: string;
+  memberRegisterUrl?: string; clientBaseUrl?: string;
+}): { subject: string; html: string; text: string } {
+  const baseUrl = (p.clientBaseUrl || process.env.FRONTEND_URL || 'https://dva-volleyball-hanoi.com').replace(/\/+$/, '');
+  const memberUrl = p.memberRegisterUrl?.trim() || `${baseUrl}/register`;
+  const refundUrl = `${baseUrl}/services/training-scrimmage?refund=${encodeURIComponent(p.registrationCode)}`;
+  const resType = p.resolutionType === 'ROLLOVER' || p.resolutionType === 'NOT_PAID' ? p.resolutionType : 'REFUND';
+  const feeText = `${new Intl.NumberFormat('vi-VN').format(Number(p.fee) || 0)} VNĐ`;
+  const statusTag = resType === 'REFUND' ? 'Hoàn tiền 100%' : resType === 'ROLLOVER' ? 'Bảo lưu sang buổi sau' : 'Hủy giữ chỗ (Chưa CK)';
+  const subject = `[DVA Volleyball Club] Thông báo tình trạng chỗ buổi Open Scrimmage (${statusTag}) — Mã đơn ${p.registrationCode}`;
+  const noteBlock = p.nextAvailableNote?.trim() ? `<div style="margin-top:10px;padding:9px 12px;background-color:#ffffff;border:1px solid #cbd5e1;border-radius:8px;font-size:12.5px;color:#1e293b;"><strong>Gợi ý buổi trống kế tiếp từ BTC:</strong> ${escapeHtml(p.nextAvailableNote.trim())}</div>` : '';
+  const resolutionHtml = resType === 'REFUND'
+    ? `<div style="background-color:#ecfdf5;border:1px solid #6ee7b7;border-left:4px solid #10b981;border-radius:14px;padding:16px;margin-bottom:16px;color:#065f46;"><div style="font-size:12px;font-weight:800;color:#047857;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">💚 Phương Án Xử Lý Phí — Hoàn Tiền 100%</div><p style="margin:0 0 12px;font-size:13.5px;line-height:1.65;color:#064e3b;">CLB xác nhận <strong>hoàn lại 100% số tiền ${feeText}</strong> bạn đã chuyển khoản. Nhấn nút bên dưới để nhập thông tin tài khoản nhận hoàn tiền nhanh (hoặc nhắn Zalo <strong>0768 299 329</strong>):</p><div style="text-align:center;margin:10px 0 4px;"><a href="${escapeHtml(refundUrl)}" target="_blank" rel="noopener" style="display:inline-block;padding:11px 22px;border-radius:999px;background-color:#059669;color:#ffffff;text-decoration:none;font-weight:800;font-size:13px;">💳 Nhập Thông Tin Nhận Hoàn Tiền →</a></div>${noteBlock}</div>`
+    : resType === 'ROLLOVER'
+      ? `<div style="background-color:#eff6ff;border:1px solid #93c5fd;border-left:4px solid #2563eb;border-radius:14px;padding:16px;margin-bottom:16px;color:#1e3a8a;"><div style="font-size:12px;font-weight:800;color:#1d4ed8;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">🔄 Phương Án Xử Lý Phí — Bảo Lưu Sang Buổi Kế Tiếp</div><p style="margin:0;font-size:13.5px;line-height:1.65;color:#1e3a8a;">CLB xác nhận <strong>bảo lưu nguyên vẹn khoản phí ${feeText}</strong> bạn đã chuyển khoản sang một buổi Open Scrimmage trống chỗ kế tiếp (không phát sinh thêm chi phí).</p>${noteBlock}</div>`
+      : `<div style="background-color:#f8fafc;border:1px solid #cbd5e1;border-left:4px solid #475569;border-radius:14px;padding:16px;margin-bottom:16px;color:#0f172a;"><div style="font-size:12px;font-weight:800;color:#334155;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">ℹ️ Trạng Thái Giữ Chỗ — Chưa Chuyển Khoản</div><p style="margin:0;font-size:13.5px;line-height:1.65;color:#0f172a;">Vì buổi tập này các Member chính thức đã đăng ký kín sân, CLB xin phép <strong>hủy giữ chỗ cho mã đơn ${escapeHtml(p.registrationCode)}</strong> — bạn <strong>không cần thực hiện chuyển khoản</strong> cho ca này.</p>${noteBlock}</div>`;
+  const html = `<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8" /><meta name="color-scheme" content="light" /><meta name="supported-color-schemes" content="light" /></head><body style="margin:0;padding:20px 10px;background-color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#0f172a;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:18px;overflow:hidden;"><tr><td style="background-color:#c2410c;background:linear-gradient(135deg,#991b1b 0%,#c2410c 60%,#ea580c 100%);padding:24px 20px;text-align:center;"><div style="font-size:11px;font-weight:800;letter-spacing:2px;color:#ffedd5;text-transform:uppercase;">DVA VOLLEYBALL CLUB</div><h1 style="margin:6px 0 4px;font-size:19px;font-weight:900;color:#ffffff;">THÔNG BÁO TÌNH TRẠNG CHỖ OPEN SCRIMMAGE</h1><div style="display:inline-block;margin-top:8px;padding:5px 14px;border-radius:999px;background-color:rgba(0,0,0,0.28);font-family:monospace;font-size:12px;color:#ffffff;font-weight:700;">MÃ ĐƠN: ${escapeHtml(p.registrationCode)}</div></td></tr><tr><td style="padding:20px;font-size:14px;line-height:1.65;color:#0f172a;background-color:#ffffff;"><div style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:16px;margin-bottom:16px;"><p style="margin:0 0 10px;color:#0f172a;">Xin chào <strong>${escapeHtml(p.fullName)}</strong>,</p><p style="margin:0 0 10px;color:#334155;">Cảm ơn bạn đã quan tâm và đăng ký buổi <strong>${escapeHtml(p.packageName)}</strong> (<strong>${escapeHtml(p.preferredTime)}</strong> — Mã đơn <strong style="font-family:monospace;color:#c2410c;">${escapeHtml(p.registrationCode)}</strong>).</p><p style="margin:0;color:#334155;">Rất mong bạn thông cảm vì buổi giao lưu này <strong>các Member chính thức của DVA đã đăng ký kín sân</strong>, nên CLB chưa thể sắp xếp suất chơi vãng lai cho bạn trong ca này.</p><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:12px;border-top:1px solid #e2e8f0;font-size:12.5px;"><tr><td style="padding:6px 0;color:#64748b;">Gói đăng ký</td><td style="padding:6px 0;text-align:right;font-weight:700;color:#0f172a;">${escapeHtml(p.packageName)}</td></tr><tr><td style="padding:6px 0;color:#64748b;border-top:1px solid #e2e8f0;">Lịch đã chọn</td><td style="padding:6px 0;text-align:right;font-weight:700;color:#0f172a;border-top:1px solid #e2e8f0;">${escapeHtml(p.preferredTime)}</td></tr><tr><td style="padding:6px 0;color:#64748b;border-top:1px solid #e2e8f0;">Phương án xử lý</td><td style="padding:6px 0;text-align:right;font-weight:800;color:#c2410c;border-top:1px solid #e2e8f0;">${statusTag}</td></tr></table></div>${resolutionHtml}<div style="background-color:#f3e8ff;border:1px solid #ddd6fe;border-left:4px solid #7c3aed;border-radius:14px;padding:18px;margin-bottom:16px;color:#1e1b4b;"><div style="font-size:12px;font-weight:800;color:#5b21b6;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">⭐ Mời Gia Nhập DVA Official Member</div><p style="margin:0 0 14px;font-size:13.5px;line-height:1.65;color:#1e1b4b;">Trở thành <strong>Thành viên chính thức (Member)</strong> của DVA Volleyball Club để <strong>luôn được ưu tiên giữ chỗ cố định trước khách vãng lai</strong> ở mọi buổi tập &amp; giao lưu, đồng thời hưởng mức phí hội viên ưu đãi hơn mỗi tháng.</p><div style="text-align:center;"><a href="${escapeHtml(memberUrl)}" target="_blank" rel="noopener" style="display:inline-block;padding:12px 24px;border-radius:999px;background-color:#ea580c;color:#ffffff;text-decoration:none;font-weight:800;font-size:13.5px;">🏐 Đăng Ký Thành Viên DVA Ngay →</a></div></div><div style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px;color:#334155;font-size:13px;"><div style="font-size:12px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">📞 Hỗ Trợ Trực Tiếp — Đội Trưởng Hoàng Quốc Duy (Nathan)</div><div><strong>Zalo / Hotline:</strong> <a href="tel:0768299329" style="color:#c2410c;font-weight:700;text-decoration:none;">0768 299 329</a> · <strong>WhatsApp:</strong> <a href="https://wa.me/84768299329" target="_blank" rel="noopener" style="color:#c2410c;font-weight:700;text-decoration:none;">+84 768 299 329</a></div><div style="margin-top:4px;"><strong>Instagram:</strong> <a href="https://instagram.com/_nathan.hq_" target="_blank" rel="noopener" style="color:#c2410c;font-weight:700;text-decoration:none;">@_nathan.hq_</a> · <strong>Website:</strong> <a href="${escapeHtml(baseUrl)}" target="_blank" rel="noopener" style="color:#c2410c;font-weight:700;text-decoration:none;">${escapeHtml(baseUrl)}</a></div></div></td></tr><tr><td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:12px 20px;text-align:center;font-size:11.5px;color:#64748b;">© ${new Date().getFullYear()} DVA Volleyball Club Hanoi · Hẹn gặp lại bạn ở các buổi giao lưu sắp tới!</td></tr></table></body></html>`;
+  const text = `Xin chào ${p.fullName}, buổi ${p.packageName} (${p.preferredTime} - Mã đơn ${p.registrationCode}) đã kín sân ưu tiên Member. Phương án: ${statusTag}.${resType === 'REFUND' ? ` Nhập thông tin hoàn tiền: ${refundUrl}` : ''}${p.nextAvailableNote?.trim() ? ` Gợi ý từ BTC: ${p.nextAvailableNote.trim()}` : ''} Đăng ký Member DVA: ${memberUrl} · Zalo Quốc Duy: 0768 299 329`;
+  return { subject, html, text };
+}
+
+export async function sendTrainingFullSlotRejectionEmail(p: {
+  email: string; fullName: string; registrationCode: string; packageName: string; preferredTime: string;
+  fee: number; resolutionType: 'REFUND' | 'ROLLOVER' | 'NOT_PAID'; nextAvailableNote?: string;
+  memberRegisterUrl?: string; clientBaseUrl?: string;
+}): Promise<{ id?: string; subject: string; html: string }> {
+  const { subject, html, text } = buildTrainingFullSlotRejectionEmail(p);
+  if (!getResendApiKey()) throw new Error('RESEND_API_KEY chưa được cấu hình trên máy chủ.');
+  const { data, error } = await getResendClient().emails.send({ from: getSenderEmail(), to: p.email.trim(), subject, html, text, replyTo: getAdminEmail() });
+  if (error) throw new Error(error.message || 'Không thể gửi email qua Resend.');
+  return { id: data?.id, subject, html };
+}
+
+export async function sendAdminRefundRequestEmail(p: {
+  registrationCode: string; fullName: string; phone?: string; email?: string; packageName: string;
+  fee: number; bankCode: string; bankName: string; accountNumber: string; accountHolder: string; qrUrl: string;
+}): Promise<{ id?: string }> {
+  const feeText = `${new Intl.NumberFormat('vi-VN').format(Number(p.fee) || 0)} VNĐ`;
+  const subject = `[DVA Admin] Yêu cầu hoàn tiền ${feeText} — Mã đơn ${p.registrationCode} (${p.fullName})`;
+  const html = `<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8" /><meta name="color-scheme" content="light" /></head><body style="margin:0;padding:18px 10px;background-color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#0f172a;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;"><tr><td style="background:linear-gradient(135deg,#b45309,#ea580c);padding:18px 20px;text-align:center;color:#ffffff;"><div style="font-size:11px;font-weight:800;letter-spacing:1.5px;">DVA ADMIN REFUND ALERT</div><h1 style="margin:4px 0 0;font-size:18px;font-weight:900;">Yêu cầu hoàn tiền ${feeText}</h1></td></tr><tr><td style="padding:18px;font-size:13.5px;line-height:1.6;"><div style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin-bottom:14px;"><div><strong>Mã đơn:</strong> <span style="font-family:monospace;color:#c2410c;">${escapeHtml(p.registrationCode)}</span></div><div><strong>Khách hàng:</strong> ${escapeHtml(p.fullName)} (${escapeHtml(p.phone || p.email || '')})</div><div><strong>Gói:</strong> ${escapeHtml(p.packageName)} · <strong>Số tiền:</strong> <span style="color:#047857;font-weight:800;">${feeText}</span></div><hr style="border:none;border-top:1px solid #e2e8f0;margin:10px 0;" /><div><strong>Ngân hàng:</strong> ${escapeHtml(p.bankName)} (${escapeHtml(p.bankCode)})</div><div><strong>Số tài khoản:</strong> <span style="font-family:monospace;font-weight:800;">${escapeHtml(p.accountNumber)}</span></div><div><strong>Chủ tài khoản:</strong> <strong>${escapeHtml(p.accountHolder)}</strong></div></div><div style="text-align:center;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:12px;"><div style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:8px;">📱 Quét mã VietQR để chuyển hoàn tiền ngay</div><img src="${escapeHtml(p.qrUrl)}" alt="VietQR Hoàn Tiền" style="width:260px;max-width:100%;height:auto;border-radius:10px;display:block;margin:0 auto;" /></div></td></tr></table></body></html>`;
+  if (!getResendApiKey()) return {};
+  const { data } = await getResendClient().emails.send({ from: getSenderEmail(), to: getAdminEmail(), subject, html });
+  return { id: data?.id };
 }
 
 // ============================================================================
@@ -2098,7 +2167,9 @@ export function getGuestSessionEmailHtml(data: {
   transfer_content: string;
   vietqr_url: string;
   notes?: string;
+  already_paid?: boolean;
 }): string {
+  const isPaid = Boolean(data.already_paid);
   const hotline = process.env.HOTLINE || '0768 299 329';
   const gateImg = COURT_GATE_IMAGE;
   const guideImg = DEFAULT_COURT_GUIDE_IMAGE;
@@ -2248,23 +2319,40 @@ export function getGuestSessionEmailHtml(data: {
                 </tr>
                 <tr>
                   <td style="padding:12px 0 4px;font-size:13px;color:#94a3b8;">
-                    Phí giữ chỗ<br /><span style="font-size:11px;color:#64748b;font-style:italic;">Reservation Fee</span>
+                    ${isPaid ? 'Trạng thái thanh toán<br /><span style="font-size:11px;color:#64748b;font-style:italic;">Payment Status</span>' : 'Phí giữ chỗ<br /><span style="font-size:11px;color:#64748b;font-style:italic;">Reservation Fee</span>'}
                   </td>
                   <td style="padding:12px 0 4px;font-size:16px;font-weight:800;color:#4ade80;text-align:right;font-family:monospace;">
-                    ${escapeHtml(data.formatted_amount)}
+                    ${isPaid ? '<span style="display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(16,185,129,0.18);border:1px solid #10b981;color:#34d399;font-size:12px;font-weight:800;">✅ ĐÃ THANH TOÁN / PAID</span>' : escapeHtml(data.formatted_amount)}
                   </td>
                 </tr>
-                <tr>
+                ${isPaid ? '' : `<tr>
                   <td style="padding:9px 0 4px;font-size:13px;color:#94a3b8;">
                     Cú pháp chuyển khoản<br /><span style="font-size:11px;color:#64748b;font-style:italic;">Transfer Content</span>
                   </td>
                   <td style="padding:9px 0 4px;font-size:13px;font-family:monospace;font-weight:700;color:#facc15;text-align:right;">
                     ${escapeHtml(data.transfer_content)}
                   </td>
-                </tr>
+                </tr>`}
               </table>
 
-              <!-- KHỐI MÃ VIETQR THANH TOÁN TỰ ĐỘNG (QR PAYMENT BOX) -->
+              ${isPaid ? `<!-- XÁC NHẬN ĐÃ THANH TOÁN (KHÔNG GỬI LẠI VIETQR) -->
+              <div style="background-color:rgba(16,185,129,0.12);border-left:4px solid #10b981;border-radius:12px;padding:16px 20px;margin-bottom:24px;">
+                <div style="font-size:13px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#34d399;margin-bottom:8px;">
+                  ✅ ĐÃ THANH TOÁN / PAYMENT CONFIRMED (PAID)
+                </div>
+                <p style="margin:0 0 8px;font-size:13.5px;line-height:1.6;color:#d1fae5;">
+                  <strong>VI:</strong> DVA đã xác nhận khoản thanh toán của bạn — slot chơi của bạn đã được giữ chính thức, bạn <strong>không cần chuyển khoản thêm</strong>.
+                </p>
+                <p style="margin:0 0 12px;font-size:12.5px;line-height:1.6;color:#cbd5e1;font-style:italic;">
+                  <strong>EN:</strong> Your payment has been confirmed — your session spot is secured and <strong>no further transfer is required</strong>.
+                </p>
+                <p style="margin:0 0 4px;font-size:13px;line-height:1.6;color:#fed7aa;">
+                  ⏰ <strong>VI:</strong> Vui lòng có mặt trước giờ bóng lăn <strong>15 phút</strong> để khởi động và ghép đội.
+                </p>
+                <p style="margin:0;font-size:12.5px;line-height:1.6;color:#e2e8f0;font-style:italic;">
+                  ⏰ <strong>EN:</strong> Please arrive <strong>15 minutes</strong> before the session starts for warm-up and team setup.
+                </p>
+              </div>` : `<!-- KHỐI MÃ VIETQR THANH TOÁN TỰ ĐỘNG (QR PAYMENT BOX) -->
               <div style="background-color:#0f172a;border:1px solid #1e293b;border-radius:14px;padding:20px;margin-bottom:24px;text-align:center;">
                 <div style="font-size:13px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#a78bfa;margin-bottom:4px;">
                   💳 MÃ VIETQR THANH TOÁN GIỮ CHỖ TỰ ĐỘNG
@@ -2356,7 +2444,7 @@ export function getGuestSessionEmailHtml(data: {
                 <p style="margin:0;font-size:12.5px;line-height:1.6;color:#e2e8f0;font-style:italic;">
                   ⏰ <strong>EN:</strong> Please arrive <strong>15 minutes</strong> before the session starts for warm-up and preparation.
                 </p>
-              </div>
+              </div>`}
 
               <!-- MỤC CHỈ ĐƯỜNG & HƯỚNG DẪN VÀO SÂN (ĐẦY ĐỦ 2 KHỐI ẢNH + GOOGLE MAPS BUTTON) -->
               <div style="background-color:#0f172a;border:1px solid #1e293b;border-radius:14px;padding:20px;margin-bottom:24px;">
@@ -2528,6 +2616,7 @@ export async function sendGuestSessionEmail(
       transfer_content: transferContent,
       vietqr_url: vietQrUrl,
       notes: payload.notes || 'Không có',
+      already_paid: Boolean(payload.alreadyPaid),
     });
 
     let guestMailSent = false;

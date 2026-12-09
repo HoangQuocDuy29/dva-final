@@ -249,9 +249,10 @@ export const COURSE_SCHEMA: Schema = {
   title: S(150, 2),
   level: S(50),
   skillRankLabel: S(40),
+  coachIds: SA(3, 80),
   coachName: S(100),
   coachTitle: S(100),
-  schedule: S(200),
+  schedule: S(500),
   duration: S(100),
   price: N(0, 1_000_000_000),
   priceUnit: S(50),
@@ -366,6 +367,8 @@ export const TRAINING_REGISTRATION_UPDATE_SCHEMA: Schema = {
 };
 
 export const TRAINING_COURT_GUIDE_SCHEMA: Schema = { courtName: S(150), courtAddress: S(250), mapsUrl: S(400), gateImageUrl: S(500), entryNote: S(400), customNote: S(1000) };
+export const TRAINING_FULL_SLOT_REJECTION_SCHEMA: Schema = { resolutionType: E(['REFUND', 'ROLLOVER', 'NOT_PAID']), nextAvailableNote: S(500), memberRegisterUrl: U };
+export const TRAINING_REFUND_REQUEST_SCHEMA: Schema = { bankCode: S(20, 2), bankName: S(120, 2), accountNumber: S(30, 5), accountHolder: S(120, 2) };
 
 export const MEMBER_REGISTER_SCHEMA: Schema = {
   source: S(30),

@@ -167,11 +167,20 @@ export interface ClosedSlot {
   createdAt: string;
 }
 
+export interface CourseCoachSummary {
+  id: string;
+  name: string;
+  role: string;
+  avatarUrl?: string;
+}
+
 export interface TrainingCourse {
   id: string;
   title: string;
   level: string;
   skillRankLabel?: string | null;
+  coachIds?: string[];
+  coaches?: CourseCoachSummary[];
   coachName: string;
   coachTitle: string;
   schedule: string;

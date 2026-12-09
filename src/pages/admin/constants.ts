@@ -318,10 +318,12 @@ export function createGuestFormFromSession(record: GuestSessionRecord): GuestSes
     position: record.position || base.position,
     positionPrivilege: record.positionPrivilege || base.positionPrivilege,
     level: record.level || base.level,
+    sessionDate: record.sessionDate && record.sessionDate >= base.sessionDate ? record.sessionDate : base.sessionDate,
     sessionTime: record.sessionTime || base.sessionTime,
     courtAddress: record.courtAddress || base.courtAddress,
     amount: Number.isFinite(Number(record.amount)) ? Number(record.amount) : base.amount,
     notes: record.notes || '',
+    alreadyPaid: record.id.startsWith('reg:') && record.paymentStatus === 'PAID',
   };
 }
 

@@ -285,6 +285,7 @@ model TrainingCourse {
   duration       String
 
   coachId        String?
+  coachIds       String[]               @default([])
   coach          CoachProfile?          @relation(fields: [coachId], references: [id], onDelete: SetNull)
   coachName      String
   coachTitle     String

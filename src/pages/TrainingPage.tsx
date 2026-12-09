@@ -13,14 +13,20 @@ import {
 import { TrainingCourse, CoachProfile } from '../types';
 import { deriveDefaultUsavRangeForLevel } from '../shared/skillRanks';
 import {
+  formatCourseScheduleSummary,
+  formatFullTeamLevelLine,
   formatTrainingTransferContent,
+  getFullTeamSchedulesByLevel,
+  isJuniorOpenScrimmageCourse,
   isScrimmagePackageType,
+  isSeniorOpenScrimmageCourse,
   resolveTrainingPackageCode,
   resolveTrainingPackageType,
 } from '../shared/trainingPackages';
 import { trainingService, coachService } from '../services/api';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import { CourseDetailModal } from '../components/training/CourseDetailModal';
+import { RefundRequestModal } from '../components/training/RefundRequestModal';
 import { TrainingRegistrationModal } from '../components/training/TrainingRegistrationModal';
 
 export { resolveTrainingPackageCode, formatTrainingTransferContent };
@@ -77,9 +83,9 @@ const matchesLevelFilter = (course: TrainingCourse, filter: TrainingLevelFilter)
       levelStr.includes('beginner') ||
       levelStr.includes('fundamental') ||
       levelStr.includes('basic') ||
-      levelStr.includes('open scrimmage') ||
+      (levelStr.includes('open scrimmage') && !levelStr.includes('senior')) ||
       levelStr.includes('all levels') ||
-      course.id === 'tc-scrimmage-basic' ||
+      course.id === 'tc-scrimmage-junior' ||
       course.id === 'tc-group-custom'
     );
   }
@@ -171,16 +177,36 @@ export const TrainingPage: React.FC = () => {
       });
   }, []);
 
-  // Deep Link: Tự động mở CourseDetailModal khi URL có ?courseId=..., hoặc dọn sạch URL nếu ID không tồn tại
+  // Deep Link: ?book=<id|slug> (hoặc ?course=<id>&action=book) mở thẳng Form đăng ký; ?courseId=<id> mở CourseDetailModal
   useEffect(() => {
     if (isLoading) return;
+    const matchCourse = (raw: string) => {
+      const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const key = raw.trim().toLowerCase();
+      return courses.find((c) => c.isActive !== false && (c.id.toLowerCase() === key || slug(c.title) === key));
+    };
+    const bookTarget = searchParams.get('book') || (searchParams.get('action') === 'book' ? searchParams.get('course') || searchParams.get('courseId') : null);
+    if (bookTarget) {
+      const matched = matchCourse(bookTarget);
+      setDetailCourse(null);
+      if (matched) {
+        setSelectedCourse((prev) => (prev?.id === matched.id ? prev : matched));
+        setIsModalOpen(true);
+        setUnavailableNotice(null);
+      } else {
+        setIsModalOpen(false);
+        setSearchParams({}, { replace: true });
+        setUnavailableNotice('The requested training program or scrimmage session is currently unavailable or inactive.');
+      }
+      return;
+    }
     const targetCourseId = searchParams.get('courseId');
     if (!targetCourseId) {
       setDetailCourse(null);
       return;
     }
 
-    const matchedCourse = courses.find((c) => c.id === targetCourseId && c.isActive !== false);
+    const matchedCourse = matchCourse(targetCourseId);
     if (matchedCourse) {
       setDetailCourse(matchedCourse);
       setUnavailableNotice(null);
@@ -205,9 +231,6 @@ export const TrainingPage: React.FC = () => {
 
   const handleEnrollFromDetail = (course: TrainingCourse) => {
     setDetailCourse(null);
-    if (searchParams.has('courseId')) {
-      setSearchParams({}, { replace: true });
-    }
     handleOpenRegister(course);
   };
 
@@ -220,10 +243,14 @@ export const TrainingPage: React.FC = () => {
     setInitialRegNotes('');
     setInitialRegSkill('');
     setIsModalOpen(true);
+    setSearchParams({ book: course.id }, { replace: true });
   };
 
   const handleCloseModal = () => {
     setIsModalOpen(false);
+    if (searchParams.has('book') || searchParams.has('action') || searchParams.has('course')) {
+      setSearchParams({}, { replace: true });
+    }
   };
 
   const handleBookCoach = (coach: CoachProfile) => {
@@ -405,12 +432,24 @@ export const TrainingPage: React.FC = () => {
                               Giao lưu vui vẻ • Không kèo
                             </span>
                           )}
+                          {isSeniorOpenScrimmageCourse(course) && (
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/35 text-amber-300 text-[10px] font-bold tracking-wide">
+                              Luật 5-1 • Kỹ năng ≥ 7/10 • Bước 1 ổn định
+                            </span>
+                          )}
+                          {isJuniorOpenScrimmageCourse(course) && (
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-sky-500/10 border border-sky-400/35 text-sky-300 text-[10px] font-bold tracking-wide">
+                              Cơ bản – Trung bình khá • Giao lưu cọ xát
+                            </span>
+                          )}
                         </div>
                       </div>
 
                       {/* Description */}
                       <p className="text-xs text-slate-300 leading-relaxed min-h-[44px]">
-                        {course.description}
+                        {isSeniorOpenScrimmageCourse(course)
+                          ? 'Trận đấu giao lưu vui vẻ nhưng level tốt & nhịp độ cao — yêu cầu nắm vững luật xoay cầu 5-1, kỹ năng đạt từ 7/10 trở lên và tối thiểu bắt bước 1 ổn định.'
+                          : course.description}
                       </p>
 
                       {/* Benefits Section */}
@@ -430,10 +469,38 @@ export const TrainingPage: React.FC = () => {
                       </div>
                       )}
 
+                      {/* Assigned Coaching Staff Compact Strip */}
+                      {course.coaches && course.coaches.length > 0 && (
+                        <div className="flex items-center gap-2.5 pt-2 border-t border-slate-800/70">
+                          <div className="flex -space-x-2 shrink-0">
+                            {course.coaches.slice(0, 3).map((c) => c.avatarUrl ? (
+                              <img key={c.id} src={optimizeCloudinaryUrl(c.avatarUrl, 96)} alt={c.name} className="w-7 h-7 rounded-full object-cover object-top bg-gradient-to-b from-[#252E42] to-[#111622] border border-amber-400/50 ring-2 ring-[#0E1320]" />
+                            ) : (
+                              <span key={c.id} className="w-7 h-7 rounded-full bg-gradient-to-br from-[#432818] to-[#1B1622] border border-amber-400/45 text-amber-200 text-[10px] font-bold flex items-center justify-center ring-2 ring-[#0E1320]">{c.name.slice(0, 2).toUpperCase()}</span>
+                            ))}
+                          </div>
+                          <span className="text-[11px] text-slate-300 font-medium truncate">
+                            {course.coaches.length === 1 ? course.coaches[0].name : `${course.coaches.slice(0, -1).map((c) => c.name).join(', ')} & ${course.coaches[course.coaches.length - 1].name}`}
+                          </span>
+                        </div>
+                      )}
+
                       {/* Schedule Box */}
                       <div className="bg-[#0B0F19] rounded-2xl p-3.5 border border-slate-800 flex items-start gap-2.5 text-xs text-slate-300">
                         <Calendar className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                        <span className="leading-snug">{course.schedule}</span>
+                        {resolveTrainingPackageType(course) === 'FULL_TEAM_SCRIMMAGE' ? (
+                          <div className="min-w-0 leading-snug space-y-1 text-[11px]">
+                            <div><strong className="text-amber-300">Senior:</strong> {formatFullTeamLevelLine(getFullTeamSchedulesByLevel(course, 'Senior'))}</div>
+                            <div><strong className="text-sky-300">Junior:</strong> {formatFullTeamLevelLine(getFullTeamSchedulesByLevel(course, 'Junior'))}</div>
+                          </div>
+                        ) : (
+                          <div className="min-w-0 leading-snug space-y-0.5">
+                            {formatCourseScheduleSummary(course.schedule) && (
+                              <div className="font-bold text-amber-300">{formatCourseScheduleSummary(course.schedule)}</div>
+                            )}
+                            <span className="block">{course.schedule}</span>
+                          </div>
+                        )}
                       </div>
 
                     </div>
@@ -633,6 +700,8 @@ export const TrainingPage: React.FC = () => {
         getPriceUnitLabel={getPriceUnitLabel}
         onClose={handleCloseModal}
       />
+
+      <RefundRequestModal code={searchParams.get('refund')} onClose={() => setSearchParams({}, { replace: true })} />
 
     </div>
   );

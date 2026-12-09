@@ -24,6 +24,8 @@ import {
   GUEST_SESSION_CREDIT_SCHEMA,
   GUEST_SESSION_STATUS_SCHEMA,
   TRAINING_COURT_GUIDE_SCHEMA,
+  TRAINING_FULL_SLOT_REJECTION_SCHEMA,
+  TRAINING_REFUND_REQUEST_SCHEMA,
   TRAINING_REGISTER_SCHEMA,
   TRAINING_REGISTRATION_STATUS_SCHEMA,
   TRAINING_REGISTRATION_UPDATE_SCHEMA,
@@ -53,7 +55,11 @@ import {
   listTrainingRegistrations,
   processPaymentWebhook,
   registerTraining,
+  getPublicRefundRequestInfo,
+  markTrainingRegistrationRefundCompleted,
   sendTrainingRegistrationCourtGuide,
+  sendTrainingRegistrationFullSlotRejection,
+  submitPublicRefundRequest,
   toggleClosedSlot,
   toggleCourtMaintenance,
   toggleTrainingCourseVisibility,
@@ -333,6 +339,16 @@ bookingsRouter.patch(
 bookingsRouter.post('/bookings/registrations/:id/send-court-guide', requireAdminOrSuperAdmin, ah(async (req, res) => {
   res.json(await sendTrainingRegistrationCourtGuide(req.params.id, sanitize(req.body || {}, TRAINING_COURT_GUIDE_SCHEMA, { partial: true })));
 }));
+
+bookingsRouter.post('/bookings/registrations/:id/send-full-slot-rejection', requireAdminOrSuperAdmin, ah(async (req, res) => {
+  const rawOrigin = String(req.headers.origin || '').trim() || (() => { try { return req.headers.referer ? new URL(String(req.headers.referer)).origin : ''; } catch { return ''; } })();
+  const clientBaseUrl = (/^https?:\/\/[^/\s]+$/i.test(rawOrigin) ? rawOrigin : process.env.FRONTEND_URL || 'https://dva-volleyball-hanoi.com').replace(/\/+$/, '');
+  res.json(await sendTrainingRegistrationFullSlotRejection(req.params.id, { ...sanitize(req.body || {}, TRAINING_FULL_SLOT_REJECTION_SCHEMA, { partial: true }), clientBaseUrl }));
+}));
+
+bookingsRouter.get('/bookings/registrations/:code/refund-request', ah(async (req, res) => { res.json(await getPublicRefundRequestInfo(req.params.code)); }));
+bookingsRouter.post('/bookings/registrations/:code/refund-request', publicWriteLimiter, ah(async (req, res) => { res.json(await submitPublicRefundRequest(req.params.code, sanitize(req.body || {}, TRAINING_REFUND_REQUEST_SCHEMA, { required: ['bankCode', 'bankName', 'accountNumber', 'accountHolder'] }) as any)); }));
+bookingsRouter.patch('/bookings/registrations/:id/refund-completed', requireAdminOrSuperAdmin, ah(async (req, res) => { res.json(await markTrainingRegistrationRefundCompleted(req.params.id)); }));
 
 bookingsRouter.delete(
   '/training/registrations/:id',

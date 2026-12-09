@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Edit3, Pencil, Trash2, Eye, EyeOff } from 'lucide-react';
-import { TrainingCourse } from '../../../types';
+import { TrainingCourse, TrainingRegistration } from '../../../types';
 import { trainingService } from '../../../services/api';
+import { extractSessionTimeSlot, suggestUpcomingSessionDate } from '../../../shared/trainingPackages';
 import { Pagination } from '../../../components/common/Pagination';
 import { useAdminDashboard } from '../context/AdminDashboardContext';
 import { createDefaultCourseForm } from '../constants';
@@ -15,12 +16,14 @@ import {
 
 const REGS_PAGE_SIZE = 10;
 const COURSES_PAGE_SIZE = 6;
+const STATUS_CYCLE = ['PENDING', 'CONFIRMED', 'CANCELLED'] as const;
 
 export const TrainingTab: React.FC = () => {
   const {
     isSuperAdmin,
-    data: { trainingRegs, coursesList, courtsList, venuesList },
+    data: { trainingRegs, coursesList, coachesList, courtsList, venuesList },
     setData: { setTrainingRegs, setCoursesList },
+    openGuestModalFromSession,
     notify,
   } = useAdminDashboard();
 
@@ -32,6 +35,7 @@ export const TrainingTab: React.FC = () => {
   const [courseForm, setCourseForm] = useState<Partial<TrainingCourse>>(createDefaultCourseForm);
   const [selectedRegId, setSelectedRegId] = useState<string | null>(null);
   const [regModalMode, setRegModalMode] = useState<RegistrationModalMode>('view');
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const handleToggleCourseVisibility = async (course: TrainingCourse) => {
     const nextState = course.isActive === false;
@@ -59,6 +63,7 @@ export const TrainingTab: React.FC = () => {
         ...courseForm,
         tag: courseForm.tag?.trim() || '',
         targetAudience: courseForm.targetAudience?.trim() || '',
+        coachIds: (courseForm.coachIds || []).slice(0, 3),
         benefits: (courseForm.benefits || []).map((b) => b.trim()).filter(Boolean),
       };
       if (editingCourse) {
@@ -98,7 +103,21 @@ export const TrainingTab: React.FC = () => {
     setTrainingRegs((prev) =>
       prev.map((r) => (r.id === id ? { ...r, ...updated, status } : r))
     );
-    notify(`Trạng thái học viên đã chuyển thành ${status}.`, 3000);
+    notify(`Đã chuyển trạng thái sang ${status}`, 3000);
+  };
+
+  const getNextRegStatus = (status: string): (typeof STATUS_CYCLE)[number] => {
+    const idx = STATUS_CYCLE.indexOf(status as (typeof STATUS_CYCLE)[number]);
+    return STATUS_CYCLE[(idx + 1) % STATUS_CYCLE.length];
+  };
+
+  const handleToggleRegStatus = async (reg: TrainingRegistration) => {
+    if (!isSuperAdmin || togglingId === reg.id) return;
+    const nextStatus = getNextRegStatus(reg.status);
+    setTogglingId(reg.id);
+    try { await handleUpdateTrainingStatus(reg.id, nextStatus); }
+    catch { notify('Lỗi cập nhật trạng thái đơn đăng ký', 3000); }
+    finally { setTogglingId(null); }
   };
 
   const handleSaveRegistration = async (id: string, payload: RegistrationEditPayload) => {
@@ -122,6 +141,25 @@ export const TrainingTab: React.FC = () => {
   const openRegModal = (regId: string, mode: RegistrationModalMode) => {
     setSelectedRegId(regId);
     setRegModalMode(isSuperAdmin ? mode : 'view');
+  };
+
+  const handleOpenGuestSessionEmail = (reg: TrainingRegistration) => {
+    const d = reg.packageDetails;
+    const rawPos = (d?.primaryPosition || reg.position || '').toUpperCase();
+    const lvl = `${reg.experienceLevel || ''} ${reg.courseTitle || ''}`;
+    const notes = [reg.notes, d?.spikeReachCm && `Bật đà: ${d.spikeReachCm}cm`, d?.blockReachCm && `Bật chắn: ${d.blockReachCm}cm`, d?.heightExperience].filter(Boolean).join(' · ');
+    setSelectedRegId(null);
+    openGuestModalFromSession({
+      id: `reg:${reg.id}`, guestName: reg.fullName, guestEmail: reg.email || '', phone: reg.phone || '',
+      height: d?.heightCm, weight: d?.weightKg, position: ['OH', 'OP', 'MB', 'S', 'L'].includes(rawPos) ? rawPos : 'OH',
+      positionPrivilege: /position specialist|cố định/i.test(reg.courseTitle) ? 'FIXED' : 'RANDOM',
+      level: /senior/i.test(lvl) ? 'Senior' : /youth/i.test(lvl) ? 'Youth' : /all/i.test(lvl) ? 'All Levels' : 'Junior',
+      sessionDate: suggestUpcomingSessionDate(reg.preferredTimeSlot), sessionTime: extractSessionTimeSlot(reg.preferredTimeSlot),
+      courtAddress: '155 Trường Chinh, Thanh Xuân, Hà Nội',
+      amount: reg.amount ?? d?.amount ?? coursesList.find((c) => c.id === reg.courseId)?.price ?? 70000,
+      transferContent: reg.transferContent || '', paymentStatus: reg.status === 'CONFIRMED' ? 'PAID' : 'PENDING', notes: notes || undefined,
+      emailSentAt: '', createdAt: reg.createdAt, updatedAt: reg.createdAt,
+    });
   };
 
   const selectedRegistration = selectedRegId
@@ -231,17 +269,14 @@ export const TrainingTab: React.FC = () => {
                         )}
                       </td>
                       <td className="py-3 px-3">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border inline-flex items-center ${
-                            reg.status === 'CONFIRMED'
-                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
-                              : reg.status === 'CANCELLED'
-                                ? 'bg-rose-500/15 text-rose-300 border-rose-500/35'
-                                : 'bg-amber-500/15 text-amber-300 border-amber-500/35'
-                          }`}
-                        >
-                          {reg.status}
-                        </span>
+                        {(() => {
+                          const cls = `px-2.5 py-0.5 rounded-full text-[10px] font-bold border inline-flex items-center ${reg.status === 'CONFIRMED' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' : reg.status === 'CANCELLED' ? 'bg-rose-500/15 text-rose-300 border-rose-500/35' : 'bg-amber-500/15 text-amber-300 border-amber-500/35'}`;
+                          return isSuperAdmin ? (
+                            <button type="button" disabled={togglingId === reg.id} onClick={(e) => { e.stopPropagation(); handleToggleRegStatus(reg); }} title={`Click để chuyển nhanh sang ${getNextRegStatus(reg.status)}`} className={`${cls} cursor-pointer hover:brightness-110 active:scale-95 transition disabled:opacity-50`}>
+                              {togglingId === reg.id ? '...' : reg.status}
+                            </button>
+                          ) : <span className={cls}>{reg.status}</span>;
+                        })()}
                       </td>
                       <td className="py-3 px-3 text-right">
                         <div className="inline-flex items-center justify-end gap-2 shrink-0">
@@ -313,18 +348,20 @@ export const TrainingTab: React.FC = () => {
                 Thêm, sửa học phí, lịch học hoặc xóa các chương trình đào tạo hiển thị trên trang Training & Scrimmage.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setEditingCourse(null);
-                setCourseForm(createDefaultCourseForm());
-                setIsCourseModalOpen(true);
-              }}
-              className="h-9 px-4 bg-gradient-to-r from-[#B91C1C] via-[#EA580C] to-[#F97316] hover:brightness-110 text-white font-bold text-xs rounded-full inline-flex items-center justify-center gap-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_8px_20px_rgba(249,115,22,0.3)] cursor-pointer shrink-0 transition-colors duration-150"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Thêm Khóa Học Mới</span>
-            </button>
+            {isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingCourse(null);
+                  setCourseForm(createDefaultCourseForm());
+                  setIsCourseModalOpen(true);
+                }}
+                className="h-9 px-4 bg-gradient-to-r from-[#B91C1C] via-[#EA580C] to-[#F97316] hover:brightness-110 text-white font-bold text-xs rounded-full inline-flex items-center justify-center gap-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_8px_20px_rgba(249,115,22,0.3)] cursor-pointer shrink-0 transition-colors duration-150"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Thêm Khóa Học Mới</span>
+              </button>
+            )}
           </div>
 
           {/* QUICK STATUS FILTERS */}
@@ -415,11 +452,13 @@ export const TrainingTab: React.FC = () => {
                       {course.maxSlots} học viên)
                     </div>
                     <div>
-                      🏆 <strong className="text-slate-200">HLV:</strong> {course.coachName} ({course.coachTitle})
+                      🏆 <strong className="text-slate-200">HLV:</strong>{' '}
+                      {course.coaches?.length ? course.coaches.map((c) => c.name).join(', ') : `${course.coachName} (${course.coachTitle})`}
                     </div>
                   </div>
                 </div>
 
+                {isSuperAdmin && (
                 <div className="pt-3 border-t border-white/[0.08] flex flex-wrap items-center justify-end gap-2">
                   <button
                     type="button"
@@ -464,6 +503,7 @@ export const TrainingTab: React.FC = () => {
                     <span>Xóa</span>
                   </button>
                 </div>
+                )}
               </div>
             ))}
           </div>
@@ -477,17 +517,20 @@ export const TrainingTab: React.FC = () => {
         </div>
       </div>
 
-      <CourseFormModal
-        isOpen={isCourseModalOpen}
-        editingCourse={editingCourse}
-        courseForm={courseForm}
-        setCourseForm={setCourseForm}
-        onClose={() => {
-          setIsCourseModalOpen(false);
-          setEditingCourse(null);
-        }}
-        onSubmit={handleSaveCourse}
-      />
+      {isSuperAdmin && (
+        <CourseFormModal
+          isOpen={isCourseModalOpen}
+          editingCourse={editingCourse}
+          courseForm={courseForm}
+          setCourseForm={setCourseForm}
+          coaches={coachesList}
+          onClose={() => {
+            setIsCourseModalOpen(false);
+            setEditingCourse(null);
+          }}
+          onSubmit={handleSaveCourse}
+        />
+      )}
 
       <RegistrationDetailModal
         isOpen={Boolean(selectedRegistration)}
@@ -501,6 +544,8 @@ export const TrainingTab: React.FC = () => {
         onClose={() => setSelectedRegId(null)}
         onSave={handleSaveRegistration}
         onQuickStatusChange={handleUpdateTrainingStatus}
+        onStatusSynced={(id, status, pkgDetails) => setTrainingRegs((prev) => prev.map((r) => (r.id === id ? { ...r, status, ...(pkgDetails ? { packageDetails: pkgDetails } : {}) } : r)))}
+        onOpenGuestSessionEmail={handleOpenGuestSessionEmail}
         onNotify={notify}
       />
     </>

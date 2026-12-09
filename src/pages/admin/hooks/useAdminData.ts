@@ -137,12 +137,14 @@ export function useAdminData(
             break;
           }
           case 'TRAINING': {
-            const [coursesRes, regsRes] = await Promise.allSettled([
+            const [coursesRes, regsRes, coachesRes] = await Promise.allSettled([
               trainingService.getCourses({ adminMode: true }),
               trainingService.getRegistrations(),
+              coachService.getCoaches({ adminMode: true }),
             ]);
             if (coursesRes.status === 'fulfilled') setCoursesList(Array.isArray(coursesRes.value) ? coursesRes.value : []);
             if (regsRes.status === 'fulfilled') setTrainingRegs(Array.isArray(regsRes.value) ? regsRes.value : []);
+            if (coachesRes.status === 'fulfilled') setCoachesList(Array.isArray(coachesRes.value) ? coachesRes.value : []);
             break;
           }
           case 'COURTS': {

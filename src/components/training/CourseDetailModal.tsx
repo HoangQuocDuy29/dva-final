@@ -12,8 +12,18 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { TrainingCourse } from '../../types';
-import { isScrimmagePackageType, resolveTrainingPackageType } from '../../shared/trainingPackages';
+import { formatFullTeamLevelLine, getFullTeamSchedulesByLevel, isScrimmagePackageType, parseCourseSchedules, resolveTrainingPackageType } from '../../shared/trainingPackages';
+import { optimizeCloudinaryUrl } from '../../utils/cloudinary';
 import { ShareButton } from '../common/ShareButton';
+
+const CoachAvatar: React.FC<{ name: string; url?: string; size: 'md' | 'lg' }> = ({ name, url, size }) => {
+  const dim = size === 'lg' ? 'w-12 h-12 text-sm' : 'w-10 h-10 text-xs';
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const init = parts.length >= 2 ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase() : name.slice(0, 2).toUpperCase() || 'DV';
+  return url
+    ? <img src={optimizeCloudinaryUrl(url, 144)} alt={name} className={`${dim} rounded-full object-cover object-top bg-gradient-to-b from-[#252E42] to-[#111622] border border-amber-400/50 shrink-0`} />
+    : <div className={`${dim} rounded-full bg-gradient-to-br from-orange-500/30 to-amber-500/15 border border-orange-400/45 flex items-center justify-center text-amber-200 font-black shrink-0`}>{init}</div>;
+};
 
 interface CourseDetailModalProps {
   course: TrainingCourse | null;
@@ -36,9 +46,7 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
-    const isScrimmage = isScrimmagePackageType(resolveTrainingPackageType(course));
-
-  return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
   if (!isOpen || !course) return null;
@@ -63,6 +71,25 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
     maxSlots > 0 ? Math.min(100, Math.round((enrolledCount / maxSlots) * 100)) : 0;
 
   const isScrimmage = isScrimmagePackageType(resolveTrainingPackageType(course));
+  const scheduleRows = parseCourseSchedules(course)
+    .flatMap((s) => (/\)\s*,/.test(s) ? s.split(/\)\s*,\s*/).map((p, i, arr) => (i < arr.length - 1 ? `${p})` : p)) : [s]))
+    .map((raw) => {
+      const clean = raw.replace(/^[•·,\s]+|[•·,\s]+$/g, '');
+      const m = clean.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
+      return m ? { day: m[1].trim(), time: m[2].replace(/\s*[-–—]\s*/g, ' – ').trim() } : { day: clean, time: '' };
+    })
+    .filter((r) => r.day);
+  const hasTimedSchedule = scheduleRows.some((r) => r.time);
+  const rawDur = (course.duration || '').trim();
+  const durM = rawDur.match(/^(\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?)\s*(hours?|hrs?|h|tiếng|giờ|mins?|minutes?|phút|tuần|weeks?|tháng|months?)\b(.*)$/i);
+  const durIsTime = Boolean(durM && /^(hours?|hrs?|h|tiếng|giờ|mins?|minutes?|phút)$/i.test(durM[2]));
+  const durHero = durM ? `${durM[1].replace(/\s*[-–]\s*/, '–')}${/^(hours?|hrs?|h|tiếng|giờ)$/i.test(durM[2]) ? 'h' : /^(mins?|minutes?|phút)$/i.test(durM[2]) ? 'm' : ` ${durM[2]}`}` : rawDur;
+  const durTail = (durM?.[3] || '').replace(/^[\s\-–—•·,(]+/, '').replace(/^of\s+/i, '').replace(/[)\s]+$/, '').trim();
+  const durNote = durTail ? `${durTail[0].toUpperCase()}${durTail.slice(1)}` : 'Standard Indoor Court';
+  const lowSpots = remainingSlots <= 3;
+  const assignedCoaches = course.coaches?.length
+    ? course.coaches.slice(0, 3)
+    : course.coachName ? [{ id: 'legacy', name: course.coachName, role: course.coachTitle || '', avatarUrl: undefined }] : [];
 
   return (
     <div
@@ -130,91 +157,113 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
           {/* BODY CONTENT */}
           <div className="p-5 sm:p-7 space-y-6">
             {/* 2. QUICK STATS GRID */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-[1.35fr_0.85fr_1fr] gap-3">
               {/* Card 1: Schedule */}
               {course.schedule && (
-                <div className="col-span-2 sm:col-span-1 bg-white/[0.035] rounded-2xl border border-white/10 p-3.5 flex flex-col justify-between gap-2">
+                <div className="col-span-2 md:col-span-1 bg-white/[0.035] rounded-2xl border border-white/10 p-3.5 flex flex-col gap-2.5">
                   <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
                     <Calendar className="w-4 h-4 text-cyan-400 shrink-0" />
                     <span>Schedule</span>
                   </div>
-                  <p className="text-xs sm:text-sm font-bold text-white leading-snug">
-                    {course.schedule}
-                  </p>
+                  {resolveTrainingPackageType(course) === 'FULL_TEAM_SCRIMMAGE' ? (
+                    <div className="space-y-1.5">
+                      {(['Senior', 'Junior'] as const).map((lvl) => (
+                        <div key={lvl} className="rounded-lg bg-white/[0.03] border border-white/[0.06] px-2.5 py-1.5 text-[11px] leading-snug">
+                          <span className={`font-bold mr-1.5 ${lvl === 'Senior' ? 'text-amber-300' : 'text-sky-300'}`}>{lvl}:</span>
+                          <span className="text-slate-200 tabular-nums">{formatFullTeamLevelLine(getFullTeamSchedulesByLevel(course, lvl))}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : hasTimedSchedule ? (
+                    <div className="space-y-1.5">
+                      {scheduleRows.map((row, idx) => (
+                        <div key={idx} className="flex items-center justify-between gap-2 rounded-lg bg-white/[0.03] border border-white/[0.06] px-2.5 py-1.5">
+                          <span className="text-xs font-semibold text-slate-200 truncate">{row.day}</span>
+                          {row.time && <span className="tabular-nums whitespace-nowrap text-xs font-medium text-amber-300/90">{row.time}</span>}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs sm:text-sm font-bold text-white leading-snug">
+                      {scheduleRows.map((r) => r.day).join(' • ') || course.schedule.replace(/[•·,\s]+$/, '')}
+                    </p>
+                  )}
                 </div>
               )}
 
               {/* Card 2: Duration */}
               {course.duration && (
-                <div className="bg-white/[0.035] rounded-2xl border border-white/10 p-3.5 flex flex-col justify-between gap-2">
-                  <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <div className="bg-white/[0.035] rounded-2xl border border-white/10 p-3.5 flex flex-col justify-between gap-3">
+                  <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
                     <Clock className="w-4 h-4 text-orange-400 shrink-0" />
                     <span>Duration</span>
                   </div>
-                  <p className="text-xs sm:text-sm font-bold text-white leading-snug">
-                    {course.duration}
-                  </p>
+                  <div className="flex items-baseline gap-1.5 flex-wrap">
+                    <span className="text-2xl font-bold text-white tabular-nums tracking-tight leading-none">{durHero}</span>
+                    {durIsTime && <span className="text-xs text-slate-400 whitespace-nowrap">/ session</span>}
+                  </div>
+                  <div className="rounded-lg bg-white/[0.03] border border-white/[0.06] px-2.5 py-1.5 text-xs text-slate-300 truncate" title={durNote}>
+                    {durNote}
+                  </div>
                 </div>
               )}
 
               {/* Card 3: Max Slots & Registered */}
               {maxSlots > 0 && (
-                <div className="bg-white/[0.035] rounded-2xl border border-white/10 p-3.5 flex flex-col justify-between gap-2">
-                  <div className="flex items-center justify-between gap-1">
-                    <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <div className="bg-white/[0.035] rounded-2xl border border-white/10 p-3.5 flex flex-col justify-between gap-3">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
                       <UserCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span>Max Slots</span>
+                      <span>Slots</span>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
+                    <span className={`whitespace-nowrap shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${lowSpots ? 'bg-amber-500/15 text-amber-300 border-amber-500/35' : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'}`}>
                       {remainingSlots} spots left
                     </span>
                   </div>
-
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-2xl font-bold text-white tabular-nums tracking-tight leading-none">{enrolledCount}</span>
+                    <span className="text-sm font-normal text-slate-400 tabular-nums whitespace-nowrap">/ {maxSlots} players</span>
+                  </div>
                   <div className="space-y-1.5">
-                    <div className="flex items-baseline justify-between text-xs">
-                      <span className="font-sans tabular-nums font-bold text-white">
-                        Registered: {enrolledCount}/{maxSlots}
-                      </span>
-                      <span className="text-[10px] font-sans tabular-nums text-slate-400">
-                        {fillPercent}%
-                      </span>
+                    <div className="w-full h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+                      <div className={`h-full rounded-full transition-all duration-500 ${lowSpots ? 'bg-gradient-to-r from-amber-400 to-orange-500' : 'bg-gradient-to-r from-cyan-400 to-emerald-400'}`} style={{ width: `${fillPercent}%` }} />
                     </div>
-                    <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-500"
-                        style={{ width: `${fillPercent}%` }}
-                      />
-                    </div>
+                    <div className="text-[11px] font-medium text-slate-400 tabular-nums">{fillPercent}% filled</div>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* 3. COACH SPOTLIGHT CARD */}
-            {(course.coachName || course.coachTitle) && (
+            {/* 3. COACH SPOTLIGHT CARD (1–3 Coaching Staff with Real Avatars) */}
+            {assignedCoaches.length === 1 && (
               <div className="bg-white/[0.035] rounded-2xl border border-white/10 p-4 flex items-center gap-3.5">
-                <div className="w-11 h-11 rounded-full bg-gradient-to-br from-orange-500/20 to-amber-500/10 border border-orange-500/35 flex items-center justify-center text-orange-400 shrink-0 shadow-inner">
-                  <Award className="w-5 h-5" />
-                </div>
+                <CoachAvatar name={assignedCoaches[0].name} url={assignedCoaches[0].avatarUrl} size="lg" />
                 <div className="min-w-0 flex-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                    Coach In Charge
-                  </span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Coach In Charge</span>
                   <div className="flex flex-wrap items-center gap-2 mt-0.5">
-                    {course.coachName && (
-                      <span className="font-heading font-extrabold text-sm sm:text-base text-white">
-                        {course.coachName}
-                      </span>
-                    )}
-                    <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">
-                      VERIFIED COACH
-                    </span>
+                    <span className="font-heading font-extrabold text-sm sm:text-base text-white">{assignedCoaches[0].name}</span>
+                    <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">VERIFIED COACH</span>
                   </div>
-                  {course.coachTitle && (
-                    <p className="text-xs text-slate-400 font-medium mt-0.5">
-                      <span className="text-slate-500">Coach Title:</span> {course.coachTitle}
-                    </p>
-                  )}
+                  {assignedCoaches[0].role && <p className="text-xs text-slate-400 font-medium mt-0.5">{assignedCoaches[0].role}</p>}
+                </div>
+              </div>
+            )}
+            {assignedCoaches.length >= 2 && (
+              <div className="bg-white/[0.035] rounded-2xl border border-white/10 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5"><Award className="w-3.5 h-3.5 text-orange-400" />Coaching Staff In Charge</span>
+                  <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">{assignedCoaches.length} VERIFIED COACHES</span>
+                </div>
+                <div className={`grid grid-cols-1 ${assignedCoaches.length >= 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-2.5`}>
+                  {assignedCoaches.map((c) => (
+                    <div key={c.id} className="rounded-xl bg-white/[0.03] border border-white/[0.07] p-2.5 flex items-center gap-2.5 min-w-0">
+                      <CoachAvatar name={c.name} url={c.avatarUrl} size="md" />
+                      <div className="min-w-0">
+                        <div className="font-heading font-bold text-xs sm:text-sm text-white truncate">{c.name}</div>
+                        {c.role && <div className="text-[11px] text-slate-400 truncate">{c.role}</div>}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}

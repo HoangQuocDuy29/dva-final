@@ -3,8 +3,14 @@ import { normalizePracticeName } from './practiceKey';
 export type TrainingPackageType = 'FULL_TEAM_SCRIMMAGE' | 'OPEN_SCRIMMAGE' | 'PRIVATE_COACHING' | 'GROUP_TRAINING';
 export type TrainingPackageCode = 'SCRIM' | 'YOUTH' | 'JUNIOR' | 'SENIOR' | 'SKILL';
 export interface TeamRosterMember { fullName: string; position: string; }
-export interface CourseLike { id?: string | null; title?: string | null; level?: string | null; tag?: string | null; priceUnit?: string | null; }
+export interface CourseLike { id?: string | null; title?: string | null; level?: string | null; tag?: string | null; priceUnit?: string | null; schedule?: string | null; }
 export interface PackageSpecificField { key: string; label: string; receiptLabel: string; value: string; fullWidth?: boolean; accent?: 'sky' | 'amber' | 'white'; }
+
+export interface TrainingRefundInfo {
+  status: 'ELIGIBLE' | 'REQUESTED' | 'COMPLETED';
+  bankCode?: string; bankName?: string; accountNumber?: string; accountHolder?: string;
+  requestedAt?: string; completedAt?: string;
+}
 
 export interface TrainingPackageDetails {
   packageType: TrainingPackageType;
@@ -15,12 +21,24 @@ export interface TrainingPackageDetails {
   roster?: TeamRosterMember[];
   primaryPosition?: string;
   secondaryPosition?: string;
+  heightCm?: number; weightKg?: number;
+  spikeReachCm?: number; blockReachCm?: number;
   heightExperience?: string;
   learnerCount?: string;
   targetSkill?: string;
   orientationPosition?: string;
   physicalNotes?: string;
+  refund?: TrainingRefundInfo;
 }
+
+export const VIETQR_BANK_OPTIONS = [
+  ['MB', 'MB Bank (Quân Đội)'], ['VCB', 'Vietcombank'], ['TCB', 'Techcombank'], ['ACB', 'ACB'], ['BIDV', 'BIDV'],
+  ['ICB', 'VietinBank (CTG)'], ['VPB', 'VPBank'], ['TPB', 'TPBank'], ['VIB', 'VIB'], ['MSB', 'MSB'],
+  ['SHB', 'SHB'], ['OCB', 'OCB'], ['HDB', 'HDBank'], ['SCB', 'Sacombank / SCB'], ['VBA', 'Agribank (AGR)'],
+] as const;
+
+export const buildRefundVietQrUrl = (bankCode: string, accountNumber: string, amount: number, registrationCode: string, accountHolder: string): string =>
+  `https://img.vietqr.io/image/${encodeURIComponent(bankCode)}-${encodeURIComponent(accountNumber.replace(/\s+/g, ''))}-compact2.png?amount=${Math.max(0, Math.round(amount))}&addInfo=${encodeURIComponent(`DVA HOAN TIEN ${registrationCode}`)}&accountName=${encodeURIComponent(accountHolder)}`;
 
 export const SCRIMMAGE_POSITION_OPTIONS = [
   { value: 'OH', label: 'Outside Hitter (OH)' },
@@ -69,6 +87,106 @@ export function resolveTrainingPackageType(course?: CourseLike | null): Training
 
 export const isScrimmagePackageType = (type: TrainingPackageType): boolean =>
   type === 'FULL_TEAM_SCRIMMAGE' || type === 'OPEN_SCRIMMAGE';
+
+export const isSeniorOpenScrimmageCourse = (course?: CourseLike | null): boolean =>
+  resolveTrainingPackageType(course) === 'OPEN_SCRIMMAGE' &&
+  /senior|advanced/i.test(`${course?.title || ''} ${course?.level || ''} ${course?.tag || ''}`);
+
+export const isJuniorOpenScrimmageCourse = (course?: CourseLike | null): boolean =>
+  resolveTrainingPackageType(course) === 'OPEN_SCRIMMAGE' && !isSeniorOpenScrimmageCourse(course) &&
+  /junior|intermediate|co ban/i.test(normalizePracticeName(`${course?.title || ''} ${course?.level || ''} ${course?.tag || ''}`));
+
+const DAY_LABELS = ['Chủ Nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'] as const;
+const WEEKDAY_RULES: ReadonlyArray<[RegExp, number]> = [
+  [/\b(sun|sunday|cn|chu nhat)\b/, 0], [/\b(mon|monday|t2|thu 2)\b/, 1], [/\b(tue|tuesday|t3|thu 3)\b/, 2], [/\b(wed|wednesday|t4|thu 4)\b/, 3],
+  [/\b(thu(?!\s*[23467])|thursday|t5|thu 5)\b/, 4], [/\b(fri|friday|t6|thu 6)\b/, 5], [/\b(sat|saturday|t7|thu 7)\b/, 6],
+];
+
+export function parseCourseSchedules(course?: CourseLike | null): string[] {
+  const out: string[] = [];
+  for (const part of String(course?.schedule || '').split(/\r?\n|\s*[•;|]\s*|\s*&\s*/).map((s) => s.trim()).filter(Boolean)) {
+    const m = part.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
+    const days = m ? m[1].replace(/\b(evenings?|afternoons?|mornings?)\b/gi, '').split(/\s*[-–—,·/]\s*/).map((s) => WEEKDAY_RULES.find(([re]) => re.test(normalizePracticeName(s)))?.[1]) : [];
+    if (m && days.length >= 1 && days.every((d): d is number => d !== undefined)) days.forEach((d) => out.push(`${DAY_LABELS[d]} (${m[2].replace(/\s*[–—]\s*/, ' - ')})`));
+    else out.push(part);
+  }
+  const unique = Array.from(new Set(out));
+  if (unique.length) return unique;
+  if (isSeniorOpenScrimmageCourse(course)) return ['Thứ 2 (19:00 - 21:30)', 'Thứ 4 (19:00 - 21:30)', 'Thứ 7 (19:00 - 21:30)'];
+  if (isJuniorOpenScrimmageCourse(course)) return ['Thứ 6 (19:00 - 21:30)', 'Chủ Nhật (14:30 - 17:00)'];
+  return [];
+}
+
+export const formatCourseSchedules = (slots: string[]): string =>
+  Array.from(new Set(slots.map((s) => s.trim()).filter(Boolean))).join(' • ');
+
+export function formatCourseScheduleSummary(schedule?: string | null): string | null {
+  const slots = parseCourseSchedules({ schedule });
+  const days = Array.from(new Set(slots.map((s) => s.replace(/\s*\([^)]*\)\s*$/, '').trim()).filter(Boolean)));
+  return slots.some((s) => /\(/.test(s)) ? `Lịch đấu: ${days.join(' • ')}` : null;
+}
+
+export type FullTeamLevel = 'Senior' | 'Junior';
+export const FULL_TEAM_LEVEL_CONFIG: Record<FullTeamLevel, { label: string; weekdays: readonly number[]; fallback: readonly string[]; notice: string }> = {
+  Senior: { label: 'Senior (Trình độ Khá – Tốt)', weekdays: [1, 3, 6], fallback: ['Thứ 2 (19:00 - 21:30)', 'Thứ 4 (19:00 - 21:30)', 'Thứ 7 (19:00 - 21:30)'], notice: 'Dành cho các đội có trình độ khá – tốt, nhịp độ trận đấu cao. Toàn đội cần nắm vững luật xoay cầu 5-1, kỹ năng cá nhân đạt từ 7/10 trở lên và tối thiểu bắt bước 1 ổn định để đảm bảo chất lượng chuyên môn đồng đều cho cả sân.' },
+  Junior: { label: 'Junior (Cơ bản – Trung bình khá)', weekdays: [5, 0], fallback: ['Thứ 6 (19:00 - 21:30)', 'Chủ Nhật (14:00 - 16:30)'], notice: 'Dành cho các đội phong trào cơ bản – trung bình khá. Toàn đội cần nắm rõ luật thi đấu cơ bản, biết di chuyển theo vị trí trên sân và giữ bóng qua lưới ổn định để cuộc giao lưu diễn ra hào hứng, đồng đều cho cả hai đội.' },
+};
+
+export function getFullTeamSchedulesByLevel(course: CourseLike | null | undefined, level: FullTeamLevel): string[] {
+  const cfg = FULL_TEAM_LEVEL_CONFIG[level];
+  const matched = parseCourseSchedules(course).filter((s) => cfg.weekdays.includes(WEEKDAY_RULES.find(([re]) => re.test(normalizePracticeName(s)))?.[1] ?? -1));
+  return matched.length ? matched : [...cfg.fallback];
+}
+
+export function formatFullTeamLevelLine(slots: string[]): string {
+  const rows = slots.map((s) => { const m = s.match(/^(.+?)\s*\(([^)]+)\)\s*$/); return m ? { d: m[1].trim(), t: m[2].replace(/\s*[-–—]\s*/g, ' – ').trim() } : { d: s.trim(), t: '' }; });
+  const times = Array.from(new Set(rows.map((r) => r.t).filter(Boolean)));
+  return times.length === 1 && rows.every((r) => r.t === times[0]) ? `${rows.map((r) => r.d).join(' • ')} (${times[0]})` : rows.map((r) => (r.t ? `${r.d} (${r.t})` : r.d)).join(' • ');
+}
+
+export interface DatedScheduleOption { value: string; label: string; isoDate?: string; sortMs: number; }
+
+export function resolveDatedScheduleOptions(rawSchedules: readonly string[], now = new Date(), cutoffMinutes = 30): DatedScheduleOption[] {
+  const vn = new Date(now.getTime() + 7 * 3600_000);
+  const [vnY, vnM, vnD, vnDay] = [vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate(), vn.getUTCDay()];
+  const vnMins = vn.getUTCHours() * 60 + vn.getUTCMinutes();
+  return rawSchedules
+    .map((raw) => raw.trim())
+    .filter(Boolean)
+    .map((slot, idx) => {
+      const wd = WEEKDAY_RULES.find(([re]) => re.test(normalizePracticeName(slot)))?.[1];
+      if (wd === undefined) return { value: slot, label: slot, sortMs: Number.MAX_SAFE_INTEGER - 1000 + idx };
+      const tm = slot.match(/\b(\d{1,2}):(\d{2})\b/);
+      const startMins = tm ? Number(tm[1]) * 60 + Number(tm[2]) : 19 * 60;
+      let delta = (wd - vnDay + 7) % 7;
+      if (delta === 0 && vnMins >= startMins - cutoffMinutes) delta = 7;
+      const dt = new Date(Date.UTC(vnY, vnM, vnD + delta));
+      const dd = String(dt.getUTCDate()).padStart(2, '0'), mm = String(dt.getUTCMonth() + 1).padStart(2, '0'), yyyy = dt.getUTCFullYear();
+      const timeRange = slot.match(/\(([^)]+)\)/)?.[1]?.replace(/\s*[–—]\s*/g, ' - ').trim();
+      const suffix = timeRange ? ` (${timeRange})` : '';
+      return { value: `${DAY_LABELS[wd]}, ${dd}/${mm}/${yyyy}${suffix}`, label: `${DAY_LABELS[wd]}, ${dd}/${mm}${suffix}`, isoDate: `${yyyy}-${mm}-${dd}`, sortMs: dt.getTime() + startMins * 60_000 };
+    })
+    .sort((a, b) => a.sortMs - b.sortMs);
+}
+
+export function suggestUpcomingSessionDate(preferredTimeSlot?: string, now = new Date()): string {
+  const s = String(preferredTimeSlot || '').trim();
+  const iso = s.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const vn = new Date(now.getTime() + 7 * 3600_000);
+  const dmy = s.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\b/);
+  if (dmy) {
+    const d = Number(dmy[1]), m = Number(dmy[2]);
+    let y = dmy[3] ? Number(dmy[3]) : vn.getUTCFullYear();
+    if (!dmy[3] && Date.UTC(y, m - 1, d) < Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate()) - 86_400_000) y += 1;
+    return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
+  const dated = s ? resolveDatedScheduleOptions([s], now)[0]?.isoDate : undefined;
+  return dated || `${vn.getUTCFullYear()}-${String(vn.getUTCMonth() + 1).padStart(2, '0')}-${String(vn.getUTCDate()).padStart(2, '0')}`;
+}
+
+export const extractSessionTimeSlot = (preferredTimeSlot?: string): string =>
+  (preferredTimeSlot || '').match(/\b(\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2})\b/)?.[1].replace(/\s*-\s*/, ' - ') || '19:00 - 21:30';
 
 export const getPackageTypeLabel = (type: TrainingPackageType): string => PACKAGE_LABELS[type];
 
@@ -155,7 +273,11 @@ export function getPackageSpecificFields(d?: TrainingPackageDetails | null): Pac
   if (d.packageType === 'OPEN_SCRIMMAGE') {
     const pos = [d.primaryPosition, d.secondaryPosition].filter(Boolean).join(' / ');
     if (pos) out.push({ key: 'pos', label: 'Vị trí sở trường / dự phòng', receiptLabel: 'Playing Position', value: pos, accent: 'sky' });
-    if (d.heightExperience) out.push({ key: 'exp', label: 'Chiều cao / Kinh nghiệm thi đấu', receiptLabel: 'Height & Experience', value: d.heightExperience, fullWidth: true });
+    const body = [d.heightCm && `${d.heightCm} cm`, d.weightKg && `${d.weightKg} kg`].filter(Boolean).join(' · ');
+    if (body) out.push({ key: 'body', label: 'Chiều cao / Cân nặng', receiptLabel: 'Height & Weight', value: body, accent: 'amber' });
+    const reach = [d.spikeReachCm && `Bật đà ${d.spikeReachCm} cm`, d.blockReachCm && `Bật chắn ${d.blockReachCm} cm`].filter(Boolean).join(' · ');
+    if (reach) out.push({ key: 'reach', label: 'Sức bật đà / Bật chắn', receiptLabel: 'Spike / Block Reach', value: reach, fullWidth: true });
+    if (d.heightExperience) out.push({ key: 'exp', label: 'Kinh nghiệm thi đấu / Kỹ năng', receiptLabel: 'Experience & Skills', value: d.heightExperience, fullWidth: true });
   } else if (d.packageType === 'PRIVATE_COACHING') {
     if (d.learnerCount) out.push({ key: 'cnt', label: 'Số lượng người học cùng', receiptLabel: 'Group Size', value: d.learnerCount, accent: 'amber' });
     if (d.targetSkill) out.push({ key: 'skill', label: 'Kỹ năng trọng tâm muốn cải thiện', receiptLabel: 'Coaching Focus', value: d.targetSkill, fullWidth: true });
@@ -170,11 +292,15 @@ export function sanitizePackageDetails(raw: unknown): TrainingPackageDetails | n
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const o = raw as Record<string, unknown>;
   const str = (v: unknown, max = 300) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
+  const num = (v: unknown, min: number, max: number) =>
+    v !== '' && v != null && Number.isFinite(Number(v)) && Number(v) >= min && Number(v) <= max ? Math.round(Number(v)) : undefined;
   const roster = Array.isArray(o.roster)
     ? o.roster.slice(0, 12)
         .map((r) => (r && typeof r === 'object' ? { fullName: str((r as Record<string, unknown>).fullName, 100) || '', position: str((r as Record<string, unknown>).position, 40) || 'Tự do' } : null))
         .filter((x): x is TeamRosterMember => Boolean(x?.fullName))
     : [];
+  const rawRefund = o.refund && typeof o.refund === 'object' && !Array.isArray(o.refund) ? (o.refund as Record<string, unknown>) : null;
+  const refundStatus = rawRefund && ['ELIGIBLE', 'REQUESTED', 'COMPLETED'].includes(String(rawRefund.status)) ? (rawRefund.status as TrainingRefundInfo['status']) : undefined;
   return {
     packageType: VALID_PACKAGE_TYPES.has(String(o.packageType)) ? (o.packageType as TrainingPackageType) : 'OPEN_SCRIMMAGE',
     registrationCode: str(o.registrationCode, 80),
@@ -184,11 +310,16 @@ export function sanitizePackageDetails(raw: unknown): TrainingPackageDetails | n
     roster: roster.length ? roster : undefined,
     primaryPosition: str(o.primaryPosition, 80),
     secondaryPosition: str(o.secondaryPosition, 80),
+    heightCm: num(o.heightCm, 100, 250),
+    weightKg: num(o.weightKg, 25, 200),
+    spikeReachCm: num(o.spikeReachCm, 20, 420),
+    blockReachCm: num(o.blockReachCm, 20, 400),
     heightExperience: str(o.heightExperience, 300),
     learnerCount: str(o.learnerCount, 80),
     targetSkill: str(o.targetSkill, 200),
     orientationPosition: str(o.orientationPosition, 80),
     physicalNotes: str(o.physicalNotes, 400),
+    refund: refundStatus ? { status: refundStatus, bankCode: str(rawRefund?.bankCode, 20), bankName: str(rawRefund?.bankName, 120), accountNumber: str(rawRefund?.accountNumber, 30), accountHolder: str(rawRefund?.accountHolder, 120), requestedAt: str(rawRefund?.requestedAt, 40), completedAt: str(rawRefund?.completedAt, 40) } : undefined,
   };
 }
 
@@ -216,7 +347,10 @@ export function buildDangKyKhoaHocSheetRow(p: {
       t === 'OPEN_SCRIMMAGE' ? [d?.primaryPosition, d?.secondaryPosition].filter(Boolean).join(' / ')
         : t === 'GROUP_TRAINING' ? d?.orientationPosition || '' : '',
     'Kỹ năng mục tiêu / Hình thức kèm': t === 'PRIVATE_COACHING' ? [d?.targetSkill, d?.learnerCount].filter(Boolean).join(' · ') : '',
-    'Chiều cao / Lưu ý chấn thương': t === 'OPEN_SCRIMMAGE' ? d?.heightExperience || '' : t === 'GROUP_TRAINING' ? d?.physicalNotes || '' : '',
+    'Chiều cao / Lưu ý chấn thương':
+      t === 'OPEN_SCRIMMAGE'
+        ? [d?.heightCm && `Cao ${d.heightCm}cm`, d?.weightKg && `Nặng ${d.weightKg}kg`, d?.spikeReachCm && `Bật đà ${d.spikeReachCm}cm`, d?.blockReachCm && `Bật chắn ${d.blockReachCm}cm`, d?.heightExperience].filter(Boolean).join(' · ')
+        : t === 'GROUP_TRAINING' ? d?.physicalNotes || '' : '',
     'Ghi chú thêm': p.notes || '',
     'Trạng thái': p.status,
   };

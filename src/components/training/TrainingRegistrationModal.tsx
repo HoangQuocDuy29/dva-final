@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Check, ChevronRight, ClipboardPaste, Copy, Phone, Plus, QrCode, Trash2, Users, X } from 'lucide-react';
 import { TrainingCourse } from '../../types';
 import {
-  buildDangKyKhoaHocSheetRow, formatTrainingTransferContent, getPackageSpecificFields, getPackageTypeLabel,
-  isScrimmagePackageType, parseZaloRosterText, PRIVATE_COACHING_SKILLS, PRIVATE_LEARNER_COUNT_OPTIONS,
-  resolveTrainingPackageCode, resolveTrainingPackageType, sanitizePackageDetails, SCRIMMAGE_POSITION_OPTIONS,
-  TeamRosterMember, TrainingPackageDetails,
+  buildDangKyKhoaHocSheetRow, formatTrainingTransferContent, FULL_TEAM_LEVEL_CONFIG, FullTeamLevel, getFullTeamSchedulesByLevel,
+  getPackageSpecificFields, getPackageTypeLabel, isJuniorOpenScrimmageCourse, isScrimmagePackageType, isSeniorOpenScrimmageCourse,
+  parseCourseSchedules, parseZaloRosterText, PRIVATE_COACHING_SKILLS, PRIVATE_LEARNER_COUNT_OPTIONS, resolveDatedScheduleOptions,
+  resolveTrainingPackageCode, resolveTrainingPackageType, sanitizePackageDetails, SCRIMMAGE_POSITION_OPTIONS, TeamRosterMember, TrainingPackageDetails,
 } from '../../shared/trainingPackages';
 import { googleScriptSyncService, trainingService } from '../../services/api';
+import { ShareButton } from '../common/ShareButton';
 
 interface TrainingRegistrationModalProps {
   course: TrainingCourse | null;
@@ -34,10 +35,12 @@ const BANK_HOLDER = 'HOANG QUOC DUY';
 const INP = 'dva-glass-input w-full px-3.5 py-2.5 text-[16px] sm:text-xs';
 const OPT = 'bg-[#0B0D12] text-white';
 
-const createInitialForm = (notes = '', skill = '') => ({
-  fullName: '', phone: '', email: '', teamLevel: 'Intermediate' as 'Senior' | 'Intermediate' | 'Youth',
-  preferredTime: SCHEDULE_OPTIONS[0] as string, notes, teamName: '', roster: DEFAULT_ROSTER(),
-  primaryPosition: 'OH', secondaryPosition: '', heightExperience: '',
+const createInitialForm = (
+  notes = '', skill = '', teamLevel: 'Senior' | 'Junior' | 'Intermediate' | 'Youth' = 'Intermediate', preferredTime: string = SCHEDULE_OPTIONS[0]
+) => ({
+  fullName: '', phone: '', email: '', teamLevel,
+  preferredTime, notes, teamName: '', roster: DEFAULT_ROSTER(),
+  primaryPosition: 'OH', secondaryPosition: '', heightCm: '', weightKg: '', spikeReachCm: '', blockReachCm: '', heightExperience: '',
   learnerCount: PRIVATE_LEARNER_COUNT_OPTIONS[0] as string,
   targetSkill: skill || (PRIVATE_COACHING_SKILLS[0] as string),
   orientationPosition: 'Tự do', physicalNotes: '',
@@ -78,16 +81,27 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
   const packageType = useMemo(() => resolveTrainingPackageType(course), [course]);
   const isScrimmage = isScrimmagePackageType(packageType);
   const isFullTeam = packageType === 'FULL_TEAM_SCRIMMAGE';
+  const isSeniorCard = isSeniorOpenScrimmageCourse(course), isJuniorCard = isJuniorOpenScrimmageCourse(course);
+  const lockedLevel = isSeniorCard ? 'Senior' : isJuniorCard ? 'Junior' : null;
+  const fullTeamLevel: FullTeamLevel = form.teamLevel === 'Junior' ? 'Junior' : 'Senior';
+  const isSeniorOpen = packageType === 'OPEN_SCRIMMAGE' && (isSeniorCard || (!isJuniorCard && form.teamLevel === 'Senior'));
+  const scheduleOptions = useMemo(() => {
+    const raw = isFullTeam ? getFullTeamSchedulesByLevel(course, fullTeamLevel) : parseCourseSchedules(course);
+    return resolveDatedScheduleOptions(raw.length ? raw : SCHEDULE_OPTIONS);
+  }, [course, isFullTeam, fullTeamLevel]);
 
   useEffect(() => {
     if (!isOpen || !course) return;
     setModalStep('FORM');
-    setForm((p) => ({ ...createInitialForm(initialNotes, initialTargetSkill), fullName: p.fullName, phone: p.phone, email: p.email }));
+    const defaultLevel = lockedLevel || (isFullTeam ? 'Senior' : /youth|beginner/i.test(course.level || '') ? 'Youth' : 'Intermediate');
+    const rawInit = isFullTeam ? getFullTeamSchedulesByLevel(course, 'Senior') : parseCourseSchedules(course);
+    const firstSlot = resolveDatedScheduleOptions(rawInit.length ? rawInit : SCHEDULE_OPTIONS)[0]?.value || SCHEDULE_OPTIONS[0];
+    setForm((p) => ({ ...createInitialForm(initialNotes, initialTargetSkill, defaultLevel, firstSlot), fullName: p.fullName, phone: p.phone, email: p.email }));
     setPasteOpen(false);
     setPasteText('');
     setFormError(null);
     setTx(null);
-  }, [isOpen, course?.id, course?.title, initialNotes, initialTargetSkill]);
+  }, [isOpen, course?.id, course?.title, course?.schedule, initialNotes, initialTargetSkill, lockedLevel, isFullTeam]);
 
   const pkgCode = useMemo(() => resolveTrainingPackageCode(course, form.teamLevel), [course, form.teamLevel]);
   const liveMemo = useMemo(() => formatTrainingTransferContent(pkgCode, form.phone), [pkgCode, form.phone]);
@@ -118,7 +132,7 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
     sanitizePackageDetails({
       packageType, registrationCode: code, transferContent: memo, amount: course.price,
       ...(isFullTeam ? { teamName: form.teamName, roster: form.roster }
-        : packageType === 'OPEN_SCRIMMAGE' ? { primaryPosition: form.primaryPosition, secondaryPosition: form.secondaryPosition, heightExperience: form.heightExperience }
+        : packageType === 'OPEN_SCRIMMAGE' ? { primaryPosition: form.primaryPosition, secondaryPosition: form.secondaryPosition, heightCm: form.heightCm, weightKg: form.weightKg, spikeReachCm: form.spikeReachCm, blockReachCm: form.blockReachCm, heightExperience: form.heightExperience }
         : packageType === 'PRIVATE_COACHING' ? { learnerCount: form.learnerCount, targetSkill: form.targetSkill }
         : { orientationPosition: form.orientationPosition, physicalNotes: form.physicalNotes }),
     })!;
@@ -145,6 +159,11 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
       if (!form.teamName.trim()) return setFormError('Vui lòng nhập Tên Team / CLB của bạn.');
       if (!cleanEmail) return setFormError('Vui lòng nhập Email của đội trưởng để nhận xác nhận lịch đấu.');
       if (filledRosterCount < 6) return setFormError(`Gói Full Team yêu cầu ít nhất 6 thành viên (hiện có ${filledRosterCount}/6).`);
+    }
+    if (packageType === 'OPEN_SCRIMMAGE') {
+      const h = Number(form.heightCm), w = Number(form.weightKg);
+      if (!Number.isFinite(h) || h < 140 || h > 220) return setFormError('Vui lòng nhập chiều cao hợp lệ (140–220 cm).');
+      if (!Number.isFinite(w) || w < 35 || w > 150) return setFormError('Vui lòng nhập cân nặng hợp lệ (35–150 kg).');
     }
     if (packageType === 'PRIVATE_COACHING' && !form.targetSkill.trim()) {
       return setFormError('Vui lòng chọn hoặc nhập kỹ năng trọng tâm muốn cải thiện.');
@@ -227,9 +246,17 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
               </p>
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close registration modal" className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer shrink-0 ml-2">
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0 ml-2">
+            <ShareButton
+              url={`${window.location.origin}/services/training-scrimmage?book=${encodeURIComponent(course.id)}`}
+              title={course.title}
+              text={course.description}
+              className="bg-white/[0.05] hover:bg-white/[0.12] border-white/15 text-slate-200 hover:text-white"
+            />
+            <button type="button" onClick={onClose} aria-label="Close registration modal" className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer shrink-0">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         <div className="p-4 sm:p-6 overflow-y-auto no-scrollbar space-y-4 sm:space-y-5 text-xs pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
@@ -238,6 +265,16 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
               {isFullTeam && (
                 <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2.5 text-[11px] sm:text-xs text-emerald-100 leading-relaxed">
                   🤝 <strong className="text-emerald-200">Lưu ý buổi giao lưu:</strong> Chia đội đánh giao lưu vui vẻ, rèn luyện sức khỏe &amp; ra mồ hôi — hoàn toàn không kèo độ / không ăn thua.
+                </div>
+              )}
+              {isSeniorOpen && (
+                <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-[11px] sm:text-xs text-amber-100 leading-relaxed">
+                  🏐 <strong className="text-amber-200">Tiêu chuẩn tham gia Open Scrimmage (Senior):</strong> Trận đấu giao lưu vui vẻ nhưng <strong className="text-white">level tốt &amp; nhịp độ cao</strong> — yêu cầu người chơi <strong className="text-white">nắm vững luật xoay cầu 5-1</strong>, <strong className="text-white">kỹ năng đạt từ 7/10 trở lên</strong> và <strong className="text-white">tối thiểu bắt bước 1 ổn định</strong> để đảm bảo chất lượng chuyên môn cho cả sân.
+                </div>
+              )}
+              {isJuniorCard && (
+                <div className="rounded-2xl border border-sky-400/35 bg-sky-500/10 px-3.5 py-2.5 text-[11px] sm:text-xs text-sky-100 leading-relaxed">
+                  🏐 <strong className="text-sky-200">Tiêu chuẩn tham gia Open Scrimmage (Junior):</strong> Buổi giao lưu cọ xát vui vẻ dành cho trình độ <strong className="text-white">cơ bản – trung bình khá</strong>; người chơi nắm được luật thi đấu cơ bản, biết di chuyển theo vị trí và giữ bóng qua lưới ổn định.
                 </div>
               )}
 
@@ -289,15 +326,37 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                 </Field>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Field label={isFullTeam ? 'Trình độ đội (Squad Level) *' : packageType === 'PRIVATE_COACHING' ? 'Trình độ hiện tại *' : 'Trình độ / Cấp độ *'}>
-                  <select value={form.teamLevel} onChange={(e) => patch({ teamLevel: e.target.value as FormState['teamLevel'] })} className={`${INP} cursor-pointer`}>
-                    {LEVEL_OPTIONS.map((o) => <option key={o.value} value={o.value} className={OPT}>{o.label}</option>)}
-                  </select>
+              <div className={`grid grid-cols-1 ${isFullTeam ? 'gap-3' : 'sm:grid-cols-2 gap-3'}`}>
+                <Field label={isFullTeam ? '1. Chọn Trình Độ Đội (Squad Level) *' : packageType === 'PRIVATE_COACHING' ? 'Trình độ hiện tại *' : 'Trình độ / Cấp độ *'} labelClass={isFullTeam ? 'text-amber-300' : 'text-slate-300'}>
+                  {isFullTeam ? (
+                    <div className="space-y-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {(['Senior', 'Junior'] as const).map((lvl) => (
+                          <button key={lvl} type="button" onClick={() => patch({ teamLevel: lvl, preferredTime: resolveDatedScheduleOptions(getFullTeamSchedulesByLevel(course, lvl))[0]?.value || '' })} className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${fullTeamLevel === lvl ? (lvl === 'Senior' ? 'bg-amber-500/18 border-amber-400 text-white' : 'bg-sky-500/18 border-sky-400 text-white') : 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.06]'}`}>
+                            <div className={`font-bold text-xs ${fullTeamLevel === lvl ? (lvl === 'Senior' ? 'text-amber-300' : 'text-sky-300') : 'text-white'}`}>{FULL_TEAM_LEVEL_CONFIG[lvl].label}</div>
+                            <div className="text-[10px] text-slate-400 mt-0.5">{lvl === 'Senior' ? 'Lịch: Thứ 2 • Thứ 4 • Thứ 7' : 'Lịch: Thứ 6 • Chủ Nhật'}</div>
+                          </button>
+                        ))}
+                      </div>
+                      <div className={`rounded-2xl border px-3.5 py-2.5 text-[11px] sm:text-xs leading-relaxed ${fullTeamLevel === 'Senior' ? 'border-amber-500/35 bg-amber-500/10 text-amber-100' : 'border-sky-400/35 bg-sky-500/10 text-sky-100'}`}>
+                        🏐 <strong className={fullTeamLevel === 'Senior' ? 'text-amber-200' : 'text-sky-200'}>Tiêu chuẩn tối thiểu Level {fullTeamLevel}:</strong> {FULL_TEAM_LEVEL_CONFIG[fullTeamLevel].notice}{' '}
+                        <span className="text-emerald-200 font-medium">(Giao lưu vui vẻ, rèn sức khỏe — không kèo độ)</span>
+                      </div>
+                    </div>
+                  ) : lockedLevel ? (
+                    <div className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-between ${lockedLevel === 'Senior' ? 'bg-amber-500/12 border-amber-400/40 text-amber-200' : 'bg-sky-500/12 border-sky-400/40 text-sky-200'}`}>
+                      <span>{lockedLevel === 'Senior' ? 'Senior (Nâng cao / Chiến thuật 5-1)' : 'Junior (Cơ bản – Trung bình khá)'}</span>
+                      <span className="text-[10px] uppercase tracking-wider opacity-80">Theo gói</span>
+                    </div>
+                  ) : (
+                    <select value={form.teamLevel} onChange={(e) => patch({ teamLevel: e.target.value as FormState['teamLevel'] })} className={`${INP} cursor-pointer`}>
+                      {LEVEL_OPTIONS.map((o) => <option key={o.value} value={o.value} className={OPT}>{o.label}</option>)}
+                    </select>
+                  )}
                 </Field>
-                <Field label={isFullTeam ? 'Khung giờ / Lịch đấu mong muốn *' : 'Khung giờ / Lịch tập mong muốn *'}>
+                <Field label={isFullTeam ? `2. Khung giờ / Lịch đấu Level ${fullTeamLevel} *` : 'Khung giờ / Lịch tập mong muốn *'}>
                   <select value={form.preferredTime} onChange={(e) => patch({ preferredTime: e.target.value })} className={`${INP} cursor-pointer`}>
-                    {SCHEDULE_OPTIONS.map((slot) => <option key={slot} value={slot} className={OPT}>{slot}</option>)}
+                    {scheduleOptions.map((opt) => <option key={opt.value} value={opt.value} className={OPT}>{opt.label}</option>)}
                   </select>
                 </Field>
               </div>
@@ -368,8 +427,20 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                         <PositionSelect value={form.secondaryPosition} allowEmpty onChange={(secondaryPosition) => patch({ secondaryPosition })} />
                       </Field>
                     </div>
-                    <Field label="Chiều cao & Kinh nghiệm thi đấu (Tùy chọn)">
-                      <input type="text" value={form.heightExperience} onChange={(e) => patch({ heightExperience: e.target.value })} placeholder="VD: 1m78, chơi phong trào 2 năm, biết xoay cầu 5-1" className={INP} />
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {([
+                        ['heightCm', 'Chiều cao (cm) *', 140, 220, 'VD: 178', true],
+                        ['weightKg', 'Cân nặng (kg) *', 35, 150, 'VD: 70', true],
+                        ['spikeReachCm', 'Sức bật đà / Spike Reach (cm)', 20, 400, 'VD: 315 cm (tầm với) hoặc 75 cm', false],
+                        ['blockReachCm', 'Sức bật chắn / Block Reach (cm)', 20, 380, 'VD: 300 cm (tầm với) hoặc 60 cm', false],
+                      ] as const).map(([key, label, min, max, ph, req]) => (
+                        <Field key={key} label={label} labelClass={req ? 'text-amber-300' : 'text-slate-300'}>
+                          <input type="number" inputMode="numeric" required={req} min={min} max={max} value={form[key]} onChange={(e) => patch({ [key]: e.target.value })} placeholder={ph} className={`${INP} tabular-nums`} />
+                        </Field>
+                      ))}
+                    </div>
+                    <Field label="Kinh nghiệm thi đấu / Ghi chú kỹ năng (Tùy chọn)">
+                      <input type="text" value={form.heightExperience} onChange={(e) => patch({ heightExperience: e.target.value })} placeholder="VD: Chơi phong trào 3 năm, đánh 5-1 tốt" className={INP} />
                     </Field>
                   </>
                 )}

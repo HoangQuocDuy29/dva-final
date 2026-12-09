@@ -398,7 +398,10 @@ export function toBookingDto(b: DbBooking | any): Booking {
   };
 }
 
-export function toCourseDto(c: DbTrainingCourse): TrainingCourse {
+export function toCourseDto(
+  c: DbTrainingCourse,
+  coachesById?: Map<string, { id: string; name: string; role: string; avatarUrl?: string | null }>
+): TrainingCourse {
   let normalizedTitle = c.title;
   if (normalizedTitle && normalizedTitle.includes('Học 1-1 với coach kèm từ cơ bản')) {
     normalizedTitle = '1-on-1 Private Coaching & Fundamentals';
@@ -412,11 +415,15 @@ export function toCourseDto(c: DbTrainingCourse): TrainingCourse {
     else if (u.includes('năm')) normalizedPriceUnit = '/ year';
     else if (u.includes('khóa')) normalizedPriceUnit = '/ course';
   }
+  const coachIds = Array.isArray((c as any).coachIds) && (c as any).coachIds.length ? ((c as any).coachIds as string[]).slice(0, 3) : c.coachId ? [c.coachId] : [];
+  const coaches = coachesById ? coachIds.map((id) => coachesById.get(id)).filter((x): x is NonNullable<typeof x> => Boolean(x)).map((x) => ({ id: x.id, name: x.name, role: x.role, avatarUrl: x.avatarUrl || undefined })) : undefined;
   return {
     id: c.id,
     title: normalizedTitle,
     level: c.level,
     skillRankLabel: c.skillRankLabel ?? undefined,
+    coachIds,
+    ...(coaches?.length ? { coaches } : {}),
     coachName: c.coachName,
     coachTitle: c.coachTitle,
     schedule: c.schedule,

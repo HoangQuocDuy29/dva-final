@@ -1110,6 +1110,13 @@ export const trainingService = {
     return request(`/bookings/registrations/${encodeURIComponent(id)}/send-court-guide`, { method: 'POST', body: JSON.stringify(payload) });
   },
 
+  async sendFullSlotRejection(id: string, payload: { resolutionType: 'REFUND' | 'ROLLOVER' | 'NOT_PAID'; nextAvailableNote?: string; memberRegisterUrl?: string }): Promise<{ success: boolean; email: string; registrationCode: string; status: 'CANCELLED'; packageDetails?: TrainingRegistration['packageDetails']; emailId?: string }> {
+    return request(`/bookings/registrations/${encodeURIComponent(id)}/send-full-slot-rejection`, { method: 'POST', body: JSON.stringify(payload) });
+  },
+  getRefundRequest: (code: string) => request<{ registrationCode: string; maskedName: string; packageName: string; fee: number; refundStatus: 'ELIGIBLE' | 'REQUESTED' | 'COMPLETED'; bankInfo?: { bankCode?: string; bankName?: string; accountNumber?: string; accountHolder?: string; requestedAt?: string; completedAt?: string } }>(`/bookings/registrations/${encodeURIComponent(code)}/refund-request`),
+  submitRefundRequest: (code: string, payload: { bankCode: string; bankName: string; accountNumber: string; accountHolder: string }) => request<any>(`/bookings/registrations/${encodeURIComponent(code)}/refund-request`, { method: 'POST', body: JSON.stringify(payload) }),
+  markRefundCompleted: (id: string) => request<TrainingRegistration>(`/bookings/registrations/${encodeURIComponent(id)}/refund-completed`, { method: 'PATCH' }),
+
   async deleteRegistration(id: string): Promise<{ success: boolean }> {
     return request<{ success: boolean }>(`/training/registrations/${id}`, {
       method: 'DELETE',

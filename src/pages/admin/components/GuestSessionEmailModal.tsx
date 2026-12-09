@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Send, X, AlertCircle, Loader2, CheckCircle2, AlertTriangle, MailPlus } from 'lucide-react';
 import { GuestSessionPayload } from '../../../types';
-import { adminService } from '../../../services/api';
+import { adminService, trainingService } from '../../../services/api';
 import { useAdminDashboard } from '../context/AdminDashboardContext';
 import { createDefaultGuestForm, createGuestFormFromSession } from '../constants';
 
@@ -12,9 +12,10 @@ export const GuestSessionEmailModal: React.FC = () => {
     guestModalPrefill,
     guestModalError,
     setGuestModalError,
-    setData: { setGuestSessions },
+    setData: { setGuestSessions, setTrainingRegs },
     notify,
   } = useAdminDashboard();
+  const sourceRegId = guestModalPrefill?.id?.startsWith('reg:') ? guestModalPrefill.id.slice(4) : null;
 
   const [isSendingGuestMail, setIsSendingGuestMail] = useState(false);
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
@@ -94,6 +95,11 @@ export const GuestSessionEmailModal: React.FC = () => {
       if (res.guestSession) {
         setGuestSessions((prev) => [res.guestSession!, ...prev.filter((g) => g.id !== res.guestSession!.id)]);
       }
+      if (sourceRegId) {
+        trainingService.updateStatus(sourceRegId, 'CONFIRMED')
+          .then((u) => setTrainingRegs((prev) => prev.map((r) => (r.id === sourceRegId ? { ...r, ...u, status: 'CONFIRMED' } : r))))
+          .catch(() => {});
+      }
 
       closeGuestModal();
       setGuestForm(createDefaultGuestForm());
@@ -158,7 +164,7 @@ export const GuestSessionEmailModal: React.FC = () => {
           <div className="mb-4 bg-violet-500/10 border border-violet-400/30 text-violet-100 px-4 py-3 rounded-2xl text-xs flex items-start gap-2">
             <MailPlus className="w-4 h-4 text-violet-300 shrink-0 mt-0.5" />
             <span>
-              Đang tạo buổi mới từ hồ sơ khách quen:{' '}
+              {sourceRegId ? 'Đang tạo email Session tự động điền từ đơn đăng ký của' : 'Đang tạo buổi mới từ hồ sơ khách quen:'}{' '}
               <strong className="text-white">{guestModalPrefill.guestName}</strong> — Vui lòng kiểm tra lại{' '}
               <strong className="text-violet-200">Ngày, Giờ &amp; Số tiền</strong> trước khi gửi.
             </span>
@@ -382,39 +388,48 @@ export const GuestSessionEmailModal: React.FC = () => {
             />
           </div>
 
-          {/* Phí giữ chỗ & Quick presets */}
-          <div className={rebookHighlight}>
-            <label className="block text-xs font-bold text-slate-300 mb-1">
-              Mức phí giữ chỗ (VNĐ) <span className="text-red-400">*</span>
-            </label>
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-              <input
-                type="number"
-                required
-                min={0}
-                step={10000}
-                value={guestForm.amount}
-                onChange={(e) => setGuestForm({ ...guestForm, amount: Number(e.target.value) })}
-                className="flex-1 dva-glass-input px-3.5 py-2.5 text-xs !text-emerald-400 font-bold font-mono"
-              />
-              <div className="flex items-center gap-1.5 shrink-0">
-                {[60000, 70000, 150000].map((amt) => (
-                  <button
-                    key={amt}
-                    type="button"
-                    onClick={() => setGuestForm({ ...guestForm, amount: amt })}
-                    className={`text-xs px-3 py-2 rounded-xl border cursor-pointer transition-colors font-mono ${
-                      Number(guestForm.amount) === amt
-                        ? 'bg-emerald-950 border-emerald-500 text-emerald-300 font-bold'
-                        : 'bg-slate-800 border-slate-700 text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    {amt.toLocaleString('vi-VN')}đ
-                  </button>
-                ))}
+          {/* Phí giữ chỗ & Quick presets (ẩn khi đã xác nhận thanh toán) */}
+          {guestForm.alreadyPaid ? (
+            <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-100 leading-relaxed flex items-start gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <span>
+                <strong className="text-emerald-200">Đã xác nhận thanh toán (CONFIRMED / PAID):</strong> Hệ thống sẽ gửi thông tin buổi chơi &amp; hướng dẫn đến sân, <strong className="text-white">không kèm mã VietQR yêu cầu chuyển khoản lại</strong>.
+              </span>
+            </div>
+          ) : (
+            <div className={rebookHighlight}>
+              <label className="block text-xs font-bold text-slate-300 mb-1">
+                Mức phí giữ chỗ (VNĐ) <span className="text-red-400">*</span>
+              </label>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <input
+                  type="number"
+                  required
+                  min={0}
+                  step={10000}
+                  value={guestForm.amount}
+                  onChange={(e) => setGuestForm({ ...guestForm, amount: Number(e.target.value) })}
+                  className="flex-1 dva-glass-input px-3.5 py-2.5 text-xs !text-emerald-400 font-bold font-mono"
+                />
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {[60000, 70000, 150000].map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      onClick={() => setGuestForm({ ...guestForm, amount: amt })}
+                      className={`text-xs px-3 py-2 rounded-xl border cursor-pointer transition-colors font-mono ${
+                        Number(guestForm.amount) === amt
+                          ? 'bg-emerald-950 border-emerald-500 text-emerald-300 font-bold'
+                          : 'bg-slate-800 border-slate-700 text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {amt.toLocaleString('vi-VN')}đ
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
           {/* Ghi chú thêm */}
           <div>

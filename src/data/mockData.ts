@@ -371,13 +371,13 @@ Admissions Requirements:
 export const INITIAL_TRAINING_COURSES: TrainingCourse[] = [
   {
     id: 'tc-scrimmage-basic',
-    title: 'Team Scrimmage Matchplay',
+    title: 'Open Scrimmage Matchplay (Senior)',
     level: 'Open Scrimmage',
     tag: 'MOST POPULAR',
-    targetAudience: 'Recreational and club players seeking real matchplay scrimmage',
+    targetAudience: 'VĐV phong trào trình độ tốt nắm vững luật xoay cầu 5-1',
     price: 70000,
     priceUnit: '/ player / session',
-    schedule: 'Mon · Wed · Fri & Sunday Evenings (18:30 – 21:30)',
+    schedule: 'Thứ 2 (19:00 - 21:30) • Thứ 4 (19:00 - 21:30) • Thứ 7 (19:00 - 21:30)',
     duration: '2 - 3 hours of competitive matchplay',
     coachName: 'DVA Match Coordinator',
     coachTitle: 'Certified Referee & Floor Director',
@@ -395,6 +395,16 @@ export const INITIAL_TRAINING_COURSES: TrainingCourse[] = [
     ],
     maxSlots: 24,
     enrolledSlots: 18,
+  },
+  {
+    id: 'tc-scrimmage-junior', title: 'Open Scrimmage Matchplay (Junior)', level: 'JUNIOR', skillRankLabel: 'C – B', tag: 'CASUAL PASS JUNIOR',
+    targetAudience: 'Người chơi trình độ cơ bản – trung bình khá muốn cọ xát thực chiến',
+    price: 70000, priceUnit: '/ player / session', schedule: 'Thứ 6 (19:00 - 21:30) • Chủ Nhật (14:30 - 17:00)',
+    duration: '2.5 hours of balanced matchplay', coachName: 'DVA Match Coordinator', coachTitle: 'Certified Referee & Floor Director',
+    description: 'Buổi giao lưu cọ xát vui vẻ dành cho trình độ cơ bản – trung bình khá; nắm luật thi đấu cơ bản, biết di chuyển theo vị trí và giữ bóng qua lưới ổn định.',
+    benefits: ['2.5 tiếng chia đội giao lưu thực chiến cân bằng trình độ', 'Sân thảm tiêu chuẩn FIVB & bóng thi đấu Mikasa V200W', 'Hỗ trợ xếp đội hình & điều phối trận đấu xuyên suốt buổi chơi'],
+    curriculum: ['Khởi động & làm nóng trên sân thảm', 'Chia đội cân bằng theo vị trí', 'Đấu tập giao lưu nhiều set vui vẻ & văn minh'],
+    maxSlots: 24, enrolledSlots: 0,
   },
   {
     id: 'tc-scrimmage-pos',

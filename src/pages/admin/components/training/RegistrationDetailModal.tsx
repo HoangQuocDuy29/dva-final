@@ -25,6 +25,7 @@ import {
 import { Court, TrainingCourse, TrainingRegistration, VolleyballVenue } from '../../../../types';
 import { trainingService } from '../../../../services/api';
 import {
+  buildRefundVietQrUrl,
   formatRosterForZaloCopy,
   formatTrainingTransferContent,
   getPackageSpecificFields,
@@ -62,6 +63,8 @@ export interface RegistrationDetailModalProps {
     id: string,
     status: 'PENDING' | 'CONFIRMED' | 'CANCELLED'
   ) => Promise<void>;
+  onStatusSynced?: (id: string, status: 'PENDING' | 'CONFIRMED' | 'CANCELLED', packageDetails?: TrainingRegistration['packageDetails']) => void;
+  onOpenGuestSessionEmail?: (registration: TrainingRegistration) => void;
   onNotify?: (msg: string, ms?: number) => void;
 }
 
@@ -161,6 +164,8 @@ export const RegistrationDetailModal: React.FC<RegistrationDetailModalProps> = (
   onClose,
   onSave,
   onQuickStatusChange,
+  onStatusSynced,
+  onOpenGuestSessionEmail,
   onNotify,
 }) => {
   const [form, setForm] = useState<RegistrationEditPayload>({
@@ -177,11 +182,14 @@ export const RegistrationDetailModal: React.FC<RegistrationDetailModalProps> = (
   const [saving, setSaving] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [copiedField, setCopiedField] = useState<'phone' | 'email' | 'notes' | 'id' | 'transfer' | null>(null);
+  const [copiedField, setCopiedField] = useState<'phone' | 'email' | 'notes' | 'id' | 'transfer' | 'refundAcct' | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [sendingGuide, setSendingGuide] = useState(false);
   const [selectedVenueId, setSelectedVenueId] = useState(DEFAULT_VENUE.id);
   const [guideForm, setGuideForm] = useState({ ...DEFAULT_VENUE, customNote: '' });
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [sendingReject, setSendingReject] = useState(false);
+  const [rejectForm, setRejectForm] = useState<{ resolutionType: 'REFUND' | 'ROLLOVER' | 'NOT_PAID'; nextAvailableNote: string; memberRegisterUrl: string }>(() => ({ resolutionType: 'REFUND', nextAvailableNote: '', memberRegisterUrl: `${typeof window !== 'undefined' ? window.location.origin : 'https://dva-volleyball-hanoi.com'}/register` }));
 
   const venueOptions = useMemo(() => {
     const list = [DEFAULT_VENUE];
@@ -220,6 +228,7 @@ export const RegistrationDetailModal: React.FC<RegistrationDetailModalProps> = (
       setCopiedField(null);
       setErrorMsg(null);
       setGuideOpen(false);
+      setRejectOpen(false);
     }
   }, [isOpen]);
 
@@ -333,7 +342,7 @@ export const RegistrationDetailModal: React.FC<RegistrationDetailModalProps> = (
         })
       : registration.notes || '';
 
-  const handleCopy = async (text: string, field: 'phone' | 'email' | 'notes' | 'id' | 'transfer') => {
+  const handleCopy = async (text: string, field: 'phone' | 'email' | 'notes' | 'id' | 'transfer' | 'refundAcct') => {
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
@@ -413,6 +422,31 @@ export const RegistrationDetailModal: React.FC<RegistrationDetailModalProps> = (
       setGuideForm((p) => ({ ...p, customNote: '' }));
     } catch (err: any) { setErrorMsg(err?.message || 'Không thể gửi email hướng dẫn đến sân.'); }
     finally { setSendingGuide(false); }
+  };
+
+  const handleSendFullSlotRejection = async () => {
+    if (sendingReject || !registration.email?.trim()) return;
+    setSendingReject(true);
+    setErrorMsg(null);
+    try {
+      const res = await trainingService.sendFullSlotRejection(registration.id, rejectForm);
+      onStatusSynced?.(registration.id, res.status, res.packageDetails);
+      onNotify?.(`Đã gửi mail báo full slot tới ${res.email}`, 4500);
+      setRejectOpen(false);
+      setRejectForm((p) => ({ ...p, nextAvailableNote: '' }));
+    } catch (err: any) { setErrorMsg(err?.message || 'Không thể gửi email báo full slot.'); }
+    finally { setSendingReject(false); }
+  };
+
+  const handleMarkRefundCompleted = async () => {
+    if (sendingReject) return;
+    setSendingReject(true);
+    try {
+      const updated = await trainingService.markRefundCompleted(registration.id);
+      onStatusSynced?.(registration.id, updated.status, updated.packageDetails);
+      onNotify?.('Đã đánh dấu hoàn tiền thành công & cập nhật Google Sheets.', 4000);
+    } catch (err: any) { setErrorMsg(err?.message || 'Không thể cập nhật trạng thái hoàn tiền.'); }
+    finally { setSendingReject(false); }
   };
 
   const selectedStatusMeta =
@@ -819,6 +853,25 @@ export const RegistrationDetailModal: React.FC<RegistrationDetailModalProps> = (
                 ) : null}
               </div>
 
+              {pkgDetails?.refund && pkgDetails.refund.status !== 'ELIGIBLE' && (() => {
+                const rf = pkgDetails.refund!, done = rf.status === 'COMPLETED';
+                const qr = rf.bankCode && rf.accountNumber ? buildRefundVietQrUrl(rf.bankCode, rf.accountNumber, pkgDetails.amount ?? matchedCourse?.price ?? 0, displayCode, rf.accountHolder || registration.fullName) : '';
+                return (
+                  <div className="rounded-2xl bg-white/[0.03] border border-amber-400/35 p-4 space-y-2.5 text-xs">
+                    <div className="flex items-center justify-between gap-2"><span className="font-bold uppercase tracking-wider text-[11px] text-amber-300">Thông Tin Hoàn Tiền</span><span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${done ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/40' : 'bg-amber-500/15 text-amber-300 border-amber-400/40'}`}>{done ? 'Đã hoàn tiền' : 'Chờ hoàn tiền'}</span></div>
+                    <div className="grid grid-cols-1 sm:grid-cols-[1fr_132px] gap-3 items-center">
+                      <div className="space-y-1.5">
+                        <div><span className="text-slate-400">Ngân hàng:</span> <strong className="text-white">{rf.bankName} ({rf.bankCode})</strong></div>
+                        <div className="flex items-center gap-2"><span className="text-slate-400">Số TK:</span> <strong className="font-mono text-amber-300">{rf.accountNumber}</strong>{rf.accountNumber && <button type="button" onClick={() => handleCopy(rf.accountNumber!, 'refundAcct')} className="px-2 py-0.5 rounded bg-white/[0.08] hover:bg-white/15 text-[10px] text-slate-200 cursor-pointer">{copiedField === 'refundAcct' ? 'Đã copy' : 'Copy STK'}</button>}</div>
+                        <div><span className="text-slate-400">Chủ TK:</span> <strong className="text-white">{rf.accountHolder}</strong></div>
+                        {!done && <button type="button" disabled={sendingReject} onClick={handleMarkRefundCompleted} className="mt-1.5 h-8 px-3.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"><CheckCircle2 className="w-3.5 h-3.5" />Xác nhận đã chuyển khoản hoàn tiền</button>}
+                      </div>
+                      {qr && <img src={qr} alt="VietQR Hoàn Tiền" className="w-32 h-32 rounded-xl bg-white p-1.5 object-contain mx-auto" />}
+                    </div>
+                  </div>
+                );
+              })()}
+
               {guideOpen && (
                 <div className="rounded-2xl bg-[#101624] border border-emerald-500/35 p-4 space-y-3 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -852,63 +905,83 @@ export const RegistrationDetailModal: React.FC<RegistrationDetailModalProps> = (
                   </div>
                 </div>
               )}
+
+              {rejectOpen && (
+                <div className="rounded-2xl bg-[#191118] border border-rose-500/40 p-4 space-y-3 text-xs">
+                  <div className="font-bold text-rose-300 flex items-center gap-1.5">
+                    <XCircle className="w-3.5 h-3.5" />
+                    <span>Báo Full Slot / Từ Chối → <span className="font-mono text-white">{registration.email}</span></span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {([['REFUND', 'Hoàn tiền 100% (Đã CK)'], ['ROLLOVER', 'Bảo lưu sang buổi sau'], ['NOT_PAID', 'Chưa chuyển khoản']] as const).map(([val, lbl]) => (
+                      <button key={val} type="button" onClick={() => setRejectForm((f) => ({ ...f, resolutionType: val }))} className={`py-2 px-2.5 rounded-xl border text-[11px] font-bold cursor-pointer transition-colors ${rejectForm.resolutionType === val ? 'bg-rose-500/20 border-rose-400 text-rose-100' : 'bg-black/35 border-white/10 text-slate-300 hover:bg-white/[0.06]'}`}>
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
+                  <input type="text" value={rejectForm.nextAvailableNote} onChange={(e) => setRejectForm((f) => ({ ...f, nextAvailableNote: e.target.value }))} placeholder="Ghi chú / Gợi ý buổi trống kế tiếp (VD: Thứ 4 tuần sau 19:00 – 21:30)" className="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/12 text-white text-xs" />
+                  <input type="url" value={rejectForm.memberRegisterUrl} onChange={(e) => setRejectForm((f) => ({ ...f, memberRegisterUrl: e.target.value }))} placeholder="Link trang đăng ký Member" className="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/12 text-slate-200 font-mono text-[11px]" />
+                  <div className="flex items-center justify-end gap-2">
+                    <button type="button" disabled={sendingReject} onClick={() => setRejectOpen(false)} className="h-8 px-3 rounded-full bg-white/[0.06] text-slate-300 text-xs font-semibold cursor-pointer">Hủy</button>
+                    <button type="button" disabled={sendingReject} onClick={handleSendFullSlotRejection} className="h-8 px-4 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60">
+                      {sendingReject ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                      <span>{sendingReject ? 'Đang gửi...' : 'Gửi Mail Thông Báo Từ Chối'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Footer (View Mode) */}
-            <div className="px-4 sm:px-6 py-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-2.5 shrink-0 bg-white/[0.02]">
-              <div className="flex flex-wrap items-center gap-2">
-                {canEdit && onQuickStatusChange && registration.status === 'PENDING' && (
-                  <>
-                    <button
-                      type="button"
-                      disabled={statusUpdating}
-                      onClick={() => handleQuickStatus('CONFIRMED')}
-                      className="h-9 px-3.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-bold inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer disabled:opacity-50"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Xác nhận</span>
+            {(() => {
+              const isGroupOrTeamPackage = resolvedPkgType === 'FULL_TEAM_SCRIMMAGE' || resolvedPkgType === 'GROUP_TRAINING';
+              const showRejectBtn = registration.status !== 'CANCELLED';
+              const showEmailBtn = isGroupOrTeamPackage || Boolean(canEdit && onOpenGuestSessionEmail);
+              const rightBtnCount = Number(showRejectBtn) + Number(showEmailBtn) + Number(canEdit);
+              return (
+                <div className="px-4 sm:px-6 py-3.5 border-t border-white/[0.08] shrink-0 bg-white/[0.02] space-y-2.5">
+                  {canEdit && onQuickStatusChange && registration.status === 'PENDING' && (
+                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/[0.08]">
+                      <span className="text-[11px] font-semibold text-slate-400 whitespace-nowrap">Xử lý nhanh:</span>
+                      <div className="flex items-center gap-2">
+                        <button type="button" disabled={statusUpdating} onClick={() => handleQuickStatus('CONFIRMED')} className="h-8 px-3.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 text-xs font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50">
+                          <CheckCircle2 className="w-3.5 h-3.5" />Xác nhận
+                        </button>
+                        <button type="button" disabled={statusUpdating} onClick={() => handleQuickStatus('CANCELLED')} className="h-8 px-3.5 rounded-full bg-rose-500/12 hover:bg-rose-500/22 border border-rose-400/35 text-rose-200 text-xs font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50">
+                          <XCircle className="w-3.5 h-3.5" />Hủy đơn
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                    <button type="button" onClick={onClose} className="w-full sm:w-auto h-10 px-4 rounded-full border border-white/12 bg-white/[0.05] hover:bg-white/[0.11] text-slate-300 hover:text-white text-xs font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] whitespace-nowrap transition-colors cursor-pointer">
+                      Đóng
                     </button>
-                    <button
-                      type="button"
-                      disabled={statusUpdating}
-                      onClick={() => handleQuickStatus('CANCELLED')}
-                      className="h-9 px-3.5 rounded-full bg-rose-500/12 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer disabled:opacity-50"
-                    >
-                      <XCircle className="w-3.5 h-3.5" />
-                      <span>Hủy đơn</span>
-                    </button>
-                  </>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2.5 ml-auto">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="h-9 px-4 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/12 text-slate-300 hover:text-white text-xs font-semibold transition-colors duration-150 cursor-pointer"
-                >
-                  Đóng
-                </button>
-                <button type="button" disabled={!registration.email?.trim()} title={!registration.email?.trim() ? 'Khách chưa nhập email' : `Gửi hướng dẫn đến sân tới ${registration.email}`} onClick={() => setGuideOpen((v) => !v)} className="h-9 px-4 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Gửi Mail Hướng Dẫn</span>
-                </button>
-                {canEdit && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setForm(buildInitialForm(registration));
-                      setErrorMsg(null);
-                      onModeChange('edit');
-                    }}
-                    className="h-9 px-5 rounded-full bg-gradient-to-r from-[#B91C1C] via-[#EA580C] to-[#F97316] hover:brightness-110 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_8px_22px_rgba(249,115,22,0.32)] transition-colors duration-150 cursor-pointer"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                    <span>Chỉnh Sửa Đơn Này</span>
-                  </button>
-                )}
-              </div>
-            </div>
+                    <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
+                      {showRejectBtn && (
+                        <button type="button" disabled={!registration.email?.trim()} title={!registration.email?.trim() ? 'Khách chưa nhập email' : `Gửi mail báo full slot tới ${registration.email}`} onClick={() => { setGuideOpen(false); setRejectOpen((v) => !v); }} className="h-10 px-3.5 rounded-full border border-rose-400/35 bg-rose-500/12 hover:bg-rose-500/22 text-rose-200 text-xs font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
+                          <XCircle className="w-3.5 h-3.5 shrink-0" />Báo Full Slot
+                        </button>
+                      )}
+                      {isGroupOrTeamPackage ? (
+                        <button type="button" disabled={!registration.email?.trim()} title={!registration.email?.trim() ? 'Khách chưa nhập email' : `Gửi hướng dẫn đến sân tới ${registration.email}`} onClick={() => { setRejectOpen(false); setGuideOpen((v) => !v); }} className="h-10 px-4 rounded-full border border-emerald-400/45 bg-emerald-500/18 hover:bg-emerald-500/28 text-emerald-100 text-xs font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.15),0_6px_18px_rgba(16,185,129,0.2)] inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
+                          <Send className="w-3.5 h-3.5 shrink-0" />Gửi Mail Hướng Dẫn
+                        </button>
+                      ) : canEdit && onOpenGuestSessionEmail ? (
+                        <button type="button" onClick={() => onOpenGuestSessionEmail(registration)} className="h-10 px-4 rounded-full border border-violet-400/45 bg-violet-500/18 hover:bg-violet-500/28 text-violet-100 text-xs font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.15),0_6px_18px_rgba(139,92,246,0.22)] inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer">
+                          <Sparkles className="w-3.5 h-3.5 shrink-0" />Gửi Thông Tin Session
+                        </button>
+                      ) : null}
+                      {canEdit && (
+                        <button type="button" onClick={() => { setForm(buildInitialForm(registration)); setErrorMsg(null); onModeChange('edit'); }} className={`${rightBtnCount === 3 ? 'col-span-2 sm:col-span-1 ' : ''}h-10 px-4 rounded-full bg-gradient-to-r from-[#B91C1C] via-[#EA580C] to-[#F97316] hover:brightness-110 border border-orange-300/25 text-white text-xs font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_8px_22px_rgba(249,115,22,0.32)] inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer`}>
+                          <Pencil className="w-3.5 h-3.5 shrink-0" />Chỉnh Sửa
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </>
         ) : (
           <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">

@@ -31,7 +31,9 @@ import {
   sendAdminNotification,
   sendBookingConfirmationEmail,
   sendGuestSessionEmail,
+  sendAdminRefundRequestEmail,
   sendTrainingCourtGuideEmail,
+  sendTrainingFullSlotRejectionEmail,
   sendTrainingRegistrationEmail,
 } from '../../utils/email.service';
 import {
@@ -41,6 +43,7 @@ import {
 import { toOrderDto } from '../../config/prisma';
 import {
   buildDangKyKhoaHocSheetRow,
+  buildRefundVietQrUrl,
   formatRosterForSheet,
   formatTrainingTransferContent,
   getPackageSpecificFields,
@@ -748,6 +751,17 @@ export async function deleteBooking(id: string) {
 // ============================================================================
 // Training Courses & Registrations
 // ============================================================================
+async function hydrateCourseDtos(rows: any[]) {
+  const ids = Array.from(new Set(rows.flatMap((c) => (Array.isArray(c.coachIds) && c.coachIds.length ? c.coachIds : c.coachId ? [c.coachId] : []))));
+  if (!ids.length) return rows.map((c) => toCourseDto(c));
+  const staff = await prisma.coachProfile.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, role: true, avatarUrl: true } });
+  const byId = new Map(staff.map((s) => [s.id, s]));
+  return rows.map((c) => toCourseDto(c, byId));
+}
+
+const normalizeCoachIds = (raw: unknown): string[] =>
+  Array.isArray(raw) ? Array.from(new Set(raw.map((x) => String(x || '').trim()).filter(Boolean))).slice(0, 3) : [];
+
 export async function listTrainingCourses(opts: { staff: boolean; all?: string; isActive?: string }) {
   const { staff, all, isActive } = opts;
   const loader = async () => {
@@ -758,7 +772,7 @@ export async function listTrainingCourses(opts: { staff: boolean; all?: string; 
       where.isActive = isActive === 'true';
     }
     const dbCourses = await prisma.trainingCourse.findMany({ where, orderBy: { createdAt: 'asc' } });
-    return dbCourses.map(toCourseDto);
+    return hydrateCourseDtos(dbCourses);
   };
   if (!staff || all === 'false') {
     return getOrSetCache('courses:public', 90_000, loader);
@@ -767,6 +781,8 @@ export async function listTrainingCourses(opts: { staff: boolean; all?: string; 
 }
 
 export async function createTrainingCourse(data: Record<string, any>) {
+  const coachIds = normalizeCoachIds(data.coachIds);
+  const primary = coachIds[0] ? await prisma.coachProfile.findUnique({ where: { id: coachIds[0] }, select: { id: true, name: true, role: true } }) : null;
   const created = await prisma.trainingCourse.create({
     data: {
       id: `tc-${crypto.randomUUID()}`,
@@ -779,8 +795,10 @@ export async function createTrainingCourse(data: Record<string, any>) {
       priceUnit: data.priceUnit ?? null,
       schedule: data.schedule || '',
       duration: data.duration || '',
-      coachName: data.coachName || '',
-      coachTitle: data.coachTitle || '',
+      coachId: primary?.id ?? null,
+      coachIds,
+      coachName: primary?.name || data.coachName || '',
+      coachTitle: primary?.role || data.coachTitle || '',
       description: data.description || '',
       benefits: data.benefits || [],
       curriculum: data.curriculum || [],
@@ -790,16 +808,25 @@ export async function createTrainingCourse(data: Record<string, any>) {
     },
   });
   invalidateCache('courses');
-  return toCourseDto(created);
+  return (await hydrateCourseDtos([created]))[0];
 }
 
 export async function updateTrainingCourse(id: string, data: Record<string, any>) {
   const existing = await prisma.trainingCourse.findUnique({ where: { id }, select: { id: true } });
   if (!existing) throw new HttpError(404, 'Course not found');
+  const coachPatch: Record<string, any> = {};
+  if (data.coachIds !== undefined) {
+    const coachIds = normalizeCoachIds(data.coachIds);
+    const primary = coachIds[0] ? await prisma.coachProfile.findUnique({ where: { id: coachIds[0] }, select: { id: true, name: true, role: true } }) : null;
+    coachPatch.coachIds = coachIds;
+    coachPatch.coachId = primary?.id ?? null;
+    if (primary) { coachPatch.coachName = primary.name; coachPatch.coachTitle = primary.role; }
+  }
   const updated = await prisma.trainingCourse.update({
     where: { id },
     data: {
       ...data,
+      ...coachPatch,
       ...(data.skillRankLabel !== undefined
         ? { skillRankLabel: data.skillRankLabel ? String(data.skillRankLabel).trim() : null }
         : {}),
@@ -807,7 +834,7 @@ export async function updateTrainingCourse(id: string, data: Record<string, any>
     },
   });
   invalidateCache('courses');
-  return toCourseDto(updated);
+  return (await hydrateCourseDtos([updated]))[0];
 }
 
 export async function toggleTrainingCourseVisibility(id: string, isActive?: boolean) {
@@ -816,7 +843,7 @@ export async function toggleTrainingCourseVisibility(id: string, isActive?: bool
   const targetIsActive = typeof isActive === 'boolean' ? isActive : !existing.isActive;
   const updated = await prisma.trainingCourse.update({ where: { id }, data: { isActive: targetIsActive } });
   invalidateCache('courses');
-  return toCourseDto(updated);
+  return (await hydrateCourseDtos([updated]))[0];
 }
 
 export async function deleteTrainingCourse(id: string) {
@@ -974,6 +1001,7 @@ export async function registerTraining(data: Record<string, any>) {
       notes,
       amount,
       transferContent,
+      packageDetails: persistedDetails,
     }).catch((mailError: any) => {
       console.warn('[Training Mailer Warning]:', mailError?.message || mailError);
     });
@@ -1010,9 +1038,20 @@ export async function updateTrainingRegistrationStatus(
   id: string,
   status: 'PENDING' | 'CONFIRMED' | 'CANCELLED'
 ) {
-  const existing = await prisma.trainingRegistration.findUnique({ where: { id }, select: { id: true } });
+  const existing = await prisma.trainingRegistration.findUnique({ where: { id }, include: { course: { select: { price: true, title: true } } } });
   if (!existing) throw new HttpError(404, 'Registration not found');
   const updated = await prisma.trainingRegistration.update({ where: { id }, data: { status } });
+  const details = sanitizePackageDetails(existing.packageDetails);
+  dispatchGoogleSheetsWebhookAsync('Training_Registrations', 'DangKyKhoaHoc', {
+    sheetName: 'DangKyKhoaHoc',
+    data: buildDangKyKhoaHocSheetRow({
+      registrationCode: details?.registrationCode || id.slice(0, 10).toUpperCase(),
+      packageName: existing.courseTitle || existing.course?.title || '', fullName: existing.fullName,
+      phone: existing.phone || '', email: existing.email || '', level: existing.experienceLevel || '',
+      preferredTime: existing.preferredTimeSlot || '', amount: status === 'CANCELLED' ? 0 : (details?.amount ?? existing.course?.price ?? 0),
+      transferContent: details?.transferContent || '', details, notes: existing.notes || '', status,
+    }),
+  });
   return toRegistrationDto(updated);
 }
 
@@ -1109,6 +1148,86 @@ export async function sendTrainingRegistrationCourtGuide(id: string, opts: { cou
     entryNote: opts.entryNote, customNote: opts.customNote, packageDetails: details,
   });
   return { success: true, email, registrationCode, emailId: sent.id };
+}
+
+const syncTrainingRefundSheet = (reg: any, details: TrainingPackageDetails | null, status: string, notes: string) =>
+  dispatchGoogleSheetsWebhookAsync('Training_Registrations', 'DangKyKhoaHoc', {
+    sheetName: 'DangKyKhoaHoc',
+    data: buildDangKyKhoaHocSheetRow({
+      registrationCode: details?.registrationCode || reg.id.slice(0, 10).toUpperCase(),
+      packageName: reg.courseTitle || reg.course?.title || 'Open Scrimmage DVA', fullName: reg.fullName,
+      phone: reg.phone || '', email: reg.email || '', level: reg.experienceLevel || 'Senior',
+      preferredTime: reg.preferredTimeSlot || '', amount: 0, transferContent: details?.transferContent || '',
+      details, notes, status,
+    }),
+  });
+
+export async function sendTrainingRegistrationFullSlotRejection(
+  id: string,
+  opts: { resolutionType?: 'REFUND' | 'ROLLOVER' | 'NOT_PAID'; nextAvailableNote?: string; memberRegisterUrl?: string; clientBaseUrl?: string } = {}
+) {
+  const reg = await prisma.trainingRegistration.findUnique({ where: { id }, include: { course: { select: { price: true, title: true } } } });
+  if (!reg) throw new HttpError(404, 'Không tìm thấy đơn đăng ký.');
+  const email = (reg.email || '').trim();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, 'Đơn đăng ký này chưa có địa chỉ email khách hàng');
+  const details = sanitizePackageDetails(reg.packageDetails);
+  const registrationCode = details?.registrationCode || reg.id.slice(0, 10).toUpperCase();
+  const resolutionType = opts.resolutionType || 'REFUND';
+  const packageName = reg.courseTitle || reg.course?.title || 'Open Scrimmage DVA';
+  const fee = details?.amount ?? reg.course?.price ?? 0;
+  const clientBaseUrl = (opts.clientBaseUrl || process.env.FRONTEND_URL || 'https://dva-volleyball-hanoi.com').replace(/\/+$/, '');
+  const sent = await sendTrainingFullSlotRejectionEmail({ email, fullName: reg.fullName, registrationCode, packageName, preferredTime: reg.preferredTimeSlot || 'Linh hoạt', fee, resolutionType, nextAvailableNote: opts.nextAvailableNote, memberRegisterUrl: opts.memberRegisterUrl?.trim() || `${clientBaseUrl}/register`, clientBaseUrl });
+  const nextDetails = resolutionType === 'REFUND' ? sanitizePackageDetails({ ...(details || { packageType: resolveTrainingPackageType({ id: reg.courseId, title: packageName }) }), registrationCode, amount: fee, refund: { ...(details?.refund || {}), status: details?.refund?.status === 'COMPLETED' ? 'COMPLETED' : 'ELIGIBLE' } }) : details;
+  await prisma.trainingRegistration.update({ where: { id }, data: { status: 'CANCELLED', ...(nextDetails ? { packageDetails: nextDetails as any } : {}) } });
+  const lbl = resolutionType === 'REFUND' ? 'Hoàn tiền 100%' : resolutionType === 'ROLLOVER' ? 'Bảo lưu buổi sau' : 'Chưa CK';
+  syncTrainingRefundSheet(reg, nextDetails, `CANCELLED (Full Slot - ${lbl})`, opts.nextAvailableNote?.trim() || reg.notes || '');
+  return { success: true, email, registrationCode, status: 'CANCELLED' as const, packageDetails: nextDetails, emailId: sent.id };
+}
+
+const maskAcct = (s?: string) => (!s ? '' : s.length <= 6 ? `${s.slice(0, 2)}***` : `${s.slice(0, 3)}***${s.slice(-3)}`);
+async function findRegByRefundCode(rawCode: string) {
+  const code = rawCode.trim(), up = code.toUpperCase();
+  const rows = await prisma.trainingRegistration.findMany({ include: { course: { select: { price: true, title: true } } }, orderBy: { createdAt: 'desc' }, take: 300 });
+  return rows.find((r) => r.id === code || r.id.slice(0, 10).toUpperCase() === up || (sanitizePackageDetails(r.packageDetails)?.registrationCode || '').toUpperCase() === up) || null;
+}
+
+export async function getPublicRefundRequestInfo(code: string) {
+  const reg = await findRegByRefundCode(code), details = sanitizePackageDetails(reg?.packageDetails);
+  if (!reg || reg.status !== 'CANCELLED' || !details?.refund) throw new HttpError(404, 'Mã đơn không hợp lệ hoặc không thuộc diện hoàn tiền.');
+  const r = details.refund;
+  return {
+    registrationCode: details.registrationCode || reg.id.slice(0, 10).toUpperCase(),
+    maskedName: reg.fullName.trim().split(/\s+/).map((w, i, a) => (i < a.length - 1 ? w : `${w[0]}***`)).join(' '),
+    packageName: reg.courseTitle || reg.course?.title || 'Open Scrimmage DVA', fee: details.amount ?? reg.course?.price ?? 0, refundStatus: r.status,
+    bankInfo: r.accountNumber ? { bankCode: r.bankCode, bankName: r.bankName, accountNumber: maskAcct(r.accountNumber), accountHolder: r.accountHolder, requestedAt: r.requestedAt, completedAt: r.completedAt } : undefined,
+  };
+}
+
+export async function submitPublicRefundRequest(code: string, body: { bankCode: string; bankName: string; accountNumber: string; accountHolder: string }) {
+  const reg = await findRegByRefundCode(code), details = sanitizePackageDetails(reg?.packageDetails);
+  if (!reg || reg.status !== 'CANCELLED' || !details?.refund) throw new HttpError(404, 'Mã đơn không hợp lệ hoặc không thuộc diện hoàn tiền.');
+  if (details.refund.status !== 'ELIGIBLE') throw new HttpError(409, 'Yêu cầu hoàn tiền cho đơn này đã được ghi nhận trước đó.');
+  const accountNumber = body.accountNumber.replace(/\D/g, '');
+  if (accountNumber.length < 5) throw new HttpError(400, 'Số tài khoản ngân hàng không hợp lệ.');
+  const accountHolder = body.accountHolder.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'D').toUpperCase().replace(/\s+/g, ' ').trim();
+  const registrationCode = details.registrationCode || reg.id.slice(0, 10).toUpperCase(), packageName = reg.courseTitle || reg.course?.title || 'Open Scrimmage DVA', fee = details.amount ?? reg.course?.price ?? 0;
+  const refund = { status: 'REQUESTED' as const, bankCode: body.bankCode.trim().toUpperCase(), bankName: body.bankName.trim(), accountNumber, accountHolder, requestedAt: new Date().toISOString() };
+  const nextDetails = sanitizePackageDetails({ ...details, registrationCode, amount: fee, refund })!;
+  await prisma.trainingRegistration.update({ where: { id: reg.id }, data: { packageDetails: nextDetails as any } });
+  syncTrainingRefundSheet(reg, nextDetails, 'Chờ hoàn tiền', `Hoàn tiền: ${refund.bankName} (${refund.bankCode}) - ${accountNumber} - ${accountHolder}`);
+  sendAdminRefundRequestEmail({ registrationCode, fullName: reg.fullName, phone: reg.phone || '', email: reg.email || '', packageName, fee, bankCode: refund.bankCode, bankName: refund.bankName, accountNumber, accountHolder, qrUrl: buildRefundVietQrUrl(refund.bankCode, accountNumber, fee, registrationCode, accountHolder) }).catch(() => {});
+  return getPublicRefundRequestInfo(registrationCode);
+}
+
+export async function markTrainingRegistrationRefundCompleted(id: string) {
+  const reg = await prisma.trainingRegistration.findUnique({ where: { id }, include: { course: { select: { price: true, title: true } } } });
+  const details = sanitizePackageDetails(reg?.packageDetails);
+  if (!reg || !details?.refund) throw new HttpError(404, 'Không tìm thấy thông tin hoàn tiền của đơn này.');
+  const nextDetails = sanitizePackageDetails({ ...details, refund: { ...details.refund, status: 'COMPLETED', completedAt: new Date().toISOString() } })!;
+  const updated = await prisma.trainingRegistration.update({ where: { id }, data: { packageDetails: nextDetails as any } });
+  const r = nextDetails.refund!;
+  syncTrainingRefundSheet(reg, nextDetails, 'Đã hoàn tiền', `Đã hoàn tiền: ${r.bankName || ''} - ${r.accountNumber || ''} - ${r.accountHolder || ''}`);
+  return toRegistrationDto(updated);
 }
 
 // ============================================================================
@@ -1481,6 +1600,7 @@ export async function createAndSendGuestSessionEmail(data: Record<string, any>) 
     amount,
     transferContent,
     notes,
+    alreadyPaid,
   };
 
   sendGuestSessionEmail(payload).catch((err: any) => {
