@@ -213,6 +213,19 @@ export const TrainingTab: React.FC = () => {
                       <td className="py-3 px-3">{reg.experienceLevel}</td>
                       <td className="py-3 px-3 text-[11px] text-slate-400 max-w-[260px]">
                         <div className="truncate">Slot: {reg.preferredTimeSlot}</div>
+                        {reg.packageDetails?.teamName && (
+                          <div className="text-orange-300 font-semibold truncate">
+                            Team: {reg.packageDetails.teamName}
+                            {reg.packageDetails.roster?.length
+                              ? ` (${reg.packageDetails.roster.length} TV)`
+                              : ''}
+                          </div>
+                        )}
+                        {!reg.packageDetails?.teamName && (reg.position || reg.targetSkill) && (
+                          <div className="text-sky-300 truncate">
+                            {reg.targetSkill || reg.position}
+                          </div>
+                        )}
                         {reg.notes && (
                           <div className="italic text-slate-300 line-clamp-1">"{reg.notes}"</div>
                         )}

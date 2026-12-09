@@ -8,6 +8,7 @@ import {
   Copy,
 } from 'lucide-react';
 import { googleScriptSyncService } from '../../../services/api';
+import { buildDangKyKhoaHocSheetRow } from '../../../shared/trainingPackages';
 import { useAdminDashboard } from '../context/AdminDashboardContext';
 import { GOOGLE_APPS_SCRIPT_TEMPLATE } from '../components/sheets/appsScriptTemplate';
 
@@ -125,21 +126,35 @@ export const SheetsTab: React.FC<SheetsTabProps> = ({ onOpenSheets: onOpenSheets
                     Manual_Trigger: 'Admin Console Test Sync',
                     Status: 'TEST_SUCCESS',
                   }),
-                  googleScriptSyncService.testSync('DangKyKhoaHoc', {
-                    'Mã đăng ký': `TR-${rand}`,
-                    'Gói tập / Khóa học': 'Học 1-1 với coach kèm từ cơ bản',
-                    'Cấp độ / Đội': 'Junior',
-                    'Họ và tên học viên': 'Admin Test Sync',
-                    'Số điện thoại': '0768299329',
-                    'Email': 'admin.test@dva.vn',
-                    'Vị trí thi đấu / Mục tiêu tập': 'Tấn công & Bật đà',
-                    'Khung giờ mong muốn': 'Tối T2 - T4 - T6 (19:00 - 21:30)',
-                    'Mức học phí (VNĐ)': 1500000,
-                    'Nội dung chuyển khoản': 'DVA SKILL 0768299329',
-                    'Trạng thái': 'Pending',
-                    'Ghi chú': 'Kiểm tra kết nối khóa học từ Admin Portal',
-                    'Thời gian đăng ký': nowVi,
-                  }),
+                  googleScriptSyncService.testSync(
+                    'DangKyKhoaHoc',
+                    buildDangKyKhoaHocSheetRow({
+                      timestamp: nowVi,
+                      registrationCode: `TR-${rand}`,
+                      packageName: 'Full Team Scrimmage Registration',
+                      fullName: 'Admin Test Captain',
+                      phone: '0768299329',
+                      email: 'admin.test@dva.vn',
+                      level: 'Intermediate',
+                      preferredTime: 'Monday Evening (19:00 - 21:30)',
+                      amount: 600000,
+                      transferContent: 'DVA SCRIM 0768299329',
+                      details: {
+                        packageType: 'FULL_TEAM_SCRIMMAGE',
+                        teamName: 'DVA Test Squad',
+                        roster: [
+                          { fullName: 'Nguyễn Văn A', position: 'OH' },
+                          { fullName: 'Trần Văn B', position: 'OP' },
+                          { fullName: 'Lê Văn C', position: 'MB' },
+                          { fullName: 'Phạm Văn D', position: 'S' },
+                          { fullName: 'Hoàng Văn E', position: 'L' },
+                          { fullName: 'Đỗ Văn F', position: 'Tự do' },
+                        ],
+                      },
+                      notes: 'Kiểm tra đồng bộ bảng hợp nhất 17 cột từ Admin Portal',
+                      status: 'Pending',
+                    })
+                  ),
                   googleScriptSyncService.testSync('TuyenThanhVien', {
                     'Họ và tên': 'Admin Test Athlete',
                     'Ngày sinh': '2005-01-01',
@@ -221,7 +236,7 @@ export const SheetsTab: React.FC<SheetsTabProps> = ({ onOpenSheets: onOpenSheets
             <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-orange-500/15 text-orange-300 border border-orange-500/35">Training</span>
           </div>
           <p className="text-slate-400 text-[11px] leading-relaxed">
-            Stores scrimmage matchplay and 1-on-1 private masterclass enrollments, skill tier, preferred slot, and contact details.
+            Stores all Scrimmage (Full Team / Open), Private Coaching, and Group Training registrations in a unified 17-column sheet.
           </p>
         </div>
 

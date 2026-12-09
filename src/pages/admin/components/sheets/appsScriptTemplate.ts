@@ -21,18 +21,23 @@ export const GOOGLE_APPS_SCRIPT_TEMPLATE = `var STANDARD_HEADERS = {
   ],
   DangKyKhoaHoc: [
     'Thời Gian Nhận',
-    'Mã đăng ký',
-    'Gói tập / Khóa học',
-    'Họ và tên học viên',
-    'Số điện thoại',
+    'Thời gian đăng ký',
+    'Mã đơn (Registration Code)',
+    'Loại gói / Tên gói',
+    'Họ tên / Đội trưởng',
+    'SĐT / Zalo',
     'Email',
-    'Trình độ hiện tại',
-    'Khung giờ mong muốn',
-    'Mức học phí (VNĐ)',
-    'Nội dung chuyển khoản',
-    'Trạng thái',
-    'Ghi chú',
-    'Thời gian đăng ký'
+    'Trình độ (Squad Level)',
+    'Lịch tập / Khung giờ',
+    'Học phí / Phí sân',
+    'Mã chuyển khoản',
+    'Tên Team',
+    'Số lượng & Danh sách thành viên + Vị trí',
+    'Vị trí chơi (Chính / Phụ)',
+    'Kỹ năng mục tiêu / Hình thức kèm',
+    'Chiều cao / Lưu ý chấn thương',
+    'Ghi chú thêm',
+    'Trạng thái'
   ],
   TuyenThanhVien: [
     'Thời Gian Nhận',
@@ -202,8 +207,9 @@ function doPost(e) {
       }
     }
 
-    // 5. Chống ghi đúp dòng (Idempotent Upsert theo 'Mã đặt sân', 'Mã đăng ký' hoặc 'Mã đơn hàng')
+    // 5. Chống ghi đúp dòng (Idempotent Upsert theo 'Mã đặt sân', 'Mã đơn (Registration Code)', 'Mã đăng ký' hoặc 'Mã đơn hàng')
     var idColIndex = headers.indexOf('Mã đặt sân');
+    if (idColIndex === -1) idColIndex = headers.indexOf('Mã đơn (Registration Code)');
     if (idColIndex === -1) idColIndex = headers.indexOf('Mã đăng ký');
     if (idColIndex === -1) idColIndex = headers.indexOf('Mã đơn hàng');
     var recordId = idColIndex !== -1 ? String(rowValues[idColIndex] || '').trim() : '';

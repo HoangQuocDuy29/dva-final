@@ -36,6 +36,16 @@ import {
 } from '../integrations/sheets.service';
 import { toOrderDto } from '../../config/prisma';
 import {
+  buildDangKyKhoaHocSheetRow,
+  formatRosterForSheet,
+  formatTrainingTransferContent,
+  getPackageSpecificFields,
+  resolveTrainingPackageCode,
+  resolveTrainingPackageType,
+  sanitizePackageDetails,
+  TrainingPackageDetails,
+} from '../../../src/shared/trainingPackages';
+import {
   getGuestCreditBalance,
   GuestSessionApplyCreditResult,
   GuestSessionPaymentStatus,
@@ -852,6 +862,40 @@ export async function registerTraining(data: Record<string, any>) {
     (typeof data.preferredTimeSlot === 'string' && data.preferredTimeSlot.trim()) ||
     '';
 
+  const cleanPhone = (phone || '').replace(/\D/g, '');
+  const code =
+    (typeof data.code === 'string' && data.code.trim()) ||
+    (typeof data.registrationCode === 'string' && data.registrationCode.trim()) ||
+    `TR-${Date.now().toString().slice(-6)}`;
+
+  const courseMeta = {
+    id: course?.id || courseId,
+    title: packageName || course?.title,
+    level: course?.level,
+    tag: course?.tag,
+    priceUnit: course?.priceUnit,
+  };
+  const resolvedPkgType = resolveTrainingPackageType(courseMeta);
+  const packageCode = resolveTrainingPackageCode(courseMeta, level);
+  const transferContent =
+    (typeof data.transferContent === 'string' && data.transferContent.trim()) ||
+    formatTrainingTransferContent(packageCode, cleanPhone);
+
+  const incomingDetails = sanitizePackageDetails(data.packageDetails);
+  const persistedDetails: TrainingPackageDetails = {
+    ...(incomingDetails || { packageType: resolvedPkgType }),
+    packageType: incomingDetails?.packageType || resolvedPkgType,
+    registrationCode: code,
+    transferContent,
+    amount: Number(amount) || 0,
+    ...(position && !incomingDetails?.primaryPosition && resolvedPkgType === 'OPEN_SCRIMMAGE'
+      ? { primaryPosition: position }
+      : {}),
+    ...(targetSkill && !incomingDetails?.targetSkill && resolvedPkgType === 'PRIVATE_COACHING'
+      ? { targetSkill }
+      : {}),
+  };
+
   const created = course
     ? await prisma.trainingRegistration.create({
         data: {
@@ -864,6 +908,7 @@ export async function registerTraining(data: Record<string, any>) {
           experienceLevel: level,
           preferredTimeSlot: preferredTime || 'Tối Thứ 2 (19:00 - 21:30)',
           notes: notes ?? null,
+          packageDetails: persistedDetails as any,
           status: 'PENDING',
         },
       })
@@ -877,57 +922,38 @@ export async function registerTraining(data: Record<string, any>) {
         experienceLevel: level,
         preferredTimeSlot: preferredTime || 'Tối Thứ 2 (19:00 - 21:30)',
         notes: notes ?? null,
+        packageDetails: persistedDetails,
         status: 'PENDING' as const,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
 
-  const cleanPhone = (phone || '').replace(/\D/g, '');
-  const code =
-    (typeof data.code === 'string' && data.code.trim()) ||
-    (typeof data.registrationCode === 'string' && data.registrationCode.trim()) ||
-    `TR-${Date.now().toString().slice(-6)}`;
-
-  let packageCode = 'SCRIM';
-  const checkLevel = level.toUpperCase();
-  const checkTitle = packageName.toUpperCase();
-  const checkId = (courseId || '').toLowerCase();
-  if (checkLevel.includes('YOUTH') || checkTitle.includes('YOUTH') || checkId.includes('youth')) packageCode = 'YOUTH';
-  else if (checkLevel.includes('JUNIOR') || checkTitle.includes('JUNIOR') || checkId.includes('junior')) packageCode = 'JUNIOR';
-  else if (checkLevel.includes('SENIOR') || checkTitle.includes('SENIOR') || checkId.includes('senior')) packageCode = 'SENIOR';
-  else if (
-    checkId.includes('1on1') ||
-    checkId.includes('custom') ||
-    checkTitle.includes('1-1') ||
-    checkTitle.includes('KÈM') ||
-    checkTitle.includes('MASTERCLASS') ||
-    targetSkill
-  ) {
-    packageCode = 'SKILL';
-  }
-
-  const transferContent =
-    (typeof data.transferContent === 'string' && data.transferContent.trim()) ||
-    `DVA ${packageCode} ${cleanPhone}`.trim().toUpperCase();
+  const sheetRow = buildDangKyKhoaHocSheetRow({
+    registrationCode: code,
+    packageName,
+    fullName: fullName || '',
+    phone: phone || '',
+    email: email || '',
+    level,
+    preferredTime: preferredTime || '',
+    amount: Number(amount) || 0,
+    transferContent,
+    details: persistedDetails,
+    notes: notes || '',
+    status: 'Pending',
+  });
 
   dispatchGoogleSheetsWebhookAsync('Training_Registrations', 'DangKyKhoaHoc', {
     sheetName: 'DangKyKhoaHoc',
-    data: {
-      'Mã đăng ký': code,
-      'Gói tập / Khóa học': packageName,
-      'Cấp độ / Đội': level,
-      'Họ và tên học viên': fullName || '',
-      'Số điện thoại': phone || '',
-      Email: email || '',
-      'Vị trí thi đấu / Mục tiêu tập': targetSkill || position || '',
-      'Khung giờ mong muốn': preferredTime || '',
-      'Mức học phí (VNĐ)': Number(amount) || 0,
-      'Nội dung chuyển khoản': transferContent,
-      'Trạng thái': 'Pending',
-      'Ghi chú': notes || '',
-      'Thời gian đăng ký': new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }),
-    },
+    data: sheetRow,
   });
+
+  const specificSummary =
+    persistedDetails.packageType === 'FULL_TEAM_SCRIMMAGE'
+      ? [persistedDetails.teamName && `Team: ${persistedDetails.teamName}`, formatRosterForSheet(persistedDetails.roster)]
+          .filter(Boolean)
+          .join(' — ')
+      : getPackageSpecificFields(persistedDetails).map((f) => f.value).join(' · ') || targetSkill || position || '';
 
   if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     sendTrainingRegistrationEmail({
@@ -939,8 +965,8 @@ export async function registerTraining(data: Record<string, any>) {
       phone,
       level,
       preferredTime,
-      targetSkill,
-      position,
+      targetSkill: specificSummary,
+      position: persistedDetails.primaryPosition || position,
       notes,
       amount,
       transferContent,
@@ -962,7 +988,8 @@ export async function registerTraining(data: Record<string, any>) {
       { label: 'Gói tập', value: packageName },
       { label: 'Cấp độ', value: level },
       { label: 'Khung giờ', value: preferredTime || 'Linh hoạt' },
-      { label: 'Vị trí / Mục tiêu', value: targetSkill || position || 'N/A' },
+      ...(persistedDetails.teamName ? [{ label: 'Tên Team', value: persistedDetails.teamName }] : []),
+      { label: 'Chi tiết gói / Vị trí / Mục tiêu', value: specificSummary || 'N/A' },
       { label: 'Ghi chú', value: notes || 'Không có' },
     ],
   }).catch((err) => console.error('[Admin Alert Error - Training]:', err?.message || err));
@@ -1034,6 +1061,10 @@ export async function updateTrainingRegistration(id: string, data: Record<string
 
   if (data.notes !== undefined) {
     updateData.notes = data.notes === '' ? null : data.notes;
+  }
+
+  if (data.packageDetails !== undefined) {
+    updateData.packageDetails = data.packageDetails === null ? null : sanitizePackageDetails(data.packageDetails);
   }
 
   if (data.status !== undefined) updateData.status = data.status;

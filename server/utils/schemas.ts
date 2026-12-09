@@ -1,5 +1,6 @@
 import { B, D, E, EM, HttpError, I, N, PH, S, SA, T, U, Rule, Schema } from './validation';
 import { DAY_KEYS_BY_JS_DAY, parseSlotLabel } from '../../src/shared/schedule';
+import { sanitizePackageDetails } from '../../src/shared/trainingPackages';
 
 export const LEVELS = ['SENIOR', 'JUNIOR', 'YOUTH'] as const;
 export const VALID_LEVELS = ['senior', 'junior', 'youth', 'SENIOR', 'JUNIOR', 'YOUTH'] as const;
@@ -317,6 +318,11 @@ export const OPTIONAL_EMAIL: Rule = (v, k) => {
   return EM(v, k);
 };
 
+const OPTIONAL_PACKAGE_DETAILS: Rule = (v) => {
+  if (v === undefined || v === null) return null;
+  return sanitizePackageDetails(v);
+};
+
 export const TRAINING_REGISTER_SCHEMA: Schema = {
   courseId: S(50, 1),
   fullName: S(100, 2),
@@ -324,7 +330,7 @@ export const TRAINING_REGISTER_SCHEMA: Schema = {
   phone: PH,
   experienceLevel: S(100),
   preferredTimeSlot: S(200),
-  notes: S(1000),
+  notes: S(3000),
   level: S(100),
   packageName: S(200),
   courseTitle: S(200),
@@ -337,6 +343,7 @@ export const TRAINING_REGISTER_SCHEMA: Schema = {
   transferContent: S(200),
   amount: N(0, 100000000),
   price: N(0, 100000000),
+  packageDetails: OPTIONAL_PACKAGE_DETAILS,
 };
 
 export const TRAINING_REGISTRATION_STATUS_SCHEMA: Schema = {
@@ -355,6 +362,7 @@ export const TRAINING_REGISTRATION_UPDATE_SCHEMA: Schema = {
   preferredTime: S(200),
   notes: S(3000),
   status: E(REGISTRATION_STATUSES),
+  packageDetails: OPTIONAL_PACKAGE_DETAILS,
 };
 
 export const MEMBER_REGISTER_SCHEMA: Schema = {

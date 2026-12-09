@@ -18,8 +18,17 @@ import {
   Sparkles,
   CheckCircle2,
   XCircle,
+  Users,
 } from 'lucide-react';
 import { TrainingCourse, TrainingRegistration } from '../../../../types';
+import {
+  formatRosterForZaloCopy,
+  formatTrainingTransferContent,
+  getPackageSpecificFields,
+  getPackageTypeLabel,
+  resolveTrainingPackageCode,
+  resolveTrainingPackageType,
+} from '../../../../shared/trainingPackages';
 
 export type RegistrationModalMode = 'view' | 'edit';
 
@@ -156,7 +165,7 @@ export const RegistrationDetailModal: React.FC<RegistrationDetailModalProps> = (
   const [saving, setSaving] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [copiedField, setCopiedField] = useState<'phone' | 'email' | 'notes' | 'id' | null>(null);
+  const [copiedField, setCopiedField] = useState<'phone' | 'email' | 'notes' | 'id' | 'transfer' | null>(null);
 
   const [openDropdown, setOpenDropdown] = useState<'course' | 'level' | 'status' | null>(null);
   const courseDropdownRef = useRef<HTMLDivElement>(null);
@@ -256,9 +265,43 @@ export const RegistrationDetailModal: React.FC<RegistrationDetailModalProps> = (
   const displayCode =
     registration.code ||
     registration.registrationCode ||
+    registration.packageDetails?.registrationCode ||
     (registration.id.length > 16 ? `${registration.id.slice(0, 14)}…` : registration.id);
 
-  const handleCopy = async (text: string, field: 'phone' | 'email' | 'notes' | 'id') => {
+  const pkgDetails = registration.packageDetails || null;
+  const resolvedPkgType =
+    pkgDetails?.packageType ||
+    resolveTrainingPackageType(
+      matchedCourse || { id: registration.courseId, title: registration.courseTitle }
+    );
+  const resolvedTransferRef =
+    registration.transferContent ||
+    pkgDetails?.transferContent ||
+    formatTrainingTransferContent(
+      resolveTrainingPackageCode(
+        matchedCourse || { id: registration.courseId, title: registration.courseTitle },
+        registration.experienceLevel
+      ),
+      registration.phone
+    );
+  const hasRoster = Boolean(pkgDetails?.roster && pkgDetails.roster.length > 0);
+  const specificFields = getPackageSpecificFields(pkgDetails);
+  const hasStructuredDetails = hasRoster || Boolean(pkgDetails?.teamName) || specificFields.length > 0;
+  const copyRosterText =
+    resolvedPkgType === 'FULL_TEAM_SCRIMMAGE' && (pkgDetails?.teamName || hasRoster)
+      ? formatRosterForZaloCopy({
+          teamName: pkgDetails?.teamName,
+          captainName: registration.fullName,
+          phone: registration.phone,
+          courseTitle: registration.courseTitle,
+          level: registration.experienceLevel,
+          preferredTimeSlot: registration.preferredTimeSlot,
+          roster: pkgDetails?.roster,
+          notes: registration.notes,
+        })
+      : registration.notes || '';
+
+  const handleCopy = async (text: string, field: 'phone' | 'email' | 'notes' | 'id' | 'transfer') => {
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
@@ -596,55 +639,47 @@ export const RegistrationDetailModal: React.FC<RegistrationDetailModalProps> = (
                     </div>
                   </div>
 
-                  {(matchedCourse?.targetAudience ||
-                    registration.targetSkill ||
-                    registration.position ||
-                    registration.transferContent) && (
-                    <div className="sm:col-span-2 rounded-xl bg-black/20 border border-white/[0.06] px-3.5 py-2.5 flex flex-wrap gap-x-5 gap-y-2">
-                      {matchedCourse?.targetAudience && (
-                        <div>
-                          <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">
-                            Hình thức / Đối tượng
-                          </div>
-                          <div className="text-xs text-slate-200">{matchedCourse.targetAudience}</div>
-                        </div>
-                      )}
-                      {(registration.targetSkill || registration.position) && (
-                        <div>
-                          <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">
-                            Vị trí / Mục tiêu
-                          </div>
-                          <div className="text-xs text-slate-200">
-                            {registration.targetSkill || registration.position}
-                          </div>
-                        </div>
-                      )}
-                      {registration.transferContent && (
-                        <div>
-                          <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">
-                            Nội dung chuyển khoản
-                          </div>
-                          <div className="font-mono text-xs text-orange-300">
-                            {registration.transferContent}
-                          </div>
-                        </div>
-                      )}
+                  <div className="sm:col-span-2 rounded-xl bg-black/20 border border-white/[0.06] px-3.5 py-2.5 flex flex-wrap gap-x-5 gap-y-2">
+                    <div>
+                      <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Loại gói (Package Type)</div>
+                      <div className="text-xs font-semibold text-orange-200">{getPackageTypeLabel(resolvedPkgType)}</div>
                     </div>
-                  )}
+                    {matchedCourse?.targetAudience && (
+                      <div>
+                        <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Hình thức / Đối tượng</div>
+                        <div className="text-xs text-slate-200">{matchedCourse.targetAudience}</div>
+                      </div>
+                    )}
+                    {resolvedTransferRef && (
+                      <div>
+                        <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Mã chuyển khoản (Transfer Reference)</div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono text-xs font-bold text-amber-300">{resolvedTransferRef}</span>
+                          <button type="button" onClick={() => handleCopy(resolvedTransferRef, 'transfer')} className="px-1.5 py-0.5 rounded bg-white/[0.06] hover:bg-white/[0.12] text-[10px] text-slate-300 cursor-pointer inline-flex items-center" title="Sao chép mã chuyển khoản">
+                            {copiedField === 'transfer' ? <Check className="w-2.5 h-2.5 text-emerald-400" /> : <Copy className="w-2.5 h-2.5" />}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
-              {/* Card 3: Notes & Team Roster (100% Full Display) */}
+              {/* Card 3: Structured Package Details, Team Roster & Notes */}
               <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
-                    <FileText className="w-3.5 h-3.5" />
-                    <span>Ghi chú & Danh sách thành viên đi kèm (Notes)</span>
+                    {resolvedPkgType === 'FULL_TEAM_SCRIMMAGE' ? (
+                      <Users className="w-3.5 h-3.5" />
+                    ) : (
+                      <FileText className="w-3.5 h-3.5" />
+                    )}
+                    <span>Ghi chú &amp; Danh sách thành viên đi kèm</span>
                   </div>
-                  {registration.notes && registration.notes.trim().length > 0 && (
+                  {copyRosterText.trim().length > 0 && (
                     <button
                       type="button"
-                      onClick={() => handleCopy(registration.notes || '', 'notes')}
+                      onClick={() => handleCopy(copyRosterText, 'notes')}
                       className={`h-7 px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1.5 border shrink-0 transition-colors duration-150 cursor-pointer ${
                         copiedField === 'notes'
                           ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300'
@@ -659,22 +694,84 @@ export const RegistrationDetailModal: React.FC<RegistrationDetailModalProps> = (
                       ) : (
                         <>
                           <Copy className="w-3.5 h-3.5" />
-                          <span>Sao chép danh sách</span>
+                          <span>
+                            {resolvedPkgType === 'FULL_TEAM_SCRIMMAGE' && hasRoster
+                              ? 'Copy danh sách đội'
+                              : 'Sao chép ghi chú'}
+                          </span>
                         </>
                       )}
                     </button>
                   )}
                 </div>
 
+                {resolvedPkgType === 'FULL_TEAM_SCRIMMAGE' && (pkgDetails?.teamName || hasRoster) && (
+                  <div className="space-y-2.5">
+                    {pkgDetails?.teamName && (
+                      <div className="rounded-xl bg-orange-500/10 border border-orange-500/30 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                        <div>
+                          <div className="text-[10px] uppercase tracking-wider text-orange-300/80 font-semibold">Tên Team / CLB</div>
+                          <div className="text-sm font-extrabold text-amber-300">{pkgDetails.teamName}</div>
+                        </div>
+                        {hasRoster && (
+                          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-black/35 text-white border border-white/15">
+                            {pkgDetails.roster!.length} thành viên
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {hasRoster && (
+                      <div className="overflow-x-auto rounded-xl border border-white/10 bg-black/25">
+                        <table className="w-full text-left border-collapse text-xs">
+                          <thead>
+                            <tr className="bg-white/[0.04] border-b border-white/10 text-[10px] uppercase tracking-wider text-slate-400">
+                              <th className="py-2 px-3 w-12">STT</th>
+                              <th className="py-2 px-3">Họ tên</th>
+                              <th className="py-2 px-3 w-28 text-right">Vị trí</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-white/[0.06]">
+                            {pkgDetails!.roster!.map((member, idx) => (
+                              <tr key={idx} className="hover:bg-white/[0.03]">
+                                <td className="py-2 px-3 font-mono text-slate-400">{idx + 1}</td>
+                                <td className="py-2 px-3 font-semibold text-white">{member.fullName}</td>
+                                <td className="py-2 px-3 text-right">
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-300 border border-sky-400/30">
+                                    {member.position || 'Tự do'}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {resolvedPkgType !== 'FULL_TEAM_SCRIMMAGE' && specificFields.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    {specificFields.map((field) => (
+                      <div key={field.key} className={`${field.fullWidth ? 'sm:col-span-2 ' : ''}rounded-xl bg-black/25 border border-white/[0.08] px-3.5 py-2.5`}>
+                        <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">{field.label}</div>
+                        <div className={`mt-0.5 ${field.accent === 'sky' ? 'font-bold text-sky-300' : field.accent === 'amber' ? 'font-bold text-amber-300' : 'font-semibold text-slate-200'}`}>
+                          {field.value}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Free-text Notes */}
                 {registration.notes && registration.notes.trim().length > 0 ? (
                   <div className="rounded-xl bg-black/25 border border-white/[0.08] p-3.5 text-xs sm:text-[13px] text-slate-100 leading-relaxed whitespace-pre-wrap break-words select-text">
                     {registration.notes}
                   </div>
-                ) : (
+                ) : !hasStructuredDetails ? (
                   <div className="rounded-xl bg-black/15 border border-dashed border-white/10 p-3.5 text-xs italic text-slate-500">
                     Không có ghi chú hoặc danh sách thành viên đi kèm.
                   </div>
-                )}
+                ) : null}
               </div>
             </div>
 

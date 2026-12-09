@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { TrainingCourse } from '../../types';
+import { isScrimmagePackageType, resolveTrainingPackageType } from '../../shared/trainingPackages';
 import { ShareButton } from '../common/ShareButton';
 
 interface CourseDetailModalProps {
@@ -35,7 +36,9 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    const isScrimmage = isScrimmagePackageType(resolveTrainingPackageType(course));
+
+  return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
   if (!isOpen || !course) return null;
@@ -58,6 +61,8 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
   const remainingSlots = maxSlots > 0 ? Math.max(0, maxSlots - enrolledCount) : 0;
   const fillPercent =
     maxSlots > 0 ? Math.min(100, Math.round((enrolledCount / maxSlots) * 100)) : 0;
+
+  const isScrimmage = isScrimmagePackageType(resolveTrainingPackageType(course));
 
   return (
     <div
@@ -254,7 +259,7 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
         <div className="shrink-0 bg-[#0B0D12]/90 backdrop-blur-xl px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-5 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
-              Tuition Fee
+              {isScrimmage ? 'Session Fee' : 'Tuition Fee'}
             </span>
             <div className="flex items-baseline gap-1.5">
               <span className="font-heading text-2xl sm:text-3xl font-black text-amber-400 font-sans tabular-nums tracking-tight">
@@ -272,7 +277,7 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
             onClick={() => onEnroll(course)}
             className="w-full sm:w-auto px-7 py-3.5 rounded-full font-black text-xs sm:text-sm text-white bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_28px_rgba(249,115,22,0.35)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
-            <span>Enroll Now</span>
+            <span>{isScrimmage ? 'Book Now' : 'Enroll Now'}</span>
             <ArrowRight className="w-4 h-4 stroke-[2.5]" />
           </button>
         </div>

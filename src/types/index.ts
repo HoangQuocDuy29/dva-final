@@ -1,3 +1,10 @@
+import type {
+  TeamRosterMember,
+  TrainingPackageDetails,
+  TrainingPackageType,
+} from '../shared/trainingPackages';
+export type { TeamRosterMember, TrainingPackageDetails, TrainingPackageType };
+
 export type UserRole = 'SUPERADMIN' | 'ADMIN' | 'STAFF' | 'COACH' | 'CAPTAIN' | 'PLAYER' | 'GUEST';
 
 /** Roles a SUPERADMIN may assign to managed accounts. */
@@ -221,6 +228,7 @@ export interface TrainingRegistration {
   amount?: number;
   price?: number;
   transferContent?: string;
+  packageDetails?: TrainingPackageDetails | null;
 }
 
 export type RotationKnowledge = '5-1' | '6-2' | '4-2' | 'BEGINNER';

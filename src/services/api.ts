@@ -1096,6 +1096,7 @@ export const trainingService = {
         | 'preferredTimeSlot'
         | 'notes'
         | 'status'
+        | 'packageDetails'
       >
     >
   ): Promise<TrainingRegistration> {

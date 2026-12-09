@@ -320,6 +320,7 @@ model TrainingRegistration {
   experienceLevel   String
   preferredTimeSlot String
   notes             String?            @db.Text
+  packageDetails    Json?              // Cấu trúc đặc thù theo từng gói (Full Team roster, Open Scrimmage position, Coaching skill/group...)
   status            RegistrationStatus @default(PENDING)
 
   createdAt         DateTime           @default(now())

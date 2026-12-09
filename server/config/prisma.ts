@@ -27,6 +27,7 @@ import {
 } from '@prisma/client';
 import { normalizePositionQuotas } from '../../src/shared/tournaments';
 import { normalizeProductCustomSizeGuide } from '../../src/shared/sizeGuide';
+import { sanitizePackageDetails, TrainingPackageDetails } from '../../src/shared/trainingPackages';
 import {
   Booking,
   BookingAddons,
@@ -435,6 +436,7 @@ export function toCourseDto(c: DbTrainingCourse): TrainingCourse {
 }
 
 export function toRegistrationDto(r: DbTrainingRegistration | any): TrainingRegistration {
+  const details: TrainingPackageDetails | null = sanitizePackageDetails(r.packageDetails);
   return {
     id: r.id,
     courseId: r.courseId,
@@ -448,6 +450,13 @@ export function toRegistrationDto(r: DbTrainingRegistration | any): TrainingRegi
     status: r.status,
     createdAt: safeIsoString(r.createdAt),
     updatedAt: r.updatedAt ? safeIsoString(r.updatedAt) : undefined,
+    code: details?.registrationCode ?? r.code ?? undefined,
+    registrationCode: details?.registrationCode ?? r.registrationCode ?? undefined,
+    transferContent: details?.transferContent ?? r.transferContent ?? undefined,
+    amount: details?.amount ?? r.amount ?? undefined,
+    position: details?.primaryPosition || details?.orientationPosition || r.position || undefined,
+    targetSkill: details?.targetSkill || r.targetSkill || undefined,
+    packageDetails: details,
   };
 }
 
