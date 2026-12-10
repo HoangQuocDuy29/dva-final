@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Check, ChevronRight, ClipboardPaste, Copy, Phone, Plus, QrCode, Trash2, Users, X } from 'lucide-react';
 import { TrainingCourse } from '../../types';
 import {
@@ -33,6 +33,7 @@ const LEVEL_OPTIONS = [
 const BANK_NO = '0002090671521';
 const BANK_HOLDER = 'HOANG QUOC DUY';
 const INP = 'dva-glass-input w-full px-3.5 py-2.5 text-[16px] sm:text-xs';
+const ERR_INP = '!border-rose-500 border-rose-500 ring-2 ring-rose-500/20';
 const OPT = 'bg-[#0B0D12] text-white';
 
 const createInitialForm = (
@@ -47,20 +48,20 @@ const createInitialForm = (
 });
 type FormState = ReturnType<typeof createInitialForm>;
 
-const Field: React.FC<{ label: React.ReactNode; labelClass?: string; children: React.ReactNode }> = ({
+const Field: React.FC<{ label: string; labelClass?: string; children: React.ReactNode }> = ({
   label, labelClass = 'text-slate-300', children,
 }) => (
   <div>
-    <label className={`block font-semibold mb-1 ${labelClass}`}>{label}</label>
+    <label className={`block font-semibold mb-1 ${labelClass}`}>{label.replace(/\s*\*$/, '')} <span className="text-rose-400 font-bold">*</span></label>
     {children}
   </div>
 );
 
 const PositionSelect: React.FC<{
-  value: string; onChange: (v: string) => void; allowEmpty?: boolean; ariaLabel?: string; className?: string;
-}> = ({ value, onChange, allowEmpty, ariaLabel, className = `${INP} cursor-pointer` }) => (
-  <select value={value} aria-label={ariaLabel} onChange={(e) => onChange(e.target.value)} className={className}>
-    {allowEmpty && <option value="" className={OPT}>— Không chọn</option>}
+  value: string; onChange: (v: string) => void; emptyLabel?: string; ariaLabel?: string; dataField?: string; className?: string;
+}> = ({ value, onChange, emptyLabel, ariaLabel, dataField, className = `${INP} cursor-pointer` }) => (
+  <select value={value} data-field={dataField} aria-label={ariaLabel} onChange={(e) => onChange(e.target.value)} className={className}>
+    {emptyLabel && <option value="" className={OPT}>{emptyLabel}</option>}
     {SCRIMMAGE_POSITION_OPTIONS.map((p) => <option key={p.value} value={p.value} className={OPT}>{p.label}</option>)}
   </select>
 );
@@ -73,11 +74,26 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, boolean>>({});
+  const [missingFields, setMissingFields] = useState<string[]>([]);
+  const [toastOpen, setToastOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tx, setTx] = useState<{ code: string; memo: string; details: TrainingPackageDetails } | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const toastTimer = useRef<number | null>(null);
 
-  const patch = (next: Partial<FormState>) => setForm((p) => ({ ...p, ...next }));
+  const inpCls = (key: string, extra = '') => `${INP}${extra ? ` ${extra}` : ''}${fieldErrors[key] ? ` ${ERR_INP}` : ''}`;
+  const patch = (next: Partial<FormState>) => {
+    setForm((p) => ({ ...p, ...next }));
+    if (!Object.keys(fieldErrors).length) return;
+    const nextErr = { ...fieldErrors };
+    Object.keys(next).forEach((k) => delete nextErr[k]);
+    next.roster?.forEach((r, i) => { if (r.fullName.trim()) delete nextErr[`roster_${i}`]; });
+    if (Object.keys(nextErr).length === Object.keys(fieldErrors).length) return;
+    setFieldErrors(nextErr);
+    if (!Object.keys(nextErr).length) { setMissingFields([]); setToastOpen(false); }
+  };
   const packageType = useMemo(() => resolveTrainingPackageType(course), [course]);
   const isScrimmage = isScrimmagePackageType(packageType);
   const isFullTeam = packageType === 'FULL_TEAM_SCRIMMAGE';
@@ -97,11 +113,9 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
     const rawInit = isFullTeam ? getFullTeamSchedulesByLevel(course, 'Senior') : parseCourseSchedules(course);
     const firstSlot = resolveDatedScheduleOptions(rawInit.length ? rawInit : SCHEDULE_OPTIONS)[0]?.value || SCHEDULE_OPTIONS[0];
     setForm((p) => ({ ...createInitialForm(initialNotes, initialTargetSkill, defaultLevel, firstSlot), fullName: p.fullName, phone: p.phone, email: p.email }));
-    setPasteOpen(false);
-    setPasteText('');
-    setFormError(null);
-    setTx(null);
+    setPasteOpen(false); setPasteText(''); setFormError(null); setFieldErrors({}); setMissingFields([]); setToastOpen(false); setTx(null);
   }, [isOpen, course?.id, course?.title, course?.schedule, initialNotes, initialTargetSkill, lockedLevel, isFullTeam]);
+  useEffect(() => () => { if (toastTimer.current) window.clearTimeout(toastTimer.current); }, []);
 
   const pkgCode = useMemo(() => resolveTrainingPackageCode(course, form.teamLevel), [course, form.teamLevel]);
   const liveMemo = useMemo(() => formatTrainingTransferContent(pkgCode, form.phone), [pkgCode, form.phone]);
@@ -153,21 +167,52 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
     const cleanName = form.fullName.trim();
     const cleanPhone = form.phone.replace(/\D/g, '');
     const cleanEmail = form.email.trim();
-    if (cleanName.length < 2) return setFormError('Vui lòng nhập họ và tên hợp lệ.');
-    if (cleanPhone.length < 8) return setFormError('Vui lòng nhập số điện thoại / Zalo hợp lệ (ít nhất 8 chữ số).');
-    if (isFullTeam) {
-      if (!form.teamName.trim()) return setFormError('Vui lòng nhập Tên Team / CLB của bạn.');
-      if (!cleanEmail) return setFormError('Vui lòng nhập Email của đội trưởng để nhận xác nhận lịch đấu.');
-      if (filledRosterCount < 6) return setFormError(`Gói Full Team yêu cầu ít nhất 6 thành viên (hiện có ${filledRosterCount}/6).`);
+    const badNum = (raw: string, min: number, max: number) => { const n = Number(raw.trim()); return !raw.trim() || !Number.isFinite(n) || n < min || n > max; };
+    const checks: Array<[boolean, string, string]> = [
+      [cleanName.length < 2, 'fullName', isFullTeam ? 'Tên Đội Trưởng' : 'Họ và tên'],
+      [isFullTeam && !form.teamName.trim(), 'teamName', 'Tên Team'],
+      [cleanPhone.length < 9 || cleanPhone.length > 15, 'phone', 'SĐT / Zalo'],
+      [!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail), 'email', 'Email'],
+      [!form.teamLevel, 'teamLevel', 'Trình độ / Cấp độ'],
+      [!form.preferredTime.trim(), 'preferredTime', 'Khung giờ / Lịch tập'],
+      ...(isFullTeam && filledRosterCount < 6
+        ? form.roster.slice(0, 6).map((m, i): [boolean, string, string] => [!m.fullName.trim(), `roster_${i}`, 'Danh sách thành viên (tối thiểu 6 người)'])
+        : []),
+      ...(packageType === 'OPEN_SCRIMMAGE' ? [
+        [!form.primaryPosition.trim(), 'primaryPosition', 'Vị trí sở trường'],
+        [!form.secondaryPosition.trim(), 'secondaryPosition', 'Vị trí dự phòng'],
+        [badNum(form.heightCm, 140, 220), 'heightCm', 'Chiều cao (cm)'],
+        [badNum(form.weightKg, 35, 150), 'weightKg', 'Cân nặng (kg)'],
+        [badNum(form.spikeReachCm, 20, 400), 'spikeReachCm', 'Sức bật đà (cm)'],
+        [badNum(form.blockReachCm, 20, 380), 'blockReachCm', 'Sức bật chắn (cm)'],
+        [!form.heightExperience.trim(), 'heightExperience', 'Kinh nghiệm thi đấu / Kỹ năng'],
+      ] as Array<[boolean, string, string]> : packageType === 'PRIVATE_COACHING' ? [
+        [!form.learnerCount.trim(), 'learnerCount', 'Số lượng người học cùng'],
+        [!form.targetSkill.trim(), 'targetSkill', 'Kỹ năng trọng tâm'],
+      ] as Array<[boolean, string, string]> : packageType === 'GROUP_TRAINING' ? [
+        [!form.orientationPosition.trim(), 'orientationPosition', 'Vị trí muốn định hướng'],
+        [!form.physicalNotes.trim(), 'physicalNotes', 'Chiều cao / Thể trạng / Lưu ý'],
+      ] as Array<[boolean, string, string]> : []),
+      [!form.notes.trim(), 'notes', isFullTeam ? 'Ghi chú đối thủ / Yêu cầu kèo đấu' : 'Ghi chú cho HLV / BTC'],
+    ];
+    const errs: Record<string, boolean> = {};
+    const labels: string[] = [];
+    let firstKey = '';
+    for (const [bad, key, label] of checks) {
+      if (!bad) continue;
+      errs[key] = true;
+      if (!firstKey) firstKey = key;
+      if (!labels.includes(label)) labels.push(label);
     }
-    if (packageType === 'OPEN_SCRIMMAGE') {
-      const h = Number(form.heightCm), w = Number(form.weightKg);
-      if (!Number.isFinite(h) || h < 140 || h > 220) return setFormError('Vui lòng nhập chiều cao hợp lệ (140–220 cm).');
-      if (!Number.isFinite(w) || w < 35 || w > 150) return setFormError('Vui lòng nhập cân nặng hợp lệ (35–150 kg).');
+    if (labels.length) {
+      setFieldErrors(errs); setMissingFields(labels); setToastOpen(true);
+      if (toastTimer.current) window.clearTimeout(toastTimer.current);
+      toastTimer.current = window.setTimeout(() => setToastOpen(false), 4500);
+      const el = formRef.current?.querySelector<HTMLElement>(`[data-field="${firstKey}"]`);
+      if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus({ preventScroll: true }); }
+      return;
     }
-    if (packageType === 'PRIVATE_COACHING' && !form.targetSkill.trim()) {
-      return setFormError('Vui lòng chọn hoặc nhập kỹ năng trọng tâm muốn cải thiện.');
-    }
+    setFieldErrors({}); setMissingFields([]); setToastOpen(false);
 
     setBusy(true);
     try {
@@ -231,6 +276,12 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md animate-in fade-in" onClick={onClose}>
+      {toastOpen && missingFields.length > 0 && (
+        <div role="status" className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] max-w-[92vw] px-4 py-2.5 rounded-2xl bg-slate-950/95 border border-rose-500/50 text-xs font-semibold text-rose-200 shadow-2xl flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+          <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+          <span>Vui lòng điền đầy đủ: {missingFields.join(', ')}</span>
+        </div>
+      )}
       <div className="w-full max-w-xl md:max-w-2xl dva-glass-modal text-white overflow-hidden max-h-[90dvh] flex flex-col" onClick={(e) => e.stopPropagation()}>
         <div className="bg-white/[0.03] px-4 sm:px-6 py-3.5 sm:py-4 border-b border-white/10 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -261,7 +312,7 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
 
         <div className="p-4 sm:p-6 overflow-y-auto no-scrollbar space-y-4 sm:space-y-5 text-xs pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
           {modalStep === 'FORM' && (
-            <form onSubmit={handleProceedToPayment} className="space-y-4">
+            <form ref={formRef} noValidate onSubmit={handleProceedToPayment} className="space-y-4">
               {isFullTeam && (
                 <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2.5 text-[11px] sm:text-xs text-emerald-100 leading-relaxed">
                   🤝 <strong className="text-emerald-200">Lưu ý buổi giao lưu:</strong> Chia đội đánh giao lưu vui vẻ, rèn luyện sức khỏe &amp; ra mồ hôi — hoàn toàn không kèo độ / không ăn thua.
@@ -305,24 +356,24 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
               {isFullTeam ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Field label="Tên Đội Trưởng / Người đại diện *">
-                    <input type="text" required value={form.fullName} onChange={(e) => patch({ fullName: e.target.value })} placeholder="VD: Nguyễn Văn A" className={INP} />
+                    <input data-field="fullName" type="text" required value={form.fullName} onChange={(e) => patch({ fullName: e.target.value })} placeholder="VD: Nguyễn Văn A" className={inpCls('fullName')} />
                   </Field>
                   <Field label="Tên Team / CLB *">
-                    <input type="text" required value={form.teamName} onChange={(e) => patch({ teamName: e.target.value })} placeholder="VD: CLB Bóng chuyền Bách Khoa" className={INP} />
+                    <input data-field="teamName" type="text" required value={form.teamName} onChange={(e) => patch({ teamName: e.target.value })} placeholder="VD: CLB Bóng chuyền Bách Khoa" className={inpCls('teamName')} />
                   </Field>
                 </div>
               ) : (
                 <Field label="Họ và tên (Full Name) *">
-                  <input type="text" required value={form.fullName} onChange={(e) => patch({ fullName: e.target.value })} placeholder="VD: Nguyễn Minh Quân / Alex Nguyen" className={INP} />
+                  <input data-field="fullName" type="text" required value={form.fullName} onChange={(e) => patch({ fullName: e.target.value })} placeholder="VD: Nguyễn Minh Quân / Alex Nguyen" className={inpCls('fullName')} />
                 </Field>
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Field label="SĐT / Zalo *">
-                  <input type="tel" required value={form.phone} onChange={(e) => patch({ phone: e.target.value })} placeholder="0869 134 285" className={`${INP} font-sans tabular-nums`} />
+                  <input data-field="phone" type="tel" required value={form.phone} onChange={(e) => patch({ phone: e.target.value })} placeholder="0869 134 285" className={inpCls('phone', 'font-sans tabular-nums')} />
                 </Field>
-                <Field label={`Email ${isFullTeam ? '*' : '(Tùy chọn)'}`}>
-                  <input type="email" required={isFullTeam} value={form.email} onChange={(e) => patch({ email: e.target.value })} placeholder={isFullTeam ? 'captain@gmail.com' : 'athlete@gmail.com (Optional)'} className={INP} />
+                <Field label="Email *">
+                  <input data-field="email" type="email" required value={form.email} onChange={(e) => patch({ email: e.target.value })} placeholder={isFullTeam ? 'captain@gmail.com' : 'VD: athlete@gmail.com'} className={inpCls('email')} />
                 </Field>
               </div>
 
@@ -349,13 +400,13 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                       <span className="text-[10px] uppercase tracking-wider opacity-80">Theo gói</span>
                     </div>
                   ) : (
-                    <select value={form.teamLevel} onChange={(e) => patch({ teamLevel: e.target.value as FormState['teamLevel'] })} className={`${INP} cursor-pointer`}>
+                    <select data-field="teamLevel" value={form.teamLevel} onChange={(e) => patch({ teamLevel: e.target.value as FormState['teamLevel'] })} className={inpCls('teamLevel', 'cursor-pointer')}>
                       {LEVEL_OPTIONS.map((o) => <option key={o.value} value={o.value} className={OPT}>{o.label}</option>)}
                     </select>
                   )}
                 </Field>
                 <Field label={isFullTeam ? `2. Khung giờ / Lịch đấu Level ${fullTeamLevel} *` : 'Khung giờ / Lịch tập mong muốn *'}>
-                  <select value={form.preferredTime} onChange={(e) => patch({ preferredTime: e.target.value })} className={`${INP} cursor-pointer`}>
+                  <select data-field="preferredTime" value={form.preferredTime} onChange={(e) => patch({ preferredTime: e.target.value })} className={inpCls('preferredTime', 'cursor-pointer')}>
                     {scheduleOptions.map((opt) => <option key={opt.value} value={opt.value} className={OPT}>{opt.label}</option>)}
                   </select>
                 </Field>
@@ -368,7 +419,7 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                       <div>
                         <div className="text-amber-300 font-bold flex items-center gap-1.5">
                           <Users className="w-3.5 h-3.5" />
-                          <span>Danh sách thành viên &amp; Vị trí (6–10 người) *</span>
+                          <span>Danh sách thành viên &amp; Vị trí (6–10 người) <span className="text-rose-400 font-bold">*</span></span>
                         </div>
                         <p className="text-[11px] text-slate-400 mt-0.5">
                           Đã điền <strong className="text-white">{filledRosterCount}</strong> / {form.roster.length} dòng (tối thiểu 6 thành viên)
@@ -397,7 +448,7 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                       {form.roster.map((m, idx) => (
                         <div key={idx} className="grid grid-cols-12 gap-2 items-center">
                           <span className="col-span-1 text-[11px] font-mono font-bold text-slate-400 text-center">#{idx + 1}</span>
-                          <input type="text" required={idx < 6} value={m.fullName} onChange={(e) => patch({ roster: form.roster.map((r, i) => (i === idx ? { ...r, fullName: e.target.value } : r)) })} placeholder={`Họ và tên thành viên ${idx + 1}${idx < 6 ? ' *' : ''}`} className="col-span-7 sm:col-span-6 dva-glass-input px-3 py-2 text-[16px] sm:text-xs" />
+                          <input data-field={`roster_${idx}`} type="text" required={idx < 6} value={m.fullName} onChange={(e) => patch({ roster: form.roster.map((r, i) => (i === idx ? { ...r, fullName: e.target.value } : r)) })} placeholder={`Họ và tên thành viên ${idx + 1}${idx < 6 ? ' *' : ''}`} className={`col-span-7 sm:col-span-6 dva-glass-input px-3 py-2 text-[16px] sm:text-xs${fieldErrors[`roster_${idx}`] ? ` ${ERR_INP}` : ''}`} />
                           <PositionSelect value={m.position} ariaLabel={`Vị trí thành viên ${idx + 1}`} onChange={(position) => patch({ roster: form.roster.map((r, i) => (i === idx ? { ...r, position } : r)) })} className={`${idx >= 6 ? 'col-span-3 sm:col-span-4' : 'col-span-4 sm:col-span-5'} dva-glass-input px-2.5 py-2 text-[16px] sm:text-xs cursor-pointer`} />
                           {idx >= 6 && (
                             <button type="button" onClick={() => patch({ roster: form.roster.filter((_, i) => i !== idx) })} aria-label={`Xóa thành viên ${idx + 1}`} className="col-span-1 h-8 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 flex items-center justify-center cursor-pointer">
@@ -421,26 +472,26 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                   <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <Field label="Vị trí sở trường (Primary Position) *" labelClass="text-amber-300">
-                        <PositionSelect value={form.primaryPosition} onChange={(primaryPosition) => patch({ primaryPosition })} />
+                        <PositionSelect dataField="primaryPosition" value={form.primaryPosition} onChange={(primaryPosition) => patch({ primaryPosition })} className={inpCls('primaryPosition', 'cursor-pointer')} />
                       </Field>
-                      <Field label="Vị trí dự phòng (Tùy chọn)">
-                        <PositionSelect value={form.secondaryPosition} allowEmpty onChange={(secondaryPosition) => patch({ secondaryPosition })} />
+                      <Field label="Vị trí dự phòng *">
+                        <PositionSelect dataField="secondaryPosition" value={form.secondaryPosition} emptyLabel="— Chọn vị trí dự phòng" onChange={(secondaryPosition) => patch({ secondaryPosition })} className={inpCls('secondaryPosition', 'cursor-pointer')} />
                       </Field>
                     </div>
                     <div className="grid grid-cols-2 gap-2.5">
                       {([
-                        ['heightCm', 'Chiều cao (cm) *', 140, 220, 'VD: 178', true],
-                        ['weightKg', 'Cân nặng (kg) *', 35, 150, 'VD: 70', true],
-                        ['spikeReachCm', 'Sức bật đà / Spike Reach (cm)', 20, 400, 'VD: 315 cm (tầm với) hoặc 75 cm', false],
-                        ['blockReachCm', 'Sức bật chắn / Block Reach (cm)', 20, 380, 'VD: 300 cm (tầm với) hoặc 60 cm', false],
-                      ] as const).map(([key, label, min, max, ph, req]) => (
-                        <Field key={key} label={label} labelClass={req ? 'text-amber-300' : 'text-slate-300'}>
-                          <input type="number" inputMode="numeric" required={req} min={min} max={max} value={form[key]} onChange={(e) => patch({ [key]: e.target.value })} placeholder={ph} className={`${INP} tabular-nums`} />
+                        ['heightCm', 'Chiều cao (cm) *', 140, 220, 'VD: 178'],
+                        ['weightKg', 'Cân nặng (kg) *', 35, 150, 'VD: 70'],
+                        ['spikeReachCm', 'Sức bật đà / Spike Reach (cm) *', 20, 400, 'VD: 315 cm (tầm với) hoặc 75 cm'],
+                        ['blockReachCm', 'Sức bật chắn / Block Reach (cm) *', 20, 380, 'VD: 300 cm (tầm với) hoặc 60 cm'],
+                      ] as const).map(([key, label, min, max, ph]) => (
+                        <Field key={key} label={label} labelClass="text-amber-300">
+                          <input data-field={key} type="number" inputMode="numeric" required min={min} max={max} value={form[key]} onChange={(e) => patch({ [key]: e.target.value })} placeholder={ph} className={inpCls(key, 'tabular-nums')} />
                         </Field>
                       ))}
                     </div>
-                    <Field label="Kinh nghiệm thi đấu / Ghi chú kỹ năng (Tùy chọn)">
-                      <input type="text" value={form.heightExperience} onChange={(e) => patch({ heightExperience: e.target.value })} placeholder="VD: Chơi phong trào 3 năm, đánh 5-1 tốt" className={INP} />
+                    <Field label="Kinh nghiệm thi đấu / Kỹ năng *">
+                      <input data-field="heightExperience" type="text" required value={form.heightExperience} onChange={(e) => patch({ heightExperience: e.target.value })} placeholder="VD: Chơi phong trào 3 năm, đánh 5-1 tốt" className={inpCls('heightExperience')} />
                     </Field>
                   </>
                 )}
@@ -459,25 +510,25 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                         {PRIVATE_COACHING_SKILLS.map((s) => <option key={s} value={s} className={OPT}>{s}</option>)}
                         {!(PRIVATE_COACHING_SKILLS as readonly string[]).includes(form.targetSkill) && <option value="__CUSTOM__" className={OPT}>{form.targetSkill}</option>}
                       </select>
-                      <input type="text" required value={form.targetSkill} onChange={(e) => patch({ targetSkill: e.target.value })} placeholder="Hoặc ghi rõ kỹ năng cụ thể (VD: Đệm bước 1, Đà đập 3 bước, Phát bóng bay)" className="dva-glass-input w-full px-3.5 py-2 text-[16px] sm:text-xs" />
+                      <input data-field="targetSkill" type="text" required value={form.targetSkill} onChange={(e) => patch({ targetSkill: e.target.value })} placeholder="Hoặc ghi rõ kỹ năng cụ thể (VD: Đệm bước 1, Đà đập 3 bước, Phát bóng bay)" className={inpCls('targetSkill', '!py-2')} />
                     </Field>
                   </>
                 )}
 
                 {packageType === 'GROUP_TRAINING' && (
                   <>
-                    <Field label="Vị trí muốn định hướng" labelClass="text-amber-300">
-                      <PositionSelect value={form.orientationPosition} onChange={(orientationPosition) => patch({ orientationPosition })} />
+                    <Field label="Vị trí muốn định hướng *" labelClass="text-amber-300">
+                      <PositionSelect dataField="orientationPosition" value={form.orientationPosition} onChange={(orientationPosition) => patch({ orientationPosition })} className={inpCls('orientationPosition', 'cursor-pointer')} />
                     </Field>
-                    <Field label="Chiều cao / Thể trạng / Tiền sử chấn thương cần lưu ý (Tùy chọn)">
-                      <input type="text" value={form.physicalNotes} onChange={(e) => patch({ physicalNotes: e.target.value })} placeholder="VD: 1m72, 65kg, từng lật cổ chân phải nên cần khởi động kỹ" className={INP} />
+                    <Field label="Chiều cao / Thể trạng / Tiền sử chấn thương *">
+                      <input data-field="physicalNotes" type="text" required value={form.physicalNotes} onChange={(e) => patch({ physicalNotes: e.target.value })} placeholder="VD: 1m72, 65kg, từng lật cổ chân phải nên cần khởi động kỹ" className={inpCls('physicalNotes')} />
                     </Field>
                   </>
                 )}
               </div>
 
-              <Field label={isFullTeam ? 'Ghi chú đối thủ / Yêu cầu kèo đấu (Tùy chọn)' : 'Ghi chú thêm cho HLV / BTC (Tùy chọn)'}>
-                <textarea rows={2} value={form.notes} onChange={(e) => patch({ notes: e.target.value })} placeholder={isFullTeam ? 'VD: Muốn giao lưu với đội trình độ tương đương, lưới 2m43, đánh 3-5 set...' : 'VD: Yêu cầu thêm về lịch tập, mục tiêu cá nhân...'} className={INP} />
+              <Field label={isFullTeam ? 'Ghi chú đối thủ / Yêu cầu kèo đấu *' : 'Ghi chú cho HLV / BTC *'}>
+                <textarea data-field="notes" rows={2} required value={form.notes} onChange={(e) => patch({ notes: e.target.value })} placeholder={isFullTeam ? 'VD: Muốn giao lưu với đội trình độ tương đương, lưới 2m43, đánh 3-5 set...' : 'VD: Yêu cầu thêm về lịch tập, mục tiêu cá nhân...'} className={inpCls('notes')} />
               </Field>
 
               <div className="bg-white/[0.035] p-3.5 rounded-2xl border border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px]">
@@ -487,6 +538,13 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                 </div>
                 <span className="px-2.5 py-0.5 bg-amber-500/15 text-amber-300 border border-amber-500/35 rounded-full font-mono text-[10px]">Code: {pkgCode}</span>
               </div>
+
+              {missingFields.length > 0 && (
+                <div role="alert" className="p-3.5 rounded-2xl border border-rose-500/40 bg-rose-500/10 text-rose-200 flex items-start gap-2.5 text-xs leading-relaxed">
+                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                  <span>⚠️ <strong className="text-rose-100">Vui lòng điền đầy đủ thông tin trước khi thanh toán:</strong> Còn thiếu hoặc chưa hợp lệ tại mục: <strong className="text-white">{missingFields.join(', ')}</strong>.</span>
+                </div>
+              )}
 
               <button type="submit" disabled={busy} className="w-full py-3.5 px-6 bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white font-bold rounded-full shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_28px_rgba(249,115,22,0.35)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60">
                 <span>{busy ? 'Creating Registration...' : 'Proceed to VietQR Payment'}</span>

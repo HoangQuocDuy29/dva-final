@@ -302,7 +302,7 @@ bookingsRouter.post(
   '/training/register',
   publicWriteLimiter,
   ah(async (req, res) => {
-    const data = sanitize(req.body, TRAINING_REGISTER_SCHEMA, { required: ['courseId', 'fullName', 'phone'] });
+    const data = sanitize(req.body, TRAINING_REGISTER_SCHEMA, { required: ['courseId', 'fullName', 'phone', 'email'] });
     const result = await registerTraining(data);
     res.status(200).json(result);
   })

@@ -327,7 +327,7 @@ const OPTIONAL_PACKAGE_DETAILS: Rule = (v) => {
 export const TRAINING_REGISTER_SCHEMA: Schema = {
   courseId: S(50, 1),
   fullName: S(100, 2),
-  email: OPTIONAL_EMAIL,
+  email: (v, k) => { try { return EM(v, k); } catch { throw new HttpError(400, 'Vui lòng nhập email hợp lệ'); } },
   phone: PH,
   experienceLevel: S(100),
   preferredTimeSlot: S(200),
