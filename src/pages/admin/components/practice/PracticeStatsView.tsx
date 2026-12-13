@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FileText, Receipt, Search, Trash2, Wallet } from 'lucide-react';
 import type { PracticeMemberWallet, PracticeSession } from '../../../../types';
 import { matchAndScorePlayer } from '../../../../utils/vietnameseSearch';
@@ -20,21 +20,42 @@ interface PracticeStatsViewProps {
 const getCancelBadge = (rate: number) =>
   rate >= 30 ? 'bg-rose-500/20 text-rose-300 border-rose-400/40' : rate >= 15 ? 'bg-amber-500/15 text-amber-300 border-amber-400/35' : 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30';
 
+const compactK = (v: number) => {
+  const a = Math.abs(v), s = v < 0 ? '-' : '';
+  return a === 0 ? '0đ' : a >= 1e6 ? `${s}${+(a / 1e6).toFixed(2)}M` : a >= 1e3 ? `${s}${Math.round(a / 1e3)}k` : `${s}${Math.round(a)}đ`;
+};
+const shortDate = (d: string) => formatPracticeDateVi(d).replace(',', '').replace(/\/\d{4}$/, '');
+
+type ChartRange = '7' | '15' | 'ALL';
+
 export const PracticeStatsView: React.FC<PracticeStatsViewProps> = React.memo(
   ({ sessions, memberStats, defaultPracticeFee, isSuperAdmin, onOpenCreateWallet, onOpenTopupWallet, onOpenLedgerWallet, onOpenTechNotes, onDeleteWallet }) => {
     const [search, setSearch] = useState('');
     const [filter, setFilter] = useState<MemberStatsFilter>('ALL');
+    const [chartRange, setChartRange] = useState<ChartRange>('15');
+    const [activeIdx, setActiveIdx] = useState<number | null>(null);
+    const chartScrollRef = useRef<HTMLDivElement | null>(null);
 
     const chartData = useMemo(() => {
       const completed = sessions.filter((s) => s.status === 'COMPLETED').sort((a, b) => a.date.localeCompare(b.date)).map((s) => ({ ...s, stats: computeSessionStats(s) }));
-      let totalRev = 0, totalCost = 0, maxRev = 1;
-      for (const r of completed) {
+      const visible = chartRange === '7' ? completed.slice(-7) : chartRange === '15' ? completed.slice(-15) : completed;
+      let totalRev = 0, totalCost = 0, maxVal = 1;
+      for (const r of visible) {
+        const cost = Number(r.courtCost) || 0;
         totalRev += r.stats.collectedAmount;
-        totalCost += Number(r.courtCost) || 0;
-        if (r.stats.collectedAmount > maxRev) maxRev = r.stats.collectedAmount;
+        totalCost += cost;
+        maxVal = Math.max(maxVal, r.stats.collectedAmount, isSuperAdmin ? cost : 0);
       }
-      return { completed, recent: completed.slice(-10), totalRev, totalCost, netProfit: totalRev - totalCost, maxRev };
-    }, [sessions]);
+      const step = maxVal >= 500_000 ? 100_000 : maxVal >= 100_000 ? 50_000 : 10_000;
+      const niceMax = Math.max(step * 2, Math.ceil((maxVal * 1.1) / step) * step);
+      return { completed, visible, totalRev, totalCost, netProfit: totalRev - totalCost, niceMax };
+    }, [sessions, isSuperAdmin, chartRange]);
+
+    useEffect(() => {
+      setActiveIdx(null);
+      const el = chartScrollRef.current;
+      if (el) el.scrollLeft = el.scrollWidth;
+    }, [chartRange, chartData.visible.length]);
 
     const filterCounts = useMemo(() => {
       let unpaid = 0, hasWallet = 0, highCancel = 0;
@@ -102,13 +123,13 @@ export const PracticeStatsView: React.FC<PracticeStatsViewProps> = React.memo(
           )}
         </div>
 
-        {/* Revenue & Net Profit Chart */}
+        {/* Revenue & Net Profit Horizontal SVG Line Chart */}
         <div className="dva-glass-card rounded-2xl p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-extrabold uppercase tracking-wider text-slate-300">Biểu đồ Doanh thu {isSuperAdmin ? '& Lãi/Lỗ ròng ' : ''}từng buổi (Đã hoàn thành)</span>
             {chartData.completed.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold border border-emerald-400/30">Thực thu ({chartData.completed.length}b): {formatVnd(chartData.totalRev)}</span>
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold border border-emerald-400/30">Thực thu ({chartData.visible.length}b): {formatVnd(chartData.totalRev)}</span>
                 {isSuperAdmin && (
                   <>
                     <span className="px-2.5 py-0.5 rounded-full bg-white/[0.06] text-slate-300 font-semibold border border-white/10">Chi sân: {formatVnd(chartData.totalCost)}</span>
@@ -124,36 +145,107 @@ export const PracticeStatsView: React.FC<PracticeStatsViewProps> = React.memo(
             <div className="p-3.5 rounded-xl bg-white/[0.025] border border-dashed border-white/12 text-center text-xs text-slate-400">
               Chưa có buổi tập nào hoàn thành — Chuyển buổi tập sang trạng thái Hoàn thành (Completed) để bắt đầu thống kê doanh thu.
             </div>
-          ) : (
-            <div className="space-y-2.5">
-              {chartData.recent.map((r) => {
-                const cost = Number(r.courtCost) || 0, net = r.stats.collectedAmount - cost;
-                const rowTitle = isSuperAdmin
-                  ? `${r.title} • Thu: ${formatVnd(r.stats.collectedAmount)} • Chi sân: ${formatVnd(cost)} • Lãi/Lỗ: ${net >= 0 ? `+${formatVnd(net)}` : formatVnd(net)}`
-                  : `${r.title} • Thực thu: ${formatVnd(r.stats.collectedAmount)}`;
-                return (
-                  <div key={r.id} title={rowTitle} className="space-y-1 text-xs">
-                    <div className="grid grid-cols-12 items-center gap-2">
-                      <div className="col-span-4 sm:col-span-3 truncate text-slate-300 font-medium">{formatPracticeDateVi(r.date)}</div>
-                      <div className="col-span-5 sm:col-span-6 h-2.5 rounded-full bg-white/[0.06] overflow-hidden">
-                        <div className="h-full rounded-full bg-gradient-to-r from-orange-500 to-emerald-400" style={{ width: `${Math.max(4, Math.round((r.stats.collectedAmount / chartData.maxRev) * 100))}%` }} />
-                      </div>
-                      <div className="col-span-3 text-right font-bold text-emerald-300">
-                        {formatVnd(r.stats.collectedAmount)}
-                        {isSuperAdmin && <span className={`ml-1.5 text-[11px] font-extrabold ${net >= 0 ? 'text-emerald-200' : 'text-rose-300'}`}>({net >= 0 ? `+${formatVnd(net)}` : formatVnd(net)})</span>}
-                      </div>
-                    </div>
-                    {isSuperAdmin && (
-                      <div className="text-[10px] text-slate-500 flex items-center justify-between pl-0.5">
-                        <span className="truncate">{r.title}</span>
-                        <span className="shrink-0 ml-2">Chi sân: {formatVnd(cost)}</span>
+          ) : (() => {
+            const n = chartData.visible.length, H = 190, PL = 48, PR = 36, PT = 40, PB = 34;
+            const pH = H - PT - PB, baseY = PT + pH;
+            const isOverview = chartRange === 'ALL';
+            const stepX = isOverview ? Math.max(42, Math.min(68, Math.round(720 / Math.max(1, n - 1)))) : 76;
+            const isDense = isOverview && n > 10;
+            const firstX = PL + 28;
+            const W = Math.max(350, firstX + Math.max(0, n - 1) * stepX + 28 + PR);
+            const toY = (v: number) => baseY - (Math.max(0, v) / chartData.niceMax) * pH;
+            const pts = chartData.visible.map((r, i) => {
+              const rev = r.stats.collectedAmount, cost = Number(r.courtCost) || 0;
+              return { r, i, x: firstX + i * stepX, rev, cost, net: rev - cost, yRev: toY(rev), yCost: toY(cost) };
+            });
+            const revLine = pts.map((p) => `${p.x},${p.yRev}`).join(' ');
+            const costLine = pts.map((p) => `${p.x},${p.yCost}`).join(' ');
+            const areaPath = n >= 2 ? `M ${pts[0].x},${baseY} L ${revLine.replace(/ /g, ' L ')} L ${pts[n - 1].x},${baseY} Z` : '';
+            const activePt = activeIdx !== null ? pts[activeIdx] ?? null : null;
+            const hitW = Math.max(36, stepX);
+            const el = chartScrollRef.current;
+            const relX = activePt ? activePt.x - (el?.scrollLeft ?? 0) : 0;
+            const placeRight = activePt ? relX <= (el?.clientWidth || W) / 2 : true;
+            return (
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                  <div className="flex flex-wrap items-center gap-4">
+                    <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#10B981]" />Thực thu từng buổi</span>
+                    {isSuperAdmin && <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-[#F59E0B]" />Chi phí sân (mốc hòa vốn)</span>}
+                  </div>
+                  <div className="inline-flex items-center gap-1">
+                    {(['7', '15', 'ALL'] as const).map((r) => (
+                      <button key={r} type="button" onClick={() => setChartRange(r)} className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border transition-colors cursor-pointer ${chartRange === r ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' : 'bg-white/[0.04] text-slate-400 border-white/10 hover:text-slate-200 hover:bg-white/[0.08]'}`}>
+                        {r === 'ALL' ? 'Tất cả' : `${r} buổi`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div ref={chartScrollRef} className="overflow-x-auto no-scrollbar" onMouseLeave={() => setActiveIdx(null)}>
+                  <div className="relative h-[190px]" style={{ width: `${W}px`, minWidth: '100%' }}>
+                    {[0, 0.5, 1].map((t) => (
+                      <div key={t} className="pointer-events-none absolute right-0 border-t border-white/[0.06]" style={{ left: `${PL}px`, top: `${baseY - t * pH}px` }} />
+                    ))}
+                    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block select-none relative z-10" role="img" aria-label="Biểu đồ đường doanh thu và lãi lỗ ròng từng buổi">
+                      <defs>
+                        <linearGradient id="practiceRevArea" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#10B981" stopOpacity="0.22" />
+                          <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
+                        </linearGradient>
+                      </defs>
+                      {[0, 0.5, 1].map((t) => (
+                        <text key={t} x={PL - 8} y={baseY - t * pH + 3.5} textAnchor="end" fontSize="10" fill="#64748B" fontFamily="ui-monospace, monospace">{compactK(chartData.niceMax * t)}</text>
+                      ))}
+                      {areaPath && <path d={areaPath} fill="url(#practiceRevArea)" />}
+                      {isSuperAdmin && (n >= 2
+                        ? <polyline points={costLine} fill="none" stroke="#F59E0B" strokeWidth="1.75" strokeDasharray="4 4" strokeOpacity="0.85" />
+                        : <line x1={PL} x2={W - PR} y1={pts[0].yCost} y2={pts[0].yCost} stroke="#F59E0B" strokeWidth="1.75" strokeDasharray="4 4" strokeOpacity="0.85" />
+                      )}
+                      {n >= 2 && <polyline points={revLine} fill="none" stroke="#10B981" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
+                      {pts.map((p) => {
+                        const on = activeIdx === p.i, showDate = !isDense || p.i % 2 === 0 || p.i === 0 || p.i === n - 1 || on;
+                        const label = p.r.title.length > 12 ? `${p.r.title.slice(0, 11)}…` : p.r.title;
+                        return (
+                          <g key={p.r.id} className="cursor-pointer" onMouseEnter={() => setActiveIdx(p.i)} onClick={() => setActiveIdx((prev) => (prev === p.i ? null : p.i))}>
+                            <rect x={p.x - hitW / 2} y={PT - 20} width={hitW} height={pH + 52} fill="transparent" />
+                            {on && <line x1={p.x} x2={p.x} y1={PT - 4} y2={baseY} stroke="rgba(255,255,255,0.14)" strokeDasharray="2 3" />}
+                            {isSuperAdmin && <circle cx={p.x} cy={p.yCost} r={on ? 3.5 : 2.5} fill="#F59E0B" />}
+                            <circle cx={p.x} cy={p.yRev} r={on ? 5.5 : 4.5} fill="#0B0F19" stroke="#10B981" strokeWidth="2" />
+                            {(!isDense || on) && (
+                              <>
+                                <text x={p.x} y={p.yRev - (isSuperAdmin ? 21 : 10)} textAnchor="middle" fontSize="11" fontWeight="700" fill="#F1F5F9" fontFamily="ui-monospace, monospace">{compactK(p.rev)}</text>
+                                {isSuperAdmin && <text x={p.x} y={p.yRev - 9} textAnchor="middle" fontSize="9.5" fontWeight="700" fill={p.net >= 0 ? '#34D399' : '#FB7185'} fontFamily="ui-monospace, monospace">{p.net >= 0 ? `+${compactK(p.net)}` : compactK(p.net)}</text>}
+                              </>
+                            )}
+                            {showDate && <text x={p.x} y={baseY + 14} textAnchor="middle" fontSize="10" fontWeight="600" fill={on ? '#FFFFFF' : '#CBD5E1'}>{shortDate(p.r.date)}</text>}
+                            {!isDense && <text x={p.x} y={baseY + 26} textAnchor="middle" fontSize="9" fill="#64748B">{label}</text>}
+                          </g>
+                        );
+                      })}
+                    </svg>
+                    {activePt && (
+                      <div
+                        className="absolute pointer-events-none z-20 rounded-xl bg-[#11151E]/95 border border-white/15 shadow-xl px-3 py-2 text-[11px] min-w-[172px] space-y-0.5"
+                        style={{
+                          top: `${Math.max(4, Math.min(H - 96, activePt.yRev - 28))}px`,
+                          left: `${placeRight ? activePt.x + 14 : activePt.x - 14}px`,
+                          transform: placeRight ? 'none' : 'translateX(-100%)',
+                        }}
+                      >
+                        <div className="font-bold text-white truncate">{formatPracticeDateVi(activePt.r.date)}</div>
+                        <div className="text-[10px] text-slate-400 truncate pb-1 border-b border-white/10">{activePt.r.title}</div>
+                        <div className="flex justify-between gap-3 pt-0.5"><span className="text-slate-400">Thực thu:</span><span className="font-mono font-bold text-emerald-300">{formatVnd(activePt.rev)}</span></div>
+                        {isSuperAdmin && (<>
+                          <div className="flex justify-between gap-3"><span className="text-slate-400">Chi phí sân:</span><span className="font-mono font-semibold text-amber-300">{formatVnd(activePt.cost)}</span></div>
+                          <div className="flex justify-between gap-3"><span className="text-slate-400">Lãi/Lỗ ròng:</span><span className={`font-mono font-extrabold ${activePt.net >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{activePt.net >= 0 ? `+${formatVnd(activePt.net)}` : formatVnd(activePt.net)}</span></div>
+                        </>)}
                       </div>
                     )}
                   </div>
-                );
-              })}
-            </div>
-          )}
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Search & Filter Pills */}

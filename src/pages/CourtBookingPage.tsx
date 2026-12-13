@@ -90,6 +90,11 @@ class CourtBookingErrorBoundary extends Component<ErrorBoundaryProps, ErrorBound
 export type { CourtTimeSlot } from '../shared/schedule';
 export { getScheduleSlotsForCourtAndDate } from '../shared/schedule';
 
+// Shared single-layer Glassmorphism tokens (backdrop-blur only on top-level section panels)
+const GLASS_PANEL = 'bg-white/[0.03] backdrop-blur-md border border-white/[0.08] rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.28)]';
+const GLASS_CARD = 'bg-white/[0.025] border border-white/[0.07] hover:bg-white/[0.05] transition-colors';
+const GLASS_SELECTED = 'border-orange-500/70 bg-orange-500/[0.08]';
+
 const CourtBookingContent: React.FC = () => {
   const [searchParams] = useSearchParams();
   const paramCourtId = searchParams.get('courtId');
@@ -221,9 +226,9 @@ const CourtBookingContent: React.FC = () => {
   const [customerEmail, setCustomerEmail] = useState('');
   const [notes, setNotes] = useState('');
 
-  // Addons State
+  // Addons State (all optional add-ons default to 0 / unchecked)
   const [addons, setAddons] = useState<BookingAddons>({
-    mineralWaterBottles: 4,
+    mineralWaterBottles: 0,
     mikasaBallCrate: false,
     certifiedReferee: false,
   });
@@ -491,7 +496,7 @@ const CourtBookingContent: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
         
         {/* Header */}
-        <div className="border-b border-slate-800 pb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="border-b border-white/[0.08] pb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
             <span className="text-xs font-bold text-red-500 uppercase tracking-widest bg-red-950/60 border border-red-800 px-3 py-1 rounded-full">
               DVA Real-Time Court Reservation
@@ -507,7 +512,7 @@ const CourtBookingContent: React.FC = () => {
           <button
             onClick={() => fetchRealtimeStatus()}
             disabled={isRefreshing}
-            className="self-start md:self-auto px-4 py-2 bg-[#161F30] border border-slate-700 rounded-xl text-xs font-bold text-slate-300 hover:text-white flex items-center gap-2 cursor-pointer transition-colors shrink-0"
+            className="self-start md:self-auto px-4 py-2 bg-white/[0.04] border border-white/[0.09] hover:bg-white/[0.08] rounded-xl text-xs font-bold text-slate-300 hover:text-white flex items-center gap-2 cursor-pointer transition-colors shrink-0"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-orange-400' : ''}`} />
             <span>Check Live Availability</span>
@@ -547,7 +552,7 @@ const CourtBookingContent: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-[#0B0F19] p-4 rounded-2xl border border-emerald-800/80 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white/[0.03] p-4 rounded-2xl border border-emerald-500/30 text-xs">
               <div>
                 <span className="text-slate-400 block text-[11px]">Court:</span>
                 <span className="font-bold text-white text-sm">
@@ -586,7 +591,7 @@ const CourtBookingContent: React.FC = () => {
           </div>
         )}
 
-        {/* STEP 1: 3 OFFICIAL COURTS WITH HIGH-RES PHOTOS */}
+        {/* STEP 1: OFFICIAL COURTS (COMPACT MOBILE OVERLAY + FULL-WIDTH DESKTOP HERO WHEN 1 COURT) */}
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-extrabold text-white font-heading flex items-center gap-2">
@@ -595,36 +600,47 @@ const CourtBookingContent: React.FC = () => {
               </span>
               <span>Select Court</span>
             </h2>
-            
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+          <div className={!isLoadingCourts && courts.length === 1 ? 'w-full' : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6'}>
             {isLoadingCourts ? (
               Array.from({ length: 3 }).map((_, idx) => (
                 <div
                   key={`court-skel-${idx}`}
-                  className="rounded-3xl border-2 border-slate-800 bg-[#121826] overflow-hidden flex flex-col justify-between animate-pulse h-96"
+                  className={`${GLASS_PANEL} overflow-hidden flex flex-col justify-between animate-pulse h-96`}
                 >
-                  <div className="h-44 w-full bg-slate-800" />
-                  <div className="p-5 space-y-3">
-                    <div className="w-2/3 h-5 bg-slate-800 rounded" />
-                    <div className="w-full h-3 bg-slate-800/60 rounded" />
-                    <div className="w-4/5 h-3 bg-slate-800/60 rounded" />
+                  <div className="h-48 w-full bg-white/[0.05]" />
+                  <div className="p-4 space-y-3">
+                    <div className="w-2/3 h-5 bg-white/[0.06] rounded" />
+                    <div className="w-full h-3 bg-white/[0.04] rounded" />
+                    <div className="w-4/5 h-3 bg-white/[0.04] rounded" />
                     <div className="pt-4 flex justify-between items-center">
-                      <div className="w-24 h-6 bg-slate-800 rounded" />
-                      <div className="w-16 h-4 bg-slate-800 rounded" />
+                      <div className="w-24 h-6 bg-white/[0.06] rounded" />
+                      <div className="w-16 h-4 bg-white/[0.06] rounded" />
                     </div>
                   </div>
                 </div>
               ))
             ) : courts.length === 0 ? (
-              <div className="col-span-full py-12 text-center text-slate-500 bg-[#121826] border border-slate-800 rounded-3xl">
+              <div className={`col-span-full py-12 text-center text-slate-400 ${GLASS_PANEL}`}>
                 No active courts available at the moment.
               </div>
             ) : (
               courts.map((court) => {
                 const isSelected = court.id === selectedCourtId;
                 const isMaintenance = isCourtMaintenance(court);
+                const isSingleCourt = courts.length === 1;
+                const hasDualCourts = (court.subCourts?.length ?? 0) >= 2 || court.id === 'court-btl' || court.code === 'BTL_TT';
+                const cardStateClass = isMaintenance
+                  ? 'bg-white/[0.02] backdrop-blur-md border-amber-700/60 opacity-65 cursor-not-allowed select-none'
+                  : isSelected
+                  ? 'bg-white/[0.03] backdrop-blur-md border-orange-500/70 shadow-[0_8px_32px_rgba(0,0,0,0.32)] ring-1 ring-orange-500/25 cursor-pointer'
+                  : 'bg-white/[0.03] backdrop-blur-md border-white/[0.08] hover:bg-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.28)] cursor-pointer';
+                const codeBadgeClass = isMaintenance
+                  ? 'bg-amber-900/90 text-amber-200 border border-amber-600'
+                  : isSelected
+                  ? 'bg-red-600 text-white shadow-lg'
+                  : 'bg-black/75 text-slate-200 border border-white/10';
 
                 return (
                   <button
@@ -636,64 +652,54 @@ const CourtBookingContent: React.FC = () => {
                       setSelectedCourtId(court.id);
                       setErrorMessage(null);
                     }}
-                    className={`text-left rounded-3xl border-2 overflow-hidden transition-all duration-300 flex flex-col justify-between relative group ${
-                      isMaintenance
-                        ? 'border-amber-700/60 bg-[#101520] opacity-65 cursor-not-allowed select-none'
-                        : isSelected
-                        ? 'border-red-500 bg-[#161F30] shadow-2xl ring-2 ring-red-500/30 scale-[1.02] cursor-pointer'
-                        : 'dva-glass-card shadow-md cursor-pointer'
-                    }`}
+                    className={`text-left rounded-2xl border overflow-hidden transition-colors relative group ${
+                      isSingleCourt ? 'w-full flex flex-col md:flex-row' : 'flex flex-col justify-between'
+                    } ${cardStateClass}`}
                   >
-                    {/* Court Photograph Banner */}
-                    <div className="relative h-44 w-full overflow-hidden bg-slate-900">
+                    {/* Court Photograph */}
+                    <div className={`relative overflow-hidden bg-slate-900/60 ${isSingleCourt ? 'w-full h-48 md:h-auto md:w-[42%] md:min-h-[220px] shrink-0' : 'h-48 md:h-44 w-full'}`}>
                       <img
                         src={optimizeCloudinaryUrl(court.imageUrl, 'card')}
                         alt={court.name}
                         loading="lazy"
                         decoding="async"
                         referrerPolicy="no-referrer"
-                        className={`w-full h-full object-cover transition-transform duration-500 ${
+                        className={`${isSingleCourt ? 'md:absolute md:inset-0 ' : ''}w-full h-full object-cover transition-transform duration-500 ${
                           isMaintenance ? 'grayscale-[60%] brightness-50' : 'group-hover:scale-105'
                         }`}
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#121826] via-black/40 to-black/20" />
+                      <div className={`absolute inset-0 bg-gradient-to-t from-[#0B0E14] via-[#0B0E14]/70 to-transparent ${isSingleCourt ? 'md:from-black/50 md:via-transparent md:to-black/20' : ''}`} />
 
-                      {/* Maintenance Overlay Banner */}
                       {isMaintenance && (
-                        <div className="absolute inset-0 bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4 z-10">
-                          <div className="px-3.5 py-2 rounded-2xl bg-amber-950/95 border-2 border-amber-500 text-amber-200 font-extrabold text-xs text-center shadow-2xl flex items-center gap-1.5">
-                            <span>🛠️ Maintenance / Temporarily Closed</span>
+                        <div className="absolute inset-0 bg-black/65 flex items-center justify-center p-4 z-10">
+                          <div className="px-3.5 py-2 rounded-2xl bg-amber-950/95 border-2 border-amber-500 text-amber-200 font-extrabold text-xs text-center shadow-2xl">
+                            🛠️ Maintenance / Temporarily Closed
                           </div>
                         </div>
                       )}
-                      
-                      {/* Badges on Court Photo */}
+
                       <div className="absolute top-3 left-3 right-3 flex items-center justify-between z-20">
-                        <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider ${
-                          isMaintenance
-                            ? 'bg-amber-900/90 text-amber-200 border border-amber-600'
-                            : isSelected
-                            ? 'bg-red-600 text-white shadow-lg'
-                            : 'bg-black/70 text-slate-200 backdrop-blur'
-                        }`}>
+                        <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider ${codeBadgeClass}`}>
                           {court.code}
                         </span>
-                        {isMaintenance ? (
-                          <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-red-950/90 text-red-300 border border-red-700">
-                            Maintenance
-                          </span>
-                        ) : isSelected ? (
-                          <div className="w-7 h-7 rounded-full bg-red-600 text-white flex items-center justify-center shadow-lg">
-                            <Check className="w-4 h-4 stroke-[3]" />
-                          </div>
-                        ) : null}
+                        <div className={isSingleCourt ? 'md:hidden' : ''}>
+                          {isMaintenance ? (
+                            <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-red-950/90 text-red-300 border border-red-700">
+                              Maintenance
+                            </span>
+                          ) : isSelected ? (
+                            <div className="w-7 h-7 rounded-full bg-red-600 text-white flex items-center justify-center shadow-lg">
+                              <Check className="w-4 h-4 stroke-[3]" />
+                            </div>
+                          ) : null}
+                        </div>
                       </div>
 
-                      <div className="absolute bottom-3 left-3 right-3 z-20">
-                        <h3 className="font-heading font-black text-xl text-white drop-shadow-md">
+                      <div className={`absolute bottom-3 left-3 right-3 z-20 ${isSingleCourt ? 'md:hidden' : ''}`}>
+                        <h3 className="font-heading font-black text-xl text-white drop-shadow-md leading-tight">
                           {court.name}
                         </h3>
-                        <span className="text-[11px] text-orange-300 font-mono font-semibold flex items-center gap-1">
+                        <span className="text-[11px] text-orange-300 font-mono font-semibold flex items-center gap-1 mt-0.5">
                           <MapPin className="w-3 h-3 shrink-0" />
                           <span className="truncate">{formatCourtAddress(court.address)}</span>
                         </span>
@@ -701,18 +707,65 @@ const CourtBookingContent: React.FC = () => {
                     </div>
 
                     {/* Court Details Body */}
-                    <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-                      <p className="text-xs text-slate-300 leading-relaxed">
-                        {court.description}
-                      </p>
-
-                      <div className="pt-3 border-t border-slate-800/80 flex justify-between items-center text-xs">
-                        {isMaintenance ? (
-                          <span className="text-amber-400 font-bold">🛠️ Under Maintenance</span>
-                        ) : (
-                          <span className="text-slate-400 font-medium">Taraflex Pro Flooring</span>
+                    <div className={`flex-1 flex flex-col justify-between ${isSingleCourt ? 'p-4 md:p-6 md:gap-4' : 'p-4 sm:p-5 gap-3'}`}>
+                      <div className="space-y-3">
+                        {isSingleCourt && (
+                          <div className="hidden md:flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <h3 className="font-heading font-black text-2xl text-white leading-tight">
+                                {court.name}
+                              </h3>
+                              <span className="text-xs text-orange-300 font-mono font-semibold flex items-center gap-1 mt-1">
+                                <MapPin className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate">{formatCourtAddress(court.address)}</span>
+                              </span>
+                            </div>
+                            {isMaintenance ? (
+                              <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-950/90 text-amber-300 border border-amber-600/60 shrink-0">
+                                Maintenance
+                              </span>
+                            ) : isSelected ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-orange-500/20 text-orange-300 border border-orange-500/40 shrink-0">
+                                <span>Selected</span>
+                                <Check className="w-3.5 h-3.5 stroke-[3]" />
+                              </span>
+                            ) : null}
+                          </div>
                         )}
-                        <span className="font-bold text-orange-400 font-mono text-sm">{court.hourlyRate.toLocaleString('en-US')} VND/h</span>
+
+                        <p className="text-xs md:text-sm text-slate-300 leading-relaxed line-clamp-3 md:line-clamp-none">
+                          {court.description}
+                        </p>
+
+                        {isSingleCourt && (
+                          <div className="hidden md:flex flex-wrap gap-2 pt-0.5">
+                            {['Taraflex Pro Flooring', hasDualCourts ? '2 Independent Courts (A & B)' : 'Official Competition Court', 'Free 1 Mikasa V200W Ball'].map((pill) => (
+                              <span key={pill} className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/[0.04] border border-white/[0.09] text-slate-200">
+                                {pill}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="border-t border-white/[0.08] pt-3 mt-3 md:pt-3.5 md:mt-0 flex items-center justify-between gap-2 text-xs">
+                        {isMaintenance ? (
+                          <span className="text-amber-400 font-bold truncate">🛠️ Under Maintenance</span>
+                        ) : (
+                          <span className="text-slate-400 font-medium truncate">
+                            {isSingleCourt ? (
+                              <>
+                                <span className="md:hidden">Taraflex Pro Flooring</span>
+                                <span className="hidden md:inline">FIVB Indoor Standard · Instant VietQR</span>
+                              </>
+                            ) : (
+                              'Taraflex Pro Flooring'
+                            )}
+                          </span>
+                        )}
+                        <span className={`font-bold text-amber-400 font-mono whitespace-nowrap shrink-0 ${isSingleCourt ? 'text-sm md:text-lg' : 'text-sm'}`}>
+                          {court.hourlyRate.toLocaleString('en-US')} VND/h
+                        </span>
                       </div>
                     </div>
                   </button>
@@ -723,9 +776,9 @@ const CourtBookingContent: React.FC = () => {
         </div>
 
         {/* STEP 2: REAL-TIME DATES (PRESENT TO FUTURE) & DYNAMIC COURT-SPECIFIC SLOTS */}
-        <div className="space-y-6 dva-glass-panel rounded-3xl p-6 sm:p-8">
+        <div className={`space-y-6 ${GLASS_PANEL} p-6 sm:p-8`}>
           
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.08] pb-5">
             <div>
               <h2 className="text-base font-extrabold text-white font-heading flex items-center gap-2">
                 <span className="w-6 h-6 rounded-full bg-red-600 text-white text-xs flex items-center justify-center font-bold">
@@ -764,10 +817,10 @@ const CourtBookingContent: React.FC = () => {
                     key={day.dateStr}
                     type="button"
                     onClick={() => setBookingDate(day.dateStr)}
-                    className={`px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-2xl flex flex-col items-center justify-center min-w-[76px] sm:min-w-[85px] transition-all cursor-pointer border shrink-0 ${
+                    className={`px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-2xl flex flex-col items-center justify-center min-w-[76px] sm:min-w-[85px] cursor-pointer border shrink-0 ${
                       isDaySelected
-                        ? 'border-red-500 bg-gradient-to-b from-red-600 to-orange-600 text-white shadow-lg ring-2 ring-red-400/40'
-                        : 'border-slate-800 bg-[#0E1524] hover:bg-slate-800 text-slate-300'
+                        ? 'border-orange-500/80 bg-gradient-to-b from-red-600 to-orange-600 text-white shadow-lg ring-2 ring-orange-500/30'
+                        : `${GLASS_CARD} text-slate-300`
                     }`}
                   >
                     <span className={`text-[9px] sm:text-[10px] font-black uppercase tracking-wider ${isDaySelected ? 'text-red-100' : day.isWeekend ? 'text-orange-400' : 'text-slate-400'}`}>
@@ -783,7 +836,7 @@ const CourtBookingContent: React.FC = () => {
           </div>
 
           {/* Status Legend */}
-          <div className="flex flex-wrap items-center gap-5 text-xs text-slate-400 pt-2 border-t border-slate-800/60">
+          <div className="flex flex-wrap items-center gap-5 text-xs text-slate-400 pt-2 border-t border-white/[0.08]">
             <div className="flex items-center gap-2">
               <span className="w-3 h-3 rounded-full bg-emerald-500"></span>
               <span>Available</span>
@@ -808,7 +861,7 @@ const CourtBookingContent: React.FC = () => {
 
           {/* Sub-Court Tab Switcher for clusters like BTL Thong Tin */}
           {hasSubCourts && (
-            <div className="pt-2 border-t border-slate-800/80 space-y-3">
+            <div className="pt-2 border-t border-white/[0.08] space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
@@ -819,7 +872,7 @@ const CourtBookingContent: React.FC = () => {
                     Two independent competition courts operate simultaneously. Availability for Court A and Court B is tracked separately.
                   </p>
                 </div>
-                <span className="text-[10px] font-mono font-bold text-slate-400 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-800 shrink-0">
+                <span className="text-[10px] font-mono font-bold text-slate-400 bg-white/[0.03] px-2.5 py-1 rounded-lg border border-white/[0.08] shrink-0">
                   Selected: <strong className="text-orange-400">{formatSubCourtLabel(selectedSubCourt)}</strong>
                 </span>
               </div>
@@ -853,10 +906,10 @@ const CourtBookingContent: React.FC = () => {
                           }
                         }
                       }}
-                      className={`p-3 sm:p-3.5 rounded-2xl border transition-all flex items-center justify-between cursor-pointer gap-2 ${
+                      className={`p-3 sm:p-3.5 rounded-2xl border flex items-center justify-between cursor-pointer gap-2 ${
                         isTabSelected
-                          ? 'border-red-500 bg-gradient-to-r from-red-950/70 via-[#182338] to-[#121826] text-white ring-2 ring-red-500/50 shadow-xl'
-                          : 'border-slate-800 bg-[#0E1524] text-slate-300 hover:border-slate-700 hover:bg-[#131c2e]'
+                          ? `${GLASS_SELECTED} text-white ring-1 ring-orange-500/30 shadow-lg`
+                          : `${GLASS_CARD} text-slate-300`
                       }`}
                     >
                       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
@@ -864,7 +917,7 @@ const CourtBookingContent: React.FC = () => {
                           className={`w-8 h-8 rounded-xl flex items-center justify-center font-black text-xs shrink-0 ${
                             isTabSelected
                               ? 'bg-gradient-to-br from-red-600 to-orange-500 text-white shadow'
-                              : 'bg-slate-800 text-slate-400'
+                              : 'bg-white/[0.06] text-slate-300'
                           }`}
                         >
                           {sc.replace('Sân ', '').replace('Court ', '')}
@@ -938,26 +991,26 @@ const CourtBookingContent: React.FC = () => {
 
             {/* Available Sessions Grid */}
             {isLoadingCourts ? (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
                 {Array.from({ length: 6 }).map((_, idx) => (
                   <div
                     key={`slot-skel-${idx}`}
-                    className="p-4 rounded-2xl border border-slate-800 bg-[#0E1524] animate-pulse flex items-center justify-between h-20"
+                    className="p-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] animate-pulse flex items-center justify-between h-20"
                   >
                     <div className="space-y-2">
-                      <div className="w-24 h-4 bg-slate-800 rounded" />
-                      <div className="w-16 h-3 bg-slate-800/60 rounded" />
+                      <div className="w-24 h-4 bg-white/[0.06] rounded" />
+                      <div className="w-16 h-3 bg-white/[0.04] rounded" />
                     </div>
-                    <div className="w-16 h-6 bg-slate-800 rounded-full" />
+                    <div className="w-16 h-6 bg-white/[0.06] rounded-full" />
                   </div>
                 ))}
               </div>
             ) : availableSlots.length === 0 ? (
-              <div className="py-8 text-center text-slate-500 bg-[#0B0F19] rounded-2xl border border-slate-800/80">
+              <div className="py-8 text-center text-slate-400 bg-white/[0.025] rounded-2xl border border-white/[0.07]">
                 {selectedCourtIsMaintenance ? 'Court is currently under maintenance. No active sessions available.' : 'No time slots are configured for this date.'}
               </div>
             ) : (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
                 {availableSlots
                   .slice()
                   .sort(compareSlotsByStartTime)
@@ -982,50 +1035,50 @@ const CourtBookingContent: React.FC = () => {
                           : { ...slot, subCourt: hasSubCourts ? selectedSubCourt : undefined }
                       );
                     }}
-                    className={`p-3.5 sm:p-4 rounded-2xl border text-left transition-all relative overflow-hidden w-full min-w-[280px] flex flex-col justify-between ${
+                    className={`p-3 sm:p-4 rounded-2xl border text-left relative overflow-hidden w-full min-w-0 flex flex-col justify-between ${
                       isSelected
-                        ? 'border-red-500 bg-gradient-to-r from-red-600 to-orange-600 text-white shadow-xl ring-2 ring-red-400/40 cursor-pointer'
+                        ? `${GLASS_SELECTED} text-white ring-1 ring-orange-500/35 shadow-lg cursor-pointer`
                         : isAvailable
-                        ? 'border-slate-800 bg-[#0E1524] hover:border-red-500/60 hover:bg-[#141E30] text-slate-200 cursor-pointer'
+                        ? `${GLASS_CARD} hover:border-orange-500/40 text-slate-200 cursor-pointer`
                         : status === 'HOLDING'
-                        ? 'border-amber-800/80 bg-amber-950/20 text-amber-300 cursor-not-allowed opacity-75'
+                        ? 'border-amber-500/30 bg-amber-500/[0.06] text-amber-300 cursor-not-allowed opacity-75'
                         : status === 'CLOSED'
-                        ? 'border-red-900/60 bg-red-950/20 text-red-400 cursor-not-allowed opacity-60'
-                        : 'border-slate-800 bg-slate-900/60 text-slate-500 cursor-not-allowed opacity-50'
+                        ? 'border-red-500/25 bg-red-500/[0.05] text-red-400 cursor-not-allowed opacity-60'
+                        : 'border-white/[0.05] bg-white/[0.015] text-slate-500 cursor-not-allowed opacity-50'
                     }`}
                   >
                     {/* Hàng trên: Icon đồng hồ + Khung giờ đầy đủ căn bên trái, các badge căn bên phải */}
-                    <div className="flex items-center justify-between gap-2 w-full">
-                      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                        <Clock className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${isSelected ? 'text-white' : 'text-slate-400'}`} />
-                        <span className={`font-mono font-semibold text-sm tracking-tight whitespace-nowrap ${
+                    <div className="flex items-center justify-between gap-1.5 sm:gap-2 w-full">
+                      <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+                        <Clock className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${isSelected ? 'text-orange-400' : 'text-slate-400'}`} />
+                        <span className={`font-mono font-semibold text-xs sm:text-sm tracking-tight whitespace-nowrap ${
                           isSelected ? 'text-white' : 'text-slate-100'
                         }`}>
                           {timeRangeText}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
                         {hasSubCourts && (
-                          <span className={`px-2 py-0.5 rounded-md text-xs font-bold tracking-wider whitespace-nowrap shrink-0 ${
+                          <span className={`px-1.5 sm:px-2 py-0.5 rounded-md text-[10px] sm:text-xs font-bold tracking-normal sm:tracking-wider whitespace-nowrap shrink-0 ${
                             isSelected
-                              ? 'bg-white/20 text-white border border-white/30'
-                              : 'bg-orange-950/80 text-orange-300 border border-orange-800/80'
+                              ? 'bg-orange-500/20 text-orange-200 border border-orange-500/40'
+                              : 'bg-orange-950/70 text-orange-300 border border-orange-800/70'
                           }`}>
                             {formatSubCourtLabel(selectedSubCourt).toUpperCase()}
                           </span>
                         )}
 
-                        <span className={`px-2 py-0.5 rounded-md text-xs font-bold uppercase tracking-wider whitespace-nowrap shrink-0 ${
+                        <span className={`px-1.5 sm:px-2 py-0.5 rounded-md text-[10px] sm:text-xs font-bold uppercase tracking-normal sm:tracking-wider whitespace-nowrap shrink-0 ${
                           isSelected 
-                            ? 'bg-white text-red-600 shadow-sm' 
+                            ? 'bg-orange-500 text-white shadow-sm' 
                             : isAvailable
-                            ? 'bg-emerald-950 text-emerald-400 border border-emerald-800'
+                            ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-800/80'
                             : status === 'HOLDING'
-                            ? 'bg-amber-950 text-amber-400 border border-amber-800'
+                            ? 'bg-amber-950/80 text-amber-400 border border-amber-800/80'
                             : status === 'CLOSED'
-                            ? 'bg-red-950 text-red-400 border border-red-800'
-                            : 'bg-slate-800 text-slate-400'
+                            ? 'bg-red-950/80 text-red-400 border border-red-800/80'
+                            : 'bg-white/[0.05] text-slate-400'
                         }`}>
                           {isSelected ? 'Selected' : status === 'AVAILABLE' ? 'Available' : status === 'HOLDING' ? 'Holding' : status === 'CLOSED' ? 'Maintenance' : 'Booked'}
                         </span>
@@ -1033,11 +1086,11 @@ const CourtBookingContent: React.FC = () => {
                     </div>
 
                     {/* Session duration, Peak/Standard Hours indicator, and calculated rate */}
-                    <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-white/10 text-[11px] sm:text-xs w-full">
-                      <span className={isSelected ? 'text-red-100 font-medium' : 'text-slate-400 font-medium'}>
+                    <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-white/[0.08] text-[11px] sm:text-xs w-full">
+                      <span className={isSelected ? 'text-orange-200/90 font-medium' : 'text-slate-400 font-medium'}>
                         {slot.durationHours}h · {(slot.start >= '17:30' || slot.start === '18:00' || slot.start === '19:30') ? 'Peak Hours' : 'Standard Hours'}{extraNote ? ` (${extraNote})` : ''}
                       </span>
-                      <span className={`font-mono font-bold text-xs sm:text-sm ${isSelected ? 'text-white' : 'text-orange-400'}`}>
+                      <span className="font-mono font-bold text-xs sm:text-sm text-orange-400">
                         {calculatedPrice.toLocaleString('en-US')} VND
                       </span>
                     </div>
@@ -1054,7 +1107,7 @@ const CourtBookingContent: React.FC = () => {
         <form onSubmit={handleBookingSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           
           {/* Add-on Services & Inputs (Left 7 cols) */}
-          <div className="lg:col-span-7 dva-glass-panel rounded-3xl p-6 sm:p-8 space-y-6">
+          <div className={`lg:col-span-7 ${GLASS_PANEL} p-6 sm:p-8 space-y-6`}>
             <h2 className="text-base font-extrabold text-white font-heading flex items-center gap-2">
               <span className="w-6 h-6 rounded-full bg-red-600 text-white text-xs flex items-center justify-center font-bold">
                 3
@@ -1065,9 +1118,9 @@ const CourtBookingContent: React.FC = () => {
             <div className="space-y-4">
               
               {/* Add-on 1: Water */}
-              <div className="p-4 rounded-2xl border border-slate-800 bg-[#0E1524] flex items-center justify-between">
+              <div className={`p-4 rounded-2xl border flex items-center justify-between ${(addons?.mineralWaterBottles || 0) > 0 ? GLASS_SELECTED : GLASS_CARD}`}>
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-blue-950 text-blue-400 border border-blue-800 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/25 flex items-center justify-center shrink-0">
                     <Droplet className="w-5 h-5" />
                   </div>
                   <div>
@@ -1080,7 +1133,7 @@ const CourtBookingContent: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setAddons(prev => ({ ...prev, mineralWaterBottles: Math.max(0, (prev?.mineralWaterBottles || 0) - 1) }))}
-                    className="w-8 h-8 rounded-lg border border-slate-700 bg-slate-800 font-bold text-white hover:bg-slate-700 cursor-pointer"
+                    className="w-8 h-8 rounded-lg border border-white/[0.1] bg-white/[0.05] font-bold text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
                   >
                     -
                   </button>
@@ -1088,7 +1141,7 @@ const CourtBookingContent: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setAddons(prev => ({ ...prev, mineralWaterBottles: (prev?.mineralWaterBottles || 0) + 1 }))}
-                    className="w-8 h-8 rounded-lg border border-slate-700 bg-slate-800 font-bold text-white hover:bg-slate-700 cursor-pointer"
+                    className="w-8 h-8 rounded-lg border border-white/[0.1] bg-white/[0.05] font-bold text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
                   >
                     +
                   </button>
@@ -1096,9 +1149,9 @@ const CourtBookingContent: React.FC = () => {
               </div>
 
               {/* Add-on 2: Ball crate */}
-              <label className="p-4 rounded-2xl border border-slate-800 bg-[#0E1524] flex items-center justify-between cursor-pointer hover:bg-slate-800/40 transition-colors">
+              <label className={`p-4 rounded-2xl border flex items-center justify-between cursor-pointer ${addons?.mikasaBallCrate ? GLASS_SELECTED : GLASS_CARD}`}>
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-amber-950 text-amber-400 border border-amber-800 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/25 flex items-center justify-center shrink-0">
                     <Flame className="w-5 h-5" />
                   </div>
                   <div>
@@ -1116,9 +1169,9 @@ const CourtBookingContent: React.FC = () => {
               </label>
 
               {/* Add-on 3: Certified Referee */}
-              <label className="p-4 rounded-2xl border border-slate-800 bg-[#0E1524] flex items-center justify-between cursor-pointer hover:bg-slate-800/40 transition-colors">
+              <label className={`p-4 rounded-2xl border flex items-center justify-between cursor-pointer ${addons?.certifiedReferee ? GLASS_SELECTED : GLASS_CARD}`}>
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-red-950 text-red-400 border border-red-800 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-red-500/10 text-red-400 border border-red-500/25 flex items-center justify-center shrink-0">
                     <UserCheck className="w-5 h-5" />
                   </div>
                   <div>
@@ -1206,8 +1259,8 @@ const CourtBookingContent: React.FC = () => {
           {/* Pricing Summary, Auto VietQR Transfer Memo & Checkout Button (Right 5 cols) */}
           <div className="lg:col-span-5 space-y-4">
             
-            <div className="dva-glass-panel rounded-3xl p-6 sm:p-8 space-y-5">
-              <h3 className="font-heading font-extrabold text-base text-white border-b border-slate-800 pb-3">
+            <div className={`${GLASS_PANEL} p-6 sm:p-8 space-y-5`}>
+              <h3 className="font-heading font-extrabold text-base text-white border-b border-white/[0.08] pb-3">
                 Order Summary & Checkout
               </h3>
 
@@ -1235,28 +1288,28 @@ const CourtBookingContent: React.FC = () => {
                   <span className="font-mono font-semibold text-white">{courtPrice.toLocaleString('en-US')} VND</span>
                 </div>
 
-                {addonsPrice > 0 && (
-                  <div className="flex justify-between text-slate-400">
-                    <span>Selected Add-ons:</span>
-                    <span className="font-mono font-semibold text-orange-400">+{addonsPrice.toLocaleString('en-US')} VND</span>
-                  </div>
-                )}
+                <div className="flex justify-between text-slate-400">
+                  <span>Selected Add-ons:</span>
+                  <span className={`font-mono font-semibold ${addonsPrice > 0 ? 'text-orange-400' : 'text-slate-300'}`}>
+                    {addonsPrice > 0 ? `+${addonsPrice.toLocaleString('en-US')} VND` : '0 VND'}
+                  </span>
+                </div>
 
-                <div className="flex items-center gap-2 text-emerald-400 font-semibold bg-emerald-950/60 p-3 rounded-xl border border-emerald-800">
+                <div className="flex items-center gap-2 text-emerald-400 font-semibold bg-emerald-500/[0.08] p-3 rounded-xl border border-emerald-500/25">
                   <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-400" />
                   <span>Includes 1 Free Mikasa V200W Match Ball</span>
                 </div>
 
                 {/* AUTO-GENERATED TRANSFER MEMO PREVIEW */}
-                <div className="bg-[#0B0F19] p-3.5 rounded-2xl border border-orange-500/40 space-y-1.5">
+                <div className="bg-white/[0.025] p-3.5 rounded-2xl border border-orange-500/35 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] text-orange-400 uppercase font-black tracking-wider flex items-center gap-1">
                       <QrCode className="w-3.5 h-3.5" />
                       <span>Auto-Generated Bank Transfer Memo</span>
                     </span>
-                    <span className="text-[9px] bg-orange-950 text-orange-300 px-1.5 py-0.2 rounded font-mono">VietQR Ready</span>
+                    <span className="text-[9px] bg-orange-500/15 text-orange-300 border border-orange-500/30 px-1.5 py-0.5 rounded font-mono">VietQR Ready</span>
                   </div>
-                  <div className="font-mono font-black text-xs text-white tracking-wide bg-slate-900/80 p-2 rounded-lg border border-slate-800 select-all">
+                  <div className="font-mono font-black text-xs text-white tracking-wide bg-white/[0.04] p-2 rounded-lg border border-white/[0.08] select-all">
                     {generatedTransferContent}
                   </div>
                   <p className="text-[10px] text-slate-400">
@@ -1264,7 +1317,7 @@ const CourtBookingContent: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="border-t border-slate-800 pt-3 flex justify-between items-baseline">
+                <div className="border-t border-white/[0.08] pt-3 flex justify-between items-baseline">
                   <span className="font-bold text-white text-sm">Total Due:</span>
                   <span className="font-mono font-black text-2xl text-orange-400 tabular-nums">
                     {totalPrice.toLocaleString('en-US')} VND
@@ -1274,7 +1327,7 @@ const CourtBookingContent: React.FC = () => {
               </div>
 
               {/* VietQR Bank Info preview */}
-              <div className="bg-[#0B0F19] border border-slate-800 rounded-2xl p-4 space-y-1 text-[11px] text-slate-400">
+              <div className={`${GLASS_CARD} rounded-2xl p-4 space-y-1 text-[11px] text-slate-400`}>
                 <div className="font-bold text-white flex items-center gap-1.5">
                   <QrCode className="w-4 h-4 text-red-500" />
                   <span>Beneficiary Account Information:</span>

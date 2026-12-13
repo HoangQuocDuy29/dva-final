@@ -26,6 +26,14 @@ interface NavbarProps {
   onOpenAuth: () => void;
 }
 
+// Single-layer Glassmorphism pills (no nested backdrop-blur inside glass Navbar)
+const SIGN_IN_GLASS_PILL =
+  'group relative items-center justify-center gap-2 rounded-full text-xs font-semibold tracking-wide text-slate-200 hover:text-white bg-white/[0.04] hover:bg-white/[0.10] border border-white/[0.12] hover:border-white/[0.26] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-200 active:scale-95 whitespace-nowrap cursor-pointer';
+const JOIN_DVA_GLASS_PILL =
+  'group relative overflow-hidden items-center justify-center gap-2 rounded-full text-xs font-bold tracking-wide text-white bg-gradient-to-r from-red-600/90 via-orange-500/90 to-amber-500/90 hover:from-red-500 hover:via-orange-500 hover:to-amber-400 bg-origin-border bg-no-repeat border border-orange-300/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.38),0_4px_18px_rgba(249,115,22,0.35)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.5),0_6px_24px_rgba(249,115,22,0.5)] transition-all duration-200 active:scale-95 whitespace-nowrap';
+const GLASS_SHIMMER_SWEEP =
+  'pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-out bg-gradient-to-r from-transparent via-white/25 to-transparent';
+
 export const Navbar: React.FC<NavbarProps> = ({ 
   currentUser, 
   onUserChange, 
@@ -527,11 +535,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             {currentUser.role === 'GUEST' ? (
               <button
                 onClick={onOpenAuth}
-                className={`hidden sm:flex items-center gap-1.5 text-xs font-semibold rounded-xl border border-slate-700 bg-[#161F30] text-slate-200 hover:bg-slate-800 transition-all duration-300 cursor-pointer shrink-0 ${
-                  isScrolled ? 'px-2.5 py-1 text-xs' : 'px-3 sm:px-3.5 py-2 text-xs'
-                }`}
+                className={`hidden sm:inline-flex h-9 px-4 shrink-0 ${SIGN_IN_GLASS_PILL}`}
               >
-                <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <User className="w-3.5 h-3.5 text-slate-400 group-hover:text-orange-400 transition-colors shrink-0" />
                 <span>{t('nav.signIn')}</span>
               </button>
             ) : (
@@ -611,14 +617,11 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Primary CTA Button: Join DVA */}
           <Link
             to="/register"
-            className={`hidden sm:inline-flex text-white bg-gradient-to-r from-red-600 to-orange-500 rounded-xl hover:brightness-110 shadow-lg shadow-red-900/30 hover:scale-[1.02] transition-all duration-300 whitespace-nowrap shrink-0 items-center gap-1.5 ${
-              isScrolled
-                ? 'px-3.5 py-1.5 text-xs font-semibold'
-                : 'px-4 sm:px-5 py-2.5 text-xs font-bold'
-            }`}
+            className={`hidden sm:inline-flex h-9 px-4.5 shrink-0 ${JOIN_DVA_GLASS_PILL}`}
           >
-            <UserPlus className="w-3.5 h-3.5 shrink-0" />
-            <span>{t('nav.joinDva')}</span>
+            <span aria-hidden="true" className={GLASS_SHIMMER_SWEEP} />
+            <UserPlus className="relative z-10 w-3.5 h-3.5 shrink-0" />
+            <span className="relative z-10">{t('nav.joinDva')}</span>
           </Link>
 
           {/* Mobile hamburger button (< 768px: md:hidden) */}
@@ -663,9 +666,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setMobileMenuOpen(false);
                   onOpenAuth();
                 }}
-                className="w-full py-3 px-4 text-xs font-bold text-center text-white bg-white/[0.06] border border-white/15 hover:bg-white/10 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                className={`inline-flex w-full h-10 px-4 ${SIGN_IN_GLASS_PILL}`}
               >
-                <User className="w-4 h-4 text-orange-400" />
+                <User className="w-3.5 h-3.5 text-slate-400 group-hover:text-orange-400 transition-colors shrink-0" />
                 <span>{t('nav.signInPortal')}</span>
               </button>
             </div>
@@ -875,9 +878,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             <Link
               to="/register"
               onClick={() => setMobileMenuOpen(false)}
-              className="w-full py-3 px-4 text-xs font-bold text-center text-white bg-gradient-to-r from-red-600 to-orange-500 hover:brightness-110 rounded-full block shadow-[0_8px_24px_rgba(249,115,22,0.35)] transition-all"
+              className={`inline-flex w-full h-10 px-4.5 ${JOIN_DVA_GLASS_PILL}`}
             >
-              {t('nav.applyTryouts')}
+              <span aria-hidden="true" className={GLASS_SHIMMER_SWEEP} />
+              <UserPlus className="relative z-10 w-3.5 h-3.5 shrink-0" />
+              <span className="relative z-10">{t('nav.applyTryouts')}</span>
             </Link>
           </div>
         </div>

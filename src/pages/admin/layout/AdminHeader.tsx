@@ -295,7 +295,7 @@ export const AdminHeader: React.FC = () => {
                   disabled={isUploadingQuickAvatar}
                   title="Bấm để đổi ảnh đại diện ngay (Cloudinary)"
                   aria-label="Đổi ảnh đại diện"
-                  className="relative group rounded-full cursor-pointer shrink-0 focus:outline-none focus:ring-2 focus:ring-orange-500 disabled:cursor-wait"
+                  className="relative group rounded-full cursor-pointer shrink-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/25 disabled:cursor-wait"
                 >
                   <RoleAvatarRing
                     name={currentUser.fullName}
@@ -323,7 +323,7 @@ export const AdminHeader: React.FC = () => {
                   aria-expanded={isProfileMenuOpen}
                   aria-haspopup="menu"
                   title="Account menu"
-                  className="flex items-center gap-1 sm:gap-1.5 p-1 sm:px-2 sm:py-1 rounded-full hover:bg-white/[0.08] transition-colors cursor-pointer text-left shrink-0"
+                  className="flex items-center gap-1 sm:gap-1.5 p-1 sm:px-2.5 sm:py-1 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.12] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/25 transition-colors cursor-pointer text-left shrink-0"
                 >
                   <div className="hidden sm:flex items-center gap-1.5 min-w-0 max-w-[175px]">
                     <span className="text-xs font-bold text-white truncate max-w-[95px]">
@@ -348,9 +348,9 @@ export const AdminHeader: React.FC = () => {
           <div
             role="menu"
             aria-label="Profile options"
-            className="pointer-events-auto absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-3xl bg-[#111520]/95 backdrop-blur-2xl border border-white/15 shadow-2xl shadow-black/80 py-2 z-50 text-xs"
+            className="pointer-events-auto absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-[#0F131C]/78 backdrop-blur-xl border border-white/[0.12] shadow-[0_20px_50px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.12)] overflow-hidden z-50 text-xs"
           >
-                  <div className="px-4 py-2.5 border-b border-white/10 flex items-center gap-3">
+                  <div className="bg-white/[0.03] border-b border-white/[0.08] px-4 py-3.5 flex items-center gap-3">
                     <RoleAvatarRing
                       name={currentUser.fullName}
                       avatarUrl={currentUser.avatarUrl}
@@ -372,7 +372,7 @@ export const AdminHeader: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="p-1.5 border-b border-white/10 space-y-0.5">
+                  <div className="p-1.5 space-y-0.5">
                     <button
                       type="button"
                       role="menuitem"
@@ -380,7 +380,7 @@ export const AdminHeader: React.FC = () => {
                         setIsProfileMenuOpen(false);
                         setIsProfileModalOpen(true);
                       }}
-                      className="w-full text-left px-3 py-2 rounded-2xl text-slate-200 hover:text-white hover:bg-white/[0.08] font-semibold flex items-center gap-2.5 transition-colors cursor-pointer"
+                      className="w-full text-left rounded-xl px-3 py-2.5 text-sm text-slate-200 hover:text-white hover:bg-white/[0.07] font-semibold flex items-center gap-2.5 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-white/25"
                     >
                       <UserCog className="w-4 h-4 text-sky-400 shrink-0" />
                       <span>Hồ Sơ & Ảnh Đại Diện</span>
@@ -392,7 +392,7 @@ export const AdminHeader: React.FC = () => {
                         setIsProfileMenuOpen(false);
                         openChangePasswordModal();
                       }}
-                      className="w-full text-left px-3 py-2 rounded-2xl text-orange-300 hover:text-orange-200 hover:bg-orange-500/15 font-semibold flex items-center gap-2.5 transition-colors cursor-pointer"
+                      className="w-full text-left rounded-xl px-3 py-2.5 text-sm text-orange-300 hover:text-orange-200 hover:bg-white/[0.07] font-semibold flex items-center gap-2.5 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-white/25"
                     >
                       <KeyRound className="w-4 h-4 text-orange-400 shrink-0" />
                       <span>Đổi Mật Khẩu Của Tôi</span>
@@ -401,26 +401,26 @@ export const AdminHeader: React.FC = () => {
                       to="/"
                       role="menuitem"
                       onClick={() => setIsProfileMenuOpen(false)}
-                      className="w-full px-3 py-2 rounded-2xl text-slate-300 hover:text-white hover:bg-white/[0.08] font-semibold flex items-center gap-2.5 transition-colors"
+                      className="w-full rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:text-white hover:bg-white/[0.07] font-semibold flex items-center gap-2.5 transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-white/25"
                     >
                       <ArrowLeft className="w-4 h-4 text-slate-400 shrink-0" />
                       <span>Return to Public Website</span>
                     </Link>
-                  </div>
 
-                  <div className="p-1.5">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setIsProfileMenuOpen(false);
-                        handleLogout();
-                      }}
-                      className="w-full text-left px-3 py-2.5 rounded-2xl text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 font-bold flex items-center gap-2.5 transition-colors cursor-pointer"
-                    >
-                      <LogOut className="w-4 h-4 text-rose-400 shrink-0" />
-                      <span>Sign Out / Đăng xuất</span>
-                    </button>
+                    <div className="border-t border-white/[0.08] mt-1 pt-1.5">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsProfileMenuOpen(false);
+                          handleLogout();
+                        }}
+                        className="w-full text-left rounded-xl px-3 py-2.5 text-sm text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 font-bold flex items-center gap-2.5 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-white/25"
+                      >
+                        <LogOut className="w-4 h-4 text-rose-400 shrink-0" />
+                        <span>Sign Out / Đăng xuất</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
