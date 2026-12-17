@@ -1,14 +1,34 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { MapPin, Phone, Mail, Clock, ShieldCheck, ExternalLink, QrCode, ChevronRight } from 'lucide-react';
+import {
+  MapPin,
+  Phone,
+  Mail,
+  Clock,
+  ShieldCheck,
+  ExternalLink,
+  QrCode,
+  ChevronRight,
+  Building2,
+  Hash,
+  FileText,
+} from 'lucide-react';
+
+const FOOTER_POLICY_LINKS = [
+  { label: 'Bảng giá dịch vụ', path: '/pricing' },
+  { label: 'Chính sách thanh toán', path: '/policies/payment' },
+  { label: 'Giao nhận & cung ứng dịch vụ', path: '/policies/delivery' },
+  { label: 'Chính sách bảo hành', path: '/policies/warranty' },
+  { label: 'Đổi trả & hoàn tiền', path: '/policies/refund' },
+] as const;
 
 export const Footer: React.FC = () => {
   const { t } = useTranslation('common');
 
   return (
     <footer className="relative z-0 bg-transparent text-slate-400 border-t border-white/10 text-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16 space-y-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16 space-y-10">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
           
           {/* Col 1: Club Info */}
@@ -59,7 +79,7 @@ export const Footer: React.FC = () => {
             </div>
 
             {/* MB Bank Beneficiary Card */}
-            <div className="dva-glass-card rounded-2xl p-4 space-y-1.5 text-xs">
+            <div className="rounded-2xl bg-white/[0.04] backdrop-blur-md border border-white/[0.08] p-4 space-y-1.5 text-xs">
               <div className="flex items-center gap-2 text-slate-300 font-bold">
                 <QrCode className="w-4 h-4 text-red-500" />
                 <span>{t('footer.paymentTitle')}</span>
@@ -90,7 +110,7 @@ export const Footer: React.FC = () => {
                 { label: t('footer.links.courtBooking'), path: '/services/court-booking' },
                 { label: t('footer.links.training'), path: '/services/training-scrimmage' },
                 { label: t('footer.links.tournaments'), path: '/tournaments' },
-                { label: t('footer.links.feesSchedules'), path: '/information' },
+                { label: t('footer.links.feesSchedules'), path: '/pricing' },
                 { label: t('footer.links.clubNews'), path: '/news' },
                 { label: t('footer.links.joinSquad'), path: '/register' },
               ].map((link) => (
@@ -106,28 +126,76 @@ export const Footer: React.FC = () => {
             </div>
           </div>
 
-          {/* Col 3: Facility Location & Contact */}
-          <div className="space-y-4">
-            <h4 className="text-white font-bold text-xs uppercase tracking-wider">
-              {t('footer.facilityLocationTitle')}
+          {/* Col 3: Verified Operator / Seller Info (online.gov.vn compliance) */}
+          <div className="space-y-3.5">
+            <h4 className="text-white font-bold text-xs uppercase tracking-wider flex items-center gap-1.5">
+              <Building2 className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+              <span>{t('footer.sellerInfoTitle')}</span>
             </h4>
-            <div className="space-y-3 text-xs">
+
+            <div className="rounded-2xl bg-white/[0.04] backdrop-blur-md border border-white/[0.08] p-4 space-y-2.5 text-xs">
+              <div className="flex items-start gap-2.5">
+                <Building2 className="w-4 h-4 text-orange-400 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <span className="text-[10px] uppercase tracking-wider text-slate-400 block">
+                    Chủ sở hữu / Đại diện
+                  </span>
+                  <strong className="text-white">Hoàng Quốc Duy</strong>
+                  <span className="text-slate-400 block text-[11px]">(DVA Volleyball Club)</span>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-2.5">
+                <Hash className="w-4 h-4 text-orange-400 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <span className="text-[10px] uppercase tracking-wider text-slate-400 block">
+                    Mã số thuế (MST)
+                  </span>
+                  <strong className="font-mono text-orange-300 tracking-wide">034203006902</strong>
+                </div>
+              </div>
+
               <div className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
-                <span>{t('footer.address')}</span>
+                <div className="min-w-0">
+                  <span className="text-[10px] uppercase tracking-wider text-slate-400 block">
+                    Địa chỉ
+                  </span>
+                  <span className="text-slate-200">155 Trường Chinh, Thanh Xuân, Hà Nội</span>
+                </div>
               </div>
-              <div className="flex items-center gap-2.5">
-                <Phone className="w-4 h-4 text-red-500 shrink-0" />
-                <span className="font-mono text-white">0768 299 329</span>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <Mail className="w-4 h-4 text-red-500 shrink-0" />
-                <span>quocduyhoang42@gmail.com</span>
-              </div>
-            </div>
 
-            <div className="pt-2 text-[11px] text-slate-500 leading-relaxed border-t border-white/10">
-              {t('footer.facilityDesc')}
+              <div className="flex items-start gap-2.5">
+                <Phone className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <span className="text-[10px] uppercase tracking-wider text-slate-400 block">
+                    Điện thoại / Zalo
+                  </span>
+                  <a
+                    href="https://zalo.me/0768299329"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-mono font-bold text-white hover:text-orange-300 transition-colors"
+                  >
+                    0768 299 329
+                  </a>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-2.5">
+                <Mail className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <span className="text-[10px] uppercase tracking-wider text-slate-400 block">
+                    Email
+                  </span>
+                  <a
+                    href="mailto:quocduyhoang42@gmail.com"
+                    className="text-slate-200 hover:text-orange-300 transition-colors break-all"
+                  >
+                    quocduyhoang42@gmail.com
+                  </a>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -161,16 +229,38 @@ export const Footer: React.FC = () => {
                 referrerPolicy="no-referrer-when-downgrade"
               />
             </div>
-            <div className="text-[10px] text-slate-500 text-center">
-              {t('footer.address')}
+            <div className="text-[11px] text-slate-400 text-center">
+              155 Trường Chinh, Thanh Xuân, Hà Nội
             </div>
           </div>
 
         </div>
 
-        <div className="mt-14 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+        {/* Legal & Policies Navigation Bar (online.gov.vn required links) */}
+        <nav
+          aria-label="Chính sách và Quy định"
+          className="rounded-2xl bg-white/[0.04] backdrop-blur-md border border-white/[0.08] px-4 py-4 sm:px-6 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2 text-white font-bold text-xs uppercase tracking-wider shrink-0">
+            <FileText className="w-4 h-4 text-orange-400 shrink-0" />
+            <span>{t('footer.policiesTitle')}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {FOOTER_POLICY_LINKS.map((item) => (
+              <Link
+                key={item.path}
+                to={item.path}
+                className="px-3 py-1.5 rounded-full bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.08] hover:border-orange-500/40 text-xs font-semibold text-slate-200 hover:text-white transition-colors"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
+        </nav>
+
+        <div className="pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
           <div>
-            {t('footer.copyright', { year: new Date().getFullYear() })}
+            {t('footer.copyright', { year: new Date().getFullYear() })} · MST: <span className="font-mono text-slate-400">034203006902</span>
           </div>
           <div className="flex items-center gap-4 text-xs">
             <span>·</span>

@@ -36,6 +36,8 @@ import { bookingService, courtService } from '../services/api';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import { VietQRModal } from '../components/common/VietQRModal';
 import { ContactBanner } from '../components/common/ContactBanner';
+import { CommercePauseBanner } from '../components/common/CommercePauseBanner';
+import { useSystemStatus } from '../context/SystemStatusContext';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -96,6 +98,7 @@ const GLASS_CARD = 'bg-white/[0.025] border border-white/[0.07] hover:bg-white/[
 const GLASS_SELECTED = 'border-orange-500/70 bg-orange-500/[0.08]';
 
 const CourtBookingContent: React.FC = () => {
+  const { commercePaused, message: commercePauseMessage } = useSystemStatus();
   const [searchParams] = useSearchParams();
   const paramCourtId = searchParams.get('courtId');
 
@@ -405,6 +408,14 @@ const CourtBookingContent: React.FC = () => {
       return;
     }
 
+    if (commercePaused) {
+      setErrorMessage(
+        commercePauseMessage ||
+          'Hệ thống đang tạm dừng tiếp nhận đặt lịch và thanh toán trực tuyến để bảo trì. Vui lòng liên hệ Zalo 0768 299 329.'
+      );
+      return;
+    }
+
     if (!customerName.trim() || !customerPhone.trim() || !customerEmail.trim()) {
       setErrorMessage('Please fill in all required fields (Full Name, Phone Number, and Email Address).');
       return;
@@ -518,6 +529,9 @@ const CourtBookingContent: React.FC = () => {
             <span>Check Live Availability</span>
           </button>
         </div>
+
+        {/* COMMERCE PAUSE / MAINTENANCE BANNER */}
+        <CommercePauseBanner />
 
         {/* ERROR NOTIFICATION BANNER */}
         {errorMessage && (
@@ -1326,44 +1340,65 @@ const CourtBookingContent: React.FC = () => {
 
               </div>
 
-              {/* VietQR Bank Info preview */}
-              <div className={`${GLASS_CARD} rounded-2xl p-4 space-y-1 text-[11px] text-slate-400`}>
-                <div className="font-bold text-white flex items-center gap-1.5">
-                  <QrCode className="w-4 h-4 text-red-500" />
-                  <span>Beneficiary Account Information:</span>
+              {commercePaused ? (
+                <div className="rounded-2xl bg-white/[0.04] border border-amber-500/35 p-4 text-center space-y-2.5">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[11px] font-black uppercase tracking-wider">
+                    Đang bảo trì — Tạm dừng đặt sân trực tuyến
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    {commercePauseMessage}
+                  </p>
+                  <a
+                    href="https://zalo.me/0768299329"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center justify-center gap-2 w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-slate-950 font-extrabold text-xs transition-all"
+                  >
+                    <span>Liên hệ Zalo 0768 299 329</span>
+                  </a>
                 </div>
-                <div>Bank: <strong className="text-white">MB Bank</strong> · Account: <strong className="font-mono text-orange-400">0002090671521</strong></div>
-                <div>Beneficiary: <strong className="text-white">HOANG QUOC DUY</strong></div>
-              </div>
+              ) : (
+                <>
+                  {/* VietQR Bank Info preview */}
+                  <div className={`${GLASS_CARD} rounded-2xl p-4 space-y-1 text-[11px] text-slate-400`}>
+                    <div className="font-bold text-white flex items-center gap-1.5">
+                      <QrCode className="w-4 h-4 text-red-500" />
+                      <span>Beneficiary Account Information:</span>
+                    </div>
+                    <div>Bank: <strong className="text-white">MB Bank</strong> · Account: <strong className="font-mono text-orange-400">0002090671521</strong></div>
+                    <div>Beneficiary: <strong className="text-white">HOANG QUOC DUY</strong></div>
+                  </div>
 
-              <button
-                type="submit"
-                disabled={isSubmitting || selectedCourtIsMaintenance || !selectedCourt || isLoadingCourts}
-                className={`w-full py-4 px-6 rounded-2xl font-bold text-sm text-white transition-all flex items-center justify-center gap-2 ${
-                  selectedCourtIsMaintenance || !selectedCourt || isLoadingCourts
-                    ? 'bg-slate-800 border border-slate-700 text-slate-400 cursor-not-allowed opacity-75'
-                    : 'bg-gradient-to-r from-red-600 to-orange-500 hover:brightness-110 shadow-lg shadow-red-900/40 cursor-pointer'
-                }`}
-              >
-                {isLoadingCourts ? (
-                  <span>Loading Court Information...</span>
-                ) : selectedCourtIsMaintenance ? (
-                  <span>🛠️ Under Maintenance - Unavailable</span>
-                ) : !selectedCourt ? (
-                  <span>Select Court</span>
-                ) : isSubmitting ? (
-                  <span>Generating VietQR code...</span>
-                ) : (
-                  <>
-                    <CreditCard className="w-4 h-4" />
-                    <span>Confirm Reservation</span>
-                  </>
-                )}
-              </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting || selectedCourtIsMaintenance || !selectedCourt || isLoadingCourts}
+                    className={`w-full py-4 px-6 rounded-2xl font-bold text-sm text-white transition-all flex items-center justify-center gap-2 ${
+                      selectedCourtIsMaintenance || !selectedCourt || isLoadingCourts
+                        ? 'bg-slate-800 border border-slate-700 text-slate-400 cursor-not-allowed opacity-75'
+                        : 'bg-gradient-to-r from-red-600 to-orange-500 hover:brightness-110 shadow-lg shadow-red-900/40 cursor-pointer'
+                    }`}
+                  >
+                    {isLoadingCourts ? (
+                      <span>Loading Court Information...</span>
+                    ) : selectedCourtIsMaintenance ? (
+                      <span>🛠️ Under Maintenance - Unavailable</span>
+                    ) : !selectedCourt ? (
+                      <span>Select Court</span>
+                    ) : isSubmitting ? (
+                      <span>Generating VietQR code...</span>
+                    ) : (
+                      <>
+                        <CreditCard className="w-4 h-4" />
+                        <span>Confirm Reservation</span>
+                      </>
+                    )}
+                  </button>
 
-              <p className="text-[11px] text-slate-500 text-center">
-                Your session time slot is immediately reserved and duplicate-protected upon checkout.
-              </p>
+                  <p className="text-[11px] text-slate-500 text-center">
+                    Your session time slot is immediately reserved and duplicate-protected upon checkout.
+                  </p>
+                </>
+              )}
 
             </div>
 

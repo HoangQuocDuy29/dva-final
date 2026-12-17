@@ -9,6 +9,7 @@ import {
   Info,
   Ticket,
   UserCheck,
+  ChevronDown,
 } from 'lucide-react';
 import { useAdminDashboard } from '../../context/AdminDashboardContext';
 import { useAdminMetrics } from '../../hooks/useAdminMetrics';
@@ -51,6 +52,7 @@ export const RevenueKpiCards: React.FC<RevenueKpiCardsProps> = ({ onJumpToGuestS
   } = useAdminMetrics();
 
   const [includeEstTuition, setIncludeEstTuition] = useState(false);
+  const [isKpiGridOpen, setIsKpiGridOpen] = useState(false);
 
   const activeAthletesCount = activePlayersCount;
   const totalPendingApprovals =
@@ -64,7 +66,27 @@ export const RevenueKpiCards: React.FC<RevenueKpiCardsProps> = ({ onJumpToGuestS
   const displayedTotal = includeEstTuition ? totalClubRevenue : verifiedClubRevenue;
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-5">
+    <section>
+      <button
+        type="button"
+        aria-expanded={isKpiGridOpen}
+        aria-controls="revenue-kpi-accordion"
+        onClick={() => setIsKpiGridOpen((v) => !v)}
+        className="group/kpi flex flex-wrap items-center gap-2.5 text-left cursor-pointer"
+      >
+        <span className="w-6 h-6 rounded-full bg-white/[0.06] group-hover/kpi:bg-white/[0.12] border border-white/[0.12] flex items-center justify-center shrink-0 transition-colors">
+          <ChevronDown className={`w-3.5 h-3.5 text-slate-300 group-hover/kpi:text-white transition-transform duration-300 ${isKpiGridOpen ? 'rotate-180' : ''}`} />
+        </span>
+        <h2 className="font-heading font-black text-base text-white tracking-tight">Tổng Quan Doanh Thu &amp; Chỉ Số</h2>
+        <span className="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-mono font-bold text-slate-300 shrink-0">8 chỉ số</span>
+        {!isKpiGridOpen && (
+          <span className="px-2.5 py-0.5 rounded-full bg-orange-500/15 border border-orange-500/30 text-[11px] font-mono font-bold text-orange-300 tabular-nums shrink-0">{formatVnd(displayedTotal)}</span>
+        )}
+      </button>
+
+      <div id="revenue-kpi-accordion" aria-hidden={!isKpiGridOpen} className={`grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out ${isKpiGridOpen ? 'grid-rows-[1fr] opacity-100 mt-4' : 'grid-rows-[0fr] opacity-0 mt-0 pointer-events-none'}`}>
+        <div className="overflow-hidden">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-5">
       {/* Row 1, Card 1: Total Revenue — Hero card with Verified Cash vs Include Est. Tuition toggle */}
       <div className="relative overflow-hidden rounded-3xl p-5 bg-gradient-to-br from-[#8B0000] via-[#7A1A0A] to-[#F97316] shadow-lg shadow-orange-950/30 flex flex-col justify-between">
         <div className="absolute -right-6 -bottom-6 w-24 h-24 rounded-full bg-white/10" aria-hidden="true" />
@@ -196,7 +218,10 @@ export const RevenueKpiCards: React.FC<RevenueKpiCardsProps> = ({ onJumpToGuestS
           else setActiveModule('APPLICATIONS');
         }}
       />
-    </div>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 };
 
@@ -239,7 +264,7 @@ const KpiCard: React.FC<KpiCardProps> = ({
           }
         : undefined
     }
-    className={`relative overflow-hidden rounded-3xl p-5 bg-white/[0.04] backdrop-blur-xl border border-white/10 transition-all shadow-lg shadow-black/20 ${
+    className={`relative overflow-hidden rounded-3xl p-5 bg-white/[0.04] border border-white/10 transition-all shadow-lg shadow-black/20 ${
       onClick ? 'hover:bg-white/[0.07] hover:border-white/20 cursor-pointer' : ''
     }`}
   >

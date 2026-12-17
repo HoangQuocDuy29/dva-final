@@ -1778,3 +1778,10 @@ export interface PracticeAttendeeMutationResult {
   autoWaitlisted?: boolean;
   suggestedWaitlist?: { id: string; fullName: string } | null;
 }
+
+export interface SystemCommerceStatus {
+  commercePaused: boolean;
+  message: string;
+  pauseStartDate?: string | null;
+  pauseEndDate?: string | null;
+}

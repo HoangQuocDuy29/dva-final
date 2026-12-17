@@ -28,6 +28,8 @@ import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import { CourseDetailModal } from '../components/training/CourseDetailModal';
 import { RefundRequestModal } from '../components/training/RefundRequestModal';
 import { TrainingRegistrationModal } from '../components/training/TrainingRegistrationModal';
+import { CommercePauseBanner } from '../components/common/CommercePauseBanner';
+import { useSystemStatus } from '../context/SystemStatusContext';
 
 export { resolveTrainingPackageCode, formatTrainingTransferContent };
 
@@ -119,6 +121,7 @@ const matchesLevelFilter = (course: TrainingCourse, filter: TrainingLevelFilter)
 };
 
 export const TrainingPage: React.FC = () => {
+  const { commercePaused, message: commercePauseMessage } = useSystemStatus();
   const [searchParams, setSearchParams] = useSearchParams();
   const [initialCoursesCache] = useState(() => trainingService.getCachedCourses());
   const [initialCoachesCache] = useState(() => coachService.getCachedCoaches());
@@ -190,9 +193,15 @@ export const TrainingPage: React.FC = () => {
       const matched = matchCourse(bookTarget);
       setDetailCourse(null);
       if (matched) {
-        setSelectedCourse((prev) => (prev?.id === matched.id ? prev : matched));
-        setIsModalOpen(true);
-        setUnavailableNotice(null);
+        if (commercePaused && Number(matched.price || 0) > 0) {
+          setIsModalOpen(false);
+          setDetailCourse(matched);
+          setUnavailableNotice(commercePauseMessage);
+        } else {
+          setSelectedCourse((prev) => (prev?.id === matched.id ? prev : matched));
+          setIsModalOpen(true);
+          setUnavailableNotice(null);
+        }
       } else {
         setIsModalOpen(false);
         setSearchParams({}, { replace: true });
@@ -215,7 +224,7 @@ export const TrainingPage: React.FC = () => {
       setSearchParams({}, { replace: true });
       setUnavailableNotice('The requested training program or scrimmage session is currently unavailable or inactive.');
     }
-  }, [isLoading, courses, searchParams, setSearchParams]);
+  }, [isLoading, courses, searchParams, setSearchParams, commercePaused, commercePauseMessage]);
 
   const handleOpenDetail = (course: TrainingCourse) => {
     setDetailCourse(course);
@@ -235,6 +244,10 @@ export const TrainingPage: React.FC = () => {
   };
 
   const handleOpenRegister = (course: TrainingCourse) => {
+    if (commercePaused && Number(course.price || 0) > 0) {
+      setUnavailableNotice(commercePauseMessage);
+      return;
+    }
     if (course.isActive === false) {
       setUnavailableNotice('This training course or scrimmage session is currently inactive and not accepting registrations.');
       return;
@@ -254,6 +267,10 @@ export const TrainingPage: React.FC = () => {
   };
 
   const handleBookCoach = (coach: CoachProfile) => {
+    if (commercePaused) {
+      setUnavailableNotice(commercePauseMessage);
+      return;
+    }
     const privateCourse = courses.find((c) => c.id === 'tc-1on1-mastery') || courses[0];
     if (!privateCourse) return;
     setSelectedCourse({
@@ -284,6 +301,9 @@ export const TrainingPage: React.FC = () => {
             Weekly open scrimmages, structured skill training, and dedicated player support.
           </p>
         </div>
+
+        {/* COMMERCE PAUSE / MAINTENANCE BANNER */}
+        <CommercePauseBanner />
 
         {/* SECTION 1: 6 SCRIMMAGE & TRAINING PACKAGES */}
         <div className="space-y-8">
@@ -662,17 +682,19 @@ export const TrainingPage: React.FC = () => {
                     "{coach.bio}"
                   </p>
 
-                  {/* Direct 1-on-1 VietQR Booking Button for Coach */}
-                  <div className="pt-3 mt-3 border-t border-slate-800/60">
-                    <button
-                      type="button"
-                      onClick={() => handleBookCoach(coach)}
-                      className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500 hover:to-orange-500 text-amber-300 hover:text-black border border-amber-500/40 hover:border-transparent font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow cursor-pointer group-hover:border-amber-400"
-                    >
-                      <span>Book 1-on-1 with {coach.name}</span>
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                  {/* Direct 1-on-1 VietQR Booking Button for Coach (Hidden while Commerce Pause is active) */}
+                  {!commercePaused && (
+                    <div className="pt-3 mt-3 border-t border-slate-800/60">
+                      <button
+                        type="button"
+                        onClick={() => handleBookCoach(coach)}
+                        className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500 hover:to-orange-500 text-amber-300 hover:text-black border border-amber-500/40 hover:border-transparent font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow cursor-pointer group-hover:border-amber-400"
+                      >
+                        <span>Book 1-on-1 with {coach.name}</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
 
                 </div>
               ))}

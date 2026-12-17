@@ -9,6 +9,8 @@ import {
 } from '../../shared/trainingPackages';
 import { googleScriptSyncService, trainingService } from '../../services/api';
 import { ShareButton } from '../common/ShareButton';
+import { CommercePauseBanner } from '../common/CommercePauseBanner';
+import { useSystemStatus } from '../../context/SystemStatusContext';
 
 interface TrainingRegistrationModalProps {
   course: TrainingCourse | null;
@@ -69,6 +71,8 @@ const PositionSelect: React.FC<{
 export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps> = ({
   course, isOpen, initialNotes = '', initialTargetSkill = '', getPriceUnitLabel, onClose,
 }) => {
+  const { commercePaused } = useSystemStatus();
+  const isPaidPaused = commercePaused && Number(course?.price || 0) > 0;
   const [modalStep, setModalStep] = useState<'FORM' | 'PAYMENT_QR' | 'RECEIPT'>('FORM');
   const [form, setForm] = useState<FormState>(() => createInitialForm(initialNotes, initialTargetSkill));
   const [pasteOpen, setPasteOpen] = useState(false);
@@ -212,6 +216,7 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
       if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus({ preventScroll: true }); }
       return;
     }
+    if (isPaidPaused) return;
     setFieldErrors({}); setMissingFields([]); setToastOpen(false);
 
     setBusy(true);
@@ -546,10 +551,14 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                 </div>
               )}
 
-              <button type="submit" disabled={busy} className="w-full py-3.5 px-6 bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white font-bold rounded-full shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_28px_rgba(249,115,22,0.35)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60">
-                <span>{busy ? 'Creating Registration...' : 'Proceed to VietQR Payment'}</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
+              {isPaidPaused ? (
+                <CommercePauseBanner compact />
+              ) : (
+                <button type="submit" disabled={busy} className="w-full py-3.5 px-6 bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white font-bold rounded-full shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_28px_rgba(249,115,22,0.35)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60">
+                  <span>{busy ? 'Creating Registration...' : 'Proceed to VietQR Payment'}</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              )}
             </form>
           )}
 

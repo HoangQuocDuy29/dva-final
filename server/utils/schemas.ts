@@ -1356,3 +1356,13 @@ export const PRACTICE_SETTINGS_SCHEMA: Schema = {
 export const PRACTICE_DUPLICATE_SCHEMA: Schema = {
   autoFillWalletMembers: B,
 };
+
+const OPTIONAL_NULLABLE_DATE: Rule = (v, k) =>
+  v === null || (typeof v === 'string' && v.trim() === '') ? null : OPTIONAL_DATE(v, k);
+
+export const COMMERCE_MODE_UPDATE_SCHEMA: Schema = {
+  commercePaused: B,
+  message: OPTIONAL_NULLABLE_TEXT(600),
+  pauseStartDate: OPTIONAL_NULLABLE_DATE,
+  pauseEndDate: OPTIONAL_NULLABLE_DATE,
+};

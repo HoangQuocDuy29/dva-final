@@ -17,6 +17,7 @@ const GoogleSheetsViewerModal = lazy(() =>
   import('./components/common/GoogleSheetsViewerModal').then((m) => ({ default: m.GoogleSheetsViewerModal }))
 );
 import { authService } from './services/api';
+import { SystemStatusProvider } from './context/SystemStatusContext';
 import { User } from './types';
 import { BackToTop } from './components/common/BackToTop';
 import { GlobalTopLoader, SlowServerPill } from './components/common/GlassLoading';
@@ -38,6 +39,11 @@ const ShopPage = lazy(() => import('./pages/ShopPage').then((m) => ({ default: m
 const TournamentsPage = lazy(() => import('./pages/TournamentsPage').then((m) => ({ default: m.TournamentsPage })));
 const MemberRegisterPage = lazy(() => import('./pages/MemberRegisterPage').then((m) => ({ default: m.MemberRegisterPage })));
 const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })));
+const PricingPage = lazy(() => import('./pages/PricingPage').then((m) => ({ default: m.PricingPage })));
+const PaymentPolicyPage = lazy(() => import('./pages/PolicyPages').then((m) => ({ default: m.PaymentPolicyPage })));
+const DeliveryPolicyPage = lazy(() => import('./pages/PolicyPages').then((m) => ({ default: m.DeliveryPolicyPage })));
+const WarrantyPolicyPage = lazy(() => import('./pages/PolicyPages').then((m) => ({ default: m.WarrantyPolicyPage })));
+const RefundPolicyPage = lazy(() => import('./pages/PolicyPages').then((m) => ({ default: m.RefundPolicyPage })));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 
 // Spatial Glassmorphism Fallback Loader (keeps Sidebar + Header + KPI skeleton on Dashboard routes to eliminate CLS)
@@ -160,6 +166,7 @@ export default function App() {
   }, []);
 
   return (
+    <SystemStatusProvider>
     <BrowserRouter>
       <GlobalTopLoader />
       <ScrollToTop />
@@ -224,6 +231,13 @@ export default function App() {
               {/* Module 6: Member Registration */}
               <Route path="/register" element={<MemberRegisterPage />} />
 
+              {/* Legal, Pricing & Policies (online.gov.vn compliance) */}
+              <Route path="/pricing" element={<PricingPage />} />
+              <Route path="/policies/payment" element={<PaymentPolicyPage />} />
+              <Route path="/policies/delivery" element={<DeliveryPolicyPage />} />
+              <Route path="/policies/warranty" element={<WarrantyPolicyPage />} />
+              <Route path="/policies/refund" element={<RefundPolicyPage />} />
+
               {/* Dedicated Login & Admin Routes */}
               <Route path="/login" element={currentUser.role !== 'GUEST' ? <Navigate to={getPostLoginPath(currentUser.role)} replace /> : <AuthModal isOpen mode="page" onClose={() => {}} onSuccess={handleUserChange} />} />
               <Route path="/admin" element={<Navigate to={currentUser.role === 'GUEST' ? '/login' : getPostLoginPath(currentUser.role)} replace />} />
@@ -270,5 +284,6 @@ export default function App() {
       </div>
       <Analytics />
     </BrowserRouter>
+    </SystemStatusProvider>
   );
 }

@@ -4,6 +4,10 @@ import { env } from '../../config/env';
 import { isStaff, isSuperAdmin } from '../../middlewares/auth.middleware';
 import { requireAdminOrSuperAdmin, requireSuperAdmin } from '../../middlewares/rbac.middleware';
 import {
+  requireCommerceActive,
+  requirePaidTrainingCommerceActive,
+} from '../../middlewares/commercePause.middleware';
+import {
   ah,
   publicWriteLimiter,
   vietQrLimiter,
@@ -174,6 +178,7 @@ bookingsRouter.get(
 bookingsRouter.post(
   ['/bookings', '/courts/book'],
   publicWriteLimiter,
+  requireCommerceActive,
   ah(async (req, res) => {
     const staff = isStaff(req.user);
     const rawBody = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
@@ -301,6 +306,7 @@ bookingsRouter.get(
 bookingsRouter.post(
   '/training/register',
   publicWriteLimiter,
+  requirePaidTrainingCommerceActive,
   ah(async (req, res) => {
     const data = sanitize(req.body, TRAINING_REGISTER_SCHEMA, { required: ['courseId', 'fullName', 'phone', 'email'] });
     const result = await registerTraining(data);

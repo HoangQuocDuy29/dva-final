@@ -20,6 +20,7 @@ import { useAdminMetrics } from '../hooks/useAdminMetrics';
 import { RevenueKpiCards } from '../components/overview/RevenueKpiCards';
 import { RevenueTrendChart } from '../components/overview/RevenueTrendChart';
 import { GuestSessionsPanel } from '../components/overview/GuestSessionsPanel';
+import { CommercePauseControlCard } from '../components/overview/CommercePauseControlCard';
 import { SpatialKpiRow, SpatialKpiItem } from '../components/spatial/SpatialKpiRow';
 import { SpatialBentoGrid, SpatialBentoItem, BentoFilterKey } from '../components/spatial/SpatialBentoGrid';
 import { SlowServerPill } from '../../../components/common/GlassLoading';
@@ -558,6 +559,9 @@ export const OverviewTab: React.FC = () => {
 
   return (
     <div className="space-y-6 dva-content-reveal">
+      {/* 00. SUPERADMIN 1-Click Commerce Pause / Maintenance Mode Switch */}
+      {isSuperAdmin && <CommercePauseControlCard />}
+
       {/* 0. Spatial 3-Column Executive KPI Row */}
       <SpatialKpiRow items={superAdminKpis} />
 

@@ -14,6 +14,7 @@ import {
 import { TrainingCourse } from '../../types';
 import { formatFullTeamLevelLine, getFullTeamSchedulesByLevel, isScrimmagePackageType, parseCourseSchedules, resolveTrainingPackageType } from '../../shared/trainingPackages';
 import { optimizeCloudinaryUrl } from '../../utils/cloudinary';
+import { useSystemStatus } from '../../context/SystemStatusContext';
 import { ShareButton } from '../common/ShareButton';
 
 const CoachAvatar: React.FC<{ name: string; url?: string; size: 'md' | 'lg' }> = ({ name, url, size }) => {
@@ -40,6 +41,7 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
   onEnroll,
   getPriceUnitLabel,
 }) => {
+  const { commercePaused } = useSystemStatus();
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -321,14 +323,30 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onEnroll(course)}
-            className="w-full sm:w-auto px-7 py-3.5 rounded-full font-black text-xs sm:text-sm text-white bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_28px_rgba(249,115,22,0.35)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <span>{isScrimmage ? 'Book Now' : 'Enroll Now'}</span>
-            <ArrowRight className="w-4 h-4 stroke-[2.5]" />
-          </button>
+          {commercePaused && Number(course.price || 0) > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-3.5 py-2 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-xs font-bold">
+                Đang bảo trì · Tạm dừng đăng ký
+              </span>
+              <a
+                href="https://zalo.me/0768299329"
+                target="_blank"
+                rel="noreferrer"
+                className="px-4 py-2 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-slate-950 font-extrabold text-xs transition-all"
+              >
+                Zalo 0768 299 329
+              </a>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onEnroll(course)}
+              className="w-full sm:w-auto px-7 py-3.5 rounded-full font-black text-xs sm:text-sm text-white bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_28px_rgba(249,115,22,0.35)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <span>{isScrimmage ? 'Book Now' : 'Enroll Now'}</span>
+              <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+            </button>
+          )}
         </div>
       </div>
     </div>

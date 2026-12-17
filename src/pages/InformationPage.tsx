@@ -18,6 +18,8 @@ import {
   MapPin
 } from 'lucide-react';
 import { ContactBanner } from '../components/common/ContactBanner';
+import { CommercePauseBanner } from '../components/common/CommercePauseBanner';
+import { useSystemStatus } from '../context/SystemStatusContext';
 import type { ClubScheduleSlot } from '../types';
 import { clubScheduleService } from '../services/api';
 import {
@@ -28,6 +30,7 @@ import {
 } from '../utils/clubSchedule';
 
 export const InformationPage: React.FC = () => {
+  const { commercePaused } = useSystemStatus();
   const { i18n } = useTranslation('common');
   const isVi = Boolean(i18n.language?.startsWith('vi'));
 
@@ -139,6 +142,8 @@ export const InformationPage: React.FC = () => {
             </h2>
           </div>
 
+          <CommercePauseBanner />
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             
             {/* Card 1: Court Rental */}
@@ -172,12 +177,18 @@ export const InformationPage: React.FC = () => {
               </div>
 
               <div className="pt-6">
-                <Link
-                  to="/services/court-booking"
-                  className="w-full py-3 px-4 rounded-xl font-bold text-xs text-white bg-red-600 hover:bg-red-500 text-center block transition-colors shadow cursor-pointer"
-                >
-                  Book Court Online
-                </Link>
+                {commercePaused ? (
+                  <div className="w-full py-3 px-4 rounded-xl font-bold text-xs text-amber-300 bg-amber-500/15 border border-amber-500/35 text-center">
+                    Đang bảo trì — Tạm dừng đặt sân
+                  </div>
+                ) : (
+                  <Link
+                    to="/services/court-booking"
+                    className="w-full py-3 px-4 rounded-xl font-bold text-xs text-white bg-red-600 hover:bg-red-500 text-center block transition-colors shadow cursor-pointer"
+                  >
+                    Book Court Online
+                  </Link>
+                )}
               </div>
             </div>
 
@@ -216,12 +227,18 @@ export const InformationPage: React.FC = () => {
               </div>
 
               <div className="pt-6">
-                <Link
-                  to="/services/court-booking"
-                  className="w-full py-3 px-4 rounded-xl font-bold text-xs text-white bg-gradient-to-r from-red-600 to-orange-500 hover:brightness-110 text-center block shadow-lg cursor-pointer"
-                >
-                  Reserve Your Session
-                </Link>
+                {commercePaused ? (
+                  <div className="w-full py-3 px-4 rounded-xl font-bold text-xs text-amber-300 bg-amber-500/15 border border-amber-500/35 text-center">
+                    Đang bảo trì — Tạm dừng đăng ký
+                  </div>
+                ) : (
+                  <Link
+                    to="/services/court-booking"
+                    className="w-full py-3 px-4 rounded-xl font-bold text-xs text-white bg-gradient-to-r from-red-600 to-orange-500 hover:brightness-110 text-center block shadow-lg cursor-pointer"
+                  >
+                    Reserve Your Session
+                  </Link>
+                )}
               </div>
             </div>
 
@@ -256,12 +273,18 @@ export const InformationPage: React.FC = () => {
               </div>
 
               <div className="pt-6">
-                <Link
-                  to="/services/training-scrimmage"
-                  className="w-full py-3 px-4 rounded-xl font-bold text-xs text-white bg-slate-800 hover:bg-slate-700 text-center block transition-colors cursor-pointer"
-                >
-                  Enroll in Scrimmage Packages
-                </Link>
+                {commercePaused ? (
+                  <div className="w-full py-3 px-4 rounded-xl font-bold text-xs text-amber-300 bg-amber-500/15 border border-amber-500/35 text-center">
+                    Đang bảo trì — Tạm dừng đăng ký
+                  </div>
+                ) : (
+                  <Link
+                    to="/services/training-scrimmage"
+                    className="w-full py-3 px-4 rounded-xl font-bold text-xs text-white bg-slate-800 hover:bg-slate-700 text-center block transition-colors cursor-pointer"
+                  >
+                    Enroll in Scrimmage Packages
+                  </Link>
+                )}
               </div>
             </div>
 

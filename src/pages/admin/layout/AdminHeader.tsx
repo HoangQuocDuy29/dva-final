@@ -12,8 +12,10 @@ import {
   Camera,
   Loader2,
   UserCog,
+  AlertTriangle,
 } from 'lucide-react';
 import { authService } from '../../../services/api';
+import { useSystemStatus } from '../../../context/SystemStatusContext';
 import { uploadToCloudinary } from '../../../utils/cloudinary';
 import { useAdminDashboard } from '../context/AdminDashboardContext';
 import { useAdminMetrics } from '../hooks/useAdminMetrics';
@@ -67,6 +69,7 @@ export const AdminHeader: React.FC = () => {
   const profileDropdownRef = useRef<HTMLDivElement>(null);
   const quickAvatarInputRef = useRef<HTMLInputElement>(null);
   const { pendingGuestSessionsCount, pendingApplicationsCount, pendingBookingsCount } = useAdminMetrics();
+  const { commercePaused } = useSystemStatus();
   const hasUnreadAlert = pendingGuestSessionsCount + pendingApplicationsCount + pendingBookingsCount > 0;
 
   useEffect(() => {
@@ -230,6 +233,21 @@ export const AdminHeader: React.FC = () => {
 
           {/* Right Action Cluster + User & Role Badge */}
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            {commercePaused && (
+              <button
+                type="button"
+                onClick={() => isSuperAdmin && setActiveModule('OVERVIEW')}
+                title="Website đang ở chế độ Tạm dừng kinh doanh (Commerce Pause). Bấm để quản lý tại Overview."
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-black uppercase tracking-wider shrink-0 ${
+                  isSuperAdmin ? 'hover:bg-amber-500/25 cursor-pointer' : 'cursor-default'
+                }`}
+              >
+                <AlertTriangle className="w-3 h-3 text-amber-400 shrink-0" />
+                <span className="hidden xl:inline">PAUSED · Tạm dừng bán hàng</span>
+                <span className="xl:hidden">PAUSED</span>
+              </button>
+            )}
+
             {!isCaptain && (
               <button
                 type="button"

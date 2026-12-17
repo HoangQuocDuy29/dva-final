@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { isStaff } from '../../middlewares/auth.middleware';
 import { requireSuperAdmin } from '../../middlewares/rbac.middleware';
+import { requireCommerceActive } from '../../middlewares/commercePause.middleware';
 import { ah, publicWriteLimiter } from '../../middlewares/error.middleware';
 import { applyPublicCacheHeaders } from '../../utils/cache';
 import { sanitize } from '../../utils/validation';
@@ -154,6 +155,7 @@ storeRouter.get(
 storeRouter.post(
   '/store/orders',
   publicWriteLimiter,
+  requireCommerceActive,
   ah(async (req, res) => {
     const data = sanitize(req.body, ORDER_CREATE_SCHEMA, {
       required: ['customerName', 'deliveryMethod'],

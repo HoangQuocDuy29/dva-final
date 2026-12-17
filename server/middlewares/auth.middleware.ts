@@ -201,6 +201,7 @@ const rule = (method: string, path: RegExp): Rule => ({ method, path });
 
 // Anything not listed here requires ADMIN or SUPERADMIN (default-deny).
 const PUBLIC_RULES: Rule[] = [
+  rule('GET', /^\/system\/status\/?$/),
   rule('GET', /^\/home\/summary\/?$/),
   rule('GET', /^\/players\/?$/),
   rule('GET', /^\/courts\/?$/),

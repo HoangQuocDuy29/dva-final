@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { RingGauge } from './RingGauge';
 
 export type BentoFilterKey = 'ALL' | 'ACTIVE' | 'OPEN_SLOTS' | 'PAUSED';
@@ -69,6 +69,7 @@ export const SpatialBentoGrid: React.FC<SpatialBentoGridProps> = ({
   rightSlot,
 }) => {
   const [filter, setFilter] = useState<BentoFilterKey>('ALL');
+  const [isBentoOpen, setIsBentoOpen] = useState(false);
 
   const counts = useMemo(() => {
     const map: Record<BentoFilterKey, number> = {
@@ -90,23 +91,43 @@ export const SpatialBentoGrid: React.FC<SpatialBentoGridProps> = ({
     [items, filter]
   );
 
-  return (
-    <section className="space-y-4">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="font-heading font-black text-base text-white tracking-tight">{title}</h2>
-          {subtitle && <p className="text-xs text-slate-400 mt-0.5">{subtitle}</p>}
-        </div>
+  const countLabel = `${items.length} ${title.toLowerCase().includes('sân') ? 'sân' : 'mục'}`;
 
-        <div className="flex flex-wrap items-center gap-2 max-w-full">
-          <div className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-2xl sm:rounded-full bg-white/[0.04] backdrop-blur-xl border border-white/10 max-w-full">
+  return (
+    <section>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <button
+          type="button"
+          aria-expanded={isBentoOpen}
+          onClick={() => setIsBentoOpen((v) => !v)}
+          className="group/bento flex items-start gap-2.5 text-left min-w-0 cursor-pointer"
+        >
+          <span className="mt-0.5 w-6 h-6 rounded-full bg-white/[0.05] group-hover/bento:bg-white/[0.12] border border-white/10 flex items-center justify-center text-slate-300 group-hover/bento:text-white shrink-0 transition-colors">
+            <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-300 ${isBentoOpen ? 'rotate-180' : ''}`} />
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-heading font-black text-base text-white tracking-tight">{title}</h2>
+              <span className="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-mono font-bold text-slate-300 tabular-nums shrink-0">
+                {countLabel}
+              </span>
+            </div>
+            {subtitle && <p className="text-xs text-slate-400 mt-0.5">{subtitle}</p>}
+          </div>
+        </button>
+
+        <div className={`flex flex-wrap items-center gap-2 max-w-full transition-opacity duration-200 ${isBentoOpen ? 'opacity-100' : 'hidden md:flex opacity-0 pointer-events-none'}`}>
+          <div className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-2xl sm:rounded-full bg-white/[0.04] border border-white/10 max-w-full">
             {FILTER_PILLS.map((pill) => {
               const active = filter === pill.key;
               return (
                 <button
                   key={pill.key}
                   type="button"
-                  onClick={() => setFilter(pill.key)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setFilter(pill.key);
+                  }}
                   aria-pressed={active}
                   className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 ${
                     active
@@ -130,20 +151,22 @@ export const SpatialBentoGrid: React.FC<SpatialBentoGridProps> = ({
         </div>
       </div>
 
-      {visibleItems.length === 0 ? (
-        <div className="rounded-3xl bg-white/[0.04] backdrop-blur-xl border border-white/10 p-10 text-center text-xs text-slate-400">
-          {emptyMessage}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-5">
-          {visibleItems.map((item, idx) => {
-            const tone = item.tone ?? TONE_CYCLE[idx % TONE_CYCLE.length];
-            const theme = GRADIENT_THEMES[tone];
-            return (
-              <article
-                key={item.id}
-                className={`group relative overflow-hidden rounded-3xl bg-gradient-to-b ${theme.card} backdrop-blur-xl border border-white/15 p-4 sm:p-5 flex flex-col justify-between min-h-[252px] sm:min-h-[268px] shadow-xl shadow-black/30 hover:border-white/25 hover:-translate-y-0.5 transition-all duration-300`}
-              >
+      <div aria-hidden={!isBentoOpen} className={`grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out ${isBentoOpen ? 'grid-rows-[1fr] opacity-100 mt-4' : 'grid-rows-[0fr] opacity-0 mt-0 pointer-events-none'}`}>
+        <div className="overflow-hidden">
+          {visibleItems.length === 0 ? (
+            <div className="rounded-3xl bg-white/[0.04] border border-white/10 p-10 text-center text-xs text-slate-400">
+              {emptyMessage}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-5">
+              {visibleItems.map((item, idx) => {
+                const tone = item.tone ?? TONE_CYCLE[idx % TONE_CYCLE.length];
+                const theme = GRADIENT_THEMES[tone];
+                return (
+                  <article
+                    key={item.id}
+                    className={`group relative overflow-hidden rounded-3xl bg-gradient-to-b ${theme.card} border border-white/15 p-4 sm:p-5 flex flex-col justify-between min-h-[252px] sm:min-h-[268px] shadow-xl shadow-black/30 hover:border-white/25 hover:-translate-y-0.5 transition-all duration-300`}
+                  >
                 {/* Top meta strip */}
                 <div className="flex items-center justify-between gap-2">
                   <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border truncate ${theme.badge}`}>
@@ -192,10 +215,12 @@ export const SpatialBentoGrid: React.FC<SpatialBentoGridProps> = ({
                   )}
                 </div>
               </article>
-            );
-          })}
+                );
+              })}
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </section>
   );
 };

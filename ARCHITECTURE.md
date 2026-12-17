@@ -456,3 +456,26 @@ Mọi lập trình viên và AI Agent khi làm việc với codebase này bắt 
 
 7. **Đồng bộ Tài liệu Kiến trúc (`./ARCHITECTURE.md`) Bắt buộc:**
    - Bất kỳ khi nào thêm mới, chỉnh sửa hay mở rộng tính năng trên hệ thống, **BẮT BUỘC** phải cập nhật lại file `./ARCHITECTURE.md` tương ứng để các phiên làm việc tiếp theo luôn nắm bắt chuẩn xác kiến trúc, luồng dữ liệu và quy ước của dự án.
+
+---
+
+## 6. 🛡️ Commerce Pause / Maintenance Mode & Tuân Thủ Pháp Lý `online.gov.vn` (Spec 023)
+
+- **Prisma Schema (`prisma/schema.prisma` — `AppConfig`):**
+  - Bổ sung các trường additive tương thích ngược: `commercePaused Boolean @default(false)`, `commercePauseMessage String? @db.Text`, `pauseStartDate String?`, `pauseEndDate String?`.
+- **Backend API & Middleware Bảo Vệ (`server/`):**
+  - `server/modules/system/system.service.ts` & `system.routes.ts`:
+    - `GET /api/system/status` (Public trong `PUBLIC_RULES`, cache backend `appCache` TTL 30s, HTTP header `no-store`): trả về `{ commercePaused, message, pauseStartDate, pauseEndDate }`.
+    - `PATCH /api/admin/system/commerce-mode` (chỉ `SUPERADMIN` qua `requireSuperAdmin`, validate bằng `COMMERCE_MODE_UPDATE_SCHEMA`): bật/tắt `commercePaused` (chỉ mở lại thủ công, không tự động tắt khi quá ngày), cập nhật thông điệp & khoảng ngày bảo trì tùy chọn (`null` để xóa) và gọi `invalidateCache(['system'])` ngay lập tức.
+  - `server/middlewares/commercePause.middleware.ts`:
+    - `requireCommerceActive` gắn trên `POST /api/bookings`, `POST /api/courts/book`, `POST /api/store/orders`.
+    - `requirePaidTrainingCommerceActive` gắn trên `POST /api/training/register` (chỉ chặn gói có `price > 0`).
+    - Trả HTTP `503` kèm thông báo tạm dừng giao dịch trực tuyến khi `commercePaused === true`; luôn bỏ qua với `SUPERADMIN` và không ảnh hưởng các route `GET`, `/auth/*`, `/admin/*`.
+- **Frontend Context, Admin Controls & Public Pages (`src/`):**
+  - `src/context/SystemStatusContext.tsx` + `systemService` (`src/services/api.ts`): đồng bộ trạng thái `commercePaused` & `message` toàn ứng dụng.
+  - `src/components/common/CommercePauseBanner.tsx`: banner kính mờ single-layer (`bg-white/[0.04] backdrop-blur-md border border-white/[0.08]`) kèm nút liên hệ Zalo `0768 299 329`.
+  - Admin Dashboard: `src/pages/admin/components/overview/CommercePauseControlCard.tsx` (chỉ `SUPERADMIN` trong `OverviewTab.tsx`) với công tắc 1-click `OFF`/`PAUSED` + ô nhập thông điệp tùy chỉnh, và pill cảnh báo màu hổ phách trên `AdminHeader.tsx` khi đang bật `PAUSED`.
+  - Tuân thủ `online.gov.vn`: `Footer.tsx` hiển thị đầy đủ thông tin đơn vị vận hành (`Hoàng Quốc Duy` / `DVA Volleyball Club`, MST `034203006902`, địa chỉ `155 Trường Chinh, Thanh Xuân, Hà Nội`, Zalo/SĐT `0768 299 329`, Email `quocduyhoang42@gmail.com`) cùng cụm liên kết tới 5 trang công khai dùng chung `src/components/layout/LegalPolicyLayout.tsx`:
+    - `/pricing` (`src/pages/PricingPage.tsx`)
+    - `/policies/payment`, `/policies/delivery`, `/policies/warranty`, `/policies/refund` (`src/pages/PolicyPages.tsx`)
+  - Khi `commercePaused === true`, các trang `/pricing`, `/services/court-booking`, `/services/training-scrimmage`, `/shop`, `/information`, `/` ẩn/vô hiệu hóa toàn bộ nút đặt sân, đăng ký trả phí, mua hàng và thanh toán VietQR, đồng thời hiển thị `CommercePauseBanner`.

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { SlowServerPill } from '../components/common/GlassLoading';
+import { CommercePauseBanner } from '../components/common/CommercePauseBanner';
+import { useSystemStatus } from '../context/SystemStatusContext';
 import {
   ShoppingBag,
   Sparkles,
@@ -185,6 +187,7 @@ interface ShopProductCardProps {
   product: StoreProduct;
   index: number;
   discountPct: number | null;
+  commercePaused?: boolean;
   onNavigate: (path: string) => void;
   onQuickView: (product: StoreProduct) => void;
   onBuyNow: (product: StoreProduct) => void;
@@ -194,6 +197,7 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
   product,
   index,
   discountPct,
+  commercePaused = false,
   onNavigate,
   onQuickView,
   onBuyNow,
@@ -430,27 +434,34 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
           </div>
         </div>
 
-        <button
-          type="button"
-          disabled={isComingSoon || Boolean(product.isPaused)}
-          onClick={() => onBuyNow(product)}
-          className={`rounded-full font-semibold inline-flex items-center transition-all whitespace-nowrap shrink-0 ${
-            isComingSoon
-              ? 'h-7 sm:h-8 px-2 sm:px-3 text-[10px] sm:text-xs gap-1 bg-violet-500/12 text-violet-200 border border-violet-400/35 cursor-not-allowed'
-              : product.isPaused
-                ? 'h-8 px-3.5 text-xs gap-1.5 bg-white/[0.05] text-slate-500 cursor-not-allowed border border-white/10'
-                : 'h-8 px-3.5 text-xs gap-1.5 cursor-pointer bg-gradient-to-r from-rose-600 to-orange-500 hover:brightness-110 text-white shadow-[0_0_16px_rgba(249,115,22,0.3)]'
-          }`}
-        >
-          {isComingSoon ? <Clock className="w-3 h-3 text-violet-300" /> : <ShoppingBag className="w-3.5 h-3.5" />}
-          <span>{isComingSoon ? 'COMING SOON' : product.isPaused ? 'Paused' : 'BUY'}</span>
-        </button>
+        {commercePaused ? (
+          <span className="h-7 sm:h-8 px-2.5 sm:px-3 rounded-full text-[10px] sm:text-xs font-bold inline-flex items-center bg-amber-500/15 text-amber-300 border border-amber-500/35 whitespace-nowrap shrink-0">
+            Đang bảo trì
+          </span>
+        ) : (
+          <button
+            type="button"
+            disabled={isComingSoon || Boolean(product.isPaused)}
+            onClick={() => onBuyNow(product)}
+            className={`rounded-full font-semibold inline-flex items-center transition-all whitespace-nowrap shrink-0 ${
+              isComingSoon
+                ? 'h-7 sm:h-8 px-2 sm:px-3 text-[10px] sm:text-xs gap-1 bg-violet-500/12 text-violet-200 border border-violet-400/35 cursor-not-allowed'
+                : product.isPaused
+                  ? 'h-8 px-3.5 text-xs gap-1.5 bg-white/[0.05] text-slate-500 cursor-not-allowed border border-white/10'
+                  : 'h-8 px-3.5 text-xs gap-1.5 cursor-pointer bg-gradient-to-r from-rose-600 to-orange-500 hover:brightness-110 text-white shadow-[0_0_16px_rgba(249,115,22,0.3)]'
+            }`}
+          >
+            {isComingSoon ? <Clock className="w-3 h-3 text-violet-300" /> : <ShoppingBag className="w-3.5 h-3.5" />}
+            <span>{isComingSoon ? 'COMING SOON' : product.isPaused ? 'Paused' : 'BUY'}</span>
+          </button>
+        )}
       </div>
     </div>
   );
 };
 
 export const ShopPage: React.FC = () => {
+  const { commercePaused, message: commercePauseMessage } = useSystemStatus();
   const navigate = useNavigate();
   const { categorySlug, productSlug } = useParams<{ categorySlug?: string; productSlug?: string }>();
 
@@ -742,7 +753,7 @@ export const ShopPage: React.FC = () => {
     product: StoreProduct,
     preset?: { size?: string; quantity?: number; playerName?: string; playerNumber?: string; height?: string; weight?: string; delivery?: DeliveryMethod; address?: string }
   ) => {
-    if (product.isComingSoon || product.isPaused) return; // Prevent order when coming soon or paused
+    if (commercePaused || product.isComingSoon || product.isPaused) return; // Prevent order when commerce paused, coming soon or paused
     setSelectedProduct(product);
     setCheckoutStep('FORM');
     setFormError(null);
@@ -833,6 +844,11 @@ export const ShopPage: React.FC = () => {
         setFormError('Please enter your specific street address, house or apartment number.');
         return;
       }
+    }
+
+    if (commercePaused) {
+      setFormError(commercePauseMessage);
+      return;
     }
 
     setSubmitting(true);
@@ -933,6 +949,8 @@ export const ShopPage: React.FC = () => {
                 <span>Back to All Gear</span>
               </button>
             </div>
+
+            <CommercePauseBanner className="mb-6" />
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 dva-glass-panel rounded-3xl bg-white/[0.03] backdrop-blur-xl border border-white/10 p-5 sm:p-8 lg:p-10 shadow-[0_24px_64px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.06)]">
             {/* LEFT: MULTI-ANGLE GALLERY & HIGH-RES ZOOM VIEWER (5 cols) */}
@@ -1374,39 +1392,43 @@ export const ShopPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* ACTION: BUY NOW BUTTON */}
+              {/* ACTION: BUY NOW BUTTON (Hidden when Commerce Pause is active) */}
               <div className="pt-6 border-t border-white/10 flex items-center gap-4">
-                <button
-                  type="button"
-                  disabled={Boolean(currentDetailProduct.isComingSoon || currentDetailProduct.isPaused)}
-                  onClick={() => {
-                    const canPrint = currentDetailProduct.allowCustomPrint !== false && isJerseyCategory(currentDetailProduct.category);
-                    handleOpenBuyNow(currentDetailProduct, {
-                      size: detailSelectedSize,
-                      quantity: detailQuantity,
-                      playerName: canPrint ? detailPlayerName : '',
-                      playerNumber: canPrint ? detailPlayerNumber : '',
-                      delivery: detailDelivery,
-                      address: detailShippingAddress,
-                    });
-                  }}
-                  className={`flex-1 py-4 px-5 sm:px-6 rounded-full font-heading font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
-                    currentDetailProduct.isComingSoon
-                      ? 'bg-violet-500/12 text-violet-200 border border-violet-400/35 cursor-not-allowed'
-                      : currentDetailProduct.isPaused
-                        ? 'bg-white/[0.05] text-slate-500 cursor-not-allowed border border-white/10'
-                        : 'cursor-pointer bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_12px_28px_rgba(249,115,22,0.35)] active:scale-[0.99]'
-                  }`}
-                >
-                  {currentDetailProduct.isComingSoon ? <Clock className="w-4 h-4 text-violet-300 shrink-0" /> : <ShoppingBag className="w-4 h-4 shrink-0" />}
-                  <span className={currentDetailProduct.isComingSoon ? 'text-center leading-snug' : 'whitespace-nowrap'}>
-                    {currentDetailProduct.isComingSoon
-                      ? 'COMING SOON — NOT YET AVAILABLE FOR ORDER'
-                      : currentDetailProduct.isPaused
-                        ? 'Temporarily Out of Stock'
-                        : `Buy Now · ${(currentDetailProduct.price * Math.max(1, detailQuantity)).toLocaleString('vi-VN')} đ`}
-                  </span>
-                </button>
+                {commercePaused ? (
+                  <CommercePauseBanner compact className="w-full" />
+                ) : (
+                  <button
+                    type="button"
+                    disabled={Boolean(currentDetailProduct.isComingSoon || currentDetailProduct.isPaused)}
+                    onClick={() => {
+                      const canPrint = currentDetailProduct.allowCustomPrint !== false && isJerseyCategory(currentDetailProduct.category);
+                      handleOpenBuyNow(currentDetailProduct, {
+                        size: detailSelectedSize,
+                        quantity: detailQuantity,
+                        playerName: canPrint ? detailPlayerName : '',
+                        playerNumber: canPrint ? detailPlayerNumber : '',
+                        delivery: detailDelivery,
+                        address: detailShippingAddress,
+                      });
+                    }}
+                    className={`flex-1 py-4 px-5 sm:px-6 rounded-full font-heading font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
+                      currentDetailProduct.isComingSoon
+                        ? 'bg-violet-500/12 text-violet-200 border border-violet-400/35 cursor-not-allowed'
+                        : currentDetailProduct.isPaused
+                          ? 'bg-white/[0.05] text-slate-500 cursor-not-allowed border border-white/10'
+                          : 'cursor-pointer bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_12px_28px_rgba(249,115,22,0.35)] active:scale-[0.99]'
+                    }`}
+                  >
+                    {currentDetailProduct.isComingSoon ? <Clock className="w-4 h-4 text-violet-300 shrink-0" /> : <ShoppingBag className="w-4 h-4 shrink-0" />}
+                    <span className={currentDetailProduct.isComingSoon ? 'text-center leading-snug' : 'whitespace-nowrap'}>
+                      {currentDetailProduct.isComingSoon
+                        ? 'COMING SOON — NOT YET AVAILABLE FOR ORDER'
+                        : currentDetailProduct.isPaused
+                          ? 'Temporarily Out of Stock'
+                          : `Buy Now · ${(currentDetailProduct.price * Math.max(1, detailQuantity)).toLocaleString('vi-VN')} đ`}
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -1473,6 +1495,9 @@ export const ShopPage: React.FC = () => {
                   </div>
                 </div>
               </div>
+
+              {/* COMMERCE PAUSE / MAINTENANCE BANNER */}
+              <CommercePauseBanner className="mt-6" />
 
               {/* CATEGORY PILLS & SEARCH BAR */}
               <div className="mt-10 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 dva-glass-panel p-3 rounded-3xl">
@@ -1576,6 +1601,7 @@ export const ShopPage: React.FC = () => {
                     product={product}
                     index={index}
                     discountPct={getDiscountPercent(product.originalPrice, product.price)}
+                    commercePaused={commercePaused}
                     onNavigate={navigate}
                     onQuickView={handleOpenQuickView}
                     onBuyNow={handleOpenBuyNow}
@@ -1807,31 +1833,42 @@ export const ShopPage: React.FC = () => {
                   )}
 
                   <div className="pt-4 border-t border-white/10 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                    <button
-                      type="button"
-                      disabled={Boolean(quickViewProduct.isComingSoon || quickViewProduct.isPaused)}
-                      onClick={() => {
-                        const prod = quickViewProduct;
-                        setQuickViewProduct(null);
-                        handleOpenBuyNow(prod);
-                      }}
-                      className={`flex-1 py-3 px-4 sm:px-5 rounded-full font-heading font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
-                        quickViewProduct.isComingSoon
-                          ? 'bg-violet-500/12 text-violet-200 border border-violet-400/35 cursor-not-allowed'
-                          : quickViewProduct.isPaused
-                            ? 'bg-white/[0.05] text-slate-500 cursor-not-allowed border border-white/10'
-                            : 'cursor-pointer active:scale-[0.98] bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_24px_rgba(249,115,22,0.3)]'
-                      }`}
-                    >
-                      {quickViewProduct.isComingSoon ? <Clock className="w-4 h-4 text-violet-300 shrink-0" /> : <ShoppingBag className="w-4 h-4 shrink-0" />}
-                      <span className={quickViewProduct.isComingSoon ? 'text-center leading-tight' : ''}>
-                        {quickViewProduct.isComingSoon
-                          ? 'COMING SOON — NOT YET AVAILABLE FOR ORDER'
-                          : quickViewProduct.isPaused
-                            ? 'Out of Stock'
-                            : 'Buy Now Directly'}
-                      </span>
-                    </button>
+                    {commercePaused ? (
+                      <a
+                        href="https://zalo.me/0768299329"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex-1 py-3 px-4 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 font-bold text-xs flex items-center justify-center gap-2"
+                      >
+                        <span>Đang bảo trì · Liên hệ Zalo 0768 299 329</span>
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={Boolean(quickViewProduct.isComingSoon || quickViewProduct.isPaused)}
+                        onClick={() => {
+                          const prod = quickViewProduct;
+                          setQuickViewProduct(null);
+                          handleOpenBuyNow(prod);
+                        }}
+                        className={`flex-1 py-3 px-4 sm:px-5 rounded-full font-heading font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
+                          quickViewProduct.isComingSoon
+                            ? 'bg-violet-500/12 text-violet-200 border border-violet-400/35 cursor-not-allowed'
+                            : quickViewProduct.isPaused
+                              ? 'bg-white/[0.05] text-slate-500 cursor-not-allowed border border-white/10'
+                              : 'cursor-pointer active:scale-[0.98] bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_24px_rgba(249,115,22,0.3)]'
+                        }`}
+                      >
+                        {quickViewProduct.isComingSoon ? <Clock className="w-4 h-4 text-violet-300 shrink-0" /> : <ShoppingBag className="w-4 h-4 shrink-0" />}
+                        <span className={quickViewProduct.isComingSoon ? 'text-center leading-tight' : ''}>
+                          {quickViewProduct.isComingSoon
+                            ? 'COMING SOON — NOT YET AVAILABLE FOR ORDER'
+                            : quickViewProduct.isPaused
+                              ? 'Out of Stock'
+                              : 'Buy Now Directly'}
+                        </span>
+                      </button>
+                    )}
 
                     <button
                       type="button"
@@ -2666,25 +2703,29 @@ export const ShopPage: React.FC = () => {
                     />
                   </div>
 
-                  {/* SUBMIT BUTTON */}
+                  {/* SUBMIT BUTTON (Hidden when Commerce Pause is active) */}
                   <div className="pt-2">
-                    <button
-                      type="submit"
-                      disabled={submitting}
-                      className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white font-heading font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_28px_rgba(249,115,22,0.35)] active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50"
-                    >
-                      {submitting ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Generating VietQR Payment...</span>
-                        </>
-                      ) : (
-                        <>
-                          <span>Proceed to VietQR Payment</span>
-                          <ArrowRight className="w-4 h-4" />
-                        </>
-                      )}
-                    </button>
+                    {commercePaused ? (
+                      <CommercePauseBanner compact />
+                    ) : (
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white font-heading font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_28px_rgba(249,115,22,0.35)] active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50"
+                      >
+                        {submitting ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <span>Generating VietQR Payment...</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>Proceed to VietQR Payment</span>
+                            <ArrowRight className="w-4 h-4" />
+                          </>
+                        )}
+                      </button>
+                    )}
                   </div>
                 </form>
               )}

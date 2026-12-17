@@ -27,6 +27,7 @@ import { venuesRouter } from './modules/venues/venues.routes';
 import { leadershipRouter } from './modules/leadership/leadership.routes';
 import { clubSchedulesRouter } from './modules/clubSchedules/clubSchedules.routes';
 import { practiceRouter } from './modules/practice/practice.routes';
+import { systemRouter } from './modules/system/system.routes';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 assertSecurityConfig();
@@ -69,6 +70,7 @@ app.use('/api', venuesRouter);
 app.use('/api', leadershipRouter);
 app.use('/api', clubSchedulesRouter);
 app.use('/api', practiceRouter);
+app.use('/api', systemRouter);
 
 app.use('/api', notFoundApiHandler);
 app.use(globalErrorHandler);

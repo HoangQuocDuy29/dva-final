@@ -422,13 +422,17 @@ model NewsPost {
   @@map("news_posts")
 }
 
-/// Cấu hình hệ thống (Webhook Google Apps Script, v.v.)
+/// Cấu hình hệ thống (Webhook Google Apps Script, chế độ tạm dừng kinh doanh, v.v.)
 model AppConfig {
-  id                 String   @id @default("default")
-  googleScriptUrl    String   @default("")
-  sizeGuideConfig    Json?
-  defaultPracticeFee Int      @default(70000)
-  updatedAt          DateTime @updatedAt
+  id                   String   @id @default("default")
+  googleScriptUrl      String   @default("")
+  sizeGuideConfig      Json?
+  defaultPracticeFee   Int      @default(70000)
+  commercePaused       Boolean  @default(false)
+  commercePauseMessage String?  @db.Text
+  pauseStartDate       String?
+  pauseEndDate         String?
+  updatedAt            DateTime @updatedAt
 
   @@map("app_config")
 }

@@ -12,7 +12,8 @@ import {
   Clock,
   Sparkles,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  MapPin
 } from 'lucide-react';
 import { Court, Player, NewsPost, LeadershipMember } from '../types';
 import { homeService, leadershipService } from '../services/api';
@@ -20,6 +21,19 @@ import { formatEnglishDate } from '../utils/date';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import { DEFAULT_LEADERSHIP_FALLBACK, getLeadershipInitials, getLeadershipTheme } from '../utils/leadership';
 import { SlowServerPill } from '../components/common/GlassLoading';
+import { useSystemStatus } from '../context/SystemStatusContext';
+
+// Standardized Luminous Glassmorphism button tokens for Home cards (single-layer GPU: no nested backdrop-blur)
+const HOME_BTN_PRIMARY =
+  'group/btn relative overflow-hidden inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl text-[13px] font-medium tracking-[0.015em] text-white/95 bg-gradient-to-r from-[#B91C1C]/90 via-[#C2410C]/85 to-[#9A3412]/90 hover:from-[#DC2626] hover:via-[#EA580C] hover:to-[#C2410C] border border-white/[0.16] hover:border-orange-300/35 shadow-[0_4px_14px_rgba(0,0,0,0.35)] hover:shadow-[0_6px_20px_rgba(194,65,12,0.28)] transition-all duration-200 active:scale-[0.98] whitespace-nowrap antialiased';
+const HOME_BTN_ROSTER =
+  'group/btn relative overflow-hidden inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl text-[13px] font-medium tracking-[0.015em] text-slate-100 hover:text-white bg-white/[0.05] hover:bg-orange-500/[0.16] border border-white/[0.14] hover:border-orange-400/35 shadow-[0_4px_14px_rgba(0,0,0,0.25)] transition-all duration-200 active:scale-[0.98] whitespace-nowrap antialiased';
+const HOME_BTN_SHIMMER =
+  'pointer-events-none absolute inset-0 -translate-x-full group-hover/btn:translate-x-full transition-transform duration-700 ease-out bg-gradient-to-r from-transparent via-white/15 to-transparent';
+const HOME_BTN_SECONDARY =
+  'group/btn inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl text-[13px] font-medium tracking-[0.015em] text-slate-200 hover:text-white bg-white/[0.04] hover:bg-white/[0.10] border border-white/[0.12] hover:border-white/[0.26] shadow-[0_2px_10px_rgba(0,0,0,0.2)] transition-all duration-200 active:scale-[0.98] whitespace-nowrap antialiased';
+const HOME_ICON_PRIMARY = 'relative z-10 w-4 h-4 shrink-0 transition-transform duration-200 group-hover/btn:translate-x-0.5';
+const HOME_ICON_SECONDARY = 'relative z-10 w-4 h-4 shrink-0 text-slate-400 group-hover/btn:text-orange-400 group-hover/btn:translate-x-0.5 transition-all';
 
 const LeadershipCard: React.FC<{ member: LeadershipMember }> = ({ member }) => {
   const theme = getLeadershipTheme(member.accentColor);
@@ -71,6 +85,7 @@ const LeadershipCard: React.FC<{ member: LeadershipMember }> = ({ member }) => {
 };
 
 export const HomePage: React.FC = () => {
+  const { commercePaused } = useSystemStatus();
   const [initialCache] = useState(() => homeService.getCachedSummary());
   const [courts, setCourts] = useState<Court[]>(() => initialCache?.data.courts ?? []);
   const [seniorCaptainData, setSeniorCaptainData] = useState<Player | null>(() => initialCache?.data.seniorCaptain ?? null);
@@ -355,20 +370,32 @@ export const HomePage: React.FC = () => {
               </p>
 
               {/* Primary CTAs */}
-              <div className="flex flex-wrap items-center gap-4 pt-2">
-                <Link
-                  to="/services/court-booking"
-                  className="px-7 py-4 rounded-2xl font-bold text-sm text-white bg-gradient-to-r from-red-600 to-orange-500 hover:brightness-110 shadow-xl shadow-red-900/40 hover:scale-[1.02] transition-all flex items-center gap-2"
-                >
-                  <Calendar className="w-4 h-4" />
-                  <span>Book Court Online</span>
-                </Link>
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-4 pt-2">
+                {commercePaused ? (
+                  <Link
+                    to="/pricing"
+                    className={`${HOME_BTN_SECONDARY} w-full sm:w-auto h-11 px-6 border-amber-500/40 text-amber-200`}
+                  >
+                    <Calendar className="w-4 h-4 text-amber-400 shrink-0" />
+                    <span>Bảng giá &amp; Trạng thái bảo trì</span>
+                  </Link>
+                ) : (
+                  <Link
+                    to="/services/court-booking"
+                    className={`${HOME_BTN_PRIMARY} w-full sm:w-auto h-11 px-6`}
+                  >
+                    <span className={HOME_BTN_SHIMMER} aria-hidden="true" />
+                    <Calendar className="relative z-10 w-4 h-4 shrink-0" />
+                    <span className="relative z-10">Book Court Online</span>
+                    <ArrowRight className={HOME_ICON_PRIMARY} />
+                  </Link>
+                )}
 
                 <Link
                   to="/register"
-                  className="px-6 py-4 rounded-2xl font-bold text-sm text-white bg-[#161F30] hover:bg-slate-800 border border-slate-700 hover:scale-[1.02] transition-all flex items-center gap-2"
+                  className={`${HOME_BTN_SECONDARY} w-full sm:w-auto h-11 px-6`}
                 >
-                  <UserPlus className="w-4 h-4 text-orange-400" />
+                  <UserPlus className="w-4 h-4 text-slate-400 group-hover/btn:text-orange-400 transition-colors shrink-0" />
                   <span>Join DVA Squad</span>
                 </Link>
               </div>
@@ -529,12 +556,9 @@ export const HomePage: React.FC = () => {
               Structured across 3 distinct competitive tiers: Senior (3+ Years Comp Exp), Junior (Intermediate Development), and Youth.
             </p>
           </div>
-          <Link
-            to="/players"
-            className="text-xs font-bold text-orange-400 hover:text-orange-300 flex items-center gap-1.5"
-          >
+          <Link to="/players" className={`${HOME_BTN_SECONDARY} self-start sm:self-auto`}>
             <span>View All Team Rosters</span>
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className={HOME_ICON_SECONDARY} />
           </Link>
         </div>
 
@@ -592,12 +616,11 @@ export const HomePage: React.FC = () => {
               </div>
             </div>
 
-            <div className="pt-5 mt-5 border-t border-slate-800">
-              <Link
-                to="/players/senior"
-                className="w-full py-3 px-4 rounded-xl font-bold text-xs text-center block text-white bg-gradient-to-r from-red-600 to-orange-600 hover:brightness-110 transition-all shadow-md"
-              >
-                View Senior Squad Roster
+            <div className="pt-5 mt-5 border-t border-white/[0.08]">
+              <Link to="/players/senior" className={`${HOME_BTN_ROSTER} w-full`}>
+                <span className={HOME_BTN_SHIMMER} aria-hidden="true" />
+                <span className="relative z-10">View Senior Squad Roster</span>
+                <ArrowRight className={HOME_ICON_SECONDARY} />
               </Link>
             </div>
           </div>
@@ -654,12 +677,11 @@ export const HomePage: React.FC = () => {
               </div>
             </div>
 
-            <div className="pt-5 mt-5 border-t border-slate-800">
-              <Link
-                to="/players/junior"
-                className="w-full py-3 px-4 rounded-xl font-bold text-xs text-center block text-white bg-gradient-to-r from-blue-600 to-cyan-600 hover:brightness-110 transition-all shadow-md"
-              >
-                View Junior Squad Roster
+            <div className="pt-5 mt-5 border-t border-white/[0.08]">
+              <Link to="/players/junior" className={`${HOME_BTN_ROSTER} w-full`}>
+                <span className={HOME_BTN_SHIMMER} aria-hidden="true" />
+                <span className="relative z-10">View Junior Squad Roster</span>
+                <ArrowRight className={HOME_ICON_SECONDARY} />
               </Link>
             </div>
           </div>
@@ -716,12 +738,11 @@ export const HomePage: React.FC = () => {
               </div>
             </div>
 
-            <div className="pt-5 mt-5 border-t border-slate-800">
-              <Link
-                to="/players/youth"
-                className="w-full py-3 px-4 rounded-xl font-bold text-xs text-center block text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-110 transition-all shadow-md"
-              >
-                View Youth Roster
+            <div className="pt-5 mt-5 border-t border-white/[0.08]">
+              <Link to="/players/youth" className={`${HOME_BTN_ROSTER} w-full`}>
+                <span className={HOME_BTN_SHIMMER} aria-hidden="true" />
+                <span className="relative z-10">View Youth Roster</span>
+                <ArrowRight className={HOME_ICON_SECONDARY} />
               </Link>
             </div>
           </div>
@@ -797,12 +818,9 @@ export const HomePage: React.FC = () => {
                 Indoor Courts
               </h2>
             </div>
-            <Link
-              to="/services/court-booking"
-              className="text-xs font-bold text-orange-400 hover:text-orange-300 flex items-center gap-1.5"
-            >
-              <span>Check Time Slots & Rates</span>
-              <ArrowRight className="w-4 h-4" />
+            <Link to="/services/court-booking" className={`${HOME_BTN_SECONDARY} self-start sm:self-auto`}>
+              <span>Check Time Slots &amp; Rates</span>
+              <ArrowRight className={HOME_ICON_SECONDARY} />
             </Link>
           </div>
 
@@ -825,12 +843,60 @@ export const HomePage: React.FC = () => {
               </div>
               <SlowServerPill active />
             </div>
+          ) : courts.length === 1 ? (
+            (() => {
+              const court = courts[0];
+              const rateText = `${(court.hourlyRate || 550000).toLocaleString('en-US')} VND/h`;
+              const addressText = court.address || '155 Truong Chinh, Thanh Xuan, Hanoi';
+              const amenities = (court.includes?.length ? court.includes : ['1 Free Mikasa V200W Ball', 'Standard Net & Referee Stand', 'Taraflex Pro Flooring']).slice(0, 3);
+              return (
+                <div className="dva-content-reveal group w-full flex flex-col md:flex-row overflow-hidden rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.32)]">
+                  <div className="relative md:w-[42%] shrink-0 h-48 md:h-auto md:min-h-[240px] overflow-hidden bg-slate-900">
+                    <img src={optimizeCloudinaryUrl(court.imageUrl, 'card')} alt={court.name} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                    <span className="absolute top-3.5 left-3.5 px-2.5 py-0.5 rounded text-[11px] font-extrabold uppercase bg-red-600 text-white shadow-md">{court.code}</span>
+                    <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#0B0E14] via-[#0B0E14]/70 to-transparent md:hidden" />
+                    <div className="absolute bottom-3 left-4 right-4 md:hidden">
+                      <h3 className="font-heading font-black text-xl text-white leading-tight">{court.name}</h3>
+                      <p className="text-xs text-slate-300 mt-1 flex items-center gap-1"><MapPin className="w-3.5 h-3.5 text-orange-400 shrink-0" /><span className="truncate">{addressText}</span></p>
+                    </div>
+                  </div>
+                  <div className="flex-1 p-4 md:p-6 flex flex-col justify-between gap-4">
+                    <div className="space-y-3">
+                      <div className="hidden md:flex items-start justify-between gap-4">
+                        <div className="min-w-0">
+                          <h3 className="font-heading font-black text-2xl text-white leading-tight">{court.name}</h3>
+                          <p className="text-xs text-slate-400 mt-1 flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-orange-400 shrink-0" /><span>{addressText}</span></p>
+                        </div>
+                        <span className="font-mono text-xs bg-[#0B0D12]/85 px-3 py-1 rounded-lg text-orange-400 font-bold border border-orange-500/30 shrink-0">{rateText}</span>
+                      </div>
+                      <p className="text-sm text-slate-300 leading-relaxed line-clamp-3">{court.description}</p>
+                      <div className="hidden sm:flex flex-wrap gap-2">
+                        {amenities.map((item: string, idx: number) => (
+                          <span key={idx} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-xs text-slate-200"><CheckCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0" /><span>{item}</span></span>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="border-t border-white/[0.08] pt-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <span className="text-xs font-semibold text-slate-300 font-mono">FIVB Indoor Standard • <strong className="text-orange-400">{rateText}</strong></span>
+                      <Link
+                        to={commercePaused ? '/pricing' : `/services/court-booking?courtId=${court.id}`}
+                        className={commercePaused ? `${HOME_BTN_SECONDARY} w-full sm:w-auto border-amber-500/40 text-amber-200` : `${HOME_BTN_PRIMARY} w-full sm:w-auto`}
+                      >
+                        {!commercePaused && <span className={HOME_BTN_SHIMMER} aria-hidden="true" />}
+                        <span className="relative z-10">{commercePaused ? 'Đang bảo trì · Xem bảng giá' : `Book ${court.name.split('(')[0].trim()}`}</span>
+                        <ArrowRight className={commercePaused ? HOME_ICON_SECONDARY : HOME_ICON_PRIMARY} />
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 dva-content-reveal">
               {courts.map((court) => (
                 <div
                   key={court.id}
-                  className="dva-glass-card overflow-hidden shadow-xl flex flex-col justify-between"
+                  className="group bg-white/[0.03] backdrop-blur-md border border-white/[0.08] rounded-2xl overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.32)] flex flex-col justify-between"
                 >
                   <div>
                     <div className="relative h-44 w-full overflow-hidden bg-slate-900">
@@ -879,10 +945,12 @@ export const HomePage: React.FC = () => {
 
                   <div className="p-6 pt-0">
                     <Link
-                      to={`/services/court-booking?courtId=${court.id}`}
-                      className="w-full py-3 px-4 rounded-xl font-bold text-xs text-center block text-white bg-red-600 hover:bg-red-500 transition-colors shadow-md"
+                      to={commercePaused ? '/pricing' : `/services/court-booking?courtId=${court.id}`}
+                      className={commercePaused ? `${HOME_BTN_SECONDARY} w-full border-amber-500/40 text-amber-200` : `${HOME_BTN_PRIMARY} w-full`}
                     >
-                      Book {court.name.split('(')[0].trim()}
+                      {!commercePaused && <span className={HOME_BTN_SHIMMER} aria-hidden="true" />}
+                      <span className="relative z-10">{commercePaused ? 'Đang bảo trì · Xem bảng giá' : `Book ${court.name.split('(')[0].trim()}`}</span>
+                      <ArrowRight className={commercePaused ? HOME_ICON_SECONDARY : HOME_ICON_PRIMARY} />
                     </Link>
                   </div>
                 </div>
@@ -894,19 +962,16 @@ export const HomePage: React.FC = () => {
 
       {/* SECTION: NEWS TEASER */}
       <section className="py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-        <div className="flex justify-between items-end">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <span className="text-xs font-bold text-red-500 tracking-wider uppercase">Club Bulletin</span>
             <h2 className="text-3xl font-black text-white font-heading mt-1">
               Latest News & Technical Articles
             </h2>
           </div>
-          <Link
-            to="/news"
-            className="text-xs font-bold text-orange-400 hover:text-orange-300 flex items-center gap-1.5"
-          >
+          <Link to="/news" className={`${HOME_BTN_SECONDARY} self-start sm:self-auto`}>
             <span>Read All Articles</span>
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className={HOME_ICON_SECONDARY} />
           </Link>
         </div>
 
@@ -952,14 +1017,11 @@ export const HomePage: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="pt-3 border-t border-slate-800 flex justify-between items-center text-xs">
+                <div className="pt-3 border-t border-white/[0.08] flex flex-wrap justify-between items-center gap-2 text-xs">
                   <span className="text-slate-500">{formatEnglishDate(news.publishedAt || news.createdAt)}</span>
-                  <Link
-                    to={`/news/${news.id}`}
-                    className="font-bold text-orange-400 hover:underline flex items-center gap-1"
-                  >
+                  <Link to={`/news/${news.id}`} className={HOME_BTN_SECONDARY}>
                     <span>Read Story</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <ArrowRight className={HOME_ICON_SECONDARY} />
                   </Link>
                 </div>
               </article>

@@ -69,6 +69,7 @@ import {
   PracticeSessionPayload,
   PracticeWalletCreatePayload,
   PracticeWalletTransaction,
+  SystemCommerceStatus,
   getShopCategoryCode
 } from '../types';
 import { 
@@ -2902,6 +2903,26 @@ export const practiceService = {
   async deleteWallet(id: string): Promise<{ success: boolean; id: string }> {
     return request<{ success: boolean; id: string }>(`/practice/wallets/${encodeURIComponent(id)}`, {
       method: 'DELETE',
+    });
+  },
+};
+
+export const systemService = {
+  async getStatus(): Promise<SystemCommerceStatus> {
+    return request<SystemCommerceStatus>('/system/status', {
+      cache: 'no-store',
+    });
+  },
+
+  async updateCommerceMode(payload: {
+    commercePaused?: boolean;
+    message?: string;
+    pauseStartDate?: string | null;
+    pauseEndDate?: string | null;
+  }): Promise<SystemCommerceStatus> {
+    return request<SystemCommerceStatus>('/admin/system/commerce-mode', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
     });
   },
 };
