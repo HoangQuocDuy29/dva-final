@@ -386,7 +386,7 @@ export const DreamTeamAwardsPanel: React.FC<DreamTeamAwardsPanelProps> = ({
   return (
     <div className="space-y-5">
       {/* Header & Save Bar */}
-      <div className="rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Award className="w-5 h-5 text-[#FACC15]" />
@@ -429,14 +429,14 @@ export const DreamTeamAwardsPanel: React.FC<DreamTeamAwardsPanelProps> = ({
       </div>
 
       {verifiedOptions.length === 0 ? (
-        <div className="rounded-3xl border border-amber-700/40 bg-amber-950/20 p-6 flex items-center gap-3 text-xs text-amber-200">
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/[0.06] backdrop-blur-md p-6 flex items-center gap-3 text-xs text-amber-200">
           <AlertCircle className="w-5 h-5 text-amber-400 shrink-0" />
           <span>
             No <strong>VERIFIED</strong> athletes found yet for this tournament. Open <strong>Teams, Fees &amp; Rosters</strong> to add or approve team players first.
           </span>
         </div>
       ) : (
-        <div className="rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-xl p-5 space-y-5">
+        <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md p-5 space-y-5">
           {/* Featured MVP Picker */}
           <DreamTeamSlotPickerCard
             slot={mvpSlot}

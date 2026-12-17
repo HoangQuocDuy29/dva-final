@@ -1133,6 +1133,8 @@ export interface PublicCheckInAttendee {
   position: VolleyballPosition;
   jerseyNumber: number | null;
   isGuest: boolean;
+  avatarUrl?: string | null;
+  skillRank?: SkillRank | null;
 }
 
 export interface PublicCheckInSquadOption {
@@ -1141,6 +1143,7 @@ export interface PublicCheckInSquadOption {
   jerseyNumber: number;
   position: VolleyballPosition;
   level: PlayerLevel;
+  avatarUrl?: string | null;
   bornYear?: number | null;
   gender?: PlayerGender | null;
   skillRank?: SkillRank | null;
@@ -1160,6 +1163,8 @@ export interface TournamentFeeSplitSummary {
   legacyFixedFee: boolean;
 }
 
+export type TournamentGenderRestriction = 'ALL' | 'FEMALE' | 'MALE';
+
 export interface TournamentCheckInPublicResponse {
   tournament: {
     id: string;
@@ -1168,6 +1173,7 @@ export interface TournamentCheckInPublicResponse {
     subtitle?: string;
     mode: TournamentMode;
     status: TournamentStatus;
+    genderRestriction?: TournamentGenderRestriction;
     startDate: string;
     endDate?: string;
     startTime?: string;
@@ -1278,6 +1284,7 @@ export interface Tournament {
   isRegistrationOpen: boolean;
   isRosterLocked: boolean;
   requireBirthYear: boolean;
+  genderRestriction?: TournamentGenderRestriction;
   maxTeams: number;
   maxSquadSize: number;
   registrationDeadline?: string;

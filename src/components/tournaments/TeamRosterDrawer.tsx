@@ -25,7 +25,7 @@ export const TeamRosterDrawer: React.FC<TeamRosterDrawerProps> = ({
   team,
   onClose,
 }) => {
-  const { t } = useTranslation('tournaments');
+  const { t } = useTranslation('tournaments', { lng: 'en' });
 
   useEffect(() => {
     if (!team) return undefined;

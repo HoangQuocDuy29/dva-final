@@ -858,6 +858,7 @@ export const TOURNAMENT_SCHEMA: Schema = {
   isRegistrationOpen: B,
   isRosterLocked: B,
   requireBirthYear: B,
+  genderRestriction: E(['ALL', 'FEMALE', 'MALE'] as const),
   maxTeams: I(2, 32),
   maxSquadSize: I(6, 30),
   registrationDeadline: OPTIONAL_DATE,

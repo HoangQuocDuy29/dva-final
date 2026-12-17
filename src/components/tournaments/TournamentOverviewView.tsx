@@ -70,8 +70,8 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
   onSelectTeam,
   onOpenRegister,
 }) => {
-  const { t, i18n } = useTranslation('tournaments');
-  const lang: 'vi' | 'en' = i18n.language?.startsWith('vi') ? 'vi' : 'en';
+  const { t } = useTranslation('tournaments', { lng: 'en' });
+  const lang = 'en' as const;
   const countdown = useCountdown(
     tournament.startDate,
     tournament.startTime,
@@ -344,10 +344,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
             <span className="flex items-center gap-1.5 font-mono text-slate-300 tabular-nums">
               <Users className="w-4 h-4 text-emerald-400" />
               <span>
-                {maxTeams} {lang === 'vi' ? 'đội' : 'teams'} ·{' '}
-                {lang === 'vi'
-                  ? `Tối đa ${tournament.maxSquadSize || 14} VĐV/đội`
-                  : `Max ${tournament.maxSquadSize || 14} players/squad`}
+                {maxTeams} teams · Max {tournament.maxSquadSize || 14} Players / Team
               </span>
             </span>
           </div>
@@ -450,7 +447,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
               <span className="text-[11px] text-slate-400 font-semibold">{t('registration.entryFee')}</span>
               <span className="font-mono font-black text-xl text-[#FACC15] mt-0.5 whitespace-nowrap">
                 {tournament.entryFeePerTeam > 0
-                  ? `${tournament.entryFeePerTeam.toLocaleString('vi-VN')} đ`
+                  ? `${tournament.entryFeePerTeam.toLocaleString('en-US')} VND`
                   : t('registration.freeEntry')}
               </span>
               {tournament.registrationDeadline && (
@@ -710,7 +707,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
               {hasCashPool ? (
                 <span className="px-3 py-1 rounded-full bg-[#FACC15]/10 border border-[#FACC15]/30 text-[11px] font-bold text-[#FACC15] inline-flex items-center gap-1.5">
                   <span>{t('podium.cashPoolBadge')}:</span>
-                  <span className="font-mono font-black">{totalCashPool.toLocaleString('vi-VN')} đ</span>
+                  <span className="font-mono font-black">{totalCashPool.toLocaleString('en-US')} VND</span>
                 </span>
               ) : (
                 <span className="px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-[11px] font-bold text-amber-200 inline-flex items-center gap-1.5">
@@ -745,7 +742,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
                       <div className="space-y-1">
                         {cashVal > 0 ? (
                           <div className="font-mono font-black text-base text-[#FACC15] whitespace-nowrap">
-                            {cashVal.toLocaleString('vi-VN')} đ
+                            {cashVal.toLocaleString('en-US')} VND
                           </div>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/[0.05] border border-white/10 text-[10px] font-semibold text-amber-200">

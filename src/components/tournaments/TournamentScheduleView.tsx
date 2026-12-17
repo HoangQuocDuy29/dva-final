@@ -36,7 +36,7 @@ export const TournamentScheduleView: React.FC<TournamentScheduleViewProps> = ({
   onSelectTeam,
   onOpenRegister,
 }) => {
-  const { t } = useTranslation('tournaments');
+  const { t } = useTranslation('tournaments', { lng: 'en' });
   const [stageFilter, setStageFilter] = useState<MatchStageFilterKey>('ALL');
   const [courtFilter, setCourtFilter] = useState<TournamentCourtFilter>('ALL');
   const [teamFilter, setTeamFilter] = useState<string>('ALL');

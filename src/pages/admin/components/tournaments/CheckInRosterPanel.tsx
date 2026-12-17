@@ -51,7 +51,7 @@ const POS_META: Record<VolleyballPosition, { vi: string; badge: string }> = {
 };
 
 const STATUS_BADGE: Record<TournamentCheckInStatus, { label: string; cls: string }> = {
-  PENDING: { label: 'Chờ duyệt', cls: 'bg-slate-800 text-slate-300 border-slate-700' },
+  PENDING: { label: 'Chờ duyệt', cls: 'bg-white/[0.06] text-slate-300 border-white/[0.12]' },
   SELECTED: { label: 'Được chọn', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40' },
   RESERVE: { label: 'Dự bị', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/40' },
   REJECTED: { label: 'Không phù hợp', cls: 'bg-red-500/15 text-red-300 border-red-500/40' },
@@ -266,7 +266,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
 
   if (readOnly) {
     return (
-      <div className="rounded-3xl bg-[#111827] border border-[#1E293B] p-8 text-center space-y-2">
+      <div className="rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/[0.08] p-8 text-center space-y-2">
         <Lock className="w-7 h-7 text-amber-400 mx-auto" />
         <p className="text-sm font-bold text-white">Quyền Chọn Đội Hình &amp; Gửi Mail thuộc SUPERADMIN</p>
         <p className="text-xs text-slate-400">
@@ -278,7 +278,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
 
   if (loading && !data) {
     return (
-      <div className="rounded-3xl bg-[#111827] border border-[#1E293B] p-10 text-center space-y-3">
+      <div className="rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/[0.08] p-10 text-center space-y-3">
         <Loader2 className="w-6 h-6 text-[#F97316] animate-spin mx-auto" />
         <p className="text-xs text-slate-400">Đang tổng hợp danh sách ứng tuyển &amp; ma trận vị trí...</p>
       </div>
@@ -297,8 +297,8 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Position Matrix & Action Bar (Single backdrop-blur-xl container in this panel) */}
-      <div className="rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-xl p-5 space-y-4">
+      {/* Position Matrix & Action Bar (Single-layer backdrop-blur-md container) */}
+      <div className="rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/[0.08] p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -320,7 +320,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                   </span>
                 )
               ) : (
-                <span className="px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-300 text-xs font-bold">
+                <span className="px-3 py-1 rounded-full bg-white/[0.05] border border-white/[0.10] text-slate-300 text-xs font-bold">
                   Chưa bật cấu hình vị trí (bấm Edit giải đấu để thiết lập)
                 </span>
               )}
@@ -383,7 +383,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
               onClick={() =>
                 copyText('checkin-squad', squadCheckInUrl, 'Đã copy link điểm danh dành cho Squad DVA')
               }
-              className="px-3.5 py-2 rounded-full bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/35 text-orange-300 font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="h-9 px-3.5 rounded-xl bg-orange-500/[0.10] hover:bg-orange-500/[0.18] border border-orange-400/30 text-orange-200 font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               title={squadCheckInUrl}
             >
               {copiedKey === 'checkin-squad' ? (
@@ -399,7 +399,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
               onClick={() =>
                 copyText('checkin-guest', guestCheckInUrl, 'Đã copy link đăng ký dành cho Khách mời')
               }
-              className="px-3.5 py-2 rounded-full bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-300 font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="h-9 px-3.5 rounded-xl bg-sky-500/[0.10] hover:bg-sky-500/[0.18] border border-sky-400/30 text-sky-200 font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               title={guestCheckInUrl}
             >
               {copiedKey === 'checkin-guest' ? (
@@ -420,7 +420,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                   `Đã sao chép danh sách ${data.summary.totalSelected} VĐV ĐƯỢC CHỌN gửi BTC!`
                 );
               }}
-              className="px-3 py-2 rounded-xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 text-white font-bold inline-flex items-center gap-1.5 shadow cursor-pointer"
+              className="h-9 px-3.5 rounded-xl bg-gradient-to-r from-red-600/90 to-orange-500/90 border border-orange-300/30 hover:brightness-110 text-white font-bold inline-flex items-center gap-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] cursor-pointer transition-all"
             >
               {copiedKey === 'btc-roster' ? (
                 <Check className="w-3.5 h-3.5" />
@@ -436,7 +436,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                 setForceResend(false);
                 setMailModal({ mode: 'BATCH' });
               }}
-              className="px-3 py-2 rounded-xl bg-sky-950/80 hover:bg-sky-900/80 border border-sky-600/60 text-sky-200 font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-3.5 rounded-xl bg-sky-500/[0.12] hover:bg-sky-500/[0.20] border border-sky-400/30 text-sky-200 font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               title="Chỉ gửi mail khi bạn bấm xác nhận (Resend)"
             >
               <Mail className="w-3.5 h-3.5" />
@@ -455,7 +455,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                   amount: data.feeSplit.perPlayerFee,
                 })
               }
-              className="px-3 py-2 rounded-xl bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-700/60 text-emerald-200 font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-3.5 rounded-xl bg-emerald-500/[0.10] hover:bg-emerald-500/[0.18] border border-emerald-400/30 text-emerald-200 font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <QrCode className="w-3.5 h-3.5" />
               <span>VietQR</span>
@@ -465,7 +465,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
               type="button"
               onClick={() => void loadCheckIns()}
               title="Làm mới danh sách"
-              className="p-2 rounded-xl bg-[#0B0F19] hover:bg-[#1E293B] border border-[#1E293B] text-slate-300 cursor-pointer"
+              className="h-9 w-9 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.12] text-slate-300 inline-flex items-center justify-center cursor-pointer transition-colors"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             </button>
@@ -485,14 +485,14 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                 key={pos}
                 type="button"
                 onClick={() => setPosFilter((prev) => (prev === pos ? 'ALL' : pos))}
-                className={`text-left rounded-2xl p-3 border transition-colors cursor-pointer ${
+                className={`text-left rounded-xl p-3 border transition-colors cursor-pointer ${
                   posFilter === pos
-                    ? 'bg-[#161F30] border-[#F97316]'
+                    ? 'bg-orange-500/[0.12] border-orange-500/60'
                     : met
-                      ? 'bg-emerald-950/25 border-emerald-700/40 hover:border-emerald-500/60'
+                      ? 'bg-emerald-500/[0.06] border-emerald-500/35 hover:bg-emerald-500/[0.10]'
                       : missing
-                        ? 'bg-amber-950/25 border-amber-700/40 hover:border-amber-500/60'
-                        : 'bg-[#0B0F19] border-[#1E293B] hover:border-slate-600'
+                        ? 'bg-white/[0.025] border-amber-500/25 hover:bg-white/[0.05]'
+                        : 'bg-white/[0.025] border-white/[0.08] hover:bg-white/[0.05]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
@@ -525,8 +525,8 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
         </div>
       </div>
 
-      {/* Applicant Selection List Panel (Solid surface + solid rows — ZERO backdrop-blur) */}
-      <div className="rounded-3xl bg-[#111827] border border-[#1E293B] p-4 sm:p-5 space-y-4">
+      {/* Applicant Selection List Panel (Single-layer backdrop-blur-md outer container; translucent inner rows) */}
+      <div className="rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/[0.08] p-4 sm:p-5 space-y-4">
         {/* Filter & Sort Controls */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -554,8 +554,8 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                 onClick={() => setFilter(f.id)}
                 className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer ${
                   filter === f.id
-                    ? 'bg-[#F97316]/15 border-[#F97316] text-white'
-                    : 'bg-[#0B0F19] border-[#1E293B] text-slate-400 hover:text-white'
+                    ? 'border-orange-500/60 bg-orange-500/[0.10] text-orange-300'
+                    : 'bg-white/[0.03] border-white/[0.09] text-slate-300 hover:text-white hover:bg-white/[0.07]'
                 }`}
               >
                 {f.label}
@@ -569,7 +569,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                 type="button"
                 disabled={bulkBusy}
                 onClick={() => void handleSelectAllPending()}
-                className="px-3 py-1.5 rounded-xl bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-700/60 text-emerald-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-3 py-1.5 rounded-xl bg-emerald-500/[0.12] hover:bg-emerald-500/[0.20] border border-emerald-400/30 text-emerald-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
               >
                 <CheckCheck className="w-3.5 h-3.5" />
                 <span>Chọn tất cả chờ duyệt ({data.summary.totalPending})</span>
@@ -579,7 +579,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
             <button
               type="button"
               onClick={() => setSortMode((prev) => (prev === 'STRENGTH' ? 'STATUS' : 'STRENGTH'))}
-              className="px-3 py-1.5 rounded-xl bg-[#0B0F19] hover:bg-[#1E293B] border border-[#1E293B] text-xs font-bold text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-1.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.09] text-xs font-bold text-slate-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <ArrowUpDown className="w-3.5 h-3.5 text-[#38BDF8]" />
               <span>
@@ -591,7 +591,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setPosFilter('ALL')}
-                className="px-2.5 py-1.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-200 hover:bg-slate-700 cursor-pointer"
+                className="px-2.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.10] text-xs font-bold text-slate-200 cursor-pointer transition-colors"
               >
                 Vị trí: {posFilter} ×
               </button>
@@ -600,7 +600,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
         </div>
 
         {filteredList.length === 0 ? (
-          <div className="rounded-2xl bg-[#0B0F19] border border-[#1E293B] p-8 text-center space-y-2">
+          <div className="rounded-xl bg-white/[0.02] border border-white/[0.07] p-8 text-center space-y-2">
             <Users className="w-7 h-7 text-slate-600 mx-auto" />
             <p className="text-xs text-slate-400">
               {data.checkIns.length === 0
@@ -615,9 +615,9 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
               return (
                 <div
                   key={pos}
-                  className="rounded-2xl bg-[#0B0F19] border border-[#1E293B] overflow-hidden"
+                  className="rounded-xl bg-white/[0.02] border border-white/[0.07] overflow-hidden"
                 >
-                  <div className="px-4 py-2.5 bg-white/[0.03] border-b border-white/[0.06] flex items-center justify-between text-xs">
+                  <div className="px-4 py-2.5 bg-white/[0.03] border-b border-white/[0.07] flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2">
                       <span className={`px-2 py-0.5 rounded text-[10px] font-black border ${POS_META[pos].badge}`}>
                         {pos}
@@ -644,7 +644,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                       return (
                         <div
                           key={item.id}
-                          className="px-4 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3 hover:bg-white/[0.02]"
+                          className="px-4 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-white/[0.02] hover:bg-white/[0.05] transition-colors"
                         >
                           <div className="space-y-1 min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
@@ -653,7 +653,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                               </span>
                               <span className="text-sm font-bold text-white">{item.fullName}</span>
                               {item.jerseyNumber != null && (
-                                <span className="px-1.5 py-0.5 rounded bg-slate-800 font-mono text-[11px] font-bold text-[#FACC15] tabular-nums">
+                                <span className="px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.08] font-mono text-[11px] font-bold text-[#FACC15] tabular-nums">
                                   #{item.jerseyNumber}
                                 </span>
                               )}
@@ -707,14 +707,14 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                           {/* 1-Click Selection + Manual Mail + Fee + Delete Actions */}
                           <div className="flex flex-wrap items-center gap-1.5 shrink-0 text-xs">
                             {/* 1-click Status Segmented Selector */}
-                            <div className="inline-flex items-center rounded-xl bg-[#111827] border border-[#1E293B] p-0.5">
+                            <div className="inline-flex items-center rounded-lg bg-white/[0.04] border border-white/[0.10] overflow-hidden p-0.5">
                               <button
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => handleSetStatus(item, 'SELECTED')}
-                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50 ${
+                                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50 ${
                                   item.status === 'SELECTED'
-                                    ? 'bg-emerald-600 text-white'
+                                    ? 'bg-emerald-500/90 text-white'
                                     : 'text-slate-400 hover:text-emerald-300'
                                 }`}
                               >
@@ -724,9 +724,9 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => handleSetStatus(item, 'RESERVE')}
-                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50 ${
+                                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50 ${
                                   item.status === 'RESERVE'
-                                    ? 'bg-amber-600 text-white'
+                                    ? 'bg-amber-500/90 text-white'
                                     : 'text-slate-400 hover:text-amber-300'
                                 }`}
                               >
@@ -736,10 +736,10 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => handleSetStatus(item, 'REJECTED')}
-                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50 ${
+                                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50 ${
                                   item.status === 'REJECTED'
-                                    ? 'bg-red-600 text-white'
-                                    : 'text-slate-400 hover:text-red-300'
+                                    ? 'bg-rose-500/90 text-white'
+                                    : 'text-slate-400 hover:text-rose-300'
                                 }`}
                               >
                                 Loại
@@ -754,8 +754,8 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                                 onClick={() => setMailModal({ mode: 'SINGLE', item })}
                                 className={`px-2.5 py-1.5 rounded-xl border font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 ${
                                   needsMail
-                                    ? 'bg-sky-950/70 border-sky-600/60 text-sky-200 hover:bg-sky-900/70'
-                                    : 'bg-slate-800 border-slate-700 text-slate-300 hover:text-white'
+                                    ? 'bg-sky-500/[0.12] border-sky-400/30 text-sky-200 hover:bg-sky-500/[0.20]'
+                                    : 'bg-white/[0.04] border-white/[0.10] text-slate-300 hover:text-white hover:bg-white/[0.08]'
                                 }`}
                                 title={`Gửi email kết quả (${STATUS_BADGE[item.status].label}) tới ${item.email}`}
                               >
@@ -772,8 +772,8 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                                 onClick={() => handleTogglePaid(item)}
                                 className={`px-2.5 py-1.5 rounded-xl border font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 ${
                                   item.isPaid
-                                    ? 'bg-emerald-950/70 border-emerald-600/60 text-emerald-300'
-                                    : 'bg-[#111827] border-[#1E293B] text-slate-300 hover:border-emerald-600/50'
+                                    ? 'bg-emerald-500/[0.12] border-emerald-400/30 text-emerald-300'
+                                    : 'bg-white/[0.04] border-white/[0.10] text-slate-300 hover:border-emerald-400/35 hover:bg-white/[0.08]'
                                 }`}
                               >
                                 <CheckCircle2 className="w-3.5 h-3.5" />
@@ -795,7 +795,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                                     amount: data.feeSplit.perPlayerFee,
                                   })
                                 }
-                                className="p-1.5 rounded-xl bg-slate-800 hover:bg-emerald-950 text-emerald-300 cursor-pointer"
+                                className="p-1.5 rounded-xl bg-white/[0.04] hover:bg-emerald-500/20 border border-white/[0.10] text-emerald-300 cursor-pointer transition-colors"
                                 title={`Tạo mã VietQR cho ${item.fullName}`}
                               >
                                 <QrCode className="w-4 h-4" />
@@ -806,7 +806,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                               type="button"
                               disabled={isBusy}
                               onClick={() => handleDelete(item)}
-                              className="p-1.5 rounded-xl bg-slate-800 hover:bg-red-950 text-slate-400 hover:text-red-300 cursor-pointer disabled:opacity-50"
+                              className="p-1.5 rounded-xl bg-white/[0.04] hover:bg-rose-500/20 border border-white/[0.10] text-slate-400 hover:text-rose-300 cursor-pointer disabled:opacity-50 transition-colors"
                               title="Xóa khỏi danh sách"
                             >
                               <Trash2 className="w-4 h-4" />

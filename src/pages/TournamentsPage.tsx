@@ -39,7 +39,7 @@ type SubView = 'overview' | 'bracket' | 'schedule' | 'rules' | 'officials' | 'ch
 const VALID_SUBVIEWS: readonly SubView[] = ['overview', 'bracket', 'schedule', 'rules', 'officials', 'checkin'] as const;
 
 export const TournamentsPage: React.FC = () => {
-  const { t } = useTranslation('tournaments');
+  const { t } = useTranslation('tournaments', { lng: 'en' });
   const navigate = useNavigate();
   const { slug, subView } = useParams<{ slug?: string; subView?: string }>();
 

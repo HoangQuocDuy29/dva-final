@@ -127,7 +127,7 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
   onSelectTeam,
   onOpenRegister,
 }) => {
-  const { t } = useTranslation('tournaments');
+  const { t } = useTranslation('tournaments', { lng: 'en' });
   const rulesUrl = `${window.location.origin}/tournaments/${tournament.slug}/rules`;
   const [copiedProtestEmail, setCopiedProtestEmail] = useState(false);
 
@@ -718,7 +718,7 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
 };
 
 export const TournamentOfficialsView: React.FC<{ tournament: Tournament }> = ({ tournament }) => {
-  const { t } = useTranslation('tournaments');
+  const { t } = useTranslation('tournaments', { lng: 'en' });
 
   return (
     <div className="space-y-5">

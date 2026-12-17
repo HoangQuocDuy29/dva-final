@@ -577,14 +577,14 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
       </div>
 
       {tournament.teams.length === 0 ? (
-        <div className="rounded-3xl bg-[#111827] border border-[#1E293B] p-10 text-center text-xs text-slate-500">
+        <div className="rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/[0.08] p-10 text-center text-xs text-slate-400">
           No teams added yet. Teams can register publicly on `/tournaments/{tournament.slug}` or you can add teams manually above.
         </div>
       ) : (
-        <div className="overflow-x-auto no-scrollbar rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-xl">
+        <div className="overflow-x-auto no-scrollbar rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md">
           <table className="w-full min-w-[840px] text-xs text-left border-collapse">
             <thead>
-              <tr className="bg-[#0B0F19] text-slate-400 font-bold border-b border-[#1E293B]">
+              <tr className="bg-white/[0.03] text-slate-400 font-bold border-b border-white/[0.07]">
                 <th className="py-3 px-4">Team</th>
                 <th className="py-3 px-3">Pool / Seed</th>
                 <th className="py-3 px-3">{readOnly ? 'Captain' : 'Captain Contact'}</th>
@@ -593,7 +593,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#1E293B]">
+            <tbody className="divide-y divide-white/[0.06]">
               {tournament.teams.map((tm) => {
                 const teamPlayers = tournament.players.filter((p) => p.teamId === tm.id);
                 const eligiblePlayers = teamPlayers.filter((p) => p.eligibilityStatus !== 'REJECTED').length;
@@ -682,7 +682,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-1.5">
                         {readOnly ? (
-                          <span className="px-2 py-1 rounded-lg bg-[#0B0F19] border border-[#1E293B] text-slate-200 font-semibold">
+                          <span className="px-2 py-1 rounded-lg bg-white/[0.04] border border-white/[0.09] text-slate-200 font-semibold">
                             {tm.pool ? `Pool ${tm.pool}` : 'No Pool'}
                           </span>
                         ) : (
@@ -690,7 +690,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                             value={tm.pool || ''}
                             disabled={isBusy}
                             onChange={(e) => handleQuickPoolChange(tm, e.target.value)}
-                            className="px-2 py-1 rounded-lg bg-[#0B0F19] border border-[#1E293B] text-white font-semibold"
+                            className="px-2 py-1 rounded-lg bg-white/[0.04] border border-white/[0.09] text-white font-semibold"
                           >
                             <option value="">No Pool</option>
                             <option value="A">Pool A</option>
@@ -719,7 +719,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                           );
                           setRosterTeamId(tm.id);
                         }}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#0B0F19] hover:bg-[#1E293B] border border-[#1E293B] text-sky-300 font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-sky-300 font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <Users className="w-3.5 h-3.5" />
                         <span>{eligiblePlayers} Valid</span>

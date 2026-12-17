@@ -68,7 +68,7 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
   onClose,
   onSuccess,
 }) => {
-  const { t } = useTranslation('tournaments');
+  const { t } = useTranslation('tournaments', { lng: 'en' });
   const [step, setStep] = useState<'FORM' | 'VIETQR' | 'CONFIRMED'>('FORM');
   const [teamName, setTeamName] = useState('');
   const [shortName, setShortName] = useState('');
@@ -276,7 +276,7 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
               </h3>
               <p className="text-[11px] text-slate-400 truncate">
                 {tournament.entryFeePerTeam > 0
-                  ? `Entry Fee: ${tournament.entryFeePerTeam.toLocaleString('vi-VN')} đ / team · Official slot locks upon payment verification`
+                  ? `Entry Fee: ${tournament.entryFeePerTeam.toLocaleString('en-US')} VND / team · Official slot locks upon payment verification`
                   : 'Free Entry Tournament'}
               </p>
             </div>
@@ -636,7 +636,7 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
                   <span className="text-slate-400 block text-[11px]">Tournament Entry Fee</span>
                   <span className="font-mono font-black text-lg text-[#FACC15]">
                     {tournament.entryFeePerTeam > 0
-                      ? `${tournament.entryFeePerTeam.toLocaleString('vi-VN')} đ`
+                      ? `${tournament.entryFeePerTeam.toLocaleString('en-US')} VND`
                       : 'Free Entry'}
                   </span>
                 </div>
@@ -696,7 +696,7 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
                     <div>
                       <span className="text-[10px] text-slate-400 uppercase font-semibold block">Amount Due:</span>
                       <span className="font-mono font-black text-sm text-[#FACC15]">
-                        {paymentInfo.amount.toLocaleString('vi-VN')} đ
+                        {paymentInfo.amount.toLocaleString('en-US')} VND
                       </span>
                     </div>
                     <button

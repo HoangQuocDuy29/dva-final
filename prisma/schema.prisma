@@ -663,6 +663,7 @@ model Tournament {
   isRegistrationOpen   Boolean                @default(true)
   isRosterLocked       Boolean                @default(false) // Khóa danh sách VĐV toàn giải trước giờ thi đấu
   requireBirthYear     Boolean                @default(false) // Yêu cầu nhập năm sinh từng VĐV khi đăng ký
+  genderRestriction    String                 @default("ALL") // "ALL" | "FEMALE" | "MALE"
   maxTeams                 Int                    @default(8)
   maxSquadSize             Int                    @default(14)    // Số VĐV tối đa / đội (mặc định 14)
   registrationDeadline     String?                // YYYY-MM-DD

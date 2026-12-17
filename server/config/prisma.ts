@@ -969,6 +969,7 @@ export function toTournamentDto(
     isRegistrationOpen: Boolean(t.isRegistrationOpen),
     isRosterLocked: Boolean(t.isRosterLocked),
     requireBirthYear: Boolean(t.requireBirthYear),
+    genderRestriction: t.genderRestriction === 'FEMALE' || t.genderRestriction === 'MALE' ? t.genderRestriction : 'ALL',
     maxTeams: Number(t.maxTeams) || 8,
     maxSquadSize: Math.max(6, Number(t.maxSquadSize) || 14),
     registrationDeadline: t.registrationDeadline ?? undefined,

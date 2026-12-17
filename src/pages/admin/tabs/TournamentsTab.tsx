@@ -285,7 +285,7 @@ export const TournamentsTab: React.FC = () => {
             href="/tournaments"
             target="_blank"
             rel="noreferrer"
-            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#111827] hover:bg-[#1E293B] text-slate-200 border border-[#1E293B] transition-colors"
+            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-white/[0.04] hover:bg-white/[0.08] text-slate-200 border border-white/[0.12] transition-colors"
           >
             View Public /tournaments
           </a>
@@ -308,7 +308,7 @@ export const TournamentsTab: React.FC = () => {
       {/* 3 KPI Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {kpis.map(({ icon: Icon, label, value, tone }) => (
-          <div key={label} className="rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-xl p-5 space-y-1">
+          <div key={label} className="rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md shadow-[0_8px_32px_rgba(0,0,0,0.32)] p-5 space-y-1">
             <div className="flex items-center justify-between">
               <span className="text-xs text-slate-400 font-semibold">{label}</span>
               <Icon className="w-4 h-4 text-slate-500" />
@@ -320,7 +320,7 @@ export const TournamentsTab: React.FC = () => {
 
       {/* Tournament Selector Pills */}
       {tournamentsList.length === 0 ? (
-        <div className="rounded-3xl border border-[#1E293B] bg-[#111827] p-12 text-center space-y-3">
+        <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md p-12 text-center space-y-3">
           <Trophy className="w-10 h-10 text-slate-600 mx-auto" />
           <p className="text-sm font-bold text-white">No Tournaments Created Yet</p>
           <p className="text-xs text-slate-400 max-w-md mx-auto">
@@ -339,8 +339,8 @@ export const TournamentsTab: React.FC = () => {
                   onClick={() => setSelectedId(t.id)}
                   className={`px-3.5 py-2 rounded-2xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-2 ${
                     active
-                      ? 'bg-[#161F30] border-[#F97316] text-white shadow'
-                      : 'bg-[#111827] border-[#1E293B] text-slate-400 hover:text-white'
+                      ? 'bg-orange-500/[0.12] border-orange-500/60 text-white shadow'
+                      : 'bg-white/[0.03] border-white/[0.08] text-slate-400 hover:text-white hover:bg-white/[0.06]'
                   }`}
                 >
                   <span
@@ -357,7 +357,7 @@ export const TournamentsTab: React.FC = () => {
                     ({t.mode === 'HOSTED' ? 'Hosted' : 'Away'})
                   </span>
                   {!t.isActive && (
-                    <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 text-[9px]">
+                    <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-slate-300 text-[9px]">
                       DRAFT
                     </span>
                   )}
@@ -369,7 +369,7 @@ export const TournamentsTab: React.FC = () => {
           {selectedTournament && (
             <div className="space-y-5">
               {/* Selected Tournament Header Bar */}
-              <div className="rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.32)] p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="font-heading font-black text-lg text-white">
@@ -386,7 +386,7 @@ export const TournamentsTab: React.FC = () => {
                         ? 'DVA Hosted (Revenue On)'
                         : `Away · ${selectedTournament.trackingMode}`}
                     </span>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-slate-800 text-slate-200">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-white/[0.06] border border-white/[0.10] text-slate-200">
                       {selectedTournament.status}
                     </span>
                     {selectedTournament.isRosterLocked && (
@@ -427,7 +427,7 @@ export const TournamentsTab: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => copyLink('rules', `/tournaments/${selectedTournament.slug}/rules`)}
-                    className="px-3 py-2 rounded-xl bg-[#0B0F19] hover:bg-[#1E293B] border border-[#1E293B] text-sky-300 font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.12] text-sky-300 font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                     title="Copy direct Rules link for Zalo Captain Group"
                   >
                     {copiedKey === 'rules' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
@@ -438,7 +438,7 @@ export const TournamentsTab: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => copyLink('checkin', `/tournaments/${selectedTournament.slug}/checkin`)}
-                      className="px-3 py-2 rounded-xl bg-orange-950/60 hover:bg-orange-900/60 border border-orange-700/60 text-orange-200 font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-2 rounded-xl bg-orange-500/[0.10] hover:bg-orange-500/[0.18] border border-orange-400/30 text-orange-200 font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       title="Copy direct Check-In link for Zalo Squad Group"
                     >
                       {copiedKey === 'checkin' ? (
@@ -457,8 +457,8 @@ export const TournamentsTab: React.FC = () => {
                         onClick={() => handleToggleRegistration(selectedTournament)}
                         className={`px-3 py-2 rounded-xl border font-bold inline-flex items-center gap-1.5 cursor-pointer ${
                           selectedTournament.isRegistrationOpen
-                            ? 'bg-emerald-950/60 border-emerald-700 text-emerald-300'
-                            : 'bg-slate-800 border-slate-700 text-slate-400'
+                            ? 'bg-emerald-500/[0.10] hover:bg-emerald-500/[0.18] border-emerald-400/30 text-emerald-300'
+                            : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.12] text-slate-400'
                         }`}
                       >
                         {selectedTournament.isRegistrationOpen ? (
@@ -484,8 +484,8 @@ export const TournamentsTab: React.FC = () => {
                       onClick={() => handleToggleRosterLock(selectedTournament)}
                       className={`px-3 py-2 rounded-xl border font-bold inline-flex items-center gap-1.5 cursor-pointer ${
                         selectedTournament.isRosterLocked
-                          ? 'bg-red-950/70 border-red-600 text-red-200'
-                          : 'bg-[#0B0F19] hover:bg-[#1E293B] border-[#1E293B] text-amber-300'
+                          ? 'bg-rose-500/[0.14] border-rose-400/40 text-rose-200'
+                          : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.12] text-amber-300'
                       }`}
                       title="Lock official rosters before kickoff to block external roster edits"
                     >
@@ -500,8 +500,8 @@ export const TournamentsTab: React.FC = () => {
                       onClick={() => handleToggleVisibility(selectedTournament)}
                       className={`px-3 py-2 rounded-xl border font-bold inline-flex items-center gap-1.5 cursor-pointer ${
                         selectedTournament.isActive
-                          ? 'bg-sky-950/60 border-sky-700 text-sky-300'
-                          : 'bg-amber-950/60 border-amber-700 text-amber-300'
+                          ? 'bg-sky-500/[0.10] hover:bg-sky-500/[0.18] border-sky-400/30 text-sky-300'
+                          : 'bg-amber-500/[0.10] hover:bg-amber-500/[0.18] border-amber-400/30 text-amber-300'
                       }`}
                     >
                       {selectedTournament.isActive ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
@@ -516,7 +516,7 @@ export const TournamentsTab: React.FC = () => {
                         setEditingTournament(selectedTournament);
                         setFormOpen(true);
                       }}
-                      className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.12] text-white font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>Edit</span>
@@ -527,7 +527,7 @@ export const TournamentsTab: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleDeleteTournament(selectedTournament)}
-                      className="p-2 rounded-xl bg-slate-800 hover:bg-red-950 text-slate-400 hover:text-red-300 cursor-pointer"
+                      className="p-2 rounded-xl bg-white/[0.04] hover:bg-rose-500/20 border border-white/[0.12] text-slate-400 hover:text-rose-300 cursor-pointer transition-colors"
                       title="Delete tournament"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -537,7 +537,7 @@ export const TournamentsTab: React.FC = () => {
               </div>
 
               {/* Sub-view Segmented Control */}
-              <div className="inline-flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-[#111827] border border-[#1E293B]">
+              <div className="inline-flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/[0.08]">
                 {[
                   { id: 'TEAMS' as const, label: 'Teams, Fees & Rosters', icon: Users },
                   ...(!readOnly && selectedTournament.mode === 'PARTICIPATING'
@@ -553,8 +553,8 @@ export const TournamentsTab: React.FC = () => {
                     onClick={() => setSubTab(id)}
                     className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer ${
                       subTab === id
-                        ? 'bg-gradient-to-r from-[#8B0000] to-[#F97316] text-white shadow'
-                        : 'text-slate-400 hover:text-white hover:bg-[#1E293B]'
+                        ? 'bg-gradient-to-r from-red-600/90 to-orange-500/90 border border-orange-300/30 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]'
+                        : 'text-slate-400 hover:text-white hover:bg-white/[0.05] border border-transparent'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
@@ -603,7 +603,7 @@ export const TournamentsTab: React.FC = () => {
                     readOnly={readOnly}
                   />
                   {selectedTournament.rulesContent && (
-                    <div className="rounded-3xl bg-white/[0.04] backdrop-blur-xl border border-white/10 p-5 space-y-2">
+                    <div className="rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/[0.08] p-5 space-y-2">
                       <div className="flex items-center justify-between">
                         <h4 className="font-bold text-sm text-white flex items-center gap-2">
                           <FileText className="w-4 h-4 text-[#F97316]" />

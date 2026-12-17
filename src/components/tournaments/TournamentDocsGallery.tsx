@@ -34,8 +34,8 @@ export const TournamentDocsGallery: React.FC<TournamentDocsGalleryProps> = ({
   if (rulesPosterUrl && rulesPosterUrl.trim()) {
     items.push({
       id: 'rules',
-      title: 'Poster Điều Lệ Giải (BTC)',
-      subtitle: 'Quy định thi đấu & cơ cấu giải thưởng gốc từ Ban Tổ Chức',
+      title: 'Official Rules Poster',
+      subtitle: 'Competition regulations & prize structure from the Organizing Committee',
       url: rulesPosterUrl.trim(),
       icon: FileText,
       badgeClass: 'bg-orange-500/15 text-orange-300 border-orange-500/35',
@@ -44,8 +44,8 @@ export const TournamentDocsGallery: React.FC<TournamentDocsGalleryProps> = ({
   if (timelinePosterUrl && timelinePosterUrl.trim()) {
     items.push({
       id: 'timeline',
-      title: 'Bảng Timeline & Lịch Đấu (BTC)',
-      subtitle: 'Giờ ra sân, phân chia bảng đấu & sơ đồ từng sân',
+      title: 'Official Timeline & Schedule',
+      subtitle: 'Match times, pool assignments & court layout',
       url: timelinePosterUrl.trim(),
       icon: CalendarDays,
       badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/35',
@@ -69,14 +69,14 @@ export const TournamentDocsGallery: React.FC<TournamentDocsGalleryProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="text-[10px] font-black uppercase tracking-widest text-[#F97316]">
-              Tài liệu gốc từ Ban Tổ Chức
+              Official Tournament Documents
             </span>
             <h3 className="font-heading font-black text-base sm:text-lg text-white">
-              Poster Điều Lệ &amp; Timeline Thi Đấu
+              Rules Poster &amp; Match Timeline
             </h3>
           </div>
           <span className="text-[11px] text-slate-400">
-            Chạm vào ảnh để phóng to xem chi tiết
+            Tap any image to expand and view details
           </span>
         </div>
 
@@ -111,7 +111,7 @@ export const TournamentDocsGallery: React.FC<TournamentDocsGalleryProps> = ({
                     className="px-3 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-[11px] font-bold text-slate-200 inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
                   >
                     <Maximize2 className="w-3 h-3" />
-                    <span>Phóng to</span>
+                    <span>Expand</span>
                   </button>
                 </div>
 
@@ -160,12 +160,12 @@ export const TournamentDocsGallery: React.FC<TournamentDocsGalleryProps> = ({
                 className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-sky-300 inline-flex items-center gap-1.5"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                <span>Mở ảnh gốc</span>
+                <span>Open Original</span>
               </a>
               <button
                 type="button"
                 onClick={() => setZoomed(null)}
-                aria-label="Đóng phóng to"
+                aria-label="Close preview"
                 className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />

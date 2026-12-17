@@ -26,6 +26,7 @@ import type {
   TournamentCheckInPublicResponse,
   TournamentCheckInStatus,
   TournamentCheckInSubmitResponse,
+  TournamentGenderRestriction,
   TournamentMode,
   TournamentStatus,
   VolleyballPosition,
@@ -73,6 +74,7 @@ function toPublicAttendeeDto(row: {
   fullName: string;
   position: string;
   jerseyNumber: number | null;
+  player?: { avatarUrl: string | null; skillRank: string | null } | null;
 }): PublicCheckInAttendee {
   return {
     id: row.id,
@@ -80,6 +82,8 @@ function toPublicAttendeeDto(row: {
     position: row.position as VolleyballPosition,
     jerseyNumber: row.jerseyNumber !== null && row.jerseyNumber !== undefined ? Number(row.jerseyNumber) : null,
     isGuest: row.playerId == null,
+    avatarUrl: row.player?.avatarUrl?.trim() || null,
+    skillRank: (row.player?.skillRank as SkillRank | null) ?? null,
   };
 }
 
@@ -116,6 +120,7 @@ export async function getPublicTournamentCheckIn(
       registrationDeadlineTime: true,
       isRegistrationOpen: true,
       isRosterLocked: true,
+      genderRestriction: true,
       positionQuotas: true,
       entryFeePerTeam: true,
       feePerPlayer: true,
@@ -131,6 +136,10 @@ export async function getPublicTournamentCheckIn(
   if (!tournament) return null;
 
   const positionQuotas = normalizePositionQuotas(tournament.positionQuotas);
+  const genderRestriction: TournamentGenderRestriction =
+    tournament.genderRestriction === 'FEMALE' || tournament.genderRestriction === 'MALE'
+      ? tournament.genderRestriction
+      : 'ALL';
   const checkInEnabled = tournament.mode === 'PARTICIPATING' && positionQuotas !== null;
   const isExpired = isCheckInDeadlinePassed(
     tournament.registrationDeadline,
@@ -154,17 +163,19 @@ export async function getPublicTournamentCheckIn(
         position: true,
         jerseyNumber: true,
         status: true,
+        player: { select: { avatarUrl: true, skillRank: true } },
       },
       orderBy: [{ createdAt: 'asc' }],
     }),
     prisma.player.findMany({
-      where: { isActive: true },
+      where: { isActive: true, ...(genderRestriction !== 'ALL' ? { gender: genderRestriction } : {}) },
       select: {
         id: true,
         fullName: true,
         jerseyNumber: true,
         position: true,
         level: true,
+        avatarUrl: true,
         bornYear: true,
         gender: true,
         skillRank: true,
@@ -215,6 +226,7 @@ export async function getPublicTournamentCheckIn(
       jerseyNumber: Number(p.jerseyNumber) || 0,
       position: p.position as VolleyballPosition,
       level: p.level as PlayerLevel,
+      avatarUrl: p.avatarUrl?.trim() || null,
       bornYear: p.bornYear ?? null,
       gender: p.gender === 'MALE' || p.gender === 'FEMALE' ? (p.gender as PlayerGender) : null,
       skillRank: (p.skillRank as SkillRank | null) ?? null,
@@ -244,6 +256,7 @@ export async function getPublicTournamentCheckIn(
       registrationDeadlineTime: tournament.registrationDeadlineTime ?? undefined,
       isRegistrationOpen: Boolean(tournament.isRegistrationOpen),
       isRosterLocked: Boolean(tournament.isRosterLocked),
+      genderRestriction,
       positionQuotas,
       entryFeePerTeam: Math.max(0, Number(tournament.entryFeePerTeam) || 0),
       feePerPlayer: feeSplit.perPlayerFee,
@@ -288,20 +301,20 @@ export async function submitPublicTournamentCheckIn(
   });
 
   if (!tournament) {
-    throw new HttpError(404, 'Không tìm thấy giải đấu hoặc giải đã bị ẩn.');
+    throw new HttpError(404, 'Tournament not found or unavailable.');
   }
 
   const positionQuotas = normalizePositionQuotas(tournament.positionQuotas);
   if (tournament.mode !== 'PARTICIPATING' || !positionQuotas) {
-    throw new HttpError(400, 'Giải đấu này chưa bật cổng đăng ký giải mời.');
+    throw new HttpError(400, 'Squad check-in is not enabled for this tournament.');
   }
 
   if (tournament.status !== 'UPCOMING' || !tournament.isRegistrationOpen || tournament.isRosterLocked) {
-    throw new HttpError(403, 'Cổng đăng ký giải đấu hiện đang đóng hoặc đã khóa danh sách.');
+    throw new HttpError(403, 'Registration is currently closed or the roster is locked.');
   }
 
   if (isCheckInDeadlinePassed(tournament.registrationDeadline, tournament.registrationDeadlineTime)) {
-    throw new HttpError(403, 'Đã quá thời hạn đăng ký cho giải đấu này.');
+    throw new HttpError(403, 'The registration deadline for this tournament has passed.');
   }
 
   const rawPlayerId = typeof data.playerId === 'string' && data.playerId.trim() ? data.playerId.trim() : null;
@@ -325,7 +338,11 @@ export async function submitPublicTournamentCheckIn(
       include: { user: { select: { email: true, phoneNumber: true } } },
     });
     if (!squadPlayer) {
-      throw new HttpError(404, 'Không tìm thấy VĐV trong danh sách Squad hiện có.');
+      throw new HttpError(404, 'Selected player was not found in the active DVA Squad.');
+    }
+    const genderRestriction = tournament.genderRestriction;
+    if ((genderRestriction === 'FEMALE' || genderRestriction === 'MALE') && squadPlayer.gender !== genderRestriction) {
+      throw new HttpError(400, genderRestriction === 'FEMALE' ? 'This tournament is open to Female players only.' : 'This tournament is open to Male players only.');
     }
 
     playerId = squadPlayer.id;
@@ -366,7 +383,7 @@ export async function submitPublicTournamentCheckIn(
         : squadPlayer.user?.phoneNumber || '';
     normalizedPhone = normalizeCheckInPhone(rawPhone);
     if (!isValidVnPhone(normalizedPhone)) {
-      throw new HttpError(400, 'Vui lòng nhập Số Zalo / SĐT hợp lệ (10 số bắt đầu bằng 0).');
+      throw new HttpError(400, 'Please enter a valid 10-digit Phone / Zalo number starting with 0.');
     }
 
     const rawEmail =
@@ -374,32 +391,32 @@ export async function submitPublicTournamentCheckIn(
         ? data.email.trim().toLowerCase()
         : (squadPlayer.user?.email || '').trim().toLowerCase();
     if (!rawEmail || !VALID_EMAIL_RE.test(rawEmail)) {
-      throw new HttpError(400, 'Vui lòng nhập địa chỉ Email (Gmail) hợp lệ để nhận thông báo kết quả.');
+      throw new HttpError(400, 'Please enter a valid email address to receive roster updates.');
     }
     normalizedEmail = rawEmail;
   } else {
     if (!data.fullName || typeof data.fullName !== 'string' || data.fullName.trim().length < 2) {
-      throw new HttpError(400, 'Vui lòng nhập Họ và tên (tối thiểu 2 ký tự).');
+      throw new HttpError(400, 'Please enter your full name (at least 2 characters).');
     }
     if (typeof data.birthYear !== 'number' || data.birthYear < 1950 || data.birthYear > 2016) {
-      throw new HttpError(400, 'Vui lòng nhập Năm sinh hợp lệ (1950–2016).');
+      throw new HttpError(400, 'Please enter a valid birth year (1950–2016).');
     }
     if (data.gender !== 'MALE' && data.gender !== 'FEMALE') {
-      throw new HttpError(400, 'Vui lòng chọn Giới tính.');
+      throw new HttpError(400, 'Please select your gender.');
     }
     if (!data.position) {
-      throw new HttpError(400, 'Vui lòng chọn Vị trí thi đấu.');
+      throw new HttpError(400, 'Please select your preferred playing position.');
     }
     if (!data.skillRank) {
-      throw new HttpError(400, 'Vui lòng chọn Phân hạng trình độ USAV.');
+      throw new HttpError(400, 'Please select your USAV skill level.');
     }
     normalizedPhone = normalizeCheckInPhone(String(data.phone || ''));
     if (!isValidVnPhone(normalizedPhone)) {
-      throw new HttpError(400, 'Vui lòng nhập Số Zalo / SĐT hợp lệ (10 số bắt đầu bằng 0).');
+      throw new HttpError(400, 'Please enter a valid 10-digit Phone / Zalo number starting with 0.');
     }
     normalizedEmail = String(data.email || '').trim().toLowerCase();
     if (!normalizedEmail || !VALID_EMAIL_RE.test(normalizedEmail)) {
-      throw new HttpError(400, 'Vui lòng nhập địa chỉ Email (Gmail) hợp lệ để nhận thông báo kết quả.');
+      throw new HttpError(400, 'Please enter a valid email address to receive roster updates.');
     }
 
     fullName = data.fullName.trim();
@@ -418,6 +435,7 @@ export async function submitPublicTournamentCheckIn(
     fullName: string;
     position: string;
     jerseyNumber: number | null;
+    player?: { avatarUrl: string | null; skillRank: string | null } | null;
   };
 
   const runCreateTx = () =>
@@ -429,7 +447,7 @@ export async function submitPublicTournamentCheckIn(
             select: { id: true, position: true },
           });
           if (dupPlayer) {
-            throw new HttpError(409, `Bạn đã đăng ký cho giải đấu này rồi (Vị trí ${dupPlayer.position}).`);
+            throw new HttpError(409, `You have already registered for this tournament (${dupPlayer.position}).`);
           }
         }
 
@@ -440,7 +458,7 @@ export async function submitPublicTournamentCheckIn(
         if (dupPhone) {
           throw new HttpError(
             409,
-            `Số Zalo / SĐT này đã được dùng để đăng ký trong giải đấu này (${dupPhone.fullName}).`
+            `This Phone / Zalo number is already registered for this tournament (${dupPhone.fullName}).`
           );
         }
 
@@ -451,7 +469,7 @@ export async function submitPublicTournamentCheckIn(
         if (dupEmail) {
           throw new HttpError(
             409,
-            `Email này đã được dùng để đăng ký trong giải đấu này (${dupEmail.fullName}).`
+            `This email address is already registered for this tournament (${dupEmail.fullName}).`
           );
         }
 
@@ -463,7 +481,7 @@ export async function submitPublicTournamentCheckIn(
           if (dupJersey) {
             throw new HttpError(
               409,
-              `Số áo #${jerseyNumber} đã có người đăng ký (${dupJersey.fullName}). Vui lòng chọn số áo khác.`
+              `Jersey #${jerseyNumber} is already taken (${dupJersey.fullName}). Please choose another number.`
             );
           }
         }
@@ -491,6 +509,7 @@ export async function submitPublicTournamentCheckIn(
             fullName: true,
             position: true,
             jerseyNumber: true,
+            player: { select: { avatarUrl: true, skillRank: true } },
           },
         });
       },
@@ -507,12 +526,12 @@ export async function submitPublicTournamentCheckIn(
       } catch (retryErr: any) {
         if (retryErr instanceof HttpError) throw retryErr;
         if (retryErr?.code === 'P2002') {
-          throw new HttpError(409, 'Bạn hoặc Số Zalo / SĐT này đã đăng ký cho giải đấu này rồi.');
+          throw new HttpError(409, 'This player or Phone / Zalo number is already registered for this tournament.');
         }
         throw retryErr;
       }
     } else if (err?.code === 'P2002') {
-      throw new HttpError(409, 'Bạn hoặc Số Zalo / SĐT này đã đăng ký cho giải đấu này rồi.');
+      throw new HttpError(409, 'This player or Phone / Zalo number is already registered for this tournament.');
     } else {
       throw err;
     }
@@ -531,7 +550,7 @@ export async function submitPublicTournamentCheckIn(
         select: { fullName: true, level: true },
       });
       if (matched) {
-        squadMatchHint = `Tên và năm sinh của bạn khớp với thành viên ${matched.fullName} (Squad ${matched.level}). Lần sau bạn có thể chọn nhanh ở tab "Đã có trong Squad".`;
+        squadMatchHint = `Your name and birth year match DVA Squad member ${matched.fullName} (${matched.level}). Next time you can select yourself quickly under the "From DVA Squad" tab.`;
       }
     } catch {
       // ignore non-critical hint lookup

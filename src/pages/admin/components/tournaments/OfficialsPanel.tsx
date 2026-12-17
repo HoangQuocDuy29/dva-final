@@ -260,7 +260,7 @@ export const OfficialsPanel: React.FC<OfficialsPanelProps> = ({
       {!readOnly && (
       <form
         onSubmit={handleAddOfficial}
-        className="rounded-3xl bg-white/[0.04] backdrop-blur-xl border border-white/10 p-5 space-y-3 text-xs"
+        className="rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/[0.08] p-5 space-y-3 text-xs"
       >
         <h4 className="font-bold text-sm text-white flex items-center gap-2">
           <UserCheck className="w-4 h-4 text-[#38BDF8]" />
@@ -329,7 +329,7 @@ export const OfficialsPanel: React.FC<OfficialsPanelProps> = ({
 
       {/* Officials Grid */}
       {tournament.officials.length === 0 ? (
-        <div className="rounded-3xl bg-[#111827] border border-[#1E293B] p-8 text-center text-xs text-slate-500">
+        <div className="rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/[0.08] p-8 text-center text-xs text-slate-400">
           No officials assigned yet. Add referees, line judges, or match scorers above so they can be assigned to matches.
         </div>
       ) : (
@@ -339,7 +339,7 @@ export const OfficialsPanel: React.FC<OfficialsPanelProps> = ({
             return (
               <div
                 key={off.id}
-                className="rounded-2xl bg-[#111827] border border-[#1E293B] p-4 flex items-center gap-3.5 hover:border-slate-700 transition-colors"
+                className="rounded-2xl bg-white/[0.03] border border-white/[0.08] hover:bg-white/[0.05] p-4 flex items-center gap-3.5 transition-colors"
               >
                 <OfficialAvatar
                   avatarUrl={off.avatarUrl}

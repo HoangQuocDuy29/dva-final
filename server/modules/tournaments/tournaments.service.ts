@@ -397,6 +397,7 @@ export async function createTournament(data: Record<string, any>) {
           : mode === 'HOSTED' || Boolean(data.positionQuotas),
       isRosterLocked: Boolean(data.isRosterLocked),
       requireBirthYear: Boolean(data.requireBirthYear),
+      genderRestriction: data.genderRestriction === 'FEMALE' || data.genderRestriction === 'MALE' ? data.genderRestriction : 'ALL',
       maxTeams: data.maxTeams ?? 8,
       maxSquadSize: data.maxSquadSize ?? 14,
       registrationDeadline: data.registrationDeadline ?? null,

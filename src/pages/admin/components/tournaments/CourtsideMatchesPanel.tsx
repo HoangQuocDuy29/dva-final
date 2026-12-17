@@ -439,7 +439,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
   };
 
   const renderPoolPreview = (label: string, rows: typeof standingsA) => (
-    <div className="rounded-2xl bg-[#111827] border border-[#1E293B] p-4 space-y-2.5">
+    <div className="rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/[0.08] p-4 space-y-2.5">
       <div className="flex items-center justify-between">
         <h5 className="font-bold text-xs text-white uppercase tracking-wider">{label}</h5>
         <span className="text-[10px] text-slate-400">W → Pts → Set Ratio → Pt Ratio → H2H</span>
@@ -449,7 +449,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
       ) : (
         <table className="w-full text-[11px] text-left">
           <thead>
-            <tr className="text-slate-500 border-b border-[#1E293B]">
+            <tr className="text-slate-400 border-b border-white/[0.07]">
               <th className="py-1.5">#</th>
               <th className="py-1.5">Team</th>
               <th className="py-1.5 text-center">W-L</th>
@@ -458,7 +458,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
               <th className="py-1.5 text-right">Manual #</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#1E293B]/70">
+          <tbody className="divide-y divide-white/[0.06]">
             {rows.map((r) => (
               <tr key={r.teamId}>
                 <td className="py-1.5 font-mono font-bold text-[#F97316]">{r.rank}</td>
@@ -488,7 +488,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                     placeholder="-"
                     value={r.manualRankOverride ?? ''}
                     onChange={(e) => handleManualRankChange(r.teamId, e.target.value)}
-                    className="w-10 px-1 py-0.5 text-center rounded bg-[#0B0F19] border border-[#1E293B] font-mono text-white"
+                    className="w-10 px-1 py-0.5 text-center rounded bg-white/[0.04] border border-white/[0.10] font-mono text-white"
                   />
                 </td>
               </tr>
@@ -510,7 +510,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
       )}
 
       {/* Action Toolbar */}
-      <div className="p-4 rounded-2xl bg-[#111827] border border-[#1E293B] space-y-3">
+      <div className="p-4 rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/[0.08] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Stage Filter Tabs */}
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -529,8 +529,8 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                 onClick={() => setStageFilter(tab.key)}
                 className={`px-3 py-1.5 rounded-xl font-bold transition-colors cursor-pointer ${
                   stageFilter === tab.key
-                    ? 'bg-[#F97316] text-white shadow-sm'
-                    : 'bg-[#0B0F19] text-slate-400 hover:text-white border border-[#1E293B]'
+                    ? 'border border-orange-500/60 bg-orange-500/[0.12] text-orange-300'
+                    : 'bg-white/[0.03] text-slate-300 hover:text-white hover:bg-white/[0.07] border border-white/[0.09]'
                 }`}
               >
                 {tab.label}
@@ -641,13 +641,13 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
 
       {/* Matches Sections */}
       {tournament.matches.length === 0 ? (
-        <div className="rounded-3xl bg-[#111827] border border-[#1E293B] p-10 text-center text-xs text-slate-500">
+        <div className="rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/[0.08] p-10 text-center text-xs text-slate-400">
           No matches yet. Assign 4 teams to Pool A and 4 teams to Pool B, then click{' '}
           <strong className="text-[#38BDF8]">Generate 12-Match Group Stage</strong> (or click{' '}
           <strong className="text-white">+ Add Match</strong> for DVA Focus mode).
         </div>
       ) : filteredMatches.length === 0 ? (
-        <div className="rounded-3xl bg-[#111827] border border-[#1E293B] p-10 text-center text-xs text-slate-400">
+        <div className="rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/[0.08] p-10 text-center text-xs text-slate-400">
           No matches found for the selected stage and court filter.
         </div>
       ) : (
@@ -763,7 +763,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                     return (
                       <div
                         key={m.id}
-                        className={`rounded-2xl bg-[#111827] border p-4 space-y-3 text-xs ${
+                        className={`rounded-2xl bg-white/[0.03] border p-4 space-y-3 text-xs ${
                           m.status === 'LIVE'
                             ? 'border-red-500/70 shadow-lg shadow-red-950/20'
                             : m.stage === 'FINAL'

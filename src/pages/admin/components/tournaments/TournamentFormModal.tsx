@@ -3,6 +3,7 @@ import { X, Upload, Loader2, Plus, Trash2, Trophy, Award, Banknote, Medal, Clock
 import {
   PositionQuotas,
   Tournament,
+  TournamentGenderRestriction,
   TournamentMode,
   TournamentPrizeMode,
   TournamentPrizeTier,
@@ -53,6 +54,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
   const [isRegistrationOpen, setIsRegistrationOpen] = useState(true);
   const [isRosterLocked, setIsRosterLocked] = useState(false);
   const [requireBirthYear, setRequireBirthYear] = useState(false);
+  const [genderRestriction, setGenderRestriction] = useState<TournamentGenderRestriction>('ALL');
   const [maxTeams, setMaxTeams] = useState(8);
   const [maxSquadSize, setMaxSquadSize] = useState(14);
   const [registrationDeadline, setRegistrationDeadline] = useState('');
@@ -103,6 +105,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
       setIsRegistrationOpen(Boolean(editing.isRegistrationOpen));
       setIsRosterLocked(Boolean(editing.isRosterLocked));
       setRequireBirthYear(Boolean(editing.requireBirthYear));
+      setGenderRestriction(editing.genderRestriction || 'ALL');
       setMaxTeams(editing.maxTeams || 8);
       setMaxSquadSize(editing.maxSquadSize || 14);
       setRegistrationDeadline(editing.registrationDeadline || '');
@@ -157,6 +160,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
       setIsRegistrationOpen(true);
       setIsRosterLocked(false);
       setRequireBirthYear(false);
+      setGenderRestriction('ALL');
       setMaxTeams(8);
       setMaxSquadSize(14);
       setRegistrationDeadline('');
@@ -271,6 +275,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
             mode === 'HOSTED' ? isRegistrationOpen : enableCheckIn ? isRegistrationOpen : false,
           isRosterLocked,
           requireBirthYear,
+          genderRestriction,
           maxTeams: Math.max(4, Math.min(32, Number(maxTeams) || 8)),
           maxSquadSize: Math.max(6, Math.min(30, Number(maxSquadSize) || 14)),
           registrationDeadline: registrationDeadline || (editing ? '' : undefined),
@@ -619,16 +624,20 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
             </div>
           </div>
 
-          {/* Venue Location */}
-          <div>
-            <label className="block text-slate-300 font-semibold mb-1">Venue Location *</label>
-            <input
-              type="text"
-              required
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-[#1E293B] text-white"
-            />
+          {/* Venue Location & Athlete Gender Restriction */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-2">
+              <label className="block text-slate-300 font-semibold mb-1">Venue Location *</label>
+              <input type="text" required value={location} onChange={(e) => setLocation(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-[#1E293B] text-white" />
+            </div>
+            <div>
+              <label className="block text-slate-300 font-semibold mb-1">Đối tượng / Giới tính VĐV</label>
+              <select value={genderRestriction} onChange={(e) => setGenderRestriction(e.target.value as TournamentGenderRestriction)} className="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-[#1E293B] text-white">
+                <option value="ALL">Tất cả / Mix (ALL)</option>
+                <option value="FEMALE">Chỉ Nữ (FEMALE Only)</option>
+                <option value="MALE">Chỉ Nam (MALE Only)</option>
+              </select>
+            </div>
           </div>
 
           {/* Visibility, Registration & Eligibility Toggles */}

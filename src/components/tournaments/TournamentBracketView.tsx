@@ -28,7 +28,7 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
   onOpenRegister,
   blueprintMode = false,
 }) => {
-  const { t } = useTranslation('tournaments');
+  const { t } = useTranslation('tournaments', { lng: 'en' });
 
   const teamMap = useMemo(
     () => new Map(tournament.teams.map((tm) => [tm.id, tm])),

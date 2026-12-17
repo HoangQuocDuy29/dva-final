@@ -9,7 +9,9 @@ export interface SkillRankMeta {
   labelEn: string;
   tierTag: string;
   descriptionVi: string;
+  descriptionEn: string;
   highlightsVi: string[];
+  highlightsEn: string[];
   badgeClass: string;
   cardBorderClass: string;
   pillBgClass: string;
@@ -26,7 +28,10 @@ export const SKILL_RANK_LIST: readonly SkillRankMeta[] = [
     tierTag: 'TIER 01 · ENTRY',
     descriptionVi:
       'Làm quen luật cơ bản và các động tác đệm, chuyền, đập đơn giản; ưu tiên vui chơi và an toàn.',
+    descriptionEn:
+      'Learning basic rules and foundational passing, setting, and hitting; focus on fun and safe court play.',
     highlightsVi: ['Luật cơ bản & an toàn trên sân', 'Đệm bóng, chuyền & phát bóng căn bản', 'Ưu tiên tinh thần giao lưu vui vẻ'],
+    highlightsEn: ['Basic rules & court safety', 'Foundational passing, setting & serving', 'Social, recreational play'],
     badgeClass: 'bg-slate-800/90 text-slate-200 border-slate-500/70 hover:border-slate-300',
     cardBorderClass: 'border-slate-700/80 hover:border-slate-500',
     pillBgClass: 'bg-slate-700 text-white',
@@ -41,7 +46,10 @@ export const SKILL_RANK_LIST: readonly SkillRankMeta[] = [
     tierTag: 'TIER 02 · INTERMEDIATE',
     descriptionVi:
       'Nắm rõ luật chơi, bắt đầu ổn định hơn ở bước 1 và phát bóng, có thể thực hiện đủ 3 chạm nhưng độ chính xác còn chưa đều.',
+    descriptionEn:
+      'Understands 6v6 rules with developing serve-receive and serving consistency; can execute 3-contact rallies.',
     highlightsVi: ['Nắm rõ luật thi đấu 6v6', 'Thực hiện đủ nhịp 3 chạm cơ bản', 'Bước 1 & phát bóng đang ổn định dần'],
+    highlightsEn: ['Solid 6v6 rules awareness', 'Consistent 3-contact rally rhythm', 'Developing serve-receive & serving'],
     badgeClass: 'bg-emerald-950/90 text-emerald-300 border-emerald-500/60 hover:border-emerald-300',
     cardBorderClass: 'border-emerald-800/60 hover:border-emerald-500/80',
     pillBgClass: 'bg-emerald-600 text-white',
@@ -56,7 +64,10 @@ export const SKILL_RANK_LIST: readonly SkillRankMeta[] = [
     tierTag: 'TIER 03 · UPPER INTERMEDIATE',
     descriptionVi:
       'Nắm vững luật kỹ thuật và đội hình/xoay vòng; bước 1 khá ổn định (đưa bóng tương đối chuẩn cho chuyền hai), biết chạy đà đập bóng cơ bản, phát bóng tay cao tương đối ổn định và phối hợp vị trí tốt hơn.',
+    descriptionEn:
+      'Strong command of 5-1/6-2 rotations, reliable passing to the setter, consistent overhand serves, and structured hitting approaches.',
     highlightsVi: ['Thành thạo đội hình & xoay vòng (5-1 / 6-2)', 'Bước 1 đưa bóng tương đối chuẩn cho chuyền hai', 'Chạy đà đập cơ bản & phát bóng tay cao ổn định'],
+    highlightsEn: ['5-1 / 6-2 rotations & positional roles', 'Reliable first-ball passing to setter', 'Consistent overhand serve & approach'],
     badgeClass: 'bg-sky-950/90 text-sky-300 border-sky-500/60 hover:border-sky-300',
     cardBorderClass: 'border-sky-800/60 hover:border-sky-500/80',
     pillBgClass: 'bg-sky-600 text-white',
@@ -71,7 +82,10 @@ export const SKILL_RANK_LIST: readonly SkillRankMeta[] = [
     tierTag: 'TIER 04 · ADVANCED',
     descriptionVi:
       'Kỹ thuật chắc chắn và đồng đều, bắt bước 1 tốt, tổ chức nhiều bài đánh/chiến thuật hơn, tấn công mạnh và đa dạng, chắn bóng có tổ chức.',
+    descriptionEn:
+      'Well-rounded mechanics, crisp serve-receive, diverse offensive combinations, and organized blocking and floor defense.',
     highlightsVi: ['Bước 1 chắc chắn, kỹ thuật đồng đều', 'Tấn công đa dạng & bài đánh chiến thuật', 'Hệ thống chắn bóng & bọc lót có tổ chức'],
+    highlightsEn: ['Crisp passing & balanced mechanics', 'Diverse offensive combos & tempo', 'Organized block & floor defense'],
     badgeClass: 'bg-violet-950/90 text-violet-300 border-violet-500/60 hover:border-violet-300',
     cardBorderClass: 'border-violet-800/60 hover:border-violet-500/80',
     pillBgClass: 'bg-violet-600 text-white',
@@ -86,7 +100,10 @@ export const SKILL_RANK_LIST: readonly SkillRankMeta[] = [
     tierTag: 'TIER 05 · SEMI-PRO',
     descriptionVi:
       'Tốc độ bóng nhanh, kỹ năng toàn diện, phát bóng tấn công/nhảy phát mạnh, phối hợp chiến thuật phức tạp và ít lỗi cá nhân.',
+    descriptionEn:
+      'Fast-tempo gameplay with all-around mastery, aggressive jump/topspin serves, complex offensive systems, and minimal unforced errors.',
     highlightsVi: ['Nhịp bóng tốc độ cao & kỹ năng toàn diện', 'Nhảy phát / phát bóng tấn công uy lực', 'Phối hợp chiến thuật phức tạp, hạn chế tối đa lỗi cá nhân'],
+    highlightsEn: ['Fast-tempo competitive play', 'Powerful jump & topspin serves', 'Complex systems & low error rate'],
     badgeClass: 'bg-orange-950/90 text-orange-300 border-orange-500/70 hover:border-orange-300',
     cardBorderClass: 'border-orange-700/70 hover:border-orange-500',
     pillBgClass: 'bg-gradient-to-r from-red-600 to-orange-500 text-white',
@@ -101,7 +118,10 @@ export const SKILL_RANK_LIST: readonly SkillRankMeta[] = [
     tierTag: 'TIER 06 · PINNACLE',
     descriptionVi:
       'Hạng đấu cao nhất trong hệ thống USAV, quy tụ các vận động viên chuyên nghiệp, tuyển thủ hoặc trình độ thi đấu đỉnh cao.',
+    descriptionEn:
+      'Highest division in the USAV system featuring collegiate, national-level, and professional athletes.',
     highlightsVi: ['Hạng đấu cao nhất hệ thống USA Volleyball', 'Quy tụ VĐV chuyên nghiệp & tuyển thủ đỉnh cao', 'Cường độ thi đấu & tư duy chiến thuật ở mức cao nhất'],
+    highlightsEn: ['Top USA Volleyball division', 'Pro, collegiate & national-level players', 'Peak match intensity & tactical IQ'],
     badgeClass:
       'bg-gradient-to-r from-amber-500/25 via-yellow-500/25 to-orange-500/25 text-amber-200 border-amber-400/80 hover:border-yellow-300 shadow-sm shadow-amber-500/20',
     cardBorderClass: 'border-amber-500/70 hover:border-amber-400 shadow-lg shadow-amber-950/30',
