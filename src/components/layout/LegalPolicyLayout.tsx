@@ -12,6 +12,8 @@ import {
   Phone,
   Mail,
   Hash,
+  Lock,
+  Scale,
 } from 'lucide-react';
 
 export const POLICY_NAV_ITEMS = [
@@ -20,6 +22,8 @@ export const POLICY_NAV_ITEMS = [
   { path: '/policies/delivery', label: 'Giao nhận & cung ứng', shortLabel: 'Giao nhận', icon: Truck },
   { path: '/policies/warranty', label: 'Chính sách bảo hành', shortLabel: 'Bảo hành', icon: ShieldCheck },
   { path: '/policies/refund', label: 'Đổi trả & hoàn tiền', shortLabel: 'Hoàn tiền', icon: RotateCcw },
+  { path: '/policies/privacy', label: 'Bảo mật thông tin', shortLabel: 'Bảo mật', icon: Lock },
+  { path: '/policies/terms', label: 'Điều kiện giao dịch chung', shortLabel: 'Điều kiện GD', icon: Scale },
 ] as const;
 
 interface LegalPolicyLayoutProps {

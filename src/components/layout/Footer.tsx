@@ -21,6 +21,8 @@ const FOOTER_POLICY_LINKS = [
   { label: 'Giao nhận & cung ứng dịch vụ', path: '/policies/delivery' },
   { label: 'Chính sách bảo hành', path: '/policies/warranty' },
   { label: 'Đổi trả & hoàn tiền', path: '/policies/refund' },
+  { label: 'Bảo mật thông tin cá nhân', path: '/policies/privacy' },
+  { label: 'Điều kiện giao dịch chung', path: '/policies/terms' },
 ] as const;
 
 export const Footer: React.FC = () => {

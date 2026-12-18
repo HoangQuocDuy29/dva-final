@@ -10,6 +10,10 @@ import {
   AlertCircle,
   RotateCcw,
   RefreshCw,
+  Lock,
+  Scale,
+  Users,
+  FileCheck2,
 } from 'lucide-react';
 import { LegalPolicyLayout } from '../components/layout/LegalPolicyLayout';
 
@@ -299,6 +303,159 @@ export const RefundPolicyPage: React.FC = () => (
           </span>
         </li>
       </ul>
+    </section>
+  </LegalPolicyLayout>
+);
+
+export const PrivacyPolicyPage: React.FC = () => (
+  <LegalPolicyLayout
+    badge="Bảo mật thông tin"
+    title="Chính Sách Bảo Mật Thông Tin Cá Nhân"
+    subtitle="Tuân thủ Điều 68 – 73 Nghị định 52/2013/NĐ-CP về bảo vệ thông tin cá nhân của người tiêu dùng trong hoạt động thương mại điện tử tại DVA Volleyball Club."
+    documentTitle="Chính sách bảo mật thông tin cá nhân"
+  >
+    <section className={GLASS_CARD}>
+      <div className="flex items-center gap-2.5">
+        <Lock className="w-5 h-5 text-orange-400 shrink-0" />
+        <h2 className="font-heading font-black text-lg text-white">
+          1. Mục Đích &amp; Phạm Vi Thu Thập Thông Tin
+        </h2>
+      </div>
+      <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+        DVA Volleyball Club chỉ thu thập các thông tin cần thiết mà khách hàng chủ động cung cấp khi đặt sân, đăng ký Scrimmage/Coaching, ứng tuyển thành viên hoặc đặt mua sản phẩm tại DVA Shop, bao gồm: <strong className="text-white">Họ và tên, Số điện thoại / Zalo, Địa chỉ Email, Địa chỉ nhận hàng</strong> (nếu chọn giao tận nơi) và thông số kỹ năng/kích cỡ áo (nếu khách hàng yêu cầu).
+      </p>
+      <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+        Website <strong className="text-white">không thu thập hay lưu trữ</strong> số thẻ ngân hàng, mật khẩu tài khoản ngân hàng hoặc mã OTP của khách hàng.
+      </p>
+    </section>
+
+    <section className={GLASS_CARD}>
+      <div className="flex items-center gap-2.5">
+        <Users className="w-5 h-5 text-sky-400 shrink-0" />
+        <h2 className="font-heading font-black text-lg text-white">
+          2. Phạm Vi Sử Dụng, Lưu Trữ &amp; Đối Tượng Tiếp Cận
+        </h2>
+      </div>
+      <ul className="space-y-2.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <li className="flex items-start gap-2.5">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+          <span>
+            <strong className="text-white">Phạm vi sử dụng:</strong> Xác nhận lịch sân/suất tập/đơn hàng, gửi Email biên nhận &amp; hướng dẫn vào sân, hỗ trợ bảo lưu/hoàn tiền và giải quyết khiếu nại. Tuyệt đối không bán, cho thuê hoặc chia sẻ dữ liệu khách hàng cho bên thứ ba vì mục đích thương mại.
+          </span>
+        </li>
+        <li className="flex items-start gap-2.5">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+          <span>
+            <strong className="text-white">Thời gian lưu trữ:</strong> Dữ liệu cá nhân được lưu trữ an toàn trên hệ thống cơ sở dữ liệu bảo mật cho đến khi hoàn thành mục đích cung ứng dịch vụ hoặc cho đến khi khách hàng gửi yêu cầu hủy bỏ / xóa dữ liệu.
+          </span>
+        </li>
+        <li className="flex items-start gap-2.5">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+          <span>
+            <strong className="text-white">Đối tượng được tiếp cận:</strong> Ban quản trị DVA Volleyball Club, đơn vị vận chuyển (chỉ nhận Tên, SĐT và Địa chỉ giao hàng khi khách chọn giao tận nơi), và cơ quan nhà nước có thẩm quyền khi có yêu cầu bằng văn bản theo quy định pháp luật.
+          </span>
+        </li>
+      </ul>
+    </section>
+
+    <section className={GLASS_CARD}>
+      <div className="flex items-center gap-2.5">
+        <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
+        <h2 className="font-heading font-black text-lg text-white">
+          3. Quyền Chỉnh Sửa, Xóa Dữ Liệu &amp; Giải Quyết Khiếu Nại
+        </h2>
+      </div>
+      <ul className="space-y-2.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <li className="flex items-start gap-2.5">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+          <span>
+            <strong className="text-white">Phương tiện tiếp cận &amp; chỉnh sửa dữ liệu:</strong> Khách hàng có quyền yêu cầu kiểm tra, cập nhật, điều chỉnh hoặc xóa bỏ thông tin cá nhân bất cứ lúc nào bằng cách liên hệ trực tiếp Zalo <strong className="text-white font-mono">0768 299 329</strong> hoặc Email <strong className="text-white">quocduyhoang42@gmail.com</strong>. DVA xác nhận và xử lý trong vòng <strong className="text-white">24 – 48 giờ làm việc</strong>.
+          </span>
+        </li>
+        <li className="flex items-start gap-2.5">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+          <span>
+            <strong className="text-white">Cơ chế giải quyết khiếu nại về dữ liệu cá nhân:</strong> Mọi phản ánh liên quan đến việc thông tin cá nhân bị sử dụng sai mục đích hoặc phạm vi đã thông báo sẽ được Ban quản trị (Chủ sở hữu <strong className="text-white">Hoàng Quốc Duy</strong> — 155 Trường Chinh, Thanh Xuân, Hà Nội) tiếp nhận và phản hồi chính thức trong vòng <strong className="text-white">03 ngày làm việc</strong>.
+          </span>
+        </li>
+      </ul>
+    </section>
+  </LegalPolicyLayout>
+);
+
+export const TermsPolicyPage: React.FC = () => (
+  <LegalPolicyLayout
+    badge="Điều kiện giao dịch chung"
+    title="Điều Kiện Giao Dịch Chung"
+    subtitle="Quy định chung về quy trình đặt lịch, mua hàng, xác nhận giao dịch, quyền và nghĩa vụ của các bên khi sử dụng dịch vụ tại website DVA Volleyball Club."
+    documentTitle="Điều kiện giao dịch chung"
+  >
+    <section className={GLASS_CARD}>
+      <div className="flex items-center gap-2.5">
+        <FileCheck2 className="w-5 h-5 text-orange-400 shrink-0" />
+        <h2 className="font-heading font-black text-lg text-white">
+          1. Quy Trình Giao Kết Giao Dịch Trực Tuyến
+        </h2>
+      </div>
+      <ul className="space-y-2.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <li className="flex items-start gap-2.5">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+          <span>
+            <strong className="text-white">Bước 1 — Chọn dịch vụ / sản phẩm:</strong> Khách hàng chọn khung giờ sân trống tại BTL Thông Tin (155 Trường Chinh), gói Open/Full Team Scrimmage, khóa Coaching hoặc sản phẩm tại DVA Shop với giá niêm yết công khai bằng VNĐ.
+          </span>
+        </li>
+        <li className="flex items-start gap-2.5">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+          <span>
+            <strong className="text-white">Bước 2 — Kiểm tra, chỉnh sửa &amp; xác nhận đơn:</strong> Trước khi gửi đơn, hệ thống hiển thị đầy đủ thông tin đơn hàng (tên dịch vụ/sản phẩm, thời gian, số lượng, tiện ích cộng thêm nếu có và tổng số tiền thanh toán) để khách hàng rà soát, chỉnh sửa hoặc hủy bỏ trước khi bấm xác nhận.
+          </span>
+        </li>
+        <li className="flex items-start gap-2.5">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+          <span>
+            <strong className="text-white">Bước 3 — Thanh toán &amp; xác nhận cung ứng:</strong> Khách hàng chuyển khoản/quét mã VietQR về tài khoản chính chủ <strong className="text-white">HOANG QUOC DUY (MB Bank — 0002090671521)</strong> theo đúng cú pháp hiển thị. Giao dịch có hiệu lực ngay khi DVA xác nhận đã nhận thanh toán qua Email/Zalo.
+          </span>
+        </li>
+      </ul>
+    </section>
+
+    <section className={GLASS_CARD}>
+      <div className="flex items-center gap-2.5">
+        <Scale className="w-5 h-5 text-sky-400 shrink-0" />
+        <h2 className="font-heading font-black text-lg text-white">
+          2. Quyền &amp; Nghĩa Vụ Của Các Bên
+        </h2>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-slate-300">
+        <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] p-4 space-y-2">
+          <h3 className="font-bold text-white">Trách nhiệm của DVA Volleyball Club</h3>
+          <ul className="space-y-1.5 leading-relaxed">
+            <li>• Niêm yết đầy đủ, minh bạch giá dịch vụ, sản phẩm và các chính sách công khai.</li>
+            <li>• Bàn giao đúng sân, đúng khung giờ, đúng tiêu chuẩn thiết bị hoặc sản phẩm đã xác nhận.</li>
+            <li>• Thực hiện đúng chính sách bảo hành, bảo lưu (ROLLOVER), hoàn tiền 100% khi đầy chỗ hoặc lỗi CLB và bảo mật dữ liệu khách hàng.</li>
+          </ul>
+        </div>
+        <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] p-4 space-y-2">
+          <h3 className="font-bold text-white">Quyền &amp; nghĩa vụ của Khách hàng</h3>
+          <ul className="space-y-1.5 leading-relaxed">
+            <li>• Cung cấp chính xác thông tin liên hệ (Họ tên, SĐT/Zalo, Email) để nhận xác nhận đơn và hỗ trợ hoàn tiền khi cần.</li>
+            <li>• Sử dụng giày thể thao đế sạch chuyên dụng trên thảm sân trong nhà, giữ gìn vệ sinh và kết thúc đúng khung giờ đã đặt.</li>
+            <li>• Được quyền rà soát đơn trước khi thanh toán và yêu cầu đổi lịch, bảo lưu, hoàn tiền theo đúng Chính sách công bố.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section className={GLASS_CARD}>
+      <div className="flex items-center gap-2.5">
+        <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
+        <h2 className="font-heading font-black text-lg text-white">
+          3. Bất Khả Kháng &amp; Giải Quyết Tranh Chấp
+        </h2>
+      </div>
+      <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+        Trong trường hợp bất khả kháng (mất điện diện rộng, thiên tai, yêu cầu tạm đóng cửa nhà thi đấu từ cơ quan quản lý), DVA sẽ thông báo sớm nhất để khách hàng lựa chọn đổi lịch miễn phí, bảo lưu hoặc hoàn tiền 100%. Mọi phát sinh hoặc khiếu nại được ưu tiên giải quyết bằng thương lượng thiện chí qua Zalo <strong className="text-white font-mono">0768 299 329</strong> hoặc Email <strong className="text-white">quocduyhoang42@gmail.com</strong> trong vòng <strong className="text-white">03 ngày làm việc</strong>.
+      </p>
     </section>
   </LegalPolicyLayout>
 );

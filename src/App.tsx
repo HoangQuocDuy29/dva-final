@@ -44,6 +44,8 @@ const PaymentPolicyPage = lazy(() => import('./pages/PolicyPages').then((m) => (
 const DeliveryPolicyPage = lazy(() => import('./pages/PolicyPages').then((m) => ({ default: m.DeliveryPolicyPage })));
 const WarrantyPolicyPage = lazy(() => import('./pages/PolicyPages').then((m) => ({ default: m.WarrantyPolicyPage })));
 const RefundPolicyPage = lazy(() => import('./pages/PolicyPages').then((m) => ({ default: m.RefundPolicyPage })));
+const PrivacyPolicyPage = lazy(() => import('./pages/PolicyPages').then((m) => ({ default: m.PrivacyPolicyPage })));
+const TermsPolicyPage = lazy(() => import('./pages/PolicyPages').then((m) => ({ default: m.TermsPolicyPage })));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 
 // Spatial Glassmorphism Fallback Loader (keeps Sidebar + Header + KPI skeleton on Dashboard routes to eliminate CLS)
@@ -237,6 +239,8 @@ export default function App() {
               <Route path="/policies/delivery" element={<DeliveryPolicyPage />} />
               <Route path="/policies/warranty" element={<WarrantyPolicyPage />} />
               <Route path="/policies/refund" element={<RefundPolicyPage />} />
+              <Route path="/policies/privacy" element={<PrivacyPolicyPage />} />
+              <Route path="/policies/terms" element={<TermsPolicyPage />} />
 
               {/* Dedicated Login & Admin Routes */}
               <Route path="/login" element={currentUser.role !== 'GUEST' ? <Navigate to={getPostLoginPath(currentUser.role)} replace /> : <AuthModal isOpen mode="page" onClose={() => {}} onSuccess={handleUserChange} />} />
