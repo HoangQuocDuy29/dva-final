@@ -542,19 +542,9 @@ export const XmasHomeBannerSection: React.FC<{ commercePaused?: boolean }> = ({ 
   const hideImg = (key: string) => setHiddenImgs((prev) => ({ ...prev, [key]: true }));
 
   return (
-    <section aria-label="Merry Christmas — DVA Volleyball Club" data-xmas-home-section="true" className="py-10 sm:py-14">
+    <section aria-label="Merry Christmas — DVA Volleyball Club" data-xmas-home-section="true" className="relative py-12 sm:py-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="rounded-3xl bg-white/[0.025] backdrop-blur-md border border-sky-200/20 overflow-hidden relative shadow-[0_20px_56px_rgba(0,0,0,0.38)] px-5 py-8 sm:px-10 sm:py-11">
-          {/* Delicate crystalline frost corners — strictly pointer-events-none, preserves transparent glass */}
-          <XmasFrostCorners />
-
-          {/* Subtle top specular icy highlight line */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-200/35 to-transparent"
-          />
-
-          <div className="relative z-10 flex flex-col items-center text-center">
+        <div className="relative z-10 flex flex-col items-center text-center">
             {/* Top Pill + Script-Inspired Title */}
             <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-300/[0.08] border border-sky-200/25 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-200 mb-3">
               <SnowflakeThinIcon className="w-3.5 h-3.5 text-sky-300 shrink-0" />
@@ -565,9 +555,9 @@ export const XmasHomeBannerSection: React.FC<{ commercePaused?: boolean }> = ({ 
               Merry Christmas
             </h2>
 
-            {/* Transparent Multi-Subject Cutout Stage (reveals frosted glass & ambient mesh behind every subject) */}
+            {/* Transparent Multi-Subject Cutout Stage (floats directly over the open page canvas) */}
             <div className="relative w-full max-w-3xl mx-auto mt-5 sm:mt-7 mb-4 sm:mb-6 pt-3 pb-2">
-              {/* Soft atmospheric glow behind the center tree for spatial depth (no opaque backdrop) */}
+              {/* Soft atmospheric glow behind the center tree for spatial depth */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-56 h-56 sm:w-80 sm:h-72 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.12)_0%,rgba(125,211,252,0.08)_45%,transparent_72%)]"
@@ -642,19 +632,19 @@ export const XmasHomeBannerSection: React.FC<{ commercePaused?: boolean }> = ({ 
                 )}
               </div>
 
-              {/* Subtle grounded shadow ellipse on the transparent glass stage */}
+              {/* Subtle grounded shadow ellipse */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none mx-auto -mt-2 h-4 w-4/5 max-w-xl rounded-full bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.48)_0%,transparent_72%)]"
               />
             </div>
 
-            {/* Bottom Holiday Tagline + Greeting + Glassmorphic CTAs */}
+            {/* Bottom Holiday Tagline + English Greeting + Glassmorphic CTAs */}
             <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.26em] text-sky-200/85">
               AND HAPPY NEW YEAR · DVA VOLLEYBALL CLUB
             </p>
             <p className="text-xs sm:text-sm text-slate-300/90 leading-relaxed max-w-xl mt-2.5">
-              Chúc cộng đồng bóng chuyền Hà Nội một mùa Giáng Sinh an lành và năm mới bùng nổ trên mặt sân Taraflex cùng bóng thi đấu Mikasa V200W!
+              Wishing Hanoi&apos;s volleyball community a peaceful and joyful Christmas season!
             </p>
 
             <div className="flex flex-wrap items-center justify-center gap-3 mt-5">
@@ -663,7 +653,7 @@ export const XmasHomeBannerSection: React.FC<{ commercePaused?: boolean }> = ({ 
                 className="group/xmas inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl text-[13px] font-semibold text-white bg-gradient-to-r from-sky-500/85 via-blue-600/85 to-indigo-600/85 hover:from-sky-400 hover:via-blue-500 hover:to-indigo-500 border border-sky-200/30 shadow-[0_4px_18px_rgba(56,189,248,0.22)] transition-all duration-200 active:scale-[0.98] whitespace-nowrap"
               >
                 <Calendar className="w-4 h-4 shrink-0" />
-                <span>{commercePaused ? 'Xem bảng giá sân' : 'Book Court'}</span>
+                <span>{commercePaused ? 'View Pricing' : 'Book Court'}</span>
                 <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover/xmas:translate-x-0.5" />
               </Link>
 
@@ -676,7 +666,6 @@ export const XmasHomeBannerSection: React.FC<{ commercePaused?: boolean }> = ({ 
                 <ArrowRight className="w-4 h-4 text-sky-300/80 group-hover/xmas-sec:translate-x-0.5 transition-transform shrink-0" />
               </Link>
             </div>
-          </div>
         </div>
       </div>
     </section>
