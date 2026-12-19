@@ -20,7 +20,7 @@ import {
 import { VolleyballPosition, PlayerGender, PlayerLevel, RotationKnowledge, MemberApplication } from '../types';
 import { ApiError, memberService, googleScriptSyncService } from '../services/api';
 import { useSystemStatus } from '../context/SystemStatusContext';
-import { XmasFrostCorners, XmasMerryTag } from '../components/common/SeasonalOverlay';
+import { XmasButtonSnowRim, XmasCardSnowCap, XmasFrostCorners, XmasMerryTag, XmasSubmitAntlers } from '../components/common/SeasonalOverlay';
 
 type PageLang = 'vi' | 'en';
 
@@ -1052,8 +1052,20 @@ export const MemberRegisterPage: React.FC = () => {
 
   const glassInput = (hasError?: boolean, paddingClass = 'px-3.5') =>
     `dva-glass-input w-full min-w-0 py-2.5 sm:py-3 ${paddingClass} text-base sm:text-sm placeholder:text-sm ${
+      isXmas && !hasError
+        ? '!border-amber-200/[0.15] shadow-[inset_0_1px_0_rgba(254,243,199,0.12),inset_0_2px_4px_rgba(0,0,0,0.35)] hover:!border-amber-300/30 hover:!bg-amber-500/[0.04] focus:!border-amber-400/70 focus:!bg-amber-500/[0.06] focus:!ring-amber-400/15'
+        : ''
+    } ${
       hasError ? '!border-red-500/80 focus:!border-red-500 focus:!ring-red-500/15' : ''
     }`;
+
+  const sectionHeaderClass = isXmas
+    ? 'text-xs sm:text-sm font-extrabold text-white uppercase tracking-wider border-b border-amber-200/15 pb-2.5 sm:pb-3 flex items-start sm:items-center gap-3'
+    : 'text-xs sm:text-sm font-extrabold text-white uppercase tracking-wider border-b border-white/10 pb-2.5 sm:pb-3 flex items-start sm:items-center gap-3';
+
+  const sectionBadgeClass = isXmas
+    ? 'w-5 h-5 mt-0.5 sm:mt-0 rounded-full bg-gradient-to-br from-rose-700 via-red-600 to-amber-500 text-amber-50 ring-1 ring-amber-200/35 shadow-[0_0_12px_rgba(245,158,11,0.32)] text-[10px] flex items-center justify-center font-bold shrink-0'
+    : 'w-5 h-5 mt-0.5 sm:mt-0 rounded-full bg-gradient-to-br from-red-600 to-orange-500 text-white text-[10px] flex items-center justify-center font-bold shrink-0';
 
   const selectedLevelOption = copy.levels[formData.level];
 
@@ -1363,14 +1375,16 @@ export const MemberRegisterPage: React.FC = () => {
           </div>
         )}
 
-        <form
-          onSubmit={handleSubmit}
-          noValidate
-          data-register-card="true"
-          className={`dva-glass-panel relative overflow-hidden rounded-3xl backdrop-blur-2xl p-4 sm:p-8 ${
-            isXmas ? 'border-sky-200/30 shadow-[0_0_28px_rgba(125,211,252,0.14)]' : ''
-          }`}
-        >
+        <div className="relative">
+          {isXmas && <XmasCardSnowCap />}
+          <form
+            onSubmit={handleSubmit}
+            noValidate
+            data-register-card="true"
+            className={`dva-glass-panel relative overflow-hidden rounded-3xl backdrop-blur-2xl p-4 sm:p-8 ${
+              isXmas ? 'border-slate-200/25 shadow-[0_0_28px_rgba(186,230,253,0.12)]' : ''
+            }`}
+          >
           {isXmas && <XmasFrostCorners />}
 
           <div className="relative z-10 space-y-5 sm:space-y-6">
@@ -1382,8 +1396,8 @@ export const MemberRegisterPage: React.FC = () => {
 
           {/* Section 1: Basic Information */}
           <div className="my-2 sm:my-4 space-y-3.5 sm:space-y-5">
-            <h2 className="text-xs sm:text-sm font-extrabold text-white uppercase tracking-wider border-b border-white/10 pb-2.5 sm:pb-3 flex items-start sm:items-center gap-3">
-              <span className="w-5 h-5 mt-0.5 sm:mt-0 rounded-full bg-gradient-to-br from-red-600 to-orange-500 text-white text-[10px] flex items-center justify-center font-bold shrink-0">
+            <h2 className={sectionHeaderClass}>
+              <span className={sectionBadgeClass}>
                 1
               </span>
               <span>{copy.section1Title}</span>
@@ -1465,11 +1479,15 @@ export const MemberRegisterPage: React.FC = () => {
                         aria-pressed={isSelected}
                         className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer active:scale-[0.98] ${
                           isSelected
-                            ? 'border-orange-500/60 bg-orange-500/15 text-white shadow-[0_0_20px_rgba(249,115,22,0.2)]'
-                            : 'bg-white/[0.035] border-white/10 text-slate-300 hover:bg-white/[0.07] hover:border-white/20 hover:text-white'
+                            ? isXmas
+                              ? 'border-amber-400/60 bg-gradient-to-r from-rose-900/50 via-red-800/40 to-amber-600/25 text-amber-50 shadow-[inset_0_1px_0_rgba(254,243,199,0.22),0_0_20px_rgba(245,158,11,0.22)]'
+                              : 'border-orange-500/60 bg-orange-500/15 text-white shadow-[0_0_20px_rgba(249,115,22,0.2)]'
+                            : isXmas
+                              ? 'bg-white/[0.035] border-amber-200/[0.14] text-slate-300 hover:bg-amber-500/[0.06] hover:border-amber-300/30 hover:text-amber-50'
+                              : 'bg-white/[0.035] border-white/10 text-slate-300 hover:bg-white/[0.07] hover:border-white/20 hover:text-white'
                         }`}
                       >
-                        <span className={`font-extrabold tracking-wide ${isSelected ? 'text-orange-300' : 'text-slate-400'}`}>
+                        <span className={`font-extrabold tracking-wide ${isSelected ? (isXmas ? 'text-amber-300' : 'text-orange-300') : 'text-slate-400'}`}>
                           {pos}
                         </span>
                         <span className="opacity-40">·</span>
@@ -1685,8 +1703,8 @@ export const MemberRegisterPage: React.FC = () => {
 
           {/* Section 2: Physical Metrics */}
           <div className="my-2 sm:my-4 space-y-3.5 sm:space-y-5">
-            <h2 className="text-xs sm:text-sm font-extrabold text-white uppercase tracking-wider border-b border-white/10 pb-2.5 sm:pb-3 flex items-start sm:items-center gap-3">
-              <span className="w-5 h-5 mt-0.5 sm:mt-0 rounded-full bg-gradient-to-br from-red-600 to-orange-500 text-white text-[10px] flex items-center justify-center font-bold shrink-0">
+            <h2 className={sectionHeaderClass}>
+              <span className={sectionBadgeClass}>
                 2
               </span>
               <span>{copy.section2Title}</span>
@@ -1823,8 +1841,8 @@ export const MemberRegisterPage: React.FC = () => {
 
           {/* Section 3: Tactical Rotation & Contact */}
           <div className="my-2 sm:my-4 space-y-3.5 sm:space-y-5">
-            <h2 className="text-xs sm:text-sm font-extrabold text-white uppercase tracking-wider border-b border-white/10 pb-2.5 sm:pb-3 flex items-start sm:items-center gap-3">
-              <span className="w-5 h-5 mt-0.5 sm:mt-0 rounded-full bg-gradient-to-br from-red-600 to-orange-500 text-white text-[10px] flex items-center justify-center font-bold shrink-0">
+            <h2 className={sectionHeaderClass}>
+              <span className={sectionBadgeClass}>
                 3
               </span>
               <span>{copy.section3Title}</span>
@@ -1844,8 +1862,12 @@ export const MemberRegisterPage: React.FC = () => {
                       aria-pressed={formData.rotationKnowledge === item.id}
                       className={`dva-glass-pill !rounded-2xl p-3.5 text-left transition-all cursor-pointer ${
                         formData.rotationKnowledge === item.id
-                          ? '!border-orange-500/70 !bg-gradient-to-br from-orange-500/20 to-rose-600/20 text-white shadow-lg shadow-orange-950/30'
-                          : 'hover:!bg-white/10 text-slate-300 hover:text-white'
+                          ? isXmas
+                            ? '!border-amber-400/65 !bg-gradient-to-br from-rose-900/45 via-red-800/35 to-amber-500/25 text-amber-50 shadow-[inset_0_1px_0_rgba(254,243,199,0.2),0_8px_22px_rgba(217,119,6,0.22)]'
+                            : '!border-orange-500/70 !bg-gradient-to-br from-orange-500/20 to-rose-600/20 text-white shadow-lg shadow-orange-950/30'
+                          : isXmas
+                            ? '!border-amber-200/[0.14] hover:!border-amber-300/30 hover:!bg-amber-500/[0.06] text-slate-300 hover:text-amber-50'
+                            : 'hover:!bg-white/10 text-slate-300 hover:text-white'
                       }`}
                     >
                       <div className="font-bold text-xs sm:text-sm">{item.label}</div>
@@ -1974,29 +1996,48 @@ export const MemberRegisterPage: React.FC = () => {
 
           {/* Submit Button */}
           <div className="space-y-2.5">
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full flex items-center justify-center gap-3 py-3.5 px-6 rounded-full bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_28px_rgba(249,115,22,0.35)] active:scale-[0.98] transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
-            >
-              {isSubmitting ? (
-                <div className="flex flex-col items-center text-center">
-                  <span className="text-sm font-bold tracking-wide uppercase leading-tight">
-                    {copy.submitLoading}
+            <div className="relative">
+              {isXmas && <XmasButtonSnowRim />}
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className={`group/submit relative overflow-hidden w-full flex items-center justify-center gap-3 py-3.5 px-6 rounded-full text-white active:scale-[0.98] transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:pointer-events-none ${
+                  isXmas
+                    ? 'bg-gradient-to-r from-[#991B1B] via-[#C2410C] to-[#D97706] hover:brightness-110 border border-amber-200/35 shadow-[inset_0_1px_0_rgba(254,243,199,0.38),0_10px_30px_rgba(217,119,6,0.36)]'
+                    : 'bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_28px_rgba(249,115,22,0.35)]'
+                }`}
+              >
+                {isXmas && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 -translate-x-full group-hover/submit:translate-x-full transition-transform duration-700 ease-out bg-gradient-to-r from-transparent via-amber-100/25 to-transparent"
+                  />
+                )}
+                {isSubmitting ? (
+                  <div className="relative z-10 flex flex-col items-center text-center">
+                    <span className="text-sm font-bold tracking-wide uppercase leading-tight">
+                      {copy.submitLoading}
+                    </span>
+                    <span className="text-xs font-medium text-white/90 leading-tight">
+                      {copy.submitLoadingSub}
+                    </span>
+                  </div>
+                ) : (
+                  <span className="relative z-10 inline-flex items-center gap-3">
+                    {isXmas ? (
+                      <XmasSubmitAntlers>
+                        <UserPlus className="w-5 h-5 flex-shrink-0 text-amber-100" />
+                      </XmasSubmitAntlers>
+                    ) : (
+                      <UserPlus className="w-5 h-5 flex-shrink-0" />
+                    )}
+                    <span className="text-sm font-bold tracking-wide uppercase leading-tight text-white">
+                      {copy.submitIdle}
+                    </span>
                   </span>
-                  <span className="text-xs font-medium text-white/90 leading-tight">
-                    {copy.submitLoadingSub}
-                  </span>
-                </div>
-              ) : (
-                <>
-                  <UserPlus className="w-5 h-5 flex-shrink-0" />
-                  <span className="text-sm font-bold tracking-wide uppercase leading-tight text-white">
-                    {copy.submitIdle}
-                  </span>
-                </>
-              )}
-            </button>
+                )}
+              </button>
+            </div>
 
             <p className="text-center text-[11px] sm:text-xs text-slate-400/90 leading-relaxed px-2">
               {copy.inAppBrowserHintPrefix}
@@ -2004,7 +2045,8 @@ export const MemberRegisterPage: React.FC = () => {
             </p>
           </div>
           </div>
-        </form>
+          </form>
+        </div>
       </div>
     </div>
   );

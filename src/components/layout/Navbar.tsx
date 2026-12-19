@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import { User as UserType } from '../../types';
 import { authService } from '../../services/api';
+import { useSystemStatus } from '../../context/SystemStatusContext';
+import { XmasLogoAntlers } from '../common/SeasonalOverlay';
 
 interface NavbarProps {
   currentUser: UserType;
@@ -40,6 +42,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenAuth 
 }) => {
   const { t, i18n } = useTranslation('common');
+  const { seasonalTheme } = useSystemStatus();
+  const isXmas = seasonalTheme === 'WINTER_XMAS';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [servicesDropdownOpen, setServicesDropdownOpen] = useState(false);
@@ -269,33 +273,36 @@ export const Navbar: React.FC<NavbarProps> = ({
       >
         {/* Brand Wordmark & Dynamic Logo Slot */}
         <Link to="/" className="flex items-center gap-2 sm:gap-2.5 text-white group whitespace-nowrap shrink-0">
-          <div
-            className={`overflow-hidden bg-gradient-to-br from-red-600 to-orange-500 flex items-center justify-center shadow-lg shadow-red-900/30 group-hover:scale-105 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] shrink-0 relative ${
-              compactNav ? 'w-8 h-8 rounded-xl' : 'w-9 h-9 sm:w-10 sm:h-10 rounded-2xl'
-            }`}
-          >
-            <img
-              src="/logo.webp"
-              alt="DVA Logo"
-              width={40}
-              height={40}
-              decoding="async"
-              className="w-full h-full object-contain"
-              onError={(e) => {
-                (e.target as HTMLElement).style.display = 'none';
-                const fallback = (e.target as HTMLElement).nextElementSibling;
-                if (fallback) (fallback as HTMLElement).style.display = 'flex';
-              }}
-            />
-            <div className="hidden items-center justify-center w-full h-full text-white">
-              <svg className="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <path d="m4.93 4.93 4.24 4.24" />
-                <path d="m14.83 9.17 4.24-4.24" />
-                <path d="m14.83 14.83 4.24 4.24" />
-                <path d="m9.17 14.83-4.24 4.24" />
-                <circle cx="12" cy="12" r="4" />
-              </svg>
+          <div className="relative shrink-0">
+            {isXmas && !isAdminRoute && <XmasLogoAntlers size="sm" />}
+            <div
+              className={`overflow-hidden bg-gradient-to-br from-red-600 to-orange-500 flex items-center justify-center shadow-lg shadow-red-900/30 group-hover:scale-105 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] relative ${
+                compactNav ? 'w-8 h-8 rounded-xl' : 'w-9 h-9 sm:w-10 sm:h-10 rounded-2xl'
+              }`}
+            >
+              <img
+                src="/logo.webp"
+                alt="DVA Logo"
+                width={40}
+                height={40}
+                decoding="async"
+                className="w-full h-full object-contain"
+                onError={(e) => {
+                  (e.target as HTMLElement).style.display = 'none';
+                  const fallback = (e.target as HTMLElement).nextElementSibling;
+                  if (fallback) (fallback as HTMLElement).style.display = 'flex';
+                }}
+              />
+              <div className="hidden items-center justify-center w-full h-full text-white">
+                <svg className="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="m4.93 4.93 4.24 4.24" />
+                  <path d="m14.83 9.17 4.24-4.24" />
+                  <path d="m14.83 14.83 4.24 4.24" />
+                  <path d="m9.17 14.83-4.24 4.24" />
+                  <circle cx="12" cy="12" r="4" />
+                </svg>
+              </div>
             </div>
           </div>
           <div className="flex flex-col">

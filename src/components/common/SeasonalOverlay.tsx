@@ -457,43 +457,211 @@ const SnowflakeThinIcon: React.FC<{ className?: string }> = ({ className = 'w-3.
   </svg>
 );
 
-/** Crystalline ice-frost corner frond (mirrored cleanly across corners) */
+/** Deterministic micro frost-grain stipple (computed once at module load — 0 runtime cost) */
+interface FrostSpeck {
+  x: number;
+  y: number;
+  s: number;
+  o: number;
+}
+
+const FROST_CORNER_SPECKS: FrostSpeck[] = (() => {
+  let seed = 20261220;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const specks: FrostSpeck[] = [];
+  // Dense, velvety fine frost-grain stipple heavily concentrated at corner (0,0) and softly fading along edges
+  for (let i = 0; i < 280; i++) {
+    let x: number;
+    let y: number;
+    const mode = rand();
+    if (mode < 0.42) {
+      // Very dense frozen corner core (tight milky frost texture)
+      const r = Math.pow(rand(), 1.85) * 78;
+      const angle = rand() * (Math.PI / 2);
+      x = Math.cos(angle) * r;
+      y = Math.sin(angle) * r;
+    } else if (mode < 0.68) {
+      // Soft mid-range corner scatter
+      const r = Math.pow(rand(), 1.4) * 145;
+      const angle = rand() * (Math.PI / 2);
+      x = Math.cos(angle) * r;
+      y = Math.sin(angle) * r;
+    } else if (mode < 0.88) {
+      // Smooth top-rim frost mist creep
+      x = rand() * 205;
+      y = Math.pow(rand(), 2.4) * 44;
+    } else {
+      // Smooth side-rim frost mist creep
+      x = Math.pow(rand(), 2.4) * 42;
+      y = rand() * 135;
+    }
+    const dist = Math.hypot(x * 0.72, y);
+    const fade = Math.max(0.06, Math.pow(1 - Math.min(1, dist / 160), 1.25));
+    specks.push({
+      x: Math.round(x * 10) / 10,
+      y: Math.round(y * 10) / 10,
+      s: Math.round((0.55 + rand() * 1.15) * 10) / 10,
+      o: Math.round((0.18 + rand() * 0.68) * fade * 100) / 100,
+    });
+  }
+  return specks;
+})();
+
+/** Dense, fine frosted-glass corner ice: smooth frosty mist + fine stipple grain + delicate non-crossing ice needles */
 const FrostCornerSvg: React.FC<{ className?: string }> = ({ className = '' }) => {
   const gradId = useId();
+  const coreId = useId();
   return (
     <svg
-      viewBox="0 0 112 112"
+      viewBox="0 0 220 160"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={`w-20 h-20 sm:w-28 sm:h-28 pointer-events-none select-none ${className}`}
+      className={`w-[155px] h-[112px] sm:w-[220px] sm:h-[160px] pointer-events-none select-none ${className}`}
       aria-hidden="true"
     >
       <defs>
-        <radialGradient id={gradId} cx="0%" cy="0%" r="100%">
-          <stop offset="0%" stopColor="#bae6fd" stopOpacity="0.34" />
-          <stop offset="45%" stopColor="#7dd3fc" stopOpacity="0.12" />
-          <stop offset="100%" stopColor="#7dd3fc" stopOpacity="0" />
+        {/* Outer soft frosty veil fading smoothly into dark glass */}
+        <radialGradient id={gradId} cx="0%" cy="0%" r="96%" fx="2%" fy="2%">
+          <stop offset="0%" stopColor="#f1f5f9" stopOpacity="0.46" />
+          <stop offset="22%" stopColor="#dbeafe" stopOpacity="0.26" />
+          <stop offset="48%" stopColor="#cbd5e1" stopOpacity="0.11" />
+          <stop offset="76%" stopColor="#94a3b8" stopOpacity="0.03" />
+          <stop offset="100%" stopColor="#94a3b8" stopOpacity="0" />
+        </radialGradient>
+        {/* Dense frozen ice buildup hugging the inner corner pocket */}
+        <radialGradient id={coreId} cx="0%" cy="0%" r="48%" fx="0%" fy="0%">
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.42" />
+          <stop offset="42%" stopColor="#e0f2fe" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#bae6fd" stopOpacity="0" />
         </radialGradient>
       </defs>
-      {/* Soft icy glass rim mist */}
-      <rect width="112" height="112" fill={`url(#${gradId})`} />
-      {/* Delicate crystal ice needles */}
-      <g stroke="#bae6fd" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M2 2 L44 44" strokeWidth="1.1" strokeOpacity="0.6" />
-        <path d="M16 16 L16 5 M16 16 L5 16" strokeWidth="1" strokeOpacity="0.55" />
-        <path d="M28 28 L28 14 M28 28 L14 28" strokeWidth="0.9" strokeOpacity="0.45" />
-        <path d="M38 38 L38 27 M38 38 L27 38" strokeWidth="0.75" strokeOpacity="0.35" />
-        <path d="M2 6 L68 6 M22 6 L30 14 M42 6 L50 13 M56 6 L62 11" strokeWidth="0.85" strokeOpacity="0.48" />
-        <path d="M6 2 L6 68 M6 22 L14 30 M6 42 L13 50 M6 56 L11 62" strokeWidth="0.85" strokeOpacity="0.48" />
+
+      {/* Smooth layered frosted-ice condensation (dense at corner, velvety fade outward) */}
+      <rect width="220" height="160" fill={`url(#${gradId})`} />
+      <rect width="120" height="100" fill={`url(#${coreId})`} />
+
+      {/* Delicate, ultra-fine feathered frost needles (no crossing web lines) */}
+      <g stroke="#f1f5f9" strokeLinecap="round" strokeLinejoin="round">
+        {/* Soft corner ice fern 1 */}
+        <path
+          d="M4 4 L28 24 M12 11 L17 5 M12 11 L6 16 M20 17 L26 12 M20 17 L15 23"
+          strokeWidth="0.65"
+          strokeOpacity="0.34"
+        />
+        {/* Soft corner ice fern 2 */}
+        <path
+          d="M2 16 L20 34 M9 23 L16 20 M9 23 L5 29 M15 29 L22 27"
+          strokeWidth="0.55"
+          strokeOpacity="0.28"
+        />
+        {/* Soft corner ice fern 3 */}
+        <path
+          d="M18 2 L38 16 M26 8 L32 3 M26 8 L23 14 M33 13 L39 9"
+          strokeWidth="0.55"
+          strokeOpacity="0.28"
+        />
+        {/* Fine short rime sprigs hanging gently from top rim */}
+        <path
+          d="M54 0 L59 12 M57 6 L63 4 M57 7 L51 10"
+          strokeWidth="0.55"
+          strokeOpacity="0.26"
+        />
+        <path
+          d="M88 0 L84 11 M86 5 L92 8 M86 6 L80 9"
+          strokeWidth="0.5"
+          strokeOpacity="0.22"
+        />
+        <path
+          d="M126 0 L130 9 M128 4 L134 6"
+          strokeWidth="0.45"
+          strokeOpacity="0.16"
+        />
+        {/* Fine short rime sprig along side rim */}
+        <path
+          d="M0 52 L11 56 M5 54 L9 49 M6 54 L10 60"
+          strokeWidth="0.5"
+          strokeOpacity="0.22"
+        />
       </g>
-      {/* Tiny glistening ice-crystal sparkles */}
-      <circle cx="20" cy="11" r="1.1" fill="#e0f2fe" fillOpacity="0.7" />
-      <circle cx="11" cy="20" r="1.1" fill="#e0f2fe" fillOpacity="0.7" />
-      <circle cx="34" cy="18" r="0.9" fill="#7dd3fc" fillOpacity="0.6" />
-      <circle cx="18" cy="34" r="0.9" fill="#7dd3fc" fillOpacity="0.6" />
-      <circle cx="48" cy="12" r="0.8" fill="#bae6fd" fillOpacity="0.5" />
-      <circle cx="12" cy="48" r="0.8" fill="#bae6fd" fillOpacity="0.5" />
+
+      {/* Ultra-fine stippled ice-crystal dust (dense frosted-window texture) */}
+      <g fill="#f1f5f9">
+        {FROST_CORNER_SPECKS.map((sp, idx) => (
+          <rect key={idx} x={sp.x} y={sp.y} width={sp.s} height={sp.s} rx={0.2} fillOpacity={sp.o} />
+        ))}
+      </g>
     </svg>
+  );
+};
+
+/** Soft, natural pillowy snowdrift resting flush along a rounded card's top border */
+export const XmasCardSnowCap: React.FC<{ className?: string }> = ({ className = '' }) => {
+  const fillGradId = useId();
+  const edgeFadeId = useId();
+  const maskId = useId();
+
+  return (
+    <div
+      aria-hidden="true"
+      data-xmas-snow-cap="true"
+      className={`pointer-events-none select-none absolute -top-[8px] sm:-top-[9px] inset-x-4 sm:inset-x-5 z-20 ${className}`}
+    >
+      {/* #2 — Peeking chunky brown reindeer antlers rising gently from behind the snowdrift mound */}
+      <span
+        data-xmas-snow-antlers="true"
+        className="pointer-events-none select-none absolute -top-[24px] sm:-top-[28px] right-7 sm:right-12 z-0 flex items-end gap-1.5 drop-shadow-[0_2px_8px_rgba(0,0,0,0.55)]"
+      >
+        <AntlerBranchSvg className="w-7 h-7 sm:w-8 sm:h-8 -rotate-8" />
+        <span className="w-2 h-2 rounded-full bg-rose-500 border border-rose-200/50 shadow-[0_0_8px_rgba(244,63,94,0.9)] mb-1.5" />
+        <AntlerBranchSvg className="w-7 h-7 sm:w-8 sm:h-8 -scale-x-100 rotate-8" />
+      </span>
+
+      <svg
+        viewBox="0 0 800 24"
+        preserveAspectRatio="none"
+        className="relative z-10 w-full h-[10px] sm:h-[11px] block"
+        aria-hidden="true"
+      >
+        <defs>
+          {/* Soft snowy crest fading cleanly into cool ice-blue at the contact seam */}
+          <linearGradient id={fillGradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#f8fafc" stopOpacity="0.95" />
+            <stop offset="55%" stopColor="#e2effd" stopOpacity="0.92" />
+            <stop offset="100%" stopColor="#cbdcf2" stopOpacity="0.82" />
+          </linearGradient>
+          {/* Smooth horizontal taper so both tips melt gently into the rounded corner shoulders */}
+          <linearGradient id={edgeFadeId} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0" />
+            <stop offset="4%" stopColor="#ffffff" stopOpacity="0.88" />
+            <stop offset="9%" stopColor="#ffffff" stopOpacity="1" />
+            <stop offset="91%" stopColor="#ffffff" stopOpacity="1" />
+            <stop offset="96%" stopColor="#ffffff" stopOpacity="0.88" />
+            <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+          </linearGradient>
+          <mask id={maskId}>
+            <rect width="800" height="24" fill={`url(#${edgeFadeId})`} />
+          </mask>
+        </defs>
+
+        <g mask={`url(#${maskId})`}>
+          {/* Full organic snow mound seated flush along y=24 (overlaps 2px onto top glass border: zero gap) */}
+          <path
+            d="M0 24
+               C16 17, 46 11, 88 12
+               C132 13, 168 5, 224 8
+               C276 11, 314 14, 368 10
+               C422 6, 468 3, 524 8
+               C576 12, 618 11, 668 8
+               C714 5, 756 10, 782 17
+               C791 20, 796 22, 800 24 Z"
+            fill={`url(#${fillGradId})`}
+          />
+        </g>
+      </svg>
+    </div>
   );
 };
 
@@ -506,15 +674,154 @@ export const XmasFrostCorners: React.FC = () => (
   </div>
 );
 
+/** Chunky, plush chestnut-brown reindeer antler (filled silhouette with soft felt shading & warm rim) */
+const AntlerBranchSvg: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => {
+  const fillId = useId();
+  const hiId = useId();
+  return (
+    <svg
+      viewBox="0 0 64 76"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-hidden="true"
+    >
+      <defs>
+        {/* Warm plush chestnut-brown felt shading */}
+        <linearGradient id={fillId} x1="18%" y1="4%" x2="82%" y2="96%">
+          <stop offset="0%" stopColor="#D48440" />
+          <stop offset="42%" stopColor="#A55722" />
+          <stop offset="82%" stopColor="#7C3C14" />
+          <stop offset="100%" stopColor="#5C2A0C" />
+        </linearGradient>
+        {/* Subtle warm caramel inner rim sheen so brown antlers pop cleanly on dark glass */}
+        <linearGradient id={hiId} x1="15%" y1="0%" x2="85%" y2="100%">
+          <stop offset="0%" stopColor="#F6C58F" stopOpacity="0.82" />
+          <stop offset="55%" stopColor="#C87A3B" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#4A2008" stopOpacity="0.7" />
+        </linearGradient>
+      </defs>
+      {/* Plump rounded left reindeer antler matching felt reference:
+          base stem + lower outer brow nub + 3-lobed outer palm + middle inner nub + 3-lobed top crown */}
+      <path
+        d="M44 73
+           L54 70
+           C52 61, 49 52, 46 44
+           C51 39, 55 34, 56 29
+           C57 25, 53 22, 49 24
+           C46 26, 44 29, 42 32
+           C40 27, 39 22, 39 17
+           C40 12, 37 8, 33 9
+           C30 10, 29 13, 29 16
+           C27 10, 23 3, 18 3
+           C14 3, 12 7, 14 12
+           C16 15, 17 17, 17 18
+           C13 15, 8 15, 7 19
+           C6 22, 9 26, 15 29
+           C21 32, 27 36, 30 41
+           C26 38, 22 33, 17 31
+           C13 29, 10 32, 11 36
+           C11 37, 12 38, 12 38
+           C8 35, 3 36, 3 40
+           C3 43, 6 45, 9 46
+           C5 46, 2 49, 4 53
+           C6 56, 12 56, 19 54
+           C26 53, 32 54, 36 58
+           C38 60, 39 62, 40 65
+           C36 61, 30 58, 26 60
+           C23 62, 24 67, 29 70
+           C34 72, 39 73, 44 73 Z"
+        fill={`url(#${fillId})`}
+        stroke={`url(#${hiId})`}
+        strokeWidth="2.1"
+        strokeLinejoin="round"
+      />
+      {/* Subtle plush center highlight streak for 3D felt warmth */}
+      <path
+        d="M46 65 C44 55, 39 45, 33 34 C28 26, 23 18, 19 10 M31 46 C24 44, 17 44, 10 47"
+        stroke="#F6C58F"
+        strokeOpacity="0.28"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+};
+
+/** #1 — Merry Christmas tag framed by chunky plush brown reindeer antlers */
 export const XmasMerryTag: React.FC<{ className?: string }> = ({ className = '' }) => (
   <span
     data-xmas-merry-tag="true"
-    className={`inline-flex items-center gap-1.5 rounded-full bg-sky-300/[0.08] border border-sky-200/25 px-3 py-1 text-[11px] font-medium text-sky-100 tracking-wide shadow-[0_0_16px_rgba(125,211,252,0.14)] ${className}`}
+    className={`inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-rose-500/[0.14] via-amber-500/[0.10] to-sky-300/[0.08] border border-amber-200/25 px-3 py-1 text-[11px] font-medium text-amber-100 tracking-wide shadow-[0_0_16px_rgba(251,191,36,0.14)] ${className}`}
   >
-    <SnowflakeThinIcon className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+    <AntlerBranchSvg className="w-4 h-4 shrink-0 drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]" />
+    <SnowflakeThinIcon className="w-3 h-3 text-amber-200 shrink-0" />
     <span>Merry Christmas</span>
+    <AntlerBranchSvg className="w-4 h-4 -scale-x-100 shrink-0 drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]" />
   </span>
 );
+
+/** #3 — Cute chunky brown reindeer antlers perched atop the DVA round logo (Navbar & /login) */
+export const XmasLogoAntlers: React.FC<{ size?: 'sm' | 'md' | 'lg' }> = ({ size = 'sm' }) => {
+  const layout =
+    size === 'lg'
+      ? { wrap: '-top-6 -inset-x-4', antler: 'w-11 h-11' }
+      : size === 'md'
+        ? { wrap: '-top-3.5 -inset-x-2', antler: 'w-6 h-6' }
+        : { wrap: '-top-3 -inset-x-2', antler: 'w-5 h-5' };
+
+  return (
+    <span
+      aria-hidden="true"
+      data-xmas-logo-antlers={size}
+      className={`pointer-events-none select-none absolute ${layout.wrap} z-20 flex items-end justify-between drop-shadow-[0_2px_6px_rgba(0,0,0,0.55)]`}
+    >
+      <AntlerBranchSvg className={`${layout.antler} -rotate-6`} />
+      <AntlerBranchSvg className={`${layout.antler} -scale-x-100 rotate-6`} />
+    </span>
+  );
+};
+
+/** #4 — Plush brown antler crest hugging the Submit button icon */
+export const XmasSubmitAntlers: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <span className="relative inline-flex items-center gap-1.5" data-xmas-submit-antlers="true">
+    <AntlerBranchSvg className="w-5 h-5 -rotate-6 drop-shadow-[0_1px_4px_rgba(0,0,0,0.5)] shrink-0" />
+    {children}
+    <AntlerBranchSvg className="w-5 h-5 -scale-x-100 rotate-6 drop-shadow-[0_1px_4px_rgba(0,0,0,0.5)] shrink-0" />
+  </span>
+);
+
+/** Ultra-thin feathered snow dust resting gently on the upper rim of festive Submit buttons */
+export const XmasButtonSnowRim: React.FC = () => {
+  const maskId = useId();
+  const fadeId = useId();
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none select-none absolute -top-[4px] inset-x-7 sm:inset-x-10 z-20 block"
+    >
+      <svg viewBox="0 0 400 10" preserveAspectRatio="none" className="w-full h-[5px] block">
+        <defs>
+          <linearGradient id={fadeId} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0" />
+            <stop offset="10%" stopColor="#ffffff" stopOpacity="0.95" />
+            <stop offset="90%" stopColor="#ffffff" stopOpacity="0.95" />
+            <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+          </linearGradient>
+          <mask id={maskId}>
+            <rect width="400" height="10" fill={`url(#${fadeId})`} />
+          </mask>
+        </defs>
+        <path
+          mask={`url(#${maskId})`}
+          d="M0 10 C22 5, 60 3, 108 5 C156 7, 194 2, 248 4 C302 6, 344 3, 380 6 C390 7, 396 9, 400 10 Z"
+          fill="#fef9c3"
+          fillOpacity="0.88"
+        />
+      </svg>
+    </span>
+  );
+};
 
 const FestiveSparkleStar: React.FC<{ className?: string; color?: string }> = ({
   className = 'w-4 h-4',
@@ -551,7 +858,7 @@ export const XmasHomeBannerSection: React.FC<{ commercePaused?: boolean }> = ({ 
               <span>Seasonal Special • Winter 2026</span>
             </span>
 
-            <h2 className="font-heading font-black italic text-3xl sm:text-5xl text-transparent bg-clip-text bg-gradient-to-r from-sky-100 via-white to-amber-200 tracking-tight drop-shadow-[0_4px_20px_rgba(186,230,253,0.22)]">
+            <h2 className="font-heading font-black italic text-3xl sm:text-5xl leading-tight px-3 py-1 text-transparent bg-clip-text bg-gradient-to-r from-sky-100 via-white to-amber-200 tracking-tight drop-shadow-[0_4px_20px_rgba(186,230,253,0.22)]">
               Merry Christmas
             </h2>
 

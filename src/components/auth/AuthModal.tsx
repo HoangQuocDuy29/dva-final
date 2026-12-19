@@ -5,7 +5,7 @@ import { User as UserType } from '../../types';
 import { authService } from '../../services/api';
 import { RippleOrigin } from '../WaterRippleReveal';
 import { useSystemStatus } from '../../context/SystemStatusContext';
-import { XmasFrostCorners, XmasMerryTag } from '../common/SeasonalOverlay';
+import { XmasButtonSnowRim, XmasCardSnowCap, XmasFrostCorners, XmasLogoAntlers, XmasMerryTag, XmasSubmitAntlers } from '../common/SeasonalOverlay';
 
 const HUB_ROLES = new Set(['SUPERADMIN', 'ADMIN', 'CAPTAIN', 'COACH', 'STAFF']);
 export const getPostLoginPath = (role?: string) => (HUB_ROLES.has(role || '') ? '/admin/dashboard' : '/');
@@ -104,8 +104,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
     >
       {isPage && (
         <div className="flex flex-col items-center gap-2.5 mb-6">
-          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden border border-white/15 bg-white/[0.05] p-0.5 shadow-[0_8px_28px_rgba(249,115,22,0.28)] mx-auto">
-            <img src="/logo.webp" alt="DVA Volleyball Club" width={80} height={80} decoding="async" className="w-full h-full object-cover rounded-full" />
+          <div className="relative mx-auto">
+            {isXmas && <XmasLogoAntlers size="lg" />}
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden border border-white/15 bg-white/[0.05] p-0.5 shadow-[0_8px_28px_rgba(249,115,22,0.28)]">
+              <img src="/logo.webp" alt="DVA Volleyball Club" width={80} height={80} decoding="async" className="w-full h-full object-cover rounded-full" />
+            </div>
           </div>
           <span className="font-heading font-black text-sm tracking-[0.2em] uppercase text-white/90">DVA VOLLEYBALL</span>
         </div>
@@ -121,12 +124,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           className="pointer-events-none absolute -bottom-12 -right-10 w-52 h-52 rounded-full bg-orange-500/20 blur-3xl"
         />
 
+        {isXmas && <XmasCardSnowCap />}
+
         {/* Main Frosted Glass Card */}
         <div
           onAnimationEnd={(e) => { if (e.animationName === 'dva-shake-glow') setShakeKey(0); }}
           className={`dva-glass-panel relative w-full rounded-3xl bg-white/[0.04] border overflow-hidden text-white max-h-[90vh] flex flex-col ${
             isXmas
-              ? 'border-sky-200/30 shadow-[0_0_28px_rgba(125,211,252,0.14)]'
+              ? 'border-slate-200/25 shadow-[0_0_28px_rgba(186,230,253,0.12)]'
               : 'border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.65)]'
           } ${shakeKey > 0 ? 'animate-dva-shake' : ''}`}
         >
@@ -141,20 +146,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           {/* Header */}
           <div className="relative z-10 px-5 sm:px-6 pt-5 pb-4 border-b border-white/10 flex items-start justify-between gap-3 shrink-0">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-11 h-11 rounded-full bg-white/[0.06] border border-white/15 p-0.5 flex items-center justify-center shadow-lg shrink-0 overflow-hidden">
-                {!logoFailed ? (
-                  <img
-                    src="/logo.webp"
-                    alt="DVA Volleyball Club"
-                    width={44}
-                    height={44}
-                    decoding="async"
-                    onError={() => setLogoFailed(true)}
-                    className="w-full h-full object-cover rounded-full"
-                  />
-                ) : (
-                  <span className="font-heading font-black text-xs tracking-tight text-white">DVA</span>
-                )}
+              <div className="relative shrink-0">
+                {isXmas && <XmasLogoAntlers size="md" />}
+                <div className="w-11 h-11 rounded-full bg-white/[0.06] border border-white/15 p-0.5 flex items-center justify-center shadow-lg overflow-hidden">
+                  {!logoFailed ? (
+                    <img
+                      src="/logo.webp"
+                      alt="DVA Volleyball Club"
+                      width={44}
+                      height={44}
+                      decoding="async"
+                      onError={() => setLogoFailed(true)}
+                      className="w-full h-full object-cover rounded-full"
+                    />
+                  ) : (
+                    <span className="font-heading font-black text-xs tracking-tight text-white">DVA</span>
+                  )}
+                </div>
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5 mb-1">
@@ -191,8 +199,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
                 <label htmlFor="auth-email" className="block font-semibold text-slate-300 mb-1.5">
                   Email Address
                 </label>
-                <div className={`relative group rounded-2xl bg-white/[0.05] border ${message ? 'border-rose-500/50' : 'border-white/10'} focus-within:border-orange-500/60 focus-within:bg-white/[0.08] transition-all`}>
-                  <Mail className="w-4 h-4 text-white/40 group-focus-within:text-orange-400 transition-colors absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <div
+                  className={`relative group rounded-2xl bg-white/[0.05] border ${
+                    message
+                      ? 'border-rose-500/50'
+                      : isXmas
+                        ? 'border-amber-200/[0.16] shadow-[inset_0_1px_0_rgba(254,243,199,0.12)]'
+                        : 'border-white/10'
+                  } ${
+                    isXmas
+                      ? 'focus-within:border-amber-400/70 focus-within:bg-amber-500/[0.06] focus-within:ring-4 focus-within:ring-amber-400/15'
+                      : 'focus-within:border-orange-500/60 focus-within:bg-white/[0.08]'
+                  } transition-all`}
+                >
+                  <Mail className={`w-4 h-4 text-white/40 ${isXmas ? 'group-focus-within:text-amber-300' : 'group-focus-within:text-orange-400'} transition-colors absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none`} />
                   <input
                     type="email"
                     name="email"
@@ -211,8 +231,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
                 <label htmlFor="auth-password" className="block font-semibold text-slate-300 mb-1.5">
                   Password
                 </label>
-                <div className={`relative group rounded-2xl bg-white/[0.05] border ${message ? 'border-rose-500/50' : 'border-white/10'} focus-within:border-orange-500/60 focus-within:bg-white/[0.08] transition-all`}>
-                  <Lock className="w-4 h-4 text-white/40 group-focus-within:text-orange-400 transition-colors absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <div
+                  className={`relative group rounded-2xl bg-white/[0.05] border ${
+                    message
+                      ? 'border-rose-500/50'
+                      : isXmas
+                        ? 'border-amber-200/[0.16] shadow-[inset_0_1px_0_rgba(254,243,199,0.12)]'
+                        : 'border-white/10'
+                  } ${
+                    isXmas
+                      ? 'focus-within:border-amber-400/70 focus-within:bg-amber-500/[0.06] focus-within:ring-4 focus-within:ring-amber-400/15'
+                      : 'focus-within:border-orange-500/60 focus-within:bg-white/[0.08]'
+                  } transition-all`}
+                >
+                  <Lock className={`w-4 h-4 text-white/40 ${isXmas ? 'group-focus-within:text-amber-300' : 'group-focus-within:text-orange-400'} transition-colors absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none`} />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     name="password"
@@ -258,27 +290,49 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
                 </div>
               )}
 
-              <button
-                ref={submitBtnRef}
-                type="submit"
-                disabled={isLoading}
-                onClick={(e) => {
-                  if (e.clientX || e.clientY) clickOriginRef.current = { x: e.clientX, y: e.clientY };
-                }}
-                className="group w-full py-3 px-4 rounded-full font-bold text-xs sm:text-[13px] text-white bg-gradient-to-r from-rose-600 via-red-500 to-orange-500 shadow-[0_8px_24px_rgba(249,115,22,0.35)] hover:brightness-110 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer mt-2 disabled:opacity-55 disabled:cursor-not-allowed"
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Authenticating...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Sign In</span>
-                    <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
-                  </>
-                )}
-              </button>
+              <div className="relative mt-2">
+                {isXmas && <XmasButtonSnowRim />}
+                <button
+                  ref={submitBtnRef}
+                  type="submit"
+                  disabled={isLoading}
+                  onClick={(e) => {
+                    if (e.clientX || e.clientY) clickOriginRef.current = { x: e.clientX, y: e.clientY };
+                  }}
+                  className={`group relative overflow-hidden w-full py-3 px-4 rounded-full font-bold text-xs sm:text-[13px] text-white hover:brightness-110 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed ${
+                    isXmas
+                      ? 'bg-gradient-to-r from-[#991B1B] via-[#C2410C] to-[#D97706] border border-amber-200/35 shadow-[inset_0_1px_0_rgba(254,243,199,0.35),0_8px_26px_rgba(217,119,6,0.34)]'
+                      : 'bg-gradient-to-r from-rose-600 via-red-500 to-orange-500 shadow-[0_8px_24px_rgba(249,115,22,0.35)]'
+                  }`}
+                >
+                  {isXmas && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-out bg-gradient-to-r from-transparent via-amber-100/25 to-transparent"
+                    />
+                  )}
+                  <span className="relative z-10 inline-flex items-center gap-2">
+                    {isLoading ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Authenticating...</span>
+                      </>
+                    ) : (
+                      isXmas ? (
+                        <XmasSubmitAntlers>
+                          <span>Sign In</span>
+                          <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 text-amber-100" />
+                        </XmasSubmitAntlers>
+                      ) : (
+                        <>
+                          <span>Sign In</span>
+                          <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+                        </>
+                      )
+                    )}
+                  </span>
+                </button>
+              </div>
             </form>
           </div>
         </div>
