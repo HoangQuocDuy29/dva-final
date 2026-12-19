@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import { VolleyballPosition, PlayerGender, PlayerLevel, RotationKnowledge, MemberApplication } from '../types';
 import { ApiError, memberService, googleScriptSyncService } from '../services/api';
+import { useSystemStatus } from '../context/SystemStatusContext';
+import { XmasFrostCorners, XmasMerryTag } from '../components/common/SeasonalOverlay';
 
 type PageLang = 'vi' | 'en';
 
@@ -584,6 +586,8 @@ const createInitialFormData = (level: PlayerLevel) => ({
 
 export const MemberRegisterPage: React.FC = () => {
   const { i18n } = useTranslation('common');
+  const { seasonalTheme } = useSystemStatus();
+  const isXmas = seasonalTheme === 'WINTER_XMAS';
   const [searchParams] = useSearchParams();
 
   const initialLevel = (() => {
@@ -1362,8 +1366,20 @@ export const MemberRegisterPage: React.FC = () => {
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="dva-glass-panel rounded-3xl backdrop-blur-2xl p-4 sm:p-8 space-y-5 sm:space-y-6"
+          data-register-card="true"
+          className={`dva-glass-panel relative overflow-hidden rounded-3xl backdrop-blur-2xl p-4 sm:p-8 ${
+            isXmas ? 'border-sky-200/30 shadow-[0_0_28px_rgba(125,211,252,0.14)]' : ''
+          }`}
         >
+          {isXmas && <XmasFrostCorners />}
+
+          <div className="relative z-10 space-y-5 sm:space-y-6">
+          {isXmas && (
+            <div className="flex items-center justify-between gap-2 -mb-1">
+              <XmasMerryTag />
+            </div>
+          )}
+
           {/* Section 1: Basic Information */}
           <div className="my-2 sm:my-4 space-y-3.5 sm:space-y-5">
             <h2 className="text-xs sm:text-sm font-extrabold text-white uppercase tracking-wider border-b border-white/10 pb-2.5 sm:pb-3 flex items-start sm:items-center gap-3">
@@ -1986,6 +2002,7 @@ export const MemberRegisterPage: React.FC = () => {
               {copy.inAppBrowserHintPrefix}
               <span className="text-slate-200 font-semibold">{copy.inAppBrowserHintAction}</span>.
             </p>
+          </div>
           </div>
         </form>
       </div>

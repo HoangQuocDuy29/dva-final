@@ -30,6 +30,7 @@ systemRouter.patch(
         message: data.message !== undefined ? data.message : undefined,
         pauseStartDate: resolveDate('pauseStartDate'),
         pauseEndDate: resolveDate('pauseEndDate'),
+        seasonalTheme: data.seasonalTheme !== undefined ? data.seasonalTheme : undefined,
       },
       req.user?.email
     );

@@ -21,6 +21,7 @@ import { formatEnglishDate } from '../utils/date';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import { DEFAULT_LEADERSHIP_FALLBACK, getLeadershipInitials, getLeadershipTheme } from '../utils/leadership';
 import { SlowServerPill } from '../components/common/GlassLoading';
+import { XmasHomeBannerSection } from '../components/common/SeasonalOverlay';
 import { useSystemStatus } from '../context/SystemStatusContext';
 
 // Standardized Luminous Glassmorphism button tokens for Home cards (single-layer GPU: no nested backdrop-blur)
@@ -85,7 +86,7 @@ const LeadershipCard: React.FC<{ member: LeadershipMember }> = ({ member }) => {
 };
 
 export const HomePage: React.FC = () => {
-  const { commercePaused } = useSystemStatus();
+  const { commercePaused, seasonalTheme } = useSystemStatus();
   const [initialCache] = useState(() => homeService.getCachedSummary());
   const [courts, setCourts] = useState<Court[]>(() => initialCache?.data.courts ?? []);
   const [seniorCaptainData, setSeniorCaptainData] = useState<Player | null>(() => initialCache?.data.seniorCaptain ?? null);
@@ -494,6 +495,11 @@ export const HomePage: React.FC = () => {
         </div>
 
       </section>
+
+      {/* SEASONAL WINTER_XMAS BODY BANNER (0% render cost when any other theme is active) */}
+      {seasonalTheme === 'WINTER_XMAS' && (
+        <XmasHomeBannerSection commercePaused={commercePaused} />
+      )}
 
       {/* QUICK STATS ROW */}
       <section className="bg-white/[0.02] border-b border-white/[0.06] py-10">

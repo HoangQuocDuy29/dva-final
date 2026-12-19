@@ -140,12 +140,39 @@
   }
 }
 
+@keyframes dva-santa-flight {
+  0% {
+    transform: translate3d(-280px, 8px, 0) rotate(-1.5deg);
+  }
+  25% {
+    transform: translate3d(25vw, -3px, 0) rotate(0.8deg);
+  }
+  50% {
+    transform: translate3d(55vw, 5px, 0) rotate(-0.8deg);
+  }
+  75% {
+    transform: translate3d(85vw, -2px, 0) rotate(0.6deg);
+  }
+  100% {
+    transform: translate3d(calc(100vw + 280px), 6px, 0) rotate(-1deg);
+  }
+}
+
+.dva-santa-flight {
+  will-change: transform;
+  animation: dva-santa-flight 22s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dva-skeleton::after,
   .dva-skeleton-bar::after,
   .dva-content-reveal,
-  .dva-top-loader-bar {
+  .dva-top-loader-bar,
+  .dva-santa-flight {
     animation: none;
+  }
+  .dva-santa-flight {
+    display: none;
   }
 }
 

@@ -1,9 +1,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { systemService } from '../services/api';
-import type { SystemCommerceStatus } from '../types';
+import type { SeasonalTheme, SystemCommerceStatus } from '../types';
 
 export const DEFAULT_COMMERCE_PAUSE_MESSAGE =
   'Hệ thống đặt sân, bảng giá & đăng ký trực tuyến đang tạm bảo trì trong thời gian hoàn thiện thủ tục. Vui lòng liên hệ Zalo 0768 299 329.';
+
+const VALID_SEASONAL_THEMES = new Set<SeasonalTheme>(['NONE', 'WINTER_XMAS', 'TET_LUNAR', 'HALLOWEEN']);
+const normalizeSeasonalTheme = (raw?: string | null): SeasonalTheme => {
+  const clean = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+  return VALID_SEASONAL_THEMES.has(clean as SeasonalTheme) ? (clean as SeasonalTheme) : 'NONE';
+};
 
 interface SystemStatusContextValue extends SystemCommerceStatus {
   isLoaded: boolean;
@@ -16,6 +22,7 @@ const SystemStatusContext = createContext<SystemStatusContextValue>({
   message: DEFAULT_COMMERCE_PAUSE_MESSAGE,
   pauseStartDate: null,
   pauseEndDate: null,
+  seasonalTheme: 'NONE',
   isLoaded: false,
   refreshStatus: async () => null,
   setSystemStatus: () => {},
@@ -26,6 +33,7 @@ const normalizeStatus = (next?: Partial<SystemCommerceStatus> | null): SystemCom
   message: typeof next?.message === 'string' && next.message.trim() ? next.message.trim() : DEFAULT_COMMERCE_PAUSE_MESSAGE,
   pauseStartDate: typeof next?.pauseStartDate === 'string' && next.pauseStartDate.trim() ? next.pauseStartDate.trim() : null,
   pauseEndDate: typeof next?.pauseEndDate === 'string' && next.pauseEndDate.trim() ? next.pauseEndDate.trim() : null,
+  seasonalTheme: normalizeSeasonalTheme(next?.seasonalTheme),
 });
 
 export const SystemStatusProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -65,6 +73,7 @@ export const SystemStatusProvider: React.FC<{ children: React.ReactNode }> = ({ 
         message: status.message,
         pauseStartDate: status.pauseStartDate ?? null,
         pauseEndDate: status.pauseEndDate ?? null,
+        seasonalTheme: status.seasonalTheme,
         isLoaded,
         refreshStatus,
         setSystemStatus,

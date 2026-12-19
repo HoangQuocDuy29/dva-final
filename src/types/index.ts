@@ -1779,9 +1779,12 @@ export interface PracticeAttendeeMutationResult {
   suggestedWaitlist?: { id: string; fullName: string } | null;
 }
 
+export type SeasonalTheme = 'NONE' | 'WINTER_XMAS' | 'TET_LUNAR' | 'HALLOWEEN';
+
 export interface SystemCommerceStatus {
   commercePaused: boolean;
   message: string;
   pauseStartDate?: string | null;
   pauseEndDate?: string | null;
+  seasonalTheme: SeasonalTheme;
 }

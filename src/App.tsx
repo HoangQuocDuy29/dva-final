@@ -16,8 +16,9 @@ const WaterRippleReveal = lazy(() =>
 const GoogleSheetsViewerModal = lazy(() =>
   import('./components/common/GoogleSheetsViewerModal').then((m) => ({ default: m.GoogleSheetsViewerModal }))
 );
+import { SeasonalOverlay } from './components/common/SeasonalOverlay';
 import { authService } from './services/api';
-import { SystemStatusProvider } from './context/SystemStatusContext';
+import { SystemStatusProvider, useSystemStatus } from './context/SystemStatusContext';
 import { User } from './types';
 import { BackToTop } from './components/common/BackToTop';
 import { GlobalTopLoader, SlowServerPill } from './components/common/GlassLoading';
@@ -133,6 +134,13 @@ const PublicFooterGuard: React.FC = () => {
   const { pathname } = useLocation();
   if (isDashboardPath(pathname) || pathname === '/login') return null;
   return <Footer />;
+};
+
+const PublicSeasonalGuard: React.FC = () => {
+  const { pathname } = useLocation();
+  const { seasonalTheme } = useSystemStatus();
+  if (isDashboardPath(pathname) || seasonalTheme === 'NONE') return null;
+  return <SeasonalOverlay theme={seasonalTheme} />;
 };
 
 const MainShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -277,6 +285,9 @@ export default function App() {
 
         {/* Floating Back to Top Button */}
         <BackToTop />
+
+        {/* Public-only Seasonal Overlay (never runs inside /admin or when theme === 'NONE') */}
+        <PublicSeasonalGuard />
 
         {/* WebGL 3D Water Ripple & Circular Reveal Login Transition (Lazy-loaded on demand) */}
         {rippleOrigin && (

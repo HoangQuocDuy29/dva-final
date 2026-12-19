@@ -2919,6 +2919,7 @@ export const systemService = {
     message?: string;
     pauseStartDate?: string | null;
     pauseEndDate?: string | null;
+    seasonalTheme?: 'NONE' | 'WINTER_XMAS' | 'TET_LUNAR' | 'HALLOWEEN';
   }): Promise<SystemCommerceStatus> {
     return request<SystemCommerceStatus>('/admin/system/commerce-mode', {
       method: 'PATCH',

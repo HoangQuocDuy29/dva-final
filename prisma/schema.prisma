@@ -432,6 +432,7 @@ model AppConfig {
   commercePauseMessage String?  @db.Text
   pauseStartDate       String?
   pauseEndDate         String?
+  seasonalTheme        String   @default("NONE")
   updatedAt            DateTime @updatedAt
 
   @@map("app_config")

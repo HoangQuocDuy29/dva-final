@@ -1,16 +1,60 @@
 import React, { useEffect, useState } from 'react';
-import { ShieldAlert, ShieldCheck, Save, Loader2, RotateCcw, ChevronDown } from 'lucide-react';
+import { ShieldAlert, ShieldCheck, Save, Loader2, RotateCcw, ChevronDown, Sparkles, Snowflake, Flower2, Flame, Ban } from 'lucide-react';
 import { systemService } from '../../../../services/api';
 import { DEFAULT_COMMERCE_PAUSE_MESSAGE, useSystemStatus } from '../../../../context/SystemStatusContext';
 import { useAdminDashboard } from '../../context/AdminDashboardContext';
+import type { SeasonalTheme } from '../../../../types';
+
+const SEASONAL_OPTIONS: {
+  value: SeasonalTheme;
+  label: string;
+  shortLabel: string;
+  activeClass: string;
+  badgeClass: string;
+  Icon: React.FC<{ className?: string }>;
+}[] = [
+  {
+    value: 'NONE',
+    label: 'Mặc định',
+    shortLabel: 'Mặc định',
+    activeClass: 'bg-white/[0.14] border-white/35 text-white shadow-[0_0_16px_rgba(255,255,255,0.12)]',
+    badgeClass: '',
+    Icon: Ban,
+  },
+  {
+    value: 'WINTER_XMAS',
+    label: 'Giáng sinh / Mùa đông',
+    shortLabel: 'Giáng sinh',
+    activeClass: 'bg-sky-500/20 border-sky-400/50 text-sky-200 shadow-[0_0_18px_rgba(56,189,248,0.2)]',
+    badgeClass: 'bg-sky-500/20 border-sky-400/40 text-sky-200',
+    Icon: Snowflake,
+  },
+  {
+    value: 'TET_LUNAR',
+    label: 'Tết Nguyên Đán',
+    shortLabel: 'Tết',
+    activeClass: 'bg-rose-500/20 border-rose-400/50 text-rose-200 shadow-[0_0_18px_rgba(244,63,94,0.2)]',
+    badgeClass: 'bg-rose-500/20 border-rose-400/40 text-rose-200',
+    Icon: Flower2,
+  },
+  {
+    value: 'HALLOWEEN',
+    label: 'Halloween',
+    shortLabel: 'Halloween',
+    activeClass: 'bg-orange-500/20 border-orange-400/50 text-orange-200 shadow-[0_0_18px_rgba(249,115,22,0.2)]',
+    badgeClass: 'bg-orange-500/20 border-orange-400/40 text-orange-200',
+    Icon: Flame,
+  },
+];
 
 export const CommercePauseControlCard: React.FC = () => {
   const { isSuperAdmin, notify } = useAdminDashboard();
-  const { commercePaused, message, pauseStartDate, pauseEndDate, setSystemStatus, refreshStatus } = useSystemStatus();
+  const { commercePaused, message, pauseStartDate, pauseEndDate, seasonalTheme, setSystemStatus, refreshStatus } = useSystemStatus();
   const [draftMessage, setDraftMessage] = useState(message);
   const [draftStartDate, setDraftStartDate] = useState(pauseStartDate || '');
   const [draftEndDate, setDraftEndDate] = useState(pauseEndDate || '');
   const [isSaving, setIsSaving] = useState(false);
+  const [savingTheme, setSavingTheme] = useState<SeasonalTheme | null>(null);
   const [isPausePanelOpen, setIsPausePanelOpen] = useState(false);
 
   useEffect(() => {
@@ -86,6 +130,28 @@ export const CommercePauseControlCard: React.FC = () => {
     }
   };
 
+  const handleSelectSeasonalTheme = async (nextTheme: SeasonalTheme) => {
+    if (savingTheme || nextTheme === seasonalTheme) return;
+    setSavingTheme(nextTheme);
+    try {
+      const updated = await systemService.updateCommerceMode({ seasonalTheme: nextTheme });
+      setSystemStatus(updated);
+      const selected = SEASONAL_OPTIONS.find((opt) => opt.value === updated.seasonalTheme);
+      notify(
+        updated.seasonalTheme === 'NONE'
+          ? 'Đã tắt hiệu ứng theo mùa, khôi phục giao diện Public mặc định.'
+          : `Đã bật giao diện theo mùa: ${selected?.label || updated.seasonalTheme} trên toàn bộ trang Public.`,
+        3500
+      );
+    } catch (err: any) {
+      notify(err?.message || 'Không thể cập nhật giao diện theo mùa.', 3500);
+    } finally {
+      setSavingTheme(null);
+    }
+  };
+
+  const activeThemeMeta = SEASONAL_OPTIONS.find((opt) => opt.value === seasonalTheme);
+
   return (
     <div>
       <button
@@ -104,6 +170,12 @@ export const CommercePauseControlCard: React.FC = () => {
           <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border font-mono shrink-0 ${commercePaused ? 'bg-amber-500/20 border-amber-500/40 text-amber-300' : 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'}`}>
             {commercePaused ? 'PAUSED' : 'OFF • LIVE'}
           </span>
+          {seasonalTheme !== 'NONE' && activeThemeMeta && (
+            <span className={`hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${activeThemeMeta.badgeClass}`}>
+              <activeThemeMeta.Icon className="w-3 h-3" />
+              {activeThemeMeta.shortLabel}
+            </span>
+          )}
         </span>
       </button>
 
@@ -248,6 +320,50 @@ export const CommercePauseControlCard: React.FC = () => {
           </p>
         )}
       </form>
+
+      {/* Seasonal Theme Switcher (1-Click Public Holiday Decorations) */}
+      <div className="mt-4 pt-4 border-t border-white/[0.08] space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+              Giao diện theo mùa (Seasonal Theme)
+            </span>
+          </div>
+          <span className="text-[11px] text-slate-500">
+            Chỉ áp dụng trên trang Public · Không chạy trong /admin
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Giao diện theo mùa">
+          {SEASONAL_OPTIONS.map(({ value, label, activeClass, Icon }) => {
+            const isActive = seasonalTheme === value;
+            const isBusy = savingTheme === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={isActive}
+                disabled={savingTheme !== null}
+                onClick={() => void handleSelectSeasonalTheme(value)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold border transition-all cursor-pointer disabled:opacity-60 ${
+                  isActive
+                    ? activeClass
+                    : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.1] text-slate-300 hover:text-white'
+                }`}
+              >
+                {isBusy ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                ) : (
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
           </section>
         </div>
       </div>

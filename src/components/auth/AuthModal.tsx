@@ -4,6 +4,8 @@ import { X, Lock, Mail, Eye, EyeOff, ArrowRight, Loader2, AlertCircle } from 'lu
 import { User as UserType } from '../../types';
 import { authService } from '../../services/api';
 import { RippleOrigin } from '../WaterRippleReveal';
+import { useSystemStatus } from '../../context/SystemStatusContext';
+import { XmasFrostCorners, XmasMerryTag } from '../common/SeasonalOverlay';
 
 const HUB_ROLES = new Set(['SUPERADMIN', 'ADMIN', 'CAPTAIN', 'COACH', 'STAFF']);
 export const getPostLoginPath = (role?: string) => (HUB_ROLES.has(role || '') ? '/admin/dashboard' : '/');
@@ -17,6 +19,8 @@ interface AuthModalProps {
 
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess, mode = 'modal' }) => {
   const isPage = mode === 'page';
+  const { seasonalTheme } = useSystemStatus();
+  const isXmas = seasonalTheme === 'WINTER_XMAS';
   const navigate = useNavigate();
   const submitBtnRef = useRef<HTMLButtonElement>(null);
   const clickOriginRef = useRef<RippleOrigin | null>(null);
@@ -120,16 +124,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
         {/* Main Frosted Glass Card */}
         <div
           onAnimationEnd={(e) => { if (e.animationName === 'dva-shake-glow') setShakeKey(0); }}
-          className={`dva-glass-panel relative w-full rounded-3xl bg-white/[0.04] border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden text-white max-h-[90vh] flex flex-col ${shakeKey > 0 ? 'animate-dva-shake' : ''}`}
+          className={`dva-glass-panel relative w-full rounded-3xl bg-white/[0.04] border overflow-hidden text-white max-h-[90vh] flex flex-col ${
+            isXmas
+              ? 'border-sky-200/30 shadow-[0_0_28px_rgba(125,211,252,0.14)]'
+              : 'border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.65)]'
+          } ${shakeKey > 0 ? 'animate-dva-shake' : ''}`}
         >
+          {isXmas && <XmasFrostCorners />}
+
           {/* Subtle top specular glass highlight */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent"
+            className="pointer-events-none absolute inset-x-0 top-0 z-10 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent"
           />
 
           {/* Header */}
-          <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-white/10 flex items-start justify-between gap-3 shrink-0">
+          <div className="relative z-10 px-5 sm:px-6 pt-5 pb-4 border-b border-white/10 flex items-start justify-between gap-3 shrink-0">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-11 h-11 rounded-full bg-white/[0.06] border border-white/15 p-0.5 flex items-center justify-center shadow-lg shrink-0 overflow-hidden">
                 {!logoFailed ? (
@@ -147,9 +157,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
                 )}
               </div>
               <div className="min-w-0">
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold tracking-[0.14em] uppercase text-orange-400 bg-orange-500/10 border border-orange-500/20 mb-1">
-                  OFFICIAL CLUB PORTAL
-                </span>
+                <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold tracking-[0.14em] uppercase text-orange-400 bg-orange-500/10 border border-orange-500/20">
+                    OFFICIAL CLUB PORTAL
+                  </span>
+                  {isXmas && <XmasMerryTag className="!px-2 !py-0.5 !text-[9px]" />}
+                </div>
                 <h3 id="auth-modal-title" className="font-heading font-bold text-base sm:text-[17px] text-white leading-tight truncate">
                   DVA Account Portal
                 </h3>
@@ -172,7 +185,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           </div>
 
           {/* Form */}
-          <div className="p-5 sm:p-6 overflow-y-auto no-scrollbar">
+          <div className="relative z-10 p-5 sm:p-6 overflow-y-auto no-scrollbar">
             <form onSubmit={handleLogin} className="space-y-4 text-xs">
               <div>
                 <label htmlFor="auth-email" className="block font-semibold text-slate-300 mb-1.5">

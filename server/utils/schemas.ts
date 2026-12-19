@@ -1360,9 +1360,12 @@ export const PRACTICE_DUPLICATE_SCHEMA: Schema = {
 const OPTIONAL_NULLABLE_DATE: Rule = (v, k) =>
   v === null || (typeof v === 'string' && v.trim() === '') ? null : OPTIONAL_DATE(v, k);
 
+export const SEASONAL_THEMES = ['NONE', 'WINTER_XMAS', 'TET_LUNAR', 'HALLOWEEN'] as const;
+
 export const COMMERCE_MODE_UPDATE_SCHEMA: Schema = {
   commercePaused: B,
   message: OPTIONAL_NULLABLE_TEXT(600),
   pauseStartDate: OPTIONAL_NULLABLE_DATE,
   pauseEndDate: OPTIONAL_NULLABLE_DATE,
+  seasonalTheme: E(SEASONAL_THEMES),
 };
