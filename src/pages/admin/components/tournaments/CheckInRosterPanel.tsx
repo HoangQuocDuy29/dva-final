@@ -11,6 +11,7 @@ import {
   Loader2,
   Lock,
   Mail,
+  Pencil,
   QrCode,
   RefreshCw,
   Send,
@@ -20,12 +21,15 @@ import {
   X,
 } from 'lucide-react';
 import {
+  PlayerGender,
+  SkillRank,
   Tournament,
   TournamentCheckIn,
   TournamentCheckInAdminResponse,
   TournamentCheckInStatus,
   VolleyballPosition,
 } from '../../../../types';
+import { SKILL_RANKS } from '../../../../shared/skillRanks';
 import { tournamentService } from '../../../../services/api';
 import {
   POSITION_QUOTA_ORDER,
@@ -83,6 +87,10 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
 
   // Inline VietQR Modal state
   const [qrTarget, setQrTarget] = useState<{ title: string; memo: string; amount: number } | null>(null);
+  const [editTarget, setEditTarget] = useState<TournamentCheckIn | null>(null);
+  const [editForm, setEditForm] = useState({ fullName: '', jerseyNumber: '', birthYear: '', gender: 'FEMALE' as PlayerGender, phone: '', email: '', position: 'OH' as VolleyballPosition, skillRank: 'B' as SkillRank, spikeTouch: '', blockTouch: '', note: '' });
+  const [editError, setEditError] = useState<string | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   // Manual Email Dispatch Modal (single or batch — NEVER auto-sends on status change!)
   const [mailModal, setMailModal] = useState<
@@ -111,6 +119,35 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
   useEffect(() => {
     void loadCheckIns();
   }, [loadCheckIns]);
+
+  const openEditModal = (item: TournamentCheckIn) => {
+    setEditError(null);
+    setEditForm({ fullName: item.fullName, jerseyNumber: item.jerseyNumber != null ? String(item.jerseyNumber) : '', birthYear: String(item.birthYear), gender: item.gender, phone: item.phone, email: item.email, position: item.position, skillRank: item.skillRank, spikeTouch: item.spikeTouch != null ? String(item.spikeTouch) : '', blockTouch: item.blockTouch != null ? String(item.blockTouch) : '', note: item.note || '' });
+    setEditTarget(item);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editTarget || savingEdit) return;
+    setEditError(null);
+    setSavingEdit(true);
+    try {
+      const numOrNull = (v: string) => (v.trim() === '' ? null : Number(v));
+      await tournamentService.updateAdminCheckIn(editTarget.id, {
+        fullName: editForm.fullName.trim(), birthYear: Number(editForm.birthYear), gender: editForm.gender,
+        jerseyNumber: numOrNull(editForm.jerseyNumber), phone: editForm.phone.trim(), email: editForm.email.trim().toLowerCase(),
+        position: editForm.position, skillRank: editForm.skillRank, spikeTouch: numOrNull(editForm.spikeTouch),
+        blockTouch: numOrNull(editForm.blockTouch), note: editForm.note.trim() || null,
+      });
+      await loadCheckIns();
+      notify(`Đã cập nhật thông tin VĐV ${editForm.fullName.trim()}.`);
+      setEditTarget(null);
+    } catch (err: any) {
+      setEditError(err?.message || 'Không thể lưu thay đổi. Vui lòng kiểm tra lại thông tin.');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
 
   const copyText = (key: string, text: string, toastMsg: string) => {
     navigator.clipboard.writeText(text);
@@ -802,6 +839,12 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                               </button>
                             )}
 
+                            {!readOnly && (
+                              <button type="button" disabled={isBusy} onClick={() => openEditModal(item)} className="w-8 h-8 rounded-lg bg-white/[0.04] hover:bg-white/[0.12] border border-white/[0.1] text-slate-300 hover:text-white inline-flex items-center justify-center cursor-pointer disabled:opacity-50 transition-colors" title="Chỉnh sửa thông tin">
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+
                             <button
                               type="button"
                               disabled={isBusy}
@@ -1056,6 +1099,42 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
               </div>
             </div>
           </div>
+        </div>
+      )}
+      {editTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75" onClick={() => !savingEdit && setEditTarget(null)}>
+          <form onSubmit={handleSaveEdit} onClick={(e) => e.stopPropagation()} className="w-[92vw] max-w-lg max-h-[90vh] overflow-y-auto bg-[#0B0E14]/90 backdrop-blur-md border border-white/[0.12] rounded-2xl shadow-2xl text-white">
+            <div className="px-5 py-3.5 border-b border-white/10 flex items-center justify-between gap-2">
+              <h4 className="font-heading font-black text-sm flex items-center gap-2">
+                <Pencil className="w-4 h-4 text-[#F97316]" />
+                <span>Chỉnh sửa thông tin VĐV</span>
+              </h4>
+              <button type="button" disabled={savingEdit} onClick={() => setEditTarget(null)} className="w-7 h-7 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] flex items-center justify-center text-slate-300 cursor-pointer"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              {editError && (
+                <div className="sm:col-span-2 rounded-xl bg-red-500/15 border border-red-500/40 px-3 py-2 text-red-200 flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                  <span>{editError}</span>
+                </div>
+              )}
+              <div><label className="block text-slate-300 font-semibold mb-1">Họ tên *</label><input required value={editForm.fullName} onChange={(e) => setEditForm((f) => ({ ...f, fullName: e.target.value }))} className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-[#F97316] text-white focus:outline-none" /></div>
+              <div><label className="block text-slate-300 font-semibold mb-1">Số áo (0–99)</label><input type="number" min={0} max={99} value={editForm.jerseyNumber} onChange={(e) => setEditForm((f) => ({ ...f, jerseyNumber: e.target.value }))} className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-[#F97316] text-white font-mono tabular-nums focus:outline-none" /></div>
+              <div><label className="block text-slate-300 font-semibold mb-1">Năm sinh *</label><input type="number" required min={1950} max={2016} value={editForm.birthYear} onChange={(e) => setEditForm((f) => ({ ...f, birthYear: e.target.value }))} className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-[#F97316] text-white font-mono tabular-nums focus:outline-none" /></div>
+              <div><label className="block text-slate-300 font-semibold mb-1">Giới tính *</label><select value={editForm.gender} onChange={(e) => setEditForm((f) => ({ ...f, gender: e.target.value as PlayerGender }))} className="w-full px-3 py-2 rounded-xl bg-[#111622] border border-white/[0.1] focus:border-[#F97316] text-white focus:outline-none"><option value="FEMALE">♀ Nữ</option><option value="MALE">♂ Nam</option></select></div>
+              <div><label className="block text-slate-300 font-semibold mb-1">SĐT / Zalo *</label><input required value={editForm.phone} onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))} className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-[#F97316] text-white font-mono tabular-nums focus:outline-none" /></div>
+              <div><label className="block text-slate-300 font-semibold mb-1">Email *</label><input type="email" required value={editForm.email} onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))} className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-[#F97316] text-white focus:outline-none" /></div>
+              <div><label className="block text-slate-300 font-semibold mb-1">Vị trí *</label><select value={editForm.position} onChange={(e) => setEditForm((f) => ({ ...f, position: e.target.value as VolleyballPosition }))} className="w-full px-3 py-2 rounded-xl bg-[#111622] border border-white/[0.1] focus:border-[#F97316] text-white focus:outline-none">{POSITION_QUOTA_ORDER.map((pos) => <option key={pos} value={pos}>{pos} — {POS_META[pos].vi}</option>)}</select></div>
+              <div><label className="block text-slate-300 font-semibold mb-1">Hạng USAV *</label><select value={editForm.skillRank} onChange={(e) => setEditForm((f) => ({ ...f, skillRank: e.target.value as SkillRank }))} className="w-full px-3 py-2 rounded-xl bg-[#111622] border border-white/[0.1] focus:border-[#F97316] text-white font-mono focus:outline-none">{SKILL_RANKS.map((r) => <option key={r} value={r}>USAV {r}</option>)}</select></div>
+              <div><label className="block text-slate-300 font-semibold mb-1">Bật đà (cm)</label><input type="number" min={150} max={420} value={editForm.spikeTouch} onChange={(e) => setEditForm((f) => ({ ...f, spikeTouch: e.target.value }))} className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-[#F97316] text-white font-mono tabular-nums focus:outline-none" /></div>
+              <div><label className="block text-slate-300 font-semibold mb-1">Chắn (cm)</label><input type="number" min={140} max={400} value={editForm.blockTouch} onChange={(e) => setEditForm((f) => ({ ...f, blockTouch: e.target.value }))} className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-[#F97316] text-white font-mono tabular-nums focus:outline-none" /></div>
+              <div className="sm:col-span-2"><label className="block text-slate-300 font-semibold mb-1">Ghi chú ngắn</label><input maxLength={200} value={editForm.note} onChange={(e) => setEditForm((f) => ({ ...f, note: e.target.value }))} className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.1] focus:border-[#F97316] text-white focus:outline-none" /></div>
+            </div>
+            <div className="px-5 py-3.5 border-t border-white/10 flex items-center justify-end gap-2 text-xs">
+              <button type="button" disabled={savingEdit} onClick={() => setEditTarget(null)} className="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] text-slate-200 font-bold cursor-pointer">Hủy</button>
+              <button type="submit" disabled={savingEdit} className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50">{savingEdit && <Loader2 className="w-3.5 h-3.5 animate-spin" />}<span>Lưu thay đổi</span></button>
+            </div>
+          </form>
         </div>
       )}
     </div>

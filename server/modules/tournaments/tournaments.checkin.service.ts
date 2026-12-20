@@ -665,8 +665,31 @@ export async function updateAdminTournamentCheckIn(
   ) {
     updatePayload.status = data.status;
   }
-  if (data.position) {
-    updatePayload.position = data.position;
+  const has = (k: string) => Boolean(rawBody && Object.prototype.hasOwnProperty.call(rawBody, k));
+  if (data.position) updatePayload.position = data.position;
+  if (data.fullName) updatePayload.fullName = data.fullName;
+  if (typeof data.birthYear === 'number') updatePayload.birthYear = data.birthYear;
+  if (data.gender === 'MALE' || data.gender === 'FEMALE') updatePayload.gender = data.gender;
+  if (data.skillRank) updatePayload.skillRank = data.skillRank;
+  if (has('spikeTouch')) updatePayload.spikeTouch = rawBody.spikeTouch === null || rawBody.spikeTouch === '' ? null : data.spikeTouch;
+  if (has('blockTouch')) updatePayload.blockTouch = rawBody.blockTouch === null || rawBody.blockTouch === '' ? null : data.blockTouch;
+  if (has('phone')) {
+    const normPhone = normalizeCheckInPhone(String(rawBody.phone || ''));
+    if (!isValidVnPhone(normPhone)) throw new HttpError(400, 'Số Zalo / SĐT không hợp lệ (10 chữ số bắt đầu bằng 0).');
+    if (normPhone !== existing.phone) {
+      const dupPhone = await prisma.tournamentCheckIn.findFirst({ where: { tournamentId: existing.tournamentId, phone: normPhone, id: { not: existing.id } }, select: { fullName: true } });
+      if (dupPhone) throw new HttpError(409, `Số Zalo / SĐT này đã có người đăng ký (${dupPhone.fullName}).`);
+    }
+    updatePayload.phone = normPhone;
+  }
+  if (has('email')) {
+    const normEmail = String(rawBody.email || '').trim().toLowerCase();
+    if (!normEmail || !VALID_EMAIL_RE.test(normEmail)) throw new HttpError(400, 'Địa chỉ Email không hợp lệ.');
+    if (normEmail !== existing.email) {
+      const dupEmail = await prisma.tournamentCheckIn.findFirst({ where: { tournamentId: existing.tournamentId, email: normEmail, id: { not: existing.id } }, select: { fullName: true } });
+      if (dupEmail) throw new HttpError(409, `Email này đã có người đăng ký (${dupEmail.fullName}).`);
+    }
+    updatePayload.email = normEmail;
   }
   if (typeof data.isPaid === 'boolean') {
     updatePayload.isPaid = data.isPaid;

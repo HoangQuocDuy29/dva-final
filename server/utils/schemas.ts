@@ -915,6 +915,14 @@ export const TOURNAMENT_CHECKIN_ADMIN_SCHEMA: Schema = {
   note: S(200),
   jerseyNumber: OPTIONAL_CHECKIN_JERSEY,
   position: E(POSITIONS),
+  fullName: S(120, 2),
+  birthYear: I(1950, 2016),
+  gender: E(GENDERS),
+  skillRank: E(SKILL_RANKS),
+  spikeTouch: OPTIONAL_CHECKIN_TOUCH(150, 420),
+  blockTouch: OPTIONAL_CHECKIN_TOUCH(140, 400),
+  phone: S(30),
+  email: OPTIONAL_EMAIL,
 };
 
 export const TOURNAMENT_CHECKIN_NOTIFY_SCHEMA: Schema = {

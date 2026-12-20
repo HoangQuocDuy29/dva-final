@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -9,6 +9,7 @@ import {
   Clock,
   ExternalLink,
   Info,
+  Link2,
   Loader2,
   Lock,
   Mail,
@@ -123,6 +124,8 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
   // Inline USAV Guide Bottom Sheet
   const [usavSheetOpen, setUsavSheetOpen] = useState(false);
   const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>({});
+  const [copiedListLink, setCopiedListLink] = useState(false);
+  const hasScrolledToHashRef = useRef(false);
   const renderAvatar = (id: string, url: string, alt: string, size = 'w-8 h-8') => (
     <img src={optimizeCloudinaryUrl(url, 'thumb')} alt={alt} loading="lazy" decoding="async" onError={() => setFailedAvatars((p) => ({ ...p, [id]: true }))} className={`${size} rounded-full object-cover object-top bg-white/[0.06] ring-1 ring-white/15 shrink-0`} />
   );
@@ -154,6 +157,21 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
   useEffect(() => {
     void fetchCheckInState(false);
   }, [fetchCheckInState]);
+
+  useEffect(() => {
+    if (!data || hasScrolledToHashRef.current || window.location.hash !== '#registered-players') return;
+    hasScrolledToHashRef.current = true;
+    requestAnimationFrame(() => {
+      document.getElementById('registered-players')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }, [data]);
+
+  const handleCopyRegisteredListLink = async () => {
+    const url = `${window.location.origin}${window.location.pathname}#registered-players`;
+    await navigator.clipboard?.writeText(url).catch(() => undefined);
+    setCopiedListLink(true);
+    window.setTimeout(() => setCopiedListLink(false), 2000);
+  };
 
   // Visibility-aware 15s live applicant count & taken jersey refresh
   useEffect(() => {
@@ -1113,17 +1131,28 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
         </div>
 
         {/* Public Unified Attendee List Card (Single-layer backdrop-blur-md on outer container only) */}
-        <div className="lg:col-span-5 bg-white/[0.03] backdrop-blur-md border border-white/[0.08] rounded-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] p-4 sm:p-5 space-y-4">
+        <div id="registered-players" className="lg:col-span-5 self-start h-auto scroll-mt-24 bg-white/[0.03] backdrop-blur-md border border-white/[0.08] rounded-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] p-4 sm:p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="font-heading font-black text-base text-white flex items-center gap-2 min-w-0">
+            <h3 className="font-heading font-black text-sm sm:text-base text-white flex items-center gap-2 min-w-0">
               <Users className="w-4 h-4 text-[#38BDF8] shrink-0" />
               <span className="truncate">List of registered players</span>
             </h3>
-            <span className="px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/12 font-mono text-[11px] font-bold text-slate-200 tabular-nums shrink-0">
-              {data.totals.totalQuota > 0
-                ? `${data.attendees.length}/${data.totals.totalQuota}`
-                : `${data.attendees.length} ${data.attendees.length === 1 ? 'player' : 'players'}`}
-            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/12 font-mono text-[11px] font-bold text-slate-200 tabular-nums">
+                {data.totals.totalQuota > 0
+                  ? `${data.attendees.length}/${data.totals.totalQuota}`
+                  : `${data.attendees.length} ${data.attendees.length === 1 ? 'player' : 'players'}`}
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleCopyRegisteredListLink()}
+                title="Copy link to registered players list"
+                aria-label="Copy link to registered players list"
+                className="w-7 h-7 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/[0.12] flex items-center justify-center text-slate-300 hover:text-white transition-colors cursor-pointer"
+              >
+                {copiedListLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Link2 className="w-3.5 h-3.5" />}
+              </button>
+            </div>
           </div>
 
           {data.takenJerseyNumbers.length > 0 && (
@@ -1142,7 +1171,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
               No players registered yet. Be the first to join the DVA roster!
             </div>
           ) : (
-            <div className="max-h-[420px] overflow-y-auto space-y-2 pr-1">
+            <div className="space-y-2">
               {data.attendees.map((item, idx) => (
                 <div
                   key={item.id}

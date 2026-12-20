@@ -2452,6 +2452,14 @@ export const tournamentService = {
       note: string | null;
       jerseyNumber: number | null;
       position: VolleyballPosition;
+      fullName: string;
+      birthYear: number;
+      gender: 'MALE' | 'FEMALE';
+      skillRank: string;
+      spikeTouch: number | null;
+      blockTouch: number | null;
+      phone: string;
+      email: string;
     }>
   ): Promise<TournamentCheckIn> {
     const updated = await request<TournamentCheckIn>(
