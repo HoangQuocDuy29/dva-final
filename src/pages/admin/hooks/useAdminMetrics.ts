@@ -141,9 +141,11 @@ export function useAdminMetrics(): AdminMetrics {
       ? tournamentsList.filter((t) => t.mode === 'HOSTED').length
       : toNumber(summary?.hostedTournamentsCount ?? tournamentsSummary.filter((t) => t.mode === 'HOSTED').length);
 
-    const playersCount = playersLoaded ? players.length : toNumber(summary?.playersCount);
+    const playersCount = playersLoaded
+      ? new Set(players.map((p) => p.id)).size
+      : toNumber(summary?.playersCount);
     const activePlayersCount = playersLoaded
-      ? players.filter((p) => p.isActive !== false).length
+      ? new Set(players.filter((p) => p.isActive !== false).map((p) => p.id)).size
       : toNumber(summary?.activePlayersCount);
     const coursesCount = coursesLoaded ? coursesList.length : toNumber(summary?.coursesCount);
     const coachesCount = coachesLoaded ? coachesList.length : toNumber(summary?.coachesCount);

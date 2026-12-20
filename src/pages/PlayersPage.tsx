@@ -13,7 +13,15 @@ import {
   RotateCcw,
   Check
 } from 'lucide-react';
-import { Player, PlayerGender, SkillRank, VolleyballPosition, User as UserType, countryCodeToFlagEmoji } from '../types';
+import {
+  Player,
+  PlayerGender,
+  SkillRank,
+  VolleyballPosition,
+  User as UserType,
+  countryCodeToFlagEmoji,
+  playerInSquad,
+} from '../types';
 import { SKILL_RANK_LIST, getSkillRankMeta, UNRANKED_BADGE_CLASS } from '../shared/skillRanks';
 import { playerService } from '../services/api';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
@@ -182,13 +190,22 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
         normalizeSearchText(`${p.jerseyNumber} ${p.position} ${p.skillRank || ''} ${p.bio || ''} ${p.hometownCountry} ${p.country || ''} ${p.countryName || ''} ${p.countryCode || ''}`).includes(q)
       );
     });
-    return q ? matched.sort((a, b) => matchAndScorePlayer(search, b.fullName) - matchAndScorePlayer(search, a.fullName)) : matched;
+    if (q) {
+      return matched.sort(
+        (a, b) => matchAndScorePlayer(search, b.fullName) - matchAndScorePlayer(search, a.fullName)
+      );
+    }
+    return matched.sort(
+      (a, b) =>
+        Number(Boolean(b.isCaptain || b.captain)) - Number(Boolean(a.isCaptain || a.captain)) ||
+        a.jerseyNumber - b.jerseyNumber
+    );
   };
 
-  // Squad counts by level (sử dụng trực tiếp thứ tự đã sắp xếp từ API)
-  const seniorPlayers = useMemo(() => filterPlayers(players.filter(p => p.level === 'SENIOR')), [players, search, selectedPosition, selectedGender, selectedRank]);
-  const juniorPlayers = useMemo(() => filterPlayers(players.filter(p => p.level === 'JUNIOR')), [players, search, selectedPosition, selectedGender, selectedRank]);
-  const youthPlayers = useMemo(() => filterPlayers(players.filter(p => p.level === 'YOUTH')), [players, search, selectedPosition, selectedGender, selectedRank]);
+  // Squad lists by membership (multi-squad athletes appear in every assigned squad tab)
+  const seniorPlayers = useMemo(() => filterPlayers(players.filter((p) => playerInSquad(p, 'SENIOR'))), [players, search, selectedPosition, selectedGender, selectedRank]);
+  const juniorPlayers = useMemo(() => filterPlayers(players.filter((p) => playerInSquad(p, 'JUNIOR'))), [players, search, selectedPosition, selectedGender, selectedRank]);
+  const youthPlayers = useMemo(() => filterPlayers(players.filter((p) => playerInSquad(p, 'YOUTH'))), [players, search, selectedPosition, selectedGender, selectedRank]);
 
   // Active level list for Single Tab
   const activeLevelPlayers = useMemo(() => {

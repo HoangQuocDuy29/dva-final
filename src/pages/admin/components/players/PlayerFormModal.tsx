@@ -1,6 +1,14 @@
 import React from 'react';
-import { X, Loader2, Upload } from 'lucide-react';
-import { Player, PlayerGender, PlayerLevel, SkillRank, VolleyballPosition } from '../../../../types';
+import { X, Loader2, Upload, Check } from 'lucide-react';
+import {
+  Player,
+  PlayerGender,
+  PlayerLevel,
+  SkillRank,
+  VALID_SQUADS,
+  VolleyballPosition,
+  resolvePlayerSquads,
+} from '../../../../types';
 import { SKILL_RANK_LIST } from '../../../../shared/skillRanks';
 import { uploadToCloudinary } from '../../../../utils/cloudinary';
 import { CountrySelect } from '../../../../components/common/CountrySelect';
@@ -88,24 +96,91 @@ export const PlayerFormModal: React.FC<PlayerFormModalProps> = ({
             </div>
           </div>
 
-          {/* LEVEL SELECTION: SENIOR / JUNIOR / YOUTH (Required by user) */}
-          <div className="bg-white/[0.03] p-3.5 rounded-2xl border border-rose-500/30 space-y-2">
-            <label className="block text-slate-200 font-bold">
-              Phân Cấp Độ / Đội Tuyển (Level) *
-            </label>
-            <select
-              value={playerForm.level}
-              onChange={(e) => setPlayerForm({ ...playerForm, level: e.target.value as PlayerLevel })}
-              className="dva-glass-input w-full px-3.5 py-2 text-xs font-semibold [color-scheme:dark]"
-            >
-              <option value="SENIOR" className="bg-[#0E1118] text-white">SENIOR — Người chơi tốt, trên 3 năm kinh nghiệm</option>
-              <option value="JUNIOR" className="bg-[#0E1118] text-white">JUNIOR — Người chơi trung bình (Intermediate)</option>
-              <option value="YOUTH" className="bg-[#0E1118] text-white">Youth</option>
-            </select>
-            <p className="text-[10px] text-slate-400">
-              Sau khi lưu, VĐV sẽ xuất hiện ngay lập tức trong cột tương ứng ({playerForm.level}) trên danh sách Roster của CLB.
-            </p>
-          </div>
+          {/* MULTI-SQUAD SELECTION: SENIOR / JUNIOR / YOUTH (Min 1 required; first selected is primary) */}
+          {(() => {
+            const selectedSquads = resolvePlayerSquads(playerForm);
+            const squadMeta: Record<PlayerLevel, { label: string; activeClass: string; dotClass: string }> = {
+              SENIOR: {
+                label: 'SENIOR',
+                activeClass: 'bg-red-500/20 border-red-400/60 text-red-200',
+                dotClass: 'bg-red-400',
+              },
+              JUNIOR: {
+                label: 'JUNIOR',
+                activeClass: 'bg-sky-500/20 border-sky-400/60 text-sky-200',
+                dotClass: 'bg-sky-400',
+              },
+              YOUTH: {
+                label: 'YOUTH',
+                activeClass: 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200',
+                dotClass: 'bg-emerald-400',
+              },
+            };
+            const handleToggleSquad = (target: PlayerLevel) => {
+              const exists = selectedSquads.includes(target);
+              if (exists && selectedSquads.length <= 1) {
+                notify('Mỗi VĐV bắt buộc thuộc tối thiểu 1 đội hình.', 2500);
+                return;
+              }
+              const nextSquads = exists
+                ? selectedSquads.filter((s) => s !== target)
+                : [...selectedSquads, target];
+              setPlayerForm({
+                ...playerForm,
+                squads: nextSquads,
+                level: nextSquads[0],
+              });
+            };
+            return (
+              <div className="bg-white/[0.03] p-3.5 rounded-2xl border border-rose-500/30 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-slate-200 font-bold">
+                    Đội Hình Tham Gia (Multi-Squad) *
+                  </label>
+                  <span className="text-[10px] text-slate-400">
+                    Chọn 1 hoặc nhiều · Squad đầu là <strong className="text-orange-300">Chính</strong>
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2" role="group" aria-label="Squad selection">
+                  {VALID_SQUADS.map((squad) => {
+                    const isSelected = selectedSquads.includes(squad);
+                    const isPrimary = selectedSquads[0] === squad;
+                    const meta = squadMeta[squad];
+                    return (
+                      <button
+                        key={squad}
+                        type="button"
+                        role="checkbox"
+                        aria-checked={isSelected}
+                        onClick={() => handleToggleSquad(squad)}
+                        className={`relative py-2 px-3 rounded-full border text-xs font-bold transition-all duration-150 cursor-pointer flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-1 focus-visible:ring-orange-500/50 ${
+                          isSelected
+                            ? `${meta.activeClass} ${isPrimary ? 'ring-1 ring-orange-400/70 shadow-sm' : ''}`
+                            : 'bg-white/[0.04] border-white/10 text-slate-400 hover:bg-white/[0.08] hover:text-white'
+                        }`}
+                      >
+                        {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                        <span>{meta.label}</span>
+                        {isPrimary && (
+                          <span
+                            title="Squad chính (Primary)"
+                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${meta.dotClass}`}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[10px] text-slate-400">
+                  Đang chọn:{' '}
+                  <strong className="text-slate-200">
+                    {selectedSquads.map((s, i) => (i === 0 ? `${s} (Chính)` : s)).join(' · ')}
+                  </strong>
+                  . Mọi thay đổi số áo, ảnh, bật đà/chắn sẽ tự động đồng bộ trên tất cả các tab đội hình này.
+                </p>
+              </div>
+            );
+          })()}
 
           {/* USAV SKILL RANK SELECTION */}
           <div className="bg-white/[0.03] p-3.5 rounded-2xl border border-sky-500/30 space-y-2">

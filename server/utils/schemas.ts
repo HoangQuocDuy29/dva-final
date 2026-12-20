@@ -2,8 +2,30 @@ import { B, D, E, EM, HttpError, I, N, PH, S, SA, T, U, Rule, Schema } from './v
 import { DAY_KEYS_BY_JS_DAY, parseSlotLabel } from '../../src/shared/schedule';
 import { sanitizePackageDetails } from '../../src/shared/trainingPackages';
 
-export const LEVELS = ['SENIOR', 'JUNIOR', 'YOUTH'] as const;
+import { VALID_SQUADS } from '../../src/types';
+
+export { VALID_SQUADS };
+export const LEVELS = VALID_SQUADS;
 export const VALID_LEVELS = ['senior', 'junior', 'youth', 'SENIOR', 'JUNIOR', 'YOUTH'] as const;
+
+export const SQUADS_RULE: Rule = (v, k) => {
+  if (!Array.isArray(v)) {
+    throw new HttpError(400, `${k} must be an array of: ${VALID_SQUADS.join(', ')}`);
+  }
+  const unique: string[] = [];
+  for (const item of v) {
+    if (typeof item !== 'string') continue;
+    const upper = item.trim().toUpperCase();
+    const mapped = upper === 'KID' ? 'YOUTH' : upper;
+    if ((VALID_SQUADS as readonly string[]).includes(mapped) && !unique.includes(mapped)) {
+      unique.push(mapped);
+    }
+  }
+  if (unique.length === 0) {
+    throw new HttpError(400, `${k} must contain at least 1 valid squad (${VALID_SQUADS.join(', ')})`);
+  }
+  return unique;
+};
 
 export const LEVEL_RULE: Rule = (v, k) => {
   if (typeof v !== 'string') throw new HttpError(400, `${k} must be one of: senior, junior, youth`);
@@ -99,6 +121,7 @@ export const PLAYER_SCHEMA: Schema = {
   countryFlag: S(10),
   bornYear: I(1950, 2030),
   level: LEVEL_RULE,
+  squads: SQUADS_RULE,
   skillRank: E(SKILL_RANKS),
   gender: OPTIONAL_GENDER,
   squad: S(50),

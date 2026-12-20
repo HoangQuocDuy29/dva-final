@@ -41,7 +41,10 @@ export async function getHomeSummary() {
     const [courts, seniorCaptain, news] = await Promise.all([
       prisma.court.findMany({ where: { isActive: true }, orderBy: { createdAt: 'asc' } }),
       prisma.player.findFirst({
-        where: { isActive: true, level: 'SENIOR' },
+        where: {
+          isActive: true,
+          OR: [{ level: 'SENIOR' }, { squads: { has: 'SENIOR' } }],
+        },
         orderBy: [{ isCaptain: 'desc' }, { jerseyNumber: 'asc' }],
       }),
       prisma.newsPost.findMany({

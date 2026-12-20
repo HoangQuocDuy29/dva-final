@@ -20,6 +20,7 @@ import {
 import { User as UserType } from '../../types';
 import { authService } from '../../services/api';
 import { useSystemStatus } from '../../context/SystemStatusContext';
+import { optimizeCloudinaryUrl } from '../../utils/cloudinary';
 import { XmasLogoAntlers } from '../common/SeasonalOverlay';
 
 interface NavbarProps {
@@ -46,6 +47,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const isXmas = seasonalTheme === 'WINTER_XMAS';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
   const [servicesDropdownOpen, setServicesDropdownOpen] = useState(false);
   const [mobileServicesOpen, setMobileServicesOpen] = useState(false);
   const [infoDropdownOpen, setInfoDropdownOpen] = useState(false);
@@ -60,6 +62,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   const navigate = useNavigate();
 
   // Scroll detection with passive listener and unmount cleanup
+  useEffect(() => {
+    setAvatarError(false);
+  }, [currentUser.avatarUrl]);
+
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 40);
     handleScroll();
@@ -540,70 +546,89 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             ) : (
               <button
+                type="button"
                 onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                className={`flex items-center gap-1.5 text-xs font-semibold rounded-xl border transition-all duration-300 cursor-pointer shadow-sm shrink-0 ${
-                  isScrolled ? 'px-2.5 py-1 text-xs' : 'px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs'
-                } ${
-                  isAdmin 
-                    ? 'border-red-800 bg-red-950/40 text-red-200 hover:bg-red-950/70' 
-                    : 'border-slate-700 bg-[#161F30] text-slate-200 hover:bg-slate-800'
-                }`}
+                aria-expanded={userDropdownOpen}
+                aria-haspopup="menu"
+                className="bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.12] rounded-full px-2 py-1 flex items-center gap-2 text-xs font-semibold transition-colors duration-200 cursor-pointer shrink-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-orange-500/50"
               >
-                <span className={`px-1.5 py-0.5 text-[9px] rounded uppercase font-bold font-mono border shrink-0 ${
-                  currentUser.role === 'SUPERADMIN' 
-                    ? 'bg-red-900 text-red-200 border-red-700'
+                <span className="w-6 h-6 rounded-full overflow-hidden shrink-0 border border-white/15 bg-white/[0.08] flex items-center justify-center text-[10px] font-bold text-slate-100">
+                  {currentUser.avatarUrl?.trim() && !avatarError ? (
+                    <img
+                      src={optimizeCloudinaryUrl(currentUser.avatarUrl.trim(), 'thumb')}
+                      alt={currentUser.fullName}
+                      referrerPolicy="no-referrer"
+                      onError={() => setAvatarError(true)}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    (currentUser.fullName || currentUser.email || 'U').trim().split(/\s+/).slice(-1)[0]?.[0]?.toUpperCase() || 'U'
+                  )}
+                </span>
+                <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full uppercase border shrink-0 ${
+                  currentUser.role === 'SUPERADMIN'
+                    ? 'bg-red-500/15 border-red-500/25 text-red-300'
                     : currentUser.role === 'ADMIN'
-                    ? 'bg-amber-900 text-amber-200 border-amber-700'
+                    ? 'bg-amber-500/15 border-amber-500/25 text-amber-300'
                     : currentUser.role === 'CAPTAIN'
-                    ? 'bg-cyan-900 text-cyan-200 border-cyan-600'
-                    : 'bg-blue-900 text-blue-200 border-blue-700'
+                    ? 'bg-cyan-500/15 border-cyan-500/25 text-cyan-300'
+                    : 'bg-sky-500/15 border-sky-500/25 text-sky-300'
                 }`}>
                   {currentUser.role}
                 </span>
-                <span className={`${isScrolled ? 'max-w-[60px] sm:max-w-[80px]' : 'max-w-[70px] sm:max-w-[100px]'} truncate text-white`}>
+                <span className={`${isScrolled ? 'max-w-[60px] sm:max-w-[80px]' : 'max-w-[70px] sm:max-w-[100px]'} truncate text-slate-100`}>
                   {currentUser.fullName.split(' ').slice(-1)[0]}
                 </span>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-200 ${
+                    userDropdownOpen ? 'rotate-180 text-orange-400' : ''
+                  }`}
+                />
               </button>
             )}
 
             {userDropdownOpen && (
               <div
-                className="absolute right-0 mt-2 w-64 sm:w-72 bg-[#121826] border border-slate-700 rounded-2xl shadow-2xl py-2 z-50 text-xs animate-in fade-in"
+                role="menu"
+                className="absolute right-0 mt-2.5 w-64 sm:w-72 bg-[#0B0E14]/92 backdrop-blur-md border border-white/[0.12] rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.55)] overflow-hidden z-50 text-xs animate-in fade-in zoom-in-95 duration-150"
               >
-                <div className="px-4 py-2.5 border-b border-slate-800">
+                <div className="px-4 py-3 border-b border-white/[0.08]">
                   <div className="text-[11px] text-slate-400 font-medium">{t('nav.loggedInAs')}</div>
-                  <div className="font-bold text-white text-sm">{currentUser.fullName}</div>
-                  <div className="text-slate-400 text-[11px]">{currentUser.email}</div>
+                  <div className="font-bold text-white text-sm truncate">{currentUser.fullName}</div>
+                  <div className="text-slate-400 text-[11px] truncate">{currentUser.email}</div>
                 </div>
 
                 {/* If Admin or SuperAdmin, quick link to dedicated dashboard */}
                 {isAdmin && (
-                  <div className="p-2 border-b border-slate-800">
+                  <div className="p-2 border-b border-white/[0.08]">
                     <button
+                      type="button"
+                      role="menuitem"
                       onClick={() => {
                         setUserDropdownOpen(false);
                         navigate('/admin/dashboard');
                       }}
-                      className="w-full text-left px-3 py-2 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 text-white font-bold flex items-center gap-2 hover:brightness-110 shadow cursor-pointer"
+                      className="w-full text-left px-3 py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 hover:brightness-110 text-white font-semibold flex items-center gap-2 shadow-sm transition-all cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-orange-500/50"
                     >
-                      <LayoutDashboard className="w-4 h-4" />
+                      <LayoutDashboard className="w-4 h-4 shrink-0" />
                       <span>{dashboardButtonLabel}</span>
                     </button>
                   </div>
                 )}
 
-                <div className="p-2 border-t border-slate-800">
+                <div className="p-2">
                   <button
+                    type="button"
+                    role="menuitem"
                     onClick={() => {
                       const guest = authService.logout();
                       onUserChange(guest);
                       setUserDropdownOpen(false);
                       navigate('/');
                     }}
-                    className="w-full text-left px-3 py-2 rounded-xl text-red-400 hover:bg-red-950/40 hover:text-red-300 font-semibold flex items-center gap-2 transition-colors cursor-pointer"
+                    className="w-full text-left px-3 py-2.5 rounded-xl text-red-400 hover:bg-red-500/10 hover:text-red-300 font-semibold flex items-center gap-2 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-red-500/50"
                   >
-                    <LogOut className="w-4 h-4" />
+                    <LogOut className="w-4 h-4 shrink-0" />
                     <span>{t('nav.signOut')}</span>
                   </button>
                 </div>

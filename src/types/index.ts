@@ -24,7 +24,37 @@ export interface User {
   issuedPassword?: string;
 }
 
-export type PlayerLevel = 'SENIOR' | 'JUNIOR' | 'YOUTH';
+export const VALID_SQUADS = ['SENIOR', 'JUNIOR', 'YOUTH'] as const;
+export type PlayerLevel = (typeof VALID_SQUADS)[number];
+
+/** Resolve a player's normalized, deduplicated squad list (primary squad first). */
+export function resolvePlayerSquads(player: {
+  level?: string | null;
+  squads?: readonly string[] | null;
+}): PlayerLevel[] {
+  const source =
+    Array.isArray(player.squads) && player.squads.length > 0
+      ? player.squads
+      : player.level
+        ? [player.level]
+        : ['JUNIOR'];
+  const unique: PlayerLevel[] = [];
+  for (const item of source) {
+    const upper = String(item || '').trim().toUpperCase();
+    const mapped = upper === 'KID' ? 'YOUTH' : upper;
+    if ((VALID_SQUADS as readonly string[]).includes(mapped) && !unique.includes(mapped as PlayerLevel)) {
+      unique.push(mapped as PlayerLevel);
+    }
+  }
+  return unique.length > 0 ? unique : ['JUNIOR'];
+}
+
+export function playerInSquad(
+  player: { level?: string | null; squads?: readonly string[] | null },
+  targetSquad: PlayerLevel
+): boolean {
+  return resolvePlayerSquads(player).includes(targetSquad);
+}
 
 export type SkillRank = 'C' | 'B' | 'BB' | 'A' | 'AA' | 'OPEN';
 export const SKILL_RANKS: readonly SkillRank[] = ['C', 'B', 'BB', 'A', 'AA', 'OPEN'] as const;
@@ -68,6 +98,7 @@ export interface Player {
   countryFlag?: string; // e.g. "🇻🇳" or "🇦🇺"
   bornYear?: number; // e.g. 2006
   level: PlayerLevel;
+  squads?: PlayerLevel[]; // Multi-squad membership (squads[0] === level primary squad)
   skillRank?: SkillRank | null; // USAV standard skill rank: "C" | "B" | "BB" | "A" | "AA" | "OPEN" | null
   gender?: PlayerGender | null; // "MALE" | "FEMALE" | null
   position: VolleyballPosition;
@@ -1143,6 +1174,7 @@ export interface PublicCheckInSquadOption {
   jerseyNumber: number;
   position: VolleyballPosition;
   level: PlayerLevel;
+  squads?: PlayerLevel[];
   avatarUrl?: string | null;
   bornYear?: number | null;
   gender?: PlayerGender | null;

@@ -28,6 +28,9 @@ export const playersRouter = Router();
 
 function normalizePlayerBody(raw: unknown): Record<string, any> {
   const rawBody = raw && typeof raw === 'object' ? { ...(raw as Record<string, any>) } : {};
+  if (Object.prototype.hasOwnProperty.call(rawBody, 'squads') && rawBody.squads === null) {
+    rawBody.squads = [];
+  }
   if (rawBody.level) {
     rawBody.level = normalizeSquad(rawBody.level).toUpperCase();
   } else if (rawBody.squad || rawBody.category || rawBody.team) {
@@ -74,9 +77,18 @@ playersRouter.post(
   '/players',
   requireSuperAdmin,
   ah(async (req, res) => {
-    const data = sanitize(normalizePlayerBody(req.body), PLAYER_SCHEMA, {
-      required: ['fullName', 'jerseyNumber', 'level', 'position'],
+    const normalized = normalizePlayerBody(req.body);
+    const hasSquads = Object.prototype.hasOwnProperty.call(normalized, 'squads');
+    const data = sanitize(normalized, PLAYER_SCHEMA, {
+      required: hasSquads
+        ? ['fullName', 'jerseyNumber', 'squads', 'position']
+        : ['fullName', 'jerseyNumber', 'level', 'position'],
     });
+    if (data.squads?.length) {
+      data.level = data.squads[0];
+    } else if (data.level) {
+      data.squads = [data.level];
+    }
     const created = await createPlayer(data);
     res.status(201).json(created);
   })
@@ -85,6 +97,9 @@ playersRouter.post(
 const handleUpdatePlayer = ah(async (req, res) => {
   const normalized = normalizePlayerBody(req.body);
   const data = sanitize(normalized, PLAYER_SCHEMA, { partial: true });
+  if (data.squads?.length) {
+    data.level = data.squads[0];
+  }
   if (normalized.bornYear === null || normalized.bornYear === '') {
     data.bornYear = null;
   }

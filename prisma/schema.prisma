@@ -117,6 +117,7 @@ model Player {
   countryFlag     String?            @default("🇻🇳")
   bornYear        Int?
   level           PlayerLevel        @default(JUNIOR)
+  squads          String[]           @default([])
   skillRank       String?            // Hạng trình độ chuẩn USAV: "C" | "B" | "BB" | "A" | "AA" | "OPEN" | null
   gender          String?            // Giới tính: "MALE" | "FEMALE" | null
   position        VolleyballPosition @default(OH)

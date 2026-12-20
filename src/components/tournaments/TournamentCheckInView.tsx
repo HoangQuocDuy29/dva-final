@@ -30,6 +30,7 @@ import {
   TournamentCheckInPublicResponse,
   TournamentCheckInSubmitResponse,
   VolleyballPosition,
+  resolvePlayerSquads,
 } from '../../types';
 import { tournamentService } from '../../services/api';
 import { SKILL_RANK_LIST } from '../../shared/skillRanks';
@@ -199,7 +200,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
         p.fullName.toLowerCase().includes(q) ||
         String(p.jerseyNumber).includes(q.replace('#', '')) ||
         p.position.toLowerCase().includes(q) ||
-        p.level.toLowerCase().includes(q)
+        resolvePlayerSquads(p).join(' ').toLowerCase().includes(q)
     );
   }, [data, genderRestriction, squadSearch]);
 
@@ -719,7 +720,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                                       {p.avatarUrl && !failedAvatars[p.id] && (
                                         <><span className="font-mono font-bold text-[#FACC15]">#{p.jerseyNumber}</span><span>·</span></>
                                       )}
-                                      <span>{p.level}</span>
+                                      <span>{resolvePlayerSquads(p).join(' / ')}</span>
                                       <span>·</span>
                                       <span className="font-mono">{p.position}</span>
                                       {p.skillRank && (
@@ -771,7 +772,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                           Inherited Profile: {selectedSquadPlayer.fullName}
                         </span>
                         <span className="text-[10px] font-mono text-sky-300 font-bold">
-                          {selectedSquadPlayer.level}
+                          {resolvePlayerSquads(selectedSquadPlayer).join(' / ')}
                         </span>
                       </div>
                       <div className="flex flex-wrap gap-2 text-[11px] text-slate-300 font-mono tabular-nums">

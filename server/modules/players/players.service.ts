@@ -10,7 +10,7 @@ import {
 import { getOrSetCache, invalidateCache } from '../../utils/cache';
 import { HttpError } from '../../utils/validation';
 import { LEVELS, POSITIONS } from '../../utils/schemas';
-import { countryCodeToFlagEmoji } from '../../../src/types';
+import { PlayerLevel, countryCodeToFlagEmoji, playerInSquad, resolvePlayerSquads } from '../../../src/types';
 
 export interface PlayerQueryFilters {
   level?: string;
@@ -85,10 +85,16 @@ export async function listPlayers(filters: PlayerQueryFilters) {
 
   const queryDb = async () => {
     const where: Record<string, any> = {};
+    const andConditions: Record<string, any>[] = [];
     if (typeof level === 'string') {
       const normalizedLevel = normalizeSquad(level).toUpperCase();
       if (LEVELS.includes(normalizedLevel as any)) {
-        where.level = normalizedLevel;
+        andConditions.push({
+          OR: [
+            { level: normalizedLevel },
+            { squads: { has: normalizedLevel } },
+          ],
+        });
       }
     }
     if (typeof position === 'string' && POSITIONS.includes(position.toUpperCase() as any)) {
@@ -97,11 +103,16 @@ export async function listPlayers(filters: PlayerQueryFilters) {
     if (typeof search === 'string' && search.trim()) {
       const q = search.trim();
       const num = Number(q);
-      where.OR = [
-        { fullName: { contains: q, mode: 'insensitive' } },
-        { hometownCountry: { contains: q, mode: 'insensitive' } },
-        ...(Number.isInteger(num) ? [{ jerseyNumber: num }] : []),
-      ];
+      andConditions.push({
+        OR: [
+          { fullName: { contains: q, mode: 'insensitive' } },
+          { hometownCountry: { contains: q, mode: 'insensitive' } },
+          ...(Number.isInteger(num) ? [{ jerseyNumber: num }] : []),
+        ],
+      });
+    }
+    if (andConditions.length > 0) {
+      where.AND = andConditions;
     }
 
     if (!staff || all === 'false') {
@@ -124,8 +135,8 @@ export async function listPlayers(filters: PlayerQueryFilters) {
       let mapped = (fallbackPlayers || []).map(toPlayerDto);
 
       if (typeof level === 'string') {
-        const targetLevel = normalizeSquad(level).toUpperCase();
-        mapped = mapped.filter((p) => p.level === targetLevel);
+        const targetLevel = normalizeSquad(level).toUpperCase() as PlayerLevel;
+        mapped = mapped.filter((p) => playerInSquad(p, targetLevel));
       }
       if (typeof position === 'string' && POSITIONS.includes(position.toUpperCase() as any)) {
         const targetPos = position.toUpperCase();
@@ -172,6 +183,7 @@ export async function createPlayer(data: Record<string, any>) {
   const resolvedCountryCode = (data.countryCode || 'VN').toUpperCase();
   const resolvedCountryFlag = data.countryFlag || countryCodeToFlagEmoji(resolvedCountryCode);
   const resolvedJoinedYear = data.joined ?? data.joinedYear ?? new Date().getFullYear();
+  const resolvedSquads = resolvePlayerSquads({ level: data.level, squads: data.squads });
 
   const created = await prisma.player.create({
     data: {
@@ -187,7 +199,8 @@ export async function createPlayer(data: Record<string, any>) {
       countryCode: resolvedCountryCode,
       countryFlag: resolvedCountryFlag,
       bornYear: data.bornYear ?? null,
-      level: data.level,
+      level: resolvedSquads[0],
+      squads: resolvedSquads,
       skillRank: data.skillRank ?? null,
       gender: data.gender ?? null,
       position: data.position,
@@ -202,10 +215,16 @@ export async function createPlayer(data: Record<string, any>) {
 }
 
 export async function updatePlayer(id: string, data: Record<string, any>) {
-  const existing = await prisma.player.findUnique({ where: { id }, select: { id: true } });
+  const existing = await prisma.player.findUnique({ where: { id }, select: { id: true, level: true, squads: true } });
   if (!existing) throw new HttpError(404, 'Player not found');
 
   const { captain, country, joined, squad: _s, category: _c, team: _t, ...rest } = data;
+  if (Array.isArray(rest.squads) && rest.squads.length > 0) {
+    rest.level = rest.squads[0];
+  } else if (rest.level !== undefined) {
+    const prevSquads = resolvePlayerSquads(existing);
+    rest.squads = prevSquads.length <= 1 ? [rest.level] : [rest.level, ...prevSquads.filter((s) => s !== rest.level)];
+  }
   const resolvedCountryName = rest.countryName ?? country;
   const resolvedCountryCode = rest.countryCode ? rest.countryCode.toUpperCase() : undefined;
   const resolvedCountryFlag =
@@ -236,9 +255,11 @@ export async function deletePlayer(id: string) {
 }
 
 export async function updatePlayerLevel(id: string, level: 'SENIOR' | 'JUNIOR' | 'YOUTH') {
-  const existing = await prisma.player.findUnique({ where: { id }, select: { id: true } });
+  const existing = await prisma.player.findUnique({ where: { id }, select: { id: true, level: true, squads: true } });
   if (!existing) throw new HttpError(404, 'Player not found');
-  const updated = await prisma.player.update({ where: { id }, data: { level } });
+  const prevSquads = resolvePlayerSquads(existing);
+  const nextSquads = prevSquads.length <= 1 ? [level] : [level, ...prevSquads.filter((s) => s !== level)];
+  const updated = await prisma.player.update({ where: { id }, data: { level, squads: nextSquads } });
   invalidateCache(['players', 'home']);
   return toPlayerDto(updated);
 }

@@ -20,6 +20,7 @@ import {
 } from '../../utils/email.service';
 import { getTryoutDayInfo } from '../../../src/shared/tryoutEmail';
 import { normalizeSkillRank } from '../../../src/shared/skillRanks';
+import { resolvePlayerSquads } from '../../../src/types';
 import { dispatchGoogleSheetsWebhookAsync } from '../integrations/sheets.service';
 
 type AssignedPlayerLevel = 'SENIOR' | 'JUNIOR' | 'YOUTH';
@@ -76,6 +77,7 @@ async function promoteApplicationToPlayerIfNeeded(tx: any, existing: any): Promi
       countryFlag: '🇻🇳',
       bornYear: resolvedBornYear,
       level: existing.level || 'JUNIOR',
+      squads: [existing.level || 'JUNIOR'],
       skillRank: normalizeSkillRank(existing.skillRank),
       gender: existing.gender ?? null,
       position: existing.position || 'OH',
@@ -132,6 +134,14 @@ async function syncApprovedPlayerFieldsIfNeeded(
     };
     candidates.sort((a, b) => scoreOf(b) - scoreOf(a));
     target = candidates[0];
+  }
+
+  if (patch.level !== undefined) {
+    const prevSquads = resolvePlayerSquads(target);
+    updateData.squads =
+      prevSquads.length <= 1
+        ? [patch.level]
+        : [patch.level, ...prevSquads.filter((s) => s !== patch.level)];
   }
 
   await tx.player.update({

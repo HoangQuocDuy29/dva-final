@@ -66,6 +66,7 @@ import {
   TrainingRegistration,
   countryCodeToFlagEmoji,
   isJerseyCategory,
+  resolvePlayerSquads,
 } from '../../src/types';
 import { normalizeSkillRank } from '../../src/shared/skillRanks';
 import { normalizeSetScores, normalizeTournamentCourtName } from '../../src/shared/tournaments';
@@ -282,6 +283,7 @@ export function toPlayerDto(p: DbPlayer | any): Player {
   const rawSquad = (p as any).squad || (p as any).category || (p as any).team || p.level;
   const normalizedSquad = normalizeSquad(rawSquad);
   const normalizedLevel = normalizedSquad.toUpperCase() as PlayerLevel;
+  const resolvedSquads = resolvePlayerSquads({ level: normalizedLevel, squads: (p as any).squads });
   const rawBornYear = p.bornYear ?? (p as any).birthYear;
   const resolvedBornYear =
     rawBornYear !== undefined && rawBornYear !== null && Number.isInteger(Number(rawBornYear)) && Number(rawBornYear) > 0
@@ -303,7 +305,8 @@ export function toPlayerDto(p: DbPlayer | any): Player {
     countryCode: resolvedCode,
     countryFlag: resolvedFlag,
     bornYear: resolvedBornYear,
-    level: normalizedLevel,
+    level: resolvedSquads[0],
+    squads: resolvedSquads,
     skillRank: normalizeSkillRank(p.skillRank),
     gender: normalizeGender(p.gender),
     position: p.position || 'OH',
@@ -1328,6 +1331,7 @@ export async function ensurePostgreSQLSeeded(): Promise<void> {
           countryFlag: p.countryFlag ?? countryCodeToFlagEmoji(p.countryCode || 'VN'),
           bornYear: p.bornYear ?? null,
           level: normalizedLevel,
+          squads: resolvePlayerSquads({ level: normalizedLevel, squads: p.squads }),
           position: p.position || 'OH',
           avatarUrl: p.avatarUrl ?? '',
           bio: p.bio ?? '',

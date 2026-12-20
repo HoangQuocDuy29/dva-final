@@ -1,7 +1,16 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus, Search, X, Edit3, Trash2, Eye, EyeOff, ImageOff, Users, ChevronDown, Check } from 'lucide-react';
-import { Player, PlayerGender, SkillRank, countryCodeToFlagEmoji } from '../../../types';
+import {
+  Player,
+  PlayerGender,
+  PlayerLevel,
+  SkillRank,
+  VALID_SQUADS,
+  countryCodeToFlagEmoji,
+  playerInSquad,
+  resolvePlayerSquads,
+} from '../../../types';
 import { SKILL_RANKS, getSkillRankMeta, UNRANKED_BADGE_CLASS } from '../../../shared/skillRanks';
 import { PLAYER_COUNTRIES } from '../../../data/countries';
 import { playerService } from '../../../services/api';
@@ -15,6 +24,12 @@ import { matchAndScorePlayer, normalizeSearchText } from '../../../utils/vietnam
 
 const PLAYERS_PAGE_SIZE = 12;
 
+const SQUAD_BADGE_CLASS: Record<PlayerLevel, string> = {
+  SENIOR: 'bg-red-500/15 text-red-300 border-red-500/35',
+  JUNIOR: 'bg-sky-500/15 text-sky-300 border-sky-500/35',
+  YOUTH: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
+};
+
 export const PlayersTab: React.FC = () => {
   const {
     data: { players, loadedScopes },
@@ -24,6 +39,7 @@ export const PlayersTab: React.FC = () => {
 
   const [playerSearchQuery, setPlayerSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'HIDDEN'>('ALL');
+  const [squadFilter, setSquadFilter] = useState<'ALL' | PlayerLevel>('ALL');
   const [rankFilter, setRankFilter] = useState<'ALL' | SkillRank | 'UNRANKED'>('ALL');
   const [missingAvatarOnly, setMissingAvatarOnly] = useState<boolean>(false);
   const [missingGenderOnly, setMissingGenderOnly] = useState<boolean>(false);
@@ -156,8 +172,11 @@ export const PlayersTab: React.FC = () => {
           ? parsedBornYear
           : undefined;
 
+      const resolvedSquads = resolvePlayerSquads(playerForm);
       const payload: Partial<Player> = {
         ...playerForm,
+        level: resolvedSquads[0],
+        squads: resolvedSquads,
         skillRank: (playerForm.skillRank || null) as SkillRank | null,
         gender: (playerForm.gender || null) as PlayerGender | null,
         ...(editingPlayer
@@ -183,6 +202,8 @@ export const PlayersTab: React.FC = () => {
                   ...payload,
                   ...updated,
                   bornYear: updated.bornYear,
+                  level: resolvePlayerSquads(updated)[0],
+                  squads: resolvePlayerSquads(updated),
                   skillRank: updated.skillRank ?? null,
                   gender: updated.gender ?? null,
                 }
@@ -197,6 +218,8 @@ export const PlayersTab: React.FC = () => {
             ...payload,
             ...created,
             bornYear: created.bornYear,
+            level: resolvePlayerSquads(created)[0],
+            squads: resolvePlayerSquads(created),
             skillRank: created.skillRank ?? null,
             gender: created.gender ?? null,
           } as Player,
@@ -231,24 +254,26 @@ export const PlayersTab: React.FC = () => {
     const matched = players.filter((p) => {
       if (statusFilter === 'ACTIVE' && p.isActive === false) return false;
       if (statusFilter === 'HIDDEN' && p.isActive !== false) return false;
+      if (squadFilter !== 'ALL' && !playerInSquad(p, squadFilter)) return false;
       if (missingAvatarOnly && p.avatarUrl?.trim()) return false;
       if (missingGenderOnly && p.gender) return false;
       if (rankFilter === 'UNRANKED' && p.skillRank) return false;
       if (rankFilter !== 'ALL' && rankFilter !== 'UNRANKED' && p.skillRank !== rankFilter) return false;
       if (!q) return true;
       const genderText = p.gender === 'MALE' ? 'male nam' : p.gender === 'FEMALE' ? 'female nu' : 'chua ro unknown';
+      const squadsText = resolvePlayerSquads(p).join(' ');
       return (
         matchAndScorePlayer(playerSearchQuery, p.fullName) > 0 ||
         String(p.jerseyNumber).includes(q) || `#${p.jerseyNumber}`.includes(q) ||
-        normalizeSearchText(`${p.position} ${p.level} ${p.skillRank || 'unranked'} ${genderText} ${p.hometownCountry || ''} ${p.country || p.countryName || ''} ${p.countryCode || ''} ${p.joined ?? p.joinedYear ?? ''}`).includes(q)
+        normalizeSearchText(`${p.position} ${squadsText} ${p.skillRank || 'unranked'} ${genderText} ${p.hometownCountry || ''} ${p.country || p.countryName || ''} ${p.countryCode || ''} ${p.joined ?? p.joinedYear ?? ''}`).includes(q)
       );
     });
     return q ? matched.sort((a, b) => matchAndScorePlayer(playerSearchQuery, b.fullName) - matchAndScorePlayer(playerSearchQuery, a.fullName)) : matched;
-  }, [players, statusFilter, missingAvatarOnly, missingGenderOnly, rankFilter, playerSearchQuery]);
+  }, [players, statusFilter, squadFilter, missingAvatarOnly, missingGenderOnly, rankFilter, playerSearchQuery]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [statusFilter, rankFilter, missingAvatarOnly, missingGenderOnly, playerSearchQuery]);
+  }, [statusFilter, squadFilter, rankFilter, missingAvatarOnly, missingGenderOnly, playerSearchQuery]);
 
   const totalPages = Math.max(1, Math.ceil(filteredPlayers.length / PLAYERS_PAGE_SIZE));
   const safePage = Math.min(Math.max(1, currentPage), totalPages);
@@ -337,8 +362,42 @@ export const PlayersTab: React.FC = () => {
               </button>
             </div>
 
-            {/* Secondary Filters: Missing Avatar */}
+            {/* Secondary Filters: Squad Tabs & Missing Avatar */}
             <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1 bg-white/[0.04] p-1 rounded-full border border-white/10">
+                {(['ALL', ...VALID_SQUADS] as const).map((sq) => {
+                  const active = squadFilter === sq;
+                  const count =
+                    sq === 'ALL'
+                      ? players.length
+                      : players.filter((p) => playerInSquad(p, sq)).length;
+                  return (
+                    <button
+                      key={sq}
+                      type="button"
+                      onClick={() => setSquadFilter(sq)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors duration-150 cursor-pointer inline-flex items-center gap-1 ${
+                        active
+                          ? sq === 'SENIOR'
+                            ? 'bg-red-500/25 text-red-200 border border-red-400/45'
+                            : sq === 'JUNIOR'
+                              ? 'bg-sky-500/25 text-sky-200 border border-sky-400/45'
+                              : sq === 'YOUTH'
+                                ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/45'
+                                : 'bg-white/15 text-white border border-white/25'
+                          : 'text-slate-300 hover:text-white hover:bg-white/[0.06] border border-transparent'
+                      }`}
+                    >
+                      <span>{sq === 'ALL' ? 'All Squads' : sq}</span>
+                      {isPlayersLoaded && (
+                        <span className="px-1 py-0.2 text-[9px] rounded-full bg-black/30 font-mono tabular-nums">
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
               <button
                 type="button"
                 onClick={() => setMissingAvatarOnly(!missingAvatarOnly)}
@@ -523,8 +582,21 @@ export const PlayersTab: React.FC = () => {
                         </span>
                       </div>
                       <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
-                        {p.position} · {p.level} · {p.height}cm · Reach {p.spikeTouch}cm · Joined{' '}
-                        {joinedLabel}
+                        {p.position} · {p.height}cm · Reach {p.spikeTouch}cm · Joined {joinedLabel}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                        {resolvePlayerSquads(p).map((sq, idx, arr) => (
+                          <span
+                            key={sq}
+                            title={idx === 0 && arr.length > 1 ? `${sq} (Squad chính)` : sq}
+                            className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border inline-flex items-center gap-1 ${SQUAD_BADGE_CLASS[sq]}`}
+                          >
+                            {idx === 0 && arr.length > 1 && (
+                              <span className="w-1 h-1 rounded-full bg-current" aria-hidden="true" />
+                            )}
+                            {sq}
+                          </span>
+                        ))}
                       </div>
                     </div>
                   </div>
@@ -564,9 +636,12 @@ export const PlayersTab: React.FC = () => {
                           Number(rawBornYear) > 0
                             ? Math.trunc(Number(rawBornYear))
                             : undefined;
+                        const initSquads = resolvePlayerSquads(p);
                         setEditingPlayer(p);
                         setPlayerForm({
                           ...p,
+                          level: initSquads[0],
+                          squads: initSquads,
                           skillRank: p.skillRank ?? null,
                           gender: p.gender ?? null,
                           bornYear: initBornYear,

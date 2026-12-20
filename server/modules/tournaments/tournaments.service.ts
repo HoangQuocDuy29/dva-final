@@ -718,7 +718,13 @@ export async function createTournamentTeam(
 
     if (importDvaSquad && team.isDvaTeam && team.dvaSquadLevel) {
       const clubPlayers = await tx.player.findMany({
-        where: { level: team.dvaSquadLevel, isActive: true },
+        where: {
+          isActive: true,
+          OR: [
+            { level: team.dvaSquadLevel },
+            { squads: { has: team.dvaSquadLevel } },
+          ],
+        },
         orderBy: [{ isCaptain: 'desc' }, { jerseyNumber: 'asc' }],
         take: 14,
       });
@@ -817,7 +823,13 @@ export async function importDvaSquadToTeam(
 
   const [clubPlayers, existingRoster] = await Promise.all([
     prisma.player.findMany({
-      where: { level: targetLevel, isActive: true },
+      where: {
+        isActive: true,
+        OR: [
+          { level: targetLevel },
+          { squads: { has: targetLevel } },
+        ],
+      },
       orderBy: [{ isCaptain: 'desc' }, { jerseyNumber: 'asc' }],
       take: 14,
     }),

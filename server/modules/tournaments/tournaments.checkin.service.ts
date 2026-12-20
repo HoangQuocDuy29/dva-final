@@ -13,23 +13,24 @@ import {
   normalizeCheckInPhone,
   normalizePositionQuotas,
 } from '../../../src/shared/tournaments';
-import type {
-  PlayerGender,
-  PlayerLevel,
-  PublicCheckInAttendee,
-  PublicCheckInSquadOption,
-  SkillRank,
-  TournamentCheckIn,
-  TournamentCheckInAdminResponse,
-  TournamentCheckInBatchNotifyResult,
-  TournamentCheckInNotifyResult,
-  TournamentCheckInPublicResponse,
-  TournamentCheckInStatus,
-  TournamentCheckInSubmitResponse,
-  TournamentGenderRestriction,
-  TournamentMode,
-  TournamentStatus,
-  VolleyballPosition,
+import {
+  resolvePlayerSquads,
+  type PlayerGender,
+  type PlayerLevel,
+  type PublicCheckInAttendee,
+  type PublicCheckInSquadOption,
+  type SkillRank,
+  type TournamentCheckIn,
+  type TournamentCheckInAdminResponse,
+  type TournamentCheckInBatchNotifyResult,
+  type TournamentCheckInNotifyResult,
+  type TournamentCheckInPublicResponse,
+  type TournamentCheckInStatus,
+  type TournamentCheckInSubmitResponse,
+  type TournamentGenderRestriction,
+  type TournamentMode,
+  type TournamentStatus,
+  type VolleyballPosition,
 } from '../../../src/types';
 
 const VALID_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -175,6 +176,7 @@ export async function getPublicTournamentCheckIn(
         jerseyNumber: true,
         position: true,
         level: true,
+        squads: true,
         avatarUrl: true,
         bornYear: true,
         gender: true,
@@ -220,12 +222,14 @@ export async function getPublicTournamentCheckIn(
     const rawUserEmail = (p.user?.email || '').trim().toLowerCase();
     const hasAccountPhone = Boolean(rawUserPhone && isValidVnPhone(normalizeCheckInPhone(rawUserPhone)));
     const hasAccountEmail = Boolean(rawUserEmail && VALID_EMAIL_RE.test(rawUserEmail));
+    const resolvedSquads = resolvePlayerSquads(p);
     return {
       id: p.id,
       fullName: p.fullName,
       jerseyNumber: Number(p.jerseyNumber) || 0,
       position: p.position as VolleyballPosition,
-      level: p.level as PlayerLevel,
+      level: resolvedSquads[0],
+      squads: resolvedSquads,
       avatarUrl: p.avatarUrl?.trim() || null,
       bornYear: p.bornYear ?? null,
       gender: p.gender === 'MALE' || p.gender === 'FEMALE' ? (p.gender as PlayerGender) : null,

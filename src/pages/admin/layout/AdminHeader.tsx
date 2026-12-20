@@ -9,14 +9,11 @@ import {
   ChevronDown,
   LogOut,
   KeyRound,
-  Camera,
-  Loader2,
   UserCog,
   AlertTriangle,
 } from 'lucide-react';
 import { authService } from '../../../services/api';
 import { useSystemStatus } from '../../../context/SystemStatusContext';
-import { uploadToCloudinary } from '../../../utils/cloudinary';
 import { useAdminDashboard } from '../context/AdminDashboardContext';
 import { useAdminMetrics } from '../hooks/useAdminMetrics';
 import { findNavItem, USER_ROLE_BADGE } from '../constants';
@@ -65,9 +62,7 @@ export const AdminHeader: React.FC = () => {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
-  const [isUploadingQuickAvatar, setIsUploadingQuickAvatar] = useState(false);
   const profileDropdownRef = useRef<HTMLDivElement>(null);
-  const quickAvatarInputRef = useRef<HTMLInputElement>(null);
   const { pendingGuestSessionsCount, pendingApplicationsCount, pendingBookingsCount } = useAdminMetrics();
   const { commercePaused } = useSystemStatus();
   const hasUnreadAlert = pendingGuestSessionsCount + pendingApplicationsCount + pendingBookingsCount > 0;
@@ -154,34 +149,6 @@ export const AdminHeader: React.FC = () => {
       onClick: () => setActiveModule(t.id),
     }));
   })();
-
-  const handleQuickAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      notify('Vui lòng chọn tệp hình ảnh hợp lệ.', 3500);
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      notify('Ảnh đại diện vượt quá giới hạn 10MB.', 3500);
-      return;
-    }
-
-    setIsUploadingQuickAvatar(true);
-    try {
-      const uploaded = await uploadToCloudinary(file, 'staff');
-      const res = await authService.updateProfile({ avatarUrl: uploaded.url });
-      if (res.user && onUserChange) {
-        onUserChange(res.user);
-      }
-      notify('Đã cập nhật ảnh đại diện thành công!', 3500);
-    } catch (err: any) {
-      notify(err?.message || 'Không thể cập nhật ảnh đại diện.', 3500);
-    } finally {
-      setIsUploadingQuickAvatar(false);
-    }
-  };
 
   const handleSaveSelfProfile = async (payload: { fullName: string; avatarUrl: string }) => {
     const res = await authService.updateProfile({
@@ -296,68 +263,37 @@ export const AdminHeader: React.FC = () => {
               <ArrowLeft className="w-3.5 h-3.5" />
             </Link>
 
-            {/* User Avatar + Role Badge Trigger */}
+            {/* User Avatar + Name & Role Dropdown Trigger */}
             <div className="pl-1 sm:pl-1.5 ml-0.5 border-l border-white/10 shrink-0">
-              <input
-                ref={quickAvatarInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                disabled={isUploadingQuickAvatar}
-                onChange={handleQuickAvatarUpload}
-              />
-              <div className="flex items-center gap-1 sm:gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => quickAvatarInputRef.current?.click()}
-                  disabled={isUploadingQuickAvatar}
-                  title="Bấm để đổi ảnh đại diện ngay (Cloudinary)"
-                  aria-label="Đổi ảnh đại diện"
-                  className="relative group rounded-full cursor-pointer shrink-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/25 disabled:cursor-wait"
-                >
-                  <RoleAvatarRing
-                    name={currentUser.fullName}
-                    avatarUrl={currentUser.avatarUrl}
-                    role={currentUser.role}
-                    email={currentUser.email}
-                    size="sm"
-                  />
-                  <span
-                    className={`absolute inset-[3px] z-20 rounded-full flex items-center justify-center bg-black/60 text-white transition-opacity ${
-                      isUploadingQuickAvatar ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-                    }`}
-                  >
-                    {isUploadingQuickAvatar ? (
-                      <Loader2 className="w-3 h-3 animate-spin text-orange-400" />
-                    ) : (
-                      <Camera className="w-3 h-3" />
-                    )}
+              <button
+                type="button"
+                onClick={() => setIsProfileMenuOpen((v) => !v)}
+                aria-expanded={isProfileMenuOpen}
+                aria-haspopup="menu"
+                title="Account menu"
+                className="flex items-center gap-1.5 sm:gap-2 p-0.5 pr-2 sm:pr-2.5 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.12] focus:outline-none focus-visible:ring-1 focus-visible:ring-orange-500/50 transition-colors cursor-pointer text-left shrink-0"
+              >
+                <RoleAvatarRing
+                  name={currentUser.fullName}
+                  avatarUrl={currentUser.avatarUrl}
+                  role={currentUser.role}
+                  email={currentUser.email}
+                  size="sm"
+                />
+                <div className="hidden sm:flex items-center gap-1.5 min-w-0 max-w-[175px]">
+                  <span className="text-xs font-bold text-white truncate max-w-[95px]">
+                    {currentUser.fullName}
                   </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setIsProfileMenuOpen((v) => !v)}
-                  aria-expanded={isProfileMenuOpen}
-                  aria-haspopup="menu"
-                  title="Account menu"
-                  className="flex items-center gap-1 sm:gap-1.5 p-1 sm:px-2.5 sm:py-1 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.12] focus:outline-none focus-visible:ring-1 focus-visible:ring-white/25 transition-colors cursor-pointer text-left shrink-0"
-                >
-                  <div className="hidden sm:flex items-center gap-1.5 min-w-0 max-w-[175px]">
-                    <span className="text-xs font-bold text-white truncate max-w-[95px]">
-                      {currentUser.fullName}
-                    </span>
-                    <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase border font-mono shrink-0 ${roleBadgeClass}`}>
-                      {currentUser.role}
-                    </span>
-                  </div>
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 shrink-0 ${
-                      isProfileMenuOpen ? 'rotate-180 text-orange-400' : ''
-                    }`}
-                  />
-                </button>
-              </div>
+                  <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase border font-mono shrink-0 ${roleBadgeClass}`}>
+                    {currentUser.role}
+                  </span>
+                </div>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 shrink-0 ${
+                    isProfileMenuOpen ? 'rotate-180 text-orange-400' : ''
+                  }`}
+                />
+              </button>
             </div>
           </div>
         </header>
