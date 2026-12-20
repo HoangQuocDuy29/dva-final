@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAdminDashboard } from '../../context/AdminDashboardContext';
 import { useAdminMetrics } from '../../hooks/useAdminMetrics';
+import { AnimatedNumber } from '../../../../components/ui/Reveal';
 
 const formatVnd = (n: number) => `${n.toLocaleString('vi-VN')} đ`;
 
@@ -106,7 +107,7 @@ export const RevenueKpiCards: React.FC<RevenueKpiCardsProps> = ({ onJumpToGuestS
         </div>
 
         <div className="relative mt-2 font-mono font-black text-xl text-white tabular-nums">
-          {formatVnd(displayedTotal)}
+          <AnimatedNumber value={displayedTotal} active={isKpiGridOpen} format={formatVnd} />
         </div>
 
         <div className="relative text-[10px] text-white/85 mt-1.5 space-y-0.5">
@@ -129,7 +130,7 @@ export const RevenueKpiCards: React.FC<RevenueKpiCardsProps> = ({ onJumpToGuestS
       <KpiCard
         icon={CreditCard}
         label="Booking Revenue"
-        value={formatVnd(courtRevenue)}
+        value={<AnimatedNumber value={courtRevenue} active={isKpiGridOpen} format={formatVnd} />}
         note={`${paidBookingsCount} verified sessions (PAID)`}
         accent="text-[#F97316]"
         bar="bg-[#F97316]"
@@ -141,7 +142,7 @@ export const RevenueKpiCards: React.FC<RevenueKpiCardsProps> = ({ onJumpToGuestS
         icon={ShoppingBag}
         label="Shop Revenue"
         badge="Live"
-        value={formatVnd(storeRevenue)}
+        value={<AnimatedNumber value={storeRevenue} active={isKpiGridOpen} format={formatVnd} />}
         note={`${paidStoreOrdersCount} verified store orders`}
         accent="text-[#FACC15]"
         bar="bg-[#FACC15]"
@@ -154,7 +155,7 @@ export const RevenueKpiCards: React.FC<RevenueKpiCardsProps> = ({ onJumpToGuestS
         label="Est. Training Tuition"
         badge="Est."
         badgeTone="sky"
-        value={formatVnd(trainingRevenue)}
+        value={<AnimatedNumber value={trainingRevenue} active={isKpiGridOpen} format={formatVnd} />}
         note={`${confirmedTrainingCount} confirmed enrollments`}
         accent="text-[#38BDF8]"
         bar="bg-[#38BDF8]"
@@ -166,7 +167,7 @@ export const RevenueKpiCards: React.FC<RevenueKpiCardsProps> = ({ onJumpToGuestS
       <KpiCard
         icon={Ticket}
         label="Guest Sessions"
-        value={formatVnd(guestSessionRevenue)}
+        value={<AnimatedNumber value={guestSessionRevenue} active={isKpiGridOpen} format={formatVnd} />}
         note={`${paidGuestSessionsCount} paid · ${pendingGuestSessionsCount} pending`}
         accent="text-[#A855F7]"
         bar="bg-[#A855F7]"
@@ -178,7 +179,7 @@ export const RevenueKpiCards: React.FC<RevenueKpiCardsProps> = ({ onJumpToGuestS
       <KpiCard
         icon={UserCheck}
         label="Tryout Fees"
-        value={formatVnd(tryoutRevenue)}
+        value={<AnimatedNumber value={tryoutRevenue} active={isKpiGridOpen} format={formatVnd} />}
         note={`${paidTryoutsCount} paid · ${approvedTryoutsCount} approved`}
         accent="text-[#10B981]"
         bar="bg-[#10B981]"
@@ -190,7 +191,7 @@ export const RevenueKpiCards: React.FC<RevenueKpiCardsProps> = ({ onJumpToGuestS
       <KpiCard
         icon={Users}
         label="Active Athletes"
-        value={`${activeAthletesCount} / ${playersCount}`}
+        value={<><AnimatedNumber value={activeAthletesCount} active={isKpiGridOpen} /> / <AnimatedNumber value={playersCount} active={isKpiGridOpen} /></>}
         note="Published on public roster"
         accent="text-emerald-400"
         bar="bg-emerald-400"
@@ -201,7 +202,7 @@ export const RevenueKpiCards: React.FC<RevenueKpiCardsProps> = ({ onJumpToGuestS
       <KpiCard
         icon={Clock}
         label="Pending Approvals"
-        value={`${totalPendingApprovals} Items`}
+        value={<AnimatedNumber value={totalPendingApprovals} active={isKpiGridOpen} suffix=" Items" />}
         note={`${pendingBookingsCount} bookings · ${pendingStoreOrdersCount} shop · ${pendingGuestSessionsCount} guest · ${pendingTournamentFeesCount} tour · ${pendingTrainingCount} trainees · ${pendingApplicationsCount} tryouts`}
         accent="text-amber-400"
         bar="bg-amber-400"
@@ -230,7 +231,7 @@ interface KpiCardProps {
   label: string;
   badge?: string;
   badgeTone?: 'yellow' | 'sky';
-  value: string;
+  value: React.ReactNode;
   note: string;
   accent: string;
   bar: string;

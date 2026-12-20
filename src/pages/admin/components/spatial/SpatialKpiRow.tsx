@@ -16,7 +16,7 @@ import { MiniSparkline } from './MiniSparkline';
 export interface SpatialKpiItem {
   id: string;
   label: string;
-  value: string;
+  value: React.ReactNode;
   subtitle: string;
   badge?: string;
   badgeTone?: 'orange' | 'emerald' | 'rose' | 'sky' | 'amber';

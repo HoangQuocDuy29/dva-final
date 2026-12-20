@@ -24,6 +24,8 @@ import { CommercePauseControlCard } from '../components/overview/CommercePauseCo
 import { SpatialKpiRow, SpatialKpiItem } from '../components/spatial/SpatialKpiRow';
 import { SpatialBentoGrid, SpatialBentoItem, BentoFilterKey } from '../components/spatial/SpatialBentoGrid';
 import { SlowServerPill } from '../../../components/common/GlassLoading';
+import { AnimatedNumber } from '../../../components/ui/Reveal';
+const fmtVnd = (n: number) => `${n.toLocaleString('vi-VN')} đ`;
 import {
   getSessionDailyState,
   getUpcomingSessionDates,
@@ -297,7 +299,7 @@ export const OverviewTab: React.FC = () => {
       {
         id: 'admin-members-tryouts',
         label: 'Thành viên & Tryout chờ duyệt',
-        value: `${activePlayersCount} VĐV · ${pendingApplicationsCount} chờ`,
+        value: <><AnimatedNumber value={activePlayersCount} /> VĐV · <AnimatedNumber value={pendingApplicationsCount} /> chờ</>,
         subtitle: `${playersCount} tổng hồ sơ · ${scheduledApplicationsCount} lịch test`,
         badge: pendingApplicationsCount > 0 ? `${pendingApplicationsCount} chờ duyệt` : 'Đã xử lý hết',
         badgeTone: pendingApplicationsCount > 0 ? 'orange' : 'emerald',
@@ -309,7 +311,7 @@ export const OverviewTab: React.FC = () => {
       {
         id: 'admin-ops',
         label: 'Giải Đấu & Truyền Thông',
-        value: `${tournamentsCount} Giải · ${newsCount} Tin`,
+        value: <><AnimatedNumber value={tournamentsCount} /> Giải · <AnimatedNumber value={newsCount} /> Tin</>,
         subtitle: `${hostedTournamentsCount} giải do DVA đăng cai · RBAC Scoped`,
         badge: 'ADMIN Scope',
         badgeTone: 'sky',
@@ -321,7 +323,7 @@ export const OverviewTab: React.FC = () => {
       {
         id: 'admin-fill',
         label: 'Tỷ lệ xử lý Tryout & Tiến độ',
-        value: `${tryoutProgressPct}%`,
+        value: <AnimatedNumber value={tryoutProgressPct} suffix="%" />,
         subtitle: `${approvedTryoutsCount} đạt · ${scheduledApplicationsCount} hẹn lịch / ${applicationsCount} đơn`,
         badge: 'Tiến độ duyệt',
         badgeTone: 'emerald',
@@ -428,7 +430,7 @@ export const OverviewTab: React.FC = () => {
     {
       id: 'sa-members-tryouts',
       label: 'Tổng thành viên & Tryout chờ duyệt',
-      value: `${activePlayersCount} VĐV · ${pendingApplicationsCount} chờ`,
+      value: <><AnimatedNumber value={activePlayersCount} /> VĐV · <AnimatedNumber value={pendingApplicationsCount} /> chờ</>,
       subtitle: `${playersCount} tổng đội hình · ${approvedTryoutsCount} đơn đã duyệt`,
       badge: pendingApplicationsCount > 0 ? `${pendingApplicationsCount} Tryout mới` : 'Ổn định',
       badgeTone: pendingApplicationsCount > 0 ? 'orange' : 'emerald',
@@ -446,7 +448,7 @@ export const OverviewTab: React.FC = () => {
     {
       id: 'sa-revenue-vietqr',
       label: 'Tổng doanh thu sân & VietQR',
-      value: `${verifiedClubRevenue.toLocaleString('vi-VN')} đ`,
+      value: <AnimatedNumber value={verifiedClubRevenue} format={fmtVnd} />,
       subtitle: `Sân: ${courtRevenue.toLocaleString('vi-VN')} đ · ${paidBookingsCount} ca PAID`,
       badge: 'Verified VietQR',
       badgeTone: 'emerald',
@@ -458,7 +460,7 @@ export const OverviewTab: React.FC = () => {
     {
       id: 'sa-slot-fill',
       label: 'Tỷ lệ lấp đầy slot trung bình',
-      value: `${avgSlotFillPct}%`,
+      value: <AnimatedNumber value={avgSlotFillPct} suffix="%" />,
       subtitle: `${venuesList.length} cụm sân Court Map · ${totalBookingsCount} lượt đặt sân`,
       badge: avgSlotFillPct >= 70 ? 'Hiệu suất cao' : 'Còn nhiều slot',
       badgeTone: avgSlotFillPct >= 70 ? 'orange' : 'sky',

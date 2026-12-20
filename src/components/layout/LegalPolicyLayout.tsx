@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { Reveal } from '../ui/Reveal';
 import {
   FileText,
   CreditCard,
@@ -108,9 +109,10 @@ export const LegalPolicyLayout: React.FC<LegalPolicyLayoutProps> = ({
         {bannerSlot}
 
         {/* Main Policy / Pricing Content */}
-        <div className="space-y-6">{children}</div>
+        <Reveal className="space-y-6">{children}</Reveal>
 
         {/* Verified Operator / Seller Legal Identity Block */}
+        <Reveal delay={70}>
         <section
           aria-label="Thông tin đơn vị vận hành và người bán"
           className="rounded-3xl bg-white/[0.04] backdrop-blur-md border border-white/[0.08] p-6 sm:p-7 space-y-4"
@@ -162,6 +164,7 @@ export const LegalPolicyLayout: React.FC<LegalPolicyLayoutProps> = ({
             </div>
           </div>
         </section>
+        </Reveal>
       </div>
     </div>
   );

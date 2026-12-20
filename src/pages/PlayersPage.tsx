@@ -19,6 +19,7 @@ import { playerService } from '../services/api';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import { SlowServerPill } from '../components/common/GlassLoading';
 import { matchAndScorePlayer, normalizeSearchText } from '../utils/vietnameseSearch';
+import { Reveal } from '../components/ui/Reveal';
 
 interface PlayersPageProps {
   currentUser: UserType;
@@ -914,8 +915,10 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 items-stretch dva-content-reveal">
-                {paginatedPlayers.map((p) => renderPlayerCard(p))}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 items-stretch">
+                {paginatedPlayers.map((p, idx) => (
+                  <Reveal key={p.id} delay={(idx % 4) * 70} className="h-full">{renderPlayerCard(p)}</Reveal>
+                ))}
               </div>
             )}
 

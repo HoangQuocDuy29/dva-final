@@ -3,6 +3,7 @@ import { useNavigate, useParams, Link } from 'react-router-dom';
 import { SlowServerPill } from '../components/common/GlassLoading';
 import { CommercePauseBanner } from '../components/common/CommercePauseBanner';
 import { useSystemStatus } from '../context/SystemStatusContext';
+import { onSpotlightMove, Reveal } from '../components/ui/Reveal';
 import {
   ShoppingBag,
   Sparkles,
@@ -279,11 +280,12 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
 
   return (
     <div
+      onMouseMove={onSpotlightMove}
       onMouseEnter={handleActivateBackView}
       onMouseLeave={handleDeactivateBackView}
       onFocus={handleActivateBackView}
       onBlur={handleDeactivateBackView}
-      className="group rounded-3xl bg-white/[0.03] hover:bg-white/[0.05] border border-white/10 hover:border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] transition-colors duration-200 overflow-hidden flex flex-col justify-between h-full"
+      className="dva-spotlight group rounded-3xl bg-white/[0.03] hover:bg-white/[0.05] border border-white/10 hover:border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] hover:-translate-y-1 transition-[transform,background-color,border-color] duration-300 overflow-hidden flex flex-col justify-between h-full"
     >
       <div className="flex flex-col flex-1">
         {/* COMPACT IMAGE CONTAINER (aspect-[4/5]) */}
@@ -319,7 +321,7 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
               }
             }}
             className={`w-full h-full object-cover object-center transition-all duration-500 ease-out ${
-              !frontLoaded ? 'opacity-0 scale-100' : showBackImage ? 'opacity-0 scale-105' : 'opacity-100 scale-100'
+              !frontLoaded ? 'opacity-0 scale-100' : showBackImage ? 'opacity-0 scale-105' : 'opacity-100 scale-100 group-hover:scale-[1.03]'
             }`}
           />
 
@@ -1594,18 +1596,19 @@ export const ShopPage: React.FC = () => {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4.5 dva-content-reveal">
+              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4.5">
                 {filteredProducts.map((product, index) => (
-                  <ShopProductCard
-                    key={product.id}
-                    product={product}
-                    index={index}
-                    discountPct={getDiscountPercent(product.originalPrice, product.price)}
-                    commercePaused={commercePaused}
-                    onNavigate={navigate}
-                    onQuickView={handleOpenQuickView}
-                    onBuyNow={handleOpenBuyNow}
-                  />
+                  <Reveal key={product.id} delay={(index % 4) * 70} className="h-full">
+                    <ShopProductCard
+                      product={product}
+                      index={index}
+                      discountPct={getDiscountPercent(product.originalPrice, product.price)}
+                      commercePaused={commercePaused}
+                      onNavigate={navigate}
+                      onQuickView={handleOpenQuickView}
+                      onBuyNow={handleOpenBuyNow}
+                    />
+                  </Reveal>
                 ))}
               </div>
             )}

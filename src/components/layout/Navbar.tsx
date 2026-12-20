@@ -61,19 +61,10 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   // Scroll detection with passive listener and unmount cleanup
   useEffect(() => {
-    const handleScroll = () => {
-      if (window.scrollY > 20) {
-        setIsScrolled(true);
-      } else {
-        setIsScrolled(false);
-      }
-    };
-
+    const handleScroll = () => setIsScrolled(window.scrollY > 40);
     handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-    };
+    return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
   // Close menus on route change & auto-expand mobile accordion on service/info pages
@@ -267,8 +258,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           isAdminRoute
             ? 'max-w-none rounded-none h-20 border-b border-white/10 bg-[#0B0D12]/90 backdrop-blur-2xl px-4 sm:px-6 lg:px-8'
             : compactNav
-              ? 'mt-3 max-w-6xl rounded-full h-14 bg-[#0B0D12]/75 backdrop-blur-2xl border border-white/15 shadow-[0_8px_32px_rgba(0,0,0,0.5)] px-4 sm:px-6'
-              : 'mt-3 max-w-7xl rounded-full h-15 bg-[#0B0D12]/70 backdrop-blur-2xl border border-white/15 shadow-[0_8px_32px_rgba(0,0,0,0.45)] px-4 sm:px-6 lg:px-7'
+              ? 'mt-3 max-w-6xl rounded-full h-14 bg-[#0B0E14]/80 backdrop-blur-md border border-white/[0.14] shadow-[0_8px_32px_rgba(0,0,0,0.45)] px-4 sm:px-6'
+              : 'mt-3 max-w-7xl rounded-full h-15 bg-[#0B0E14]/55 backdrop-blur-md border border-white/[0.08] shadow-[0_4px_20px_rgba(0,0,0,0.28)] px-4 sm:px-6 lg:px-7'
         }`}
       >
         {/* Brand Wordmark & Dynamic Logo Slot */}

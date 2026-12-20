@@ -29,7 +29,8 @@ export const Footer: React.FC = () => {
   const { t } = useTranslation('common');
 
   return (
-    <footer className="relative z-0 bg-transparent text-slate-400 border-t border-white/10 text-sm">
+    <footer className="relative z-0 bg-transparent text-slate-400 text-sm">
+      <div className="h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" aria-hidden="true" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16 space-y-10">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
           

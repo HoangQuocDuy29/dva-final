@@ -11,6 +11,7 @@
 
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: #07090F;
   }
 
   h1, h2, h3, .font-heading {
@@ -163,17 +164,26 @@
   animation: dva-santa-flight 22s linear infinite;
 }
 
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.dva-marquee-track { display: flex; width: max-content; will-change: transform; animation: marquee 32s linear infinite; }
+.dva-marquee-track:hover { animation-play-state: paused; }
+.dva-spotlight { position: relative; }
+@media (hover: hover) and (pointer: fine) {
+  .dva-spotlight::before {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; z-index: 1;
+    transition: opacity 300ms ease;
+    background: radial-gradient(360px circle at var(--mx, -999px) var(--my, -999px), rgba(249, 115, 22, 0.12), transparent 65%);
+  }
+  .dva-spotlight:hover::before { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .dva-skeleton::after,
-  .dva-skeleton-bar::after,
-  .dva-content-reveal,
-  .dva-top-loader-bar,
-  .dva-santa-flight {
-    animation: none;
-  }
-  .dva-santa-flight {
-    display: none;
-  }
+  .dva-skeleton::after, .dva-skeleton-bar::after, .dva-content-reveal,
+  .dva-top-loader-bar, .dva-santa-flight, .dva-marquee-track { animation: none; }
+  .dva-santa-flight, .dva-spotlight::before { display: none; }
 }
 
 .dva-public-canvas > div[class*="min-h-"] {

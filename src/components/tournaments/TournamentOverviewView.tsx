@@ -34,6 +34,7 @@ import {
 } from '../../shared/tournaments';
 import { TeamLogo, TeamLogoBadge } from './TeamLogoBadge';
 import { TournamentDocsGallery } from './TournamentDocsGallery';
+import { onSpotlightMove, Reveal } from '../ui/Reveal';
 
 interface TournamentOverviewViewProps {
   tournament: Tournament;
@@ -242,7 +243,8 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
   return (
     <div className="space-y-8">
       {/* 1. HERO OVERVIEW CARD */}
-      <section className="relative overflow-hidden dva-glass-panel rounded-3xl shadow-2xl">
+      <Reveal>
+      <section onMouseMove={onSpotlightMove} className="dva-spotlight group relative overflow-hidden dva-glass-panel rounded-3xl shadow-2xl hover:-translate-y-1 transition-transform duration-300">
         {bannerSrc && (
           <div className="relative aspect-[21/9] max-h-[340px] w-full overflow-hidden bg-[#0B0F19]">
             <img
@@ -250,7 +252,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
               srcSet={bannerSrcSet}
               sizes="(max-width: 768px) 100vw, 1200px"
               alt={tournament.name}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out"
               referrerPolicy="no-referrer"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#111827] via-[#111827]/45 to-transparent" />
@@ -350,6 +352,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
           </div>
         </div>
       </section>
+      </Reveal>
 
       {/* Official BTC Document Posters (Rules & Timeline) with Lightbox */}
       <TournamentDocsGallery
@@ -475,9 +478,10 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
                     key={slot.place}
                     type="button"
                     disabled={!slot.team}
+                    onMouseMove={onSpotlightMove}
                     onClick={() => slot.team && onSelectTeam(slot.team)}
-                    className={`text-left p-5 rounded-3xl bg-gradient-to-br ${slot.accent} border flex items-center gap-4 transition-transform ${
-                      slot.team ? 'hover:-translate-y-0.5 cursor-pointer' : 'cursor-default'
+                    className={`dva-spotlight text-left p-5 rounded-3xl bg-gradient-to-br ${slot.accent} border flex items-center gap-4 hover:-translate-y-1 transition-transform duration-300 ${
+                      slot.team ? 'cursor-pointer' : 'cursor-default'
                     }`}
                   >
                     <TeamLogoBadge
@@ -771,6 +775,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
       })()}
 
       {/* 5. CONFIRMED PARTICIPATING TEAMS GRID (Clickable -> Roster Drawer) */}
+      <Reveal>
       <section className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
           <h3 className="font-heading font-black text-lg text-white flex items-center gap-2">
@@ -794,8 +799,9 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
                 <button
                   key={tm.id}
                   type="button"
+                  onMouseMove={onSpotlightMove}
                   onClick={() => onSelectTeam(tm)}
-                  className="text-left p-3 sm:p-4 dva-glass-card hover:border-[#F97316]/50 flex items-center gap-2.5 sm:gap-3 cursor-pointer group min-w-0 overflow-hidden"
+                  className="dva-spotlight text-left p-3 sm:p-4 dva-glass-card hover:border-[#F97316]/50 hover:-translate-y-1 transition-transform duration-300 flex items-center gap-2.5 sm:gap-3 cursor-pointer group min-w-0 overflow-hidden"
                 >
                   <TeamLogoBadge
                     logoUrl={tm.logoUrl}
@@ -819,6 +825,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
           </div>
         )}
       </section>
+      </Reveal>
     </div>
   );
 };

@@ -165,7 +165,8 @@ export const SpatialBentoGrid: React.FC<SpatialBentoGridProps> = ({
                 return (
                   <article
                     key={item.id}
-                    className={`group relative overflow-hidden rounded-3xl bg-gradient-to-b ${theme.card} border border-white/15 p-4 sm:p-5 flex flex-col justify-between min-h-[252px] sm:min-h-[268px] shadow-xl shadow-black/30 hover:border-white/25 hover:-translate-y-0.5 transition-all duration-300`}
+                    style={{ transitionDelay: isBentoOpen ? `${Math.min((idx % 4) * 70, 280)}ms` : '0ms' }}
+                    className={`group relative overflow-hidden rounded-3xl bg-gradient-to-b ${theme.card} border border-white/15 p-4 sm:p-5 flex flex-col justify-between min-h-[252px] sm:min-h-[268px] shadow-xl shadow-black/30 hover:border-white/25 hover:-translate-y-0.5 transition-[opacity,transform,border-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${isBentoOpen ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}
                   >
                 {/* Top meta strip */}
                 <div className="flex items-center justify-between gap-2">

@@ -30,6 +30,7 @@ import { RefundRequestModal } from '../components/training/RefundRequestModal';
 import { TrainingRegistrationModal } from '../components/training/TrainingRegistrationModal';
 import { CommercePauseBanner } from '../components/common/CommercePauseBanner';
 import { useSystemStatus } from '../context/SystemStatusContext';
+import { Reveal } from '../components/ui/Reveal';
 
 export { resolveTrainingPackageCode, formatTrainingTransferContent };
 
@@ -399,12 +400,12 @@ export const TrainingPage: React.FC = () => {
               {[...courses]
                 .filter((c) => matchesLevelFilter(c, levelFilter))
                 .sort((a, b) => Number(a.price || 0) - Number(b.price || 0))
-                .map((course) => {
+                .map((course, idx) => {
                 const isPrivate1on1 = course.id === 'tc-1on1-mastery';
                 return (
+                  <Reveal key={course.id} delay={(idx % 3) * 70} className="h-full">
                   <div
-                    key={course.id}
-                    className={`dva-glass-card p-6 sm:p-7 shadow-2xl flex flex-col justify-between relative group hover:scale-[1.01] ${
+                    className={`dva-glass-card h-full p-6 sm:p-7 shadow-2xl flex flex-col justify-between relative group hover:-translate-y-1 transition-transform duration-300 ${
                       isPrivate1on1 
                         ? 'border-amber-500/60 shadow-amber-950/30 ring-1 ring-amber-500/35' 
                         : 'border-[#1e2738] hover:border-amber-500/50'
@@ -563,6 +564,7 @@ export const TrainingPage: React.FC = () => {
                     </div>
 
                   </div>
+                  </Reveal>
                 );
               })}
             </div>

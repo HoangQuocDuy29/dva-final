@@ -22,6 +22,7 @@ import { SystemStatusProvider, useSystemStatus } from './context/SystemStatusCon
 import { User } from './types';
 import { BackToTop } from './components/common/BackToTop';
 import { GlobalTopLoader, SlowServerPill } from './components/common/GlassLoading';
+import { ScrollProgressBar } from './components/ui/Reveal';
 
 // Code Splitting / Lazy Loading cho các trang thứ cấp và module quản trị
 const PlayersPage = lazy(() => import('./pages/PlayersPage').then((m) => ({ default: m.PlayersPage })));
@@ -127,7 +128,12 @@ const isDashboardPath = (p: string) => p.startsWith('/admin') || p.startsWith('/
 const PublicNavbarGuard: React.FC<{ currentUser: User; onUserChange: (u: User) => void }> = (props) => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  return pathname === '/login' || isDashboardPath(pathname) ? null : <Navbar {...props} onOpenAuth={() => navigate('/login')} />;
+  return pathname === '/login' || isDashboardPath(pathname) ? null : (
+    <>
+      <ScrollProgressBar resetKey={pathname} />
+      <Navbar {...props} onOpenAuth={() => navigate('/login')} />
+    </>
+  );
 };
 
 const PublicFooterGuard: React.FC = () => {
@@ -180,11 +186,12 @@ export default function App() {
     <BrowserRouter>
       <GlobalTopLoader />
       <ScrollToTop />
-      <div className="relative min-h-[100dvh] flex flex-col bg-[#0B0D12] text-white font-sans selection:bg-red-600 selection:text-white overflow-x-clip w-full max-w-full">
-        {/* Global Public Spatial Ambient Mesh (DVA Orange + Cherry Red) */}
-        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden dva-gpu-layer" aria-hidden="true">
-          <div className="absolute -top-24 -left-16 w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-orange-500 blur-3xl opacity-20" />
-          <div className="absolute top-1/3 -right-20 w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-rose-600 blur-3xl opacity-20" />
+      <div className="relative isolate min-h-[100dvh] flex flex-col text-white font-sans selection:bg-red-600 selection:text-white overflow-x-clip w-full max-w-full">
+        {/* Seamless Ambient Backdrop (Single fixed dark canvas + Crimson/Orange/Slate mesh glows) */}
+        <div className="fixed inset-0 -z-10 pointer-events-none overflow-hidden bg-[#07090F] dva-gpu-layer" aria-hidden="true">
+          <div className="absolute -top-32 -left-24 w-[28rem] h-[28rem] sm:w-[38rem] sm:h-[38rem] rounded-full bg-red-700/[0.16] blur-[120px]" />
+          <div className="absolute top-[38%] -right-28 w-[26rem] h-[26rem] sm:w-[36rem] sm:h-[36rem] rounded-full bg-orange-600/[0.12] blur-[130px]" />
+          <div className="absolute -bottom-36 left-1/2 -translate-x-1/2 w-[32rem] h-[22rem] sm:w-[48rem] sm:h-[28rem] rounded-full bg-slate-800/[0.28] blur-[130px]" />
         </div>
         
         {/* Navbar (Clean international sports club navigation, no internal scripts/sheets buttons) */}
