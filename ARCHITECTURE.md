@@ -479,3 +479,14 @@ Mọi lập trình viên và AI Agent khi làm việc với codebase này bắt 
     - `/pricing` (`src/pages/PricingPage.tsx`)
     - `/policies/payment`, `/policies/delivery`, `/policies/warranty`, `/policies/refund`, `/policies/privacy`, `/policies/terms` (`src/pages/PolicyPages.tsx`)
   - Khi `commercePaused === true`, các trang `/pricing`, `/services/court-booking`, `/services/training-scrimmage`, `/shop`, `/information`, `/` ẩn/vô hiệu hóa toàn bộ nút đặt sân, đăng ký trả phí, mua hàng và thanh toán VietQR, đồng thời hiển thị `CommercePauseBanner`.
+
+---
+
+## 7. 🖼️ Copy Lineup Poster 4:5 — 2x Retina (Pure HTML5 `<canvas>` `2160×2700px` — Spec 027)
+
+- **Zero New Dependency & Zero Schema Change:** Toàn bộ logic dựng ảnh poster dọc chuẩn Facebook 4:5 (tọa độ logic `1080 × 1350`, xuất thực tế **2x Retina `2160 × 2700px`** với `imageSmoothingQuality = 'high'` và `toBlob(..., 'image/png', 1.0)`) chạy thuần HTML5 `<canvas>` trong 1 file gọn nhẹ `src/utils/generateLineupPoster.ts` (≤ 220 dòng, dùng chung `drawPlayerSlot()` cho cả 5 vị trí).
+- **CORS-Safe Image Loader:** Ảnh cùng origin (`/logo.webp`) và ảnh CDN ngoài (Cloudinary `w=480` sắc nét cho 2x Retina) được tải qua `img.crossOrigin = 'anonymous'` + `fetch(..., { mode: 'cors' })` → `Blob` URL; tự động fallback vòng tròn tối + initials & số áo khi thiếu/lỗi ảnh để `canvas.toBlob()` không bao giờ dính `SecurityError: Tainted canvases`.
+- **Điểm gắn UI (chỉ `SUPERADMIN`):**
+  - `TeamsFeesPanel.tsx`: nút **`Copy Poster`** + icon **`Download`** cạnh nút `{N} Valid`.
+  - `CheckInRosterPanel.tsx`: nút **`Copy Poster`** + icon **`Download`** cạnh `Copy Danh Sách BTC`.
+  - `TournamentOfficialRosterView.tsx`: nút tiếng Anh **`Copy Poster`** + **`Download`** ở header tab `Official Roster` trên Public `/tournaments/:slug/roster`.

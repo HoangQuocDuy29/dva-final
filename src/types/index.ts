@@ -1151,6 +1151,9 @@ export interface TournamentCheckIn {
   spikeTouch?: number | null;
   blockTouch?: number | null;
   jerseyNumber?: number | null;
+  avatarUrl?: string | null;
+  countryCode?: string | null;
+  isCaptain?: boolean;
   phone: string;
   email: string;
   status: TournamentCheckInStatus;

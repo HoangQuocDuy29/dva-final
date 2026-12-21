@@ -7,6 +7,8 @@ import {
   CheckCircle2,
   ClipboardCopy,
   Copy,
+  Download,
+  Image as ImageIcon,
   Link2,
   Loader2,
   Lock,
@@ -39,6 +41,12 @@ import {
   formatCheckInDeadlineDisplay,
   sortCheckInsByStrength,
 } from '../../../../shared/tournaments';
+import {
+  copyLineupPosterToClipboard,
+  downloadLineupPosterPng,
+  resolveDvaTeamInfoForTournament,
+  type LineupPosterPlayer,
+} from '../../../../utils/generateLineupPoster';
 
 interface CheckInRosterPanelProps {
   tournament: Tournament;
@@ -81,6 +89,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [posterBusy, setPosterBusy] = useState<'copy' | 'download' | null>(null);
   const [filter, setFilter] = useState<ListFilter>('ALL');
   const [posFilter, setPosFilter] = useState<VolleyballPosition | 'ALL'>('ALL');
   const [sortMode, setSortMode] = useState<SortMode>('STRENGTH');
@@ -154,6 +163,35 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(null), 2000);
     notify(toastMsg);
+  };
+
+  const handleLineupPoster = async (downloadOnly = false) => {
+    if (!data) return;
+    const byId = new Map((tournament.players || []).filter((p) => p.linkedPlayerId).map((p) => [p.linkedPlayerId!, p]));
+    const selected: LineupPosterPlayer[] = data.checkIns.filter((c) => c.status === 'SELECTED').map((c) => {
+      const fb = c.playerId ? byId.get(c.playerId) : undefined;
+      return { fullName: c.fullName, position: c.position, jerseyNumber: c.jerseyNumber, avatarUrl: c.avatarUrl || fb?.avatarUrl, skillRank: c.skillRank, countryCode: c.countryCode || fb?.countryCode, isCaptain: Boolean(c.isCaptain ?? fb?.isCaptain) };
+    });
+    if (!selected.length) return notify('Chưa có VĐV ở trạng thái Được chọn (SELECTED) để xuất poster.');
+    const { teamName, teamLogoUrl } = resolveDvaTeamInfoForTournament(tournament);
+    setPosterBusy(downloadOnly ? 'download' : 'copy');
+    try {
+      if (downloadOnly) {
+        const res = await downloadLineupPosterPng(tournament, teamName, selected, { teamLogoUrl });
+        notify(`Đã tải file Poster Lineup 2x (${res.filename}).`, 3500);
+      } else {
+        const res = await copyLineupPosterToClipboard(tournament, teamName, selected, { teamLogoUrl });
+        setCopiedKey('lineup-poster');
+        window.setTimeout(() => setCopiedKey((p) => (p === 'lineup-poster' ? null : p)), 2400);
+        notify(res.mode === 'copied'
+          ? 'Đã copy ảnh Poster Lineup 2x (2160×2700)! Dán thẳng vào Zalo/Facebook để gửi BTC.'
+          : `Trình duyệt không hỗ trợ copy ảnh — đã tự động tải ${res.filename}.`, 4500);
+      }
+    } catch (err: any) {
+      notify(err?.message || 'Không thể tạo ảnh Poster Lineup.');
+    } finally {
+      setPosterBusy(null);
+    }
   };
 
   const handleSetStatus = async (item: TournamentCheckIn, nextStatus: TournamentCheckInStatus) => {
@@ -466,6 +504,16 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
               )}
               <span>Copy Danh Sách BTC ({data.summary.totalSelected})</span>
             </button>
+
+            <div className="inline-flex items-center gap-1">
+              <button type="button" disabled={posterBusy !== null || data.summary.totalSelected === 0} onClick={() => void handleLineupPoster(false)} title="Copy Poster Lineup 2x (2160×2700px) vào Clipboard" className="h-9 px-3.5 rounded-xl bg-orange-500/[0.10] hover:bg-orange-500/[0.18] border border-orange-400/35 text-orange-200 font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 transition-colors">
+                {posterBusy === 'copy' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : copiedKey === 'lineup-poster' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <ImageIcon className="w-3.5 h-3.5" />}
+                <span>Copy Poster</span>
+              </button>
+              <button type="button" disabled={posterBusy !== null || data.summary.totalSelected === 0} onClick={() => void handleLineupPoster(true)} title="Tải file PNG gốc 2x (2160×2700px)" aria-label="Tải file PNG Poster Lineup" className="h-9 w-9 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.12] text-slate-300 hover:text-white inline-flex items-center justify-center cursor-pointer disabled:opacity-40 transition-colors">
+                {posterBusy === 'download' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+              </button>
+            </div>
 
             <button
               type="button"

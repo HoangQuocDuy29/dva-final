@@ -19,6 +19,7 @@ import {
   XCircle,
   Loader2,
   Download,
+  Image as ImageIcon,
 } from 'lucide-react';
 import {
   PaymentStatus,
@@ -35,6 +36,11 @@ import { tournamentService } from '../../../../services/api';
 import { buildCloudinaryFolder, optimizeCloudinaryUrl, uploadToCloudinary } from '../../../../utils/cloudinary';
 import { TeamLogo } from '../../../../components/tournaments/TeamLogoBadge';
 import { getNextAvailableJerseyNumber, suggestTeamShortName } from '../../../../shared/tournaments';
+import {
+  copyLineupPosterToClipboard,
+  downloadLineupPosterPng,
+  type LineupPosterPlayer,
+} from '../../../../utils/generateLineupPoster';
 
 /** Official DVA Volleyball Club crest served from `/public/logo.webp` (1-click default for DVA squads). */
 const DVA_DEFAULT_LOGO_URL = '/logo.webp';
@@ -119,6 +125,8 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
   const [uploadingPlayerId, setUploadingPlayerId] = useState<string | null>(null);
   const [savingPlayerId, setSavingPlayerId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [posterBusyKey, setPosterBusyKey] = useState<string | null>(null);
+  const [posterCopiedKey, setPosterCopiedKey] = useState<string | null>(null);
 
   const rosterTeam = tournament.teams.find((t) => t.id === rosterTeamId) || null;
   const rosterPlayers = rosterTeam
@@ -540,6 +548,31 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
     }
   };
 
+  const handleTeamPoster = async (team: TournamentTeam, teamPlayersList: TournamentPlayer[], downloadOnly = false) => {
+    const eligible: LineupPosterPlayer[] = teamPlayersList.filter((p) => p.eligibilityStatus !== 'REJECTED');
+    if (eligible.length === 0) return notify('Chưa có VĐV hợp lệ để xuất poster.');
+    const key = `${downloadOnly ? 'dl' : 'copy'}-${team.id}`;
+    const opts = { teamLogoUrl: team.logoUrl || (team.isDvaTeam ? DVA_DEFAULT_LOGO_URL : null) };
+    setPosterBusyKey(key);
+    try {
+      if (downloadOnly) {
+        const res = await downloadLineupPosterPng(tournament, team.name, eligible, opts);
+        notify(`Đã tải file Poster Lineup 2x (${res.filename}).`, 3500);
+      } else {
+        const res = await copyLineupPosterToClipboard(tournament, team.name, eligible, opts);
+        setPosterCopiedKey(team.id);
+        window.setTimeout(() => setPosterCopiedKey((prev) => (prev === team.id ? null : prev)), 2400);
+        notify(res.mode === 'copied'
+          ? 'Đã copy ảnh Poster Lineup 2x (2160×2700)! Dán thẳng vào Zalo/Facebook để gửi BTC.'
+          : `Trình duyệt không hỗ trợ copy ảnh — đã tự động tải ${res.filename}.`, 4500);
+      }
+    } catch (err: any) {
+      notify(err?.message || 'Không thể tạo ảnh Poster Lineup.');
+    } finally {
+      setPosterBusyKey(null);
+    }
+  };
+
   const handleDeletePlayer = async (playerId: string) => {
     try {
       await tournamentService.deletePlayer(tournament.id, playerId);
@@ -708,23 +741,36 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                     </td>
 
                     <td className="py-3 px-3 space-y-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingPlayerId(null);
-                          setModeratingPlayerId(null);
-                          setNewPlayerAvatarUrl('');
-                          setNewPlayerJersey(
-                            String(getNextAvailableJerseyNumber(teamPlayers.map((p) => p.jerseyNumber)))
-                          );
-                          setRosterTeamId(tm.id);
-                        }}
-                        className="px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-sky-300 font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                      >
-                        <Users className="w-3.5 h-3.5" />
-                        <span>{eligiblePlayers} Valid</span>
-                        {tm.isAutoSynced && <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[9px] font-black uppercase">Auto</span>}
-                      </button>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingPlayerId(null);
+                            setModeratingPlayerId(null);
+                            setNewPlayerAvatarUrl('');
+                            setNewPlayerJersey(
+                              String(getNextAvailableJerseyNumber(teamPlayers.map((p) => p.jerseyNumber)))
+                            );
+                            setRosterTeamId(tm.id);
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-sky-300 font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                        >
+                          <Users className="w-3.5 h-3.5" />
+                          <span>{eligiblePlayers} Valid</span>
+                          {tm.isAutoSynced && <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[9px] font-black uppercase">Auto</span>}
+                        </button>
+                        {!readOnly && eligiblePlayers > 0 && (
+                          <div className="inline-flex items-center gap-1">
+                            <button type="button" disabled={posterBusyKey !== null} onClick={() => void handleTeamPoster(tm, teamPlayers, false)} title={`Copy Poster Lineup 2x (${tm.name})`} className="px-2.5 py-1.5 rounded-lg bg-orange-500/[0.10] hover:bg-orange-500/[0.18] border border-orange-400/35 text-orange-200 font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors">
+                              {posterBusyKey === `copy-${tm.id}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : posterCopiedKey === tm.id ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <ImageIcon className="w-3.5 h-3.5" />}
+                              <span>Copy Poster</span>
+                            </button>
+                            <button type="button" disabled={posterBusyKey !== null} onClick={() => void handleTeamPoster(tm, teamPlayers, true)} title={`Tải PNG Poster Lineup (${tm.name})`} aria-label={`Tải PNG Poster ${tm.name}`} className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.10] border border-white/[0.12] text-slate-300 hover:text-white inline-flex items-center justify-center cursor-pointer disabled:opacity-50 transition-colors">
+                              {posterBusyKey === `dl-${tm.id}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                            </button>
+                          </div>
+                        )}
+                      </div>
                       {(pendingPlayers > 0 || flaggedOrRejected > 0 || (teamPlayers.length > 0 && eligiblePlayers < 7)) && (
                         <div className="flex flex-wrap items-center gap-1 text-[10px]">
                           {pendingPlayers > 0 && (

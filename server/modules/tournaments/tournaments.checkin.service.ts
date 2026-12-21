@@ -57,6 +57,9 @@ function toAdminCheckInDto(row: any): TournamentCheckIn {
     spikeTouch: row.spikeTouch !== null && row.spikeTouch !== undefined ? Number(row.spikeTouch) : null,
     blockTouch: row.blockTouch !== null && row.blockTouch !== undefined ? Number(row.blockTouch) : null,
     jerseyNumber: row.jerseyNumber !== null && row.jerseyNumber !== undefined ? Number(row.jerseyNumber) : null,
+    avatarUrl: row.player?.avatarUrl?.trim() || null,
+    countryCode: row.player?.countryCode?.trim()?.toUpperCase() || null,
+    isCaptain: Boolean(row.player?.isCaptain),
     phone: row.phone,
     email: row.email,
     status: normalizeStatus(row.status),
@@ -648,6 +651,15 @@ export async function listAdminTournamentCheckIns(
 
   const rows = await prisma.tournamentCheckIn.findMany({
     where: { tournamentId },
+    include: {
+      player: {
+        select: {
+          avatarUrl: true,
+          countryCode: true,
+          isCaptain: true,
+        },
+      },
+    },
     orderBy: [{ createdAt: 'asc' }],
   });
 
