@@ -14,6 +14,7 @@ import {
   normalizePositionQuotas,
 } from '../../../src/shared/tournaments';
 import {
+  countryCodeToFlagEmoji,
   resolvePlayerSquads,
   type PlayerGender,
   type PlayerLevel,
@@ -75,8 +76,18 @@ function toPublicAttendeeDto(row: {
   fullName: string;
   position: string;
   jerseyNumber: number | null;
-  player?: { avatarUrl: string | null; skillRank: string | null } | null;
+  player?: {
+    avatarUrl: string | null;
+    skillRank: string | null;
+    countryCode?: string | null;
+    countryFlag?: string | null;
+  } | null;
 }): PublicCheckInAttendee {
+  const rawCode = row.player?.countryCode?.trim().toUpperCase();
+  const countryCode = rawCode && /^[A-Z]{2}$/.test(rawCode) ? rawCode : null;
+  const countryFlag = countryCode
+    ? row.player?.countryFlag?.trim() || countryCodeToFlagEmoji(countryCode)
+    : null;
   return {
     id: row.id,
     fullName: row.fullName,
@@ -85,6 +96,8 @@ function toPublicAttendeeDto(row: {
     isGuest: row.playerId == null,
     avatarUrl: row.player?.avatarUrl?.trim() || null,
     skillRank: (row.player?.skillRank as SkillRank | null) ?? null,
+    countryCode,
+    countryFlag,
   };
 }
 
@@ -164,7 +177,7 @@ export async function getPublicTournamentCheckIn(
         position: true,
         jerseyNumber: true,
         status: true,
-        player: { select: { avatarUrl: true, skillRank: true } },
+        player: { select: { avatarUrl: true, skillRank: true, countryCode: true, countryFlag: true } },
       },
       orderBy: [{ createdAt: 'asc' }],
     }),
@@ -513,7 +526,7 @@ export async function submitPublicTournamentCheckIn(
             fullName: true,
             position: true,
             jerseyNumber: true,
-            player: { select: { avatarUrl: true, skillRank: true } },
+            player: { select: { avatarUrl: true, skillRank: true, countryCode: true, countryFlag: true } },
           },
         });
       },

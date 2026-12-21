@@ -30,6 +30,7 @@ import {
   TournamentCheckInPublicResponse,
   TournamentCheckInSubmitResponse,
   VolleyballPosition,
+  countryCodeToFlagEmoji,
   resolvePlayerSquads,
 } from '../../types';
 import { tournamentService } from '../../services/api';
@@ -1176,7 +1177,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
               {data.attendees.map((item, idx) => (
                 <div
                   key={item.id}
-                  className="rounded-xl bg-white/[0.025] hover:bg-white/[0.05] border border-white/[0.07] px-3 py-2.5 flex items-center gap-2.5 transition-colors"
+                  className="rounded-xl bg-white/[0.025] hover:bg-white/[0.05] border border-white/[0.07] px-3 py-2.5 flex items-center gap-2 sm:gap-2.5 transition-colors"
                 >
                   <span className="w-4 text-right text-[11px] font-mono text-slate-500 tabular-nums shrink-0">
                     {idx + 1}.
@@ -1213,12 +1214,27 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                       {item.isGuest && <><span>•</span><span className="text-purple-300 font-medium">Guest</span></>}
                     </div>
                   </div>
-                  <span aria-label={item.isGuest ? 'Guest' : 'Registered'} className="sm:hidden w-6 h-6 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
-                    <Check className="w-3.5 h-3.5" />
-                  </span>
-                  <span className={`hidden sm:inline-flex px-2.5 py-0.5 rounded-full border text-[11px] font-bold shrink-0 ${item.isGuest ? 'bg-purple-500/15 text-purple-300 border-purple-500/30' : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'}`}>
-                    {item.isGuest ? 'Guest' : 'Registered'}
-                  </span>
+                  <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                    <div className="w-[64px] flex justify-center shrink-0">
+                      {item.countryCode && (
+                        <span
+                          title={item.countryCode}
+                          className="inline-flex items-center justify-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.12] text-[11px] font-medium text-slate-200 shrink-0 select-none"
+                        >
+                          <span className="leading-none">
+                            {item.countryFlag || countryCodeToFlagEmoji(item.countryCode)}
+                          </span>
+                          <span>{item.countryCode}</span>
+                        </span>
+                      )}
+                    </div>
+                    <span aria-label={item.isGuest ? 'Guest' : 'Registered'} className="sm:hidden w-6 h-6 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+                      <Check className="w-3.5 h-3.5" />
+                    </span>
+                    <span className={`hidden sm:inline-flex px-2.5 py-0.5 rounded-full border text-[11px] font-bold shrink-0 ${item.isGuest ? 'bg-purple-500/15 text-purple-300 border-purple-500/30' : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'}`}>
+                      {item.isGuest ? 'Guest' : 'Registered'}
+                    </span>
+                  </div>
                 </div>
               ))}
             </div>

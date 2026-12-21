@@ -1166,6 +1166,8 @@ export interface PublicCheckInAttendee {
   isGuest: boolean;
   avatarUrl?: string | null;
   skillRank?: SkillRank | null;
+  countryCode?: string | null;
+  countryFlag?: string | null;
 }
 
 export interface PublicCheckInSquadOption {
