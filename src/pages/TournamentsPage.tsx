@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { CalendarDays, Check, ChevronDown, ClipboardCheck, FileText, GitBranch, ShieldCheck, Trophy } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, ClipboardCheck, FileText, GitBranch, ShieldCheck, Trophy, Users } from 'lucide-react';
 import { Tournament, TournamentTeam } from '../types';
 import { tournamentService } from '../services/api';
 import {
@@ -34,9 +34,12 @@ const CaptainRegisterModal = lazy(() =>
 const TournamentCheckInView = lazy(() =>
   import('../components/tournaments/TournamentCheckInView').then((m) => ({ default: m.TournamentCheckInView }))
 );
+const TournamentOfficialRosterView = lazy(() =>
+  import('../components/tournaments/TournamentOfficialRosterView').then((m) => ({ default: m.TournamentOfficialRosterView }))
+);
 
-type SubView = 'overview' | 'bracket' | 'schedule' | 'rules' | 'officials' | 'checkin';
-const VALID_SUBVIEWS: readonly SubView[] = ['overview', 'bracket', 'schedule', 'rules', 'officials', 'checkin'] as const;
+type SubView = 'overview' | 'bracket' | 'schedule' | 'rules' | 'officials' | 'checkin' | 'roster';
+const VALID_SUBVIEWS: readonly SubView[] = ['overview', 'bracket', 'schedule', 'rules', 'officials', 'checkin', 'roster'] as const;
 
 export const TournamentsPage: React.FC = () => {
   const { t } = useTranslation('tournaments', { lng: 'en' });
@@ -192,6 +195,12 @@ export const TournamentsPage: React.FC = () => {
       id: 'checkin',
       label: t('tabs.checkin'),
       icon: ClipboardCheck,
+      hidden: !(activeTournament.mode === 'PARTICIPATING' && Boolean(activeTournament.positionQuotas)),
+    },
+    {
+      id: 'roster',
+      label: t('tabs.roster'),
+      icon: Users,
       hidden: !(activeTournament.mode === 'PARTICIPATING' && Boolean(activeTournament.positionQuotas)),
     },
     {
@@ -407,6 +416,10 @@ export const TournamentsPage: React.FC = () => {
 
           {activeSubView === 'checkin' && (
             <TournamentCheckInView tournament={activeTournament} />
+          )}
+
+          {activeSubView === 'roster' && (
+            <TournamentOfficialRosterView tournament={activeTournament} />
           )}
         </Suspense>
       </div>

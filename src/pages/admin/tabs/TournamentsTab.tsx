@@ -550,7 +550,7 @@ export const TournamentsTab: React.FC = () => {
                   <button
                     key={id}
                     type="button"
-                    onClick={() => setSubTab(id)}
+                    onClick={() => { setSubTab(id); if (id === 'TEAMS') void refreshTournaments(); }}
                     className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer ${
                       subTab === id
                         ? 'bg-gradient-to-r from-red-600/90 to-orange-500/90 border border-orange-300/30 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]'

@@ -76,11 +76,23 @@ function toPublicAttendeeDto(row: {
   fullName: string;
   position: string;
   jerseyNumber: number | null;
+  birthYear?: number | null;
+  gender?: string | null;
+  skillRank?: string | null;
+  spikeTouch?: number | null;
+  blockTouch?: number | null;
   player?: {
     avatarUrl: string | null;
     skillRank: string | null;
     countryCode?: string | null;
     countryFlag?: string | null;
+    countryName?: string | null;
+    hometownCountry?: string | null;
+    height?: number | null;
+    joinedYear?: number | null;
+    bio?: string | null;
+    isCaptain?: boolean | null;
+    level?: string | null;
   } | null;
 }): PublicCheckInAttendee {
   const rawCode = row.player?.countryCode?.trim().toUpperCase();
@@ -95,9 +107,20 @@ function toPublicAttendeeDto(row: {
     jerseyNumber: row.jerseyNumber !== null && row.jerseyNumber !== undefined ? Number(row.jerseyNumber) : null,
     isGuest: row.playerId == null,
     avatarUrl: row.player?.avatarUrl?.trim() || null,
-    skillRank: (row.player?.skillRank as SkillRank | null) ?? null,
+    skillRank: (row.skillRank || row.player?.skillRank || null) as SkillRank | null,
     countryCode,
     countryFlag,
+    countryName: row.player?.countryName ?? null,
+    hometownCountry: row.player?.hometownCountry ?? null,
+    birthYear: row.birthYear ?? null,
+    gender: row.gender === 'MALE' || row.gender === 'FEMALE' ? (row.gender as PlayerGender) : null,
+    height: row.player?.height != null ? Number(row.player.height) : null,
+    spikeTouch: row.spikeTouch != null ? Number(row.spikeTouch) : null,
+    blockTouch: row.blockTouch != null ? Number(row.blockTouch) : null,
+    joinedYear: row.player?.joinedYear ?? null,
+    bio: row.player?.bio ?? null,
+    isCaptain: Boolean(row.player?.isCaptain),
+    level: (row.player?.level as PlayerLevel | null) ?? null,
   };
 }
 
@@ -166,7 +189,7 @@ export async function getPublicTournamentCheckIn(
     tournament.status === 'UPCOMING' &&
     !isExpired;
 
-  // Public query selects status ONLY to compute aggregate selectedCount for fee splitting (never returned per attendee!)
+  // Public query selects status to partition officialRoster / reserveRoster and compute selectedCount (never exposed on attendees)
   const [checkIns, players] = await Promise.all([
     prisma.tournamentCheckIn.findMany({
       where: { tournamentId: tournament.id },
@@ -176,8 +199,13 @@ export async function getPublicTournamentCheckIn(
         fullName: true,
         position: true,
         jerseyNumber: true,
+        birthYear: true,
+        gender: true,
+        skillRank: true,
+        spikeTouch: true,
+        blockTouch: true,
         status: true,
-        player: { select: { avatarUrl: true, skillRank: true, countryCode: true, countryFlag: true } },
+        player: { select: { avatarUrl: true, skillRank: true, countryCode: true, countryFlag: true, countryName: true, hometownCountry: true, height: true, joinedYear: true, bio: true, isCaptain: true, level: true } },
       },
       orderBy: [{ createdAt: 'asc' }],
     }),
@@ -202,8 +230,16 @@ export async function getPublicTournamentCheckIn(
     }),
   ]);
 
-  const attendees = checkIns.map(toPublicAttendeeDto);
-  const selectedCount = checkIns.filter((c) => c.status === 'SELECTED').length;
+  const attendees: PublicCheckInAttendee[] = [];
+  const officialRoster: PublicCheckInAttendee[] = [];
+  const reserveRoster: PublicCheckInAttendee[] = [];
+  for (const row of checkIns) {
+    const dto = toPublicAttendeeDto(row);
+    attendees.push(dto);
+    if (row.status === 'SELECTED') officialRoster.push(dto);
+    else if (row.status === 'RESERVE') reserveRoster.push(dto);
+  }
+  const selectedCount = officialRoster.length;
   const counts = {} as Record<VolleyballPosition, { quota: number; registered: number }>;
   let totalQuota = 0;
   for (const pos of POSITION_QUOTA_ORDER) {
@@ -295,6 +331,8 @@ export async function getPublicTournamentCheckIn(
     feeSplit,
     takenJerseyNumbers,
     attendees,
+    officialRoster,
+    reserveRoster,
     squadOptions,
   };
 }

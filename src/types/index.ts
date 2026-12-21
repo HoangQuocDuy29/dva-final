@@ -1018,12 +1018,16 @@ export interface TournamentPlayer {
   position: VolleyballPosition;
   height?: number | null;
   spikeTouch?: number | null;
+  blockTouch?: number | null;
   avatarUrl?: string | null;
   birthYear?: number | null;
   eligibilityStatus: PlayerEligibilityStatus;
   rejectionReason?: string | null;
   isCaptain: boolean;
   awards: string[];
+  skillRank?: SkillRank | null;
+  countryCode?: string | null;
+  countryFlag?: string | null;
   createdAt?: string;
 }
 
@@ -1034,6 +1038,7 @@ export interface TournamentTeam {
   shortName?: string;
   logoUrl?: string | null;
   isDvaTeam: boolean;
+  isAutoSynced?: boolean;
   dvaSquadLevel?: PlayerLevel;
   pool?: 'A' | 'B' | string | null;
   seedOrder: number;
@@ -1168,6 +1173,17 @@ export interface PublicCheckInAttendee {
   skillRank?: SkillRank | null;
   countryCode?: string | null;
   countryFlag?: string | null;
+  countryName?: string | null;
+  hometownCountry?: string | null;
+  birthYear?: number | null;
+  gender?: PlayerGender | null;
+  height?: number | null;
+  spikeTouch?: number | null;
+  blockTouch?: number | null;
+  joinedYear?: number | null;
+  bio?: string | null;
+  isCaptain?: boolean;
+  level?: PlayerLevel | null;
 }
 
 export interface PublicCheckInSquadOption {
@@ -1239,6 +1255,8 @@ export interface TournamentCheckInPublicResponse {
   feeSplit: TournamentFeeSplitSummary;
   takenJerseyNumbers: number[];
   attendees: PublicCheckInAttendee[];
+  officialRoster?: PublicCheckInAttendee[];
+  reserveRoster?: PublicCheckInAttendee[];
   squadOptions: PublicCheckInSquadOption[];
 }
 

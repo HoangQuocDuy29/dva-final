@@ -9,6 +9,7 @@ import {
   Tournament,
   TournamentIndividualAward,
   TournamentTeam,
+  countryCodeToFlagEmoji,
 } from '../../types';
 import { computePoolStandings, normalizeTournamentCourtName } from '../../shared/tournaments';
 import { optimizeCloudinaryUrl } from '../../utils/cloudinary';
@@ -179,7 +180,7 @@ export const TeamRosterDrawer: React.FC<TeamRosterDrawerProps> = ({
                           <img
                             src={optimizeCloudinaryUrl(pl.avatarUrl, 'thumb')}
                             alt={pl.fullName}
-                            className="w-10 h-10 rounded-xl object-cover border border-slate-700 shrink-0"
+                            className="w-10 h-10 rounded-xl object-cover object-top border border-slate-700 shrink-0"
                           />
                         ) : (
                           <div className="w-10 h-10 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center font-athletic font-black text-sm text-orange-400 shrink-0">
@@ -208,14 +209,21 @@ export const TeamRosterDrawer: React.FC<TeamRosterDrawerProps> = ({
                               </span>
                             ))}
                           </div>
-                          <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-x-2">
+                          <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span className="font-mono text-orange-400 font-bold">#{pl.jerseyNumber}</span>
                             <span>· {posName}</span>
+                            {pl.skillRank && <span className="px-1.5 py-0.5 rounded bg-sky-500/10 border border-sky-500/25 text-sky-300 text-[10px] font-semibold">USAV {pl.skillRank}</span>}
                             {pl.height && <span>· {pl.height}cm</span>}
                             {pl.spikeTouch && <span>· Spike {pl.spikeTouch}cm</span>}
                           </div>
                         </div>
                       </div>
+                      {pl.countryCode && (
+                        <span title={pl.countryCode} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.12] text-[11px] font-medium text-slate-200 shrink-0 select-none">
+                          <span className="leading-none">{pl.countryFlag || countryCodeToFlagEmoji(pl.countryCode)}</span>
+                          <span>{pl.countryCode}</span>
+                        </span>
+                      )}
                     </div>
                   );
                 })}

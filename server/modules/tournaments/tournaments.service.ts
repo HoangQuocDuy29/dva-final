@@ -52,6 +52,15 @@ export const TOURNAMENT_FULL_INCLUDE = {
   officials: {
     orderBy: [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }],
   },
+  checkIns: {
+    where: { status: 'SELECTED' },
+    select: {
+      id: true, playerId: true, fullName: true, birthYear: true, position: true,
+      skillRank: true, spikeTouch: true, blockTouch: true, jerseyNumber: true,
+      player: { select: { avatarUrl: true, height: true, isCaptain: true, countryCode: true, countryFlag: true, skillRank: true } },
+    },
+    orderBy: [{ jerseyNumber: 'asc' as const }, { createdAt: 'asc' as const }],
+  },
   _count: {
     select: { checkIns: true },
   },

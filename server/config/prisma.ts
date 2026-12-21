@@ -43,6 +43,7 @@ import {
   PlayerGender,
   PlayerLevel,
   RotationKnowledge,
+  SkillRank,
   StoreCategoryId,
   StoreOrder,
   StoreOrderItem,
@@ -64,6 +65,7 @@ import {
   TournamentTrackingMode,
   TrainingCourse,
   TrainingRegistration,
+  VolleyballPosition,
   countryCodeToFlagEmoji,
   isJerseyCategory,
   resolvePlayerSquads,
@@ -937,6 +939,30 @@ export function toTournamentDto(
 
   const rawMatches: any[] = Array.isArray(t.matches) ? t.matches : [];
   const rawOfficials: any[] = Array.isArray(t.officials) ? t.officials : [];
+  const selectedCheckIns: any[] = Array.isArray(t.checkIns) ? t.checkIns : [];
+  const autoSyncedTeamIds = new Set<string>();
+  const derivedPlayers: TournamentPlayer[] = [];
+  if (selectedCheckIns.length > 0) {
+    for (const tm of visibleTeamsRaw) {
+      const isDva = Boolean(tm.isDvaTeam) || /^dva\b/i.test(String(tm.shortName || tm.name || '').trim());
+      if (!isDva || rawPlayers.some((pl) => pl.teamId === tm.id)) continue;
+      autoSyncedTeamIds.add(tm.id);
+      for (const ci of selectedCheckIns) {
+        const code = ci.player?.countryCode?.trim().toUpperCase();
+        const countryCode = code && /^[A-Z]{2}$/.test(code) ? code : null;
+        derivedPlayers.push({
+          id: `checkin-${ci.id}`, teamId: tm.id, tournamentId: t.id, linkedPlayerId: ci.playerId ?? undefined,
+          fullName: ci.fullName, jerseyNumber: ci.jerseyNumber != null ? Number(ci.jerseyNumber) : 0,
+          position: ci.position as VolleyballPosition, height: ci.player?.height != null ? Number(ci.player.height) : null,
+          spikeTouch: ci.spikeTouch != null ? Number(ci.spikeTouch) : null, blockTouch: ci.blockTouch != null ? Number(ci.blockTouch) : null,
+          avatarUrl: ci.player?.avatarUrl?.trim() || null, ...(includeSensitive && ci.birthYear ? { birthYear: Number(ci.birthYear) } : {}),
+          eligibilityStatus: 'VERIFIED', isCaptain: Boolean(ci.player?.isCaptain), awards: [],
+          skillRank: (ci.skillRank || ci.player?.skillRank || null) as SkillRank | null,
+          countryCode, countryFlag: countryCode ? ci.player?.countryFlag?.trim() || countryCodeToFlagEmoji(countryCode) : null,
+        });
+      }
+    }
+  }
 
   const prizeConfig: TournamentPrizeTier[] = Array.isArray(t.prizeConfig)
     ? t.prizeConfig.map((p: any) => {
@@ -1003,8 +1029,8 @@ export function toTournamentDto(
     prizeConfig,
     dvaResultSummary: t.dvaResultSummary ?? undefined,
     podiumOverride,
-    teams: visibleTeamsRaw.map((tm) => toTournamentTeamDto(tm, includePrivate, includeSensitive)),
-    players: visiblePlayersRaw.map((pl) => toTournamentPlayerDto(pl, includeSensitive)),
+    teams: visibleTeamsRaw.map((tm) => ({ ...toTournamentTeamDto(tm, includePrivate, includeSensitive), ...(autoSyncedTeamIds.has(tm.id) ? { isAutoSynced: true } : {}) })),
+    players: [...visiblePlayersRaw.map((pl) => toTournamentPlayerDto(pl, includeSensitive)), ...derivedPlayers],
     matches: rawMatches.map((m) => toTournamentMatchDto(m, includeSensitive)),
     officials: rawOfficials.map((o) => toTournamentOfficialDto(o, includePrivate, includeSensitive)),
     paidTeamsCount,

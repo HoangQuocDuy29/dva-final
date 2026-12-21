@@ -13,7 +13,8 @@
     "schedule": "Match Schedule & Results",
     "rules": "Rules & Regulations",
     "officials": "Officials & Referees",
-    "checkin": "Squad Check-In"
+    "checkin": "Squad Check-In",
+    "roster": "Official Roster"
   },
   "status": {
     "UPCOMING": "Upcoming",

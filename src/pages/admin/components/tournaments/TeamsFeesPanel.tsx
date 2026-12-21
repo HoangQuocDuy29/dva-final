@@ -723,6 +723,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                       >
                         <Users className="w-3.5 h-3.5" />
                         <span>{eligiblePlayers} Valid</span>
+                        {tm.isAutoSynced && <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[9px] font-black uppercase">Auto</span>}
                       </button>
                       {(pendingPlayers > 0 || flaggedOrRejected > 0 || (teamPlayers.length > 0 && eligiblePlayers < 7)) && (
                         <div className="flex flex-wrap items-center gap-1 text-[10px]">
@@ -1091,7 +1092,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                     <span>Approve All Pending ({pendingRosterCount})</span>
                   </button>
                 )}
-                {!readOnly && rosterTeam.isDvaTeam && (
+                {!readOnly && !rosterTeam.isAutoSynced && rosterTeam.isDvaTeam && (
                   <button
                     type="button"
                     disabled={busyId === 'import-squad'}
@@ -1154,8 +1155,15 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
               </div>
             )}
 
+            {rosterTeam.isAutoSynced && (
+              <div className="p-3 rounded-2xl bg-sky-500/10 border border-sky-400/30 text-sky-200 text-[11px] flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-sky-300 shrink-0" />
+                <span>Tự động đồng bộ từ các VĐV đã chọn trong mục đăng ký giải (<strong>Điểm danh &amp; Đội hình</strong>).</span>
+              </div>
+            )}
+
             {/* Add Athlete Form */}
-            {!readOnly && (
+            {!readOnly && !rosterTeam.isAutoSynced && (
             <form onSubmit={handleAddPlayer} className="p-3.5 rounded-2xl bg-[#0B0F19] border border-[#1E293B] space-y-2.5">
               <div className="grid grid-cols-2 sm:grid-cols-12 gap-2 items-center">
                 <div className="col-span-2 sm:col-span-2 flex items-center gap-2">
@@ -1493,7 +1501,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                                 #{pl.jerseyNumber}
                               </span>
                             )}
-                            {!readOnly && (
+                            {!readOnly && !rosterTeam.isAutoSynced && (
                               <label
                                 title="Upload / Replace player photo"
                                 className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#0B0F19] hover:bg-sky-600 border border-slate-600 text-sky-300 hover:text-white flex items-center justify-center cursor-pointer shadow"
@@ -1540,7 +1548,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                               <span>· {pl.position}</span>
                               {pl.height ? <span>· {pl.height}cm</span> : null}
                               {pl.spikeTouch ? <span>· Reach {pl.spikeTouch}cm</span> : null}
-                              {!readOnly && pl.avatarUrl && (
+                              {!readOnly && !rosterTeam.isAutoSynced && pl.avatarUrl && (
                                 <button
                                   type="button"
                                   disabled={isUploadingThis}
@@ -1559,7 +1567,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                           </div>
                         </div>
 
-                        {!readOnly && (
+                        {!readOnly && !rosterTeam.isAutoSynced && (
                         <div className="flex flex-wrap items-center gap-1.5">
                           {status !== 'VERIFIED' && (
                             <button
