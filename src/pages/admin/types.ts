@@ -114,6 +114,7 @@ export interface AdminDashboardContextValue {
   currentUser: UserType;
   isAdmin: boolean;
   isSuperAdmin: boolean;
+  isRef: boolean;
   isCaptain: boolean;
   isCoach: boolean;
   isPlayer: boolean;

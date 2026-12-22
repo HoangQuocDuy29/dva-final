@@ -40,9 +40,9 @@ export const PoolStandingsTable: React.FC<PoolStandingsTableProps> = ({
               <th className={compact ? 'py-2 px-3' : 'py-2.5 px-3'}>Team</th>
               <th className={compact ? 'py-2 px-2 text-center' : 'py-2.5 px-2 text-center'}>P</th>
               <th className={compact ? 'py-2 px-2 text-center' : 'py-2.5 px-2 text-center'}>W-L</th>
-              <th className={compact ? 'py-2 px-2 text-center' : 'py-2.5 px-2 text-center'}>Pts</th>
               <th className={compact ? 'py-2 px-2 text-center' : 'py-2.5 px-2 text-center'}>Sets</th>
-              <th className={compact ? 'py-2 px-3 text-right' : 'py-2.5 px-3 text-right'}>Pt Ratio</th>
+              <th className={compact ? 'py-2 px-2 text-center' : 'py-2.5 px-2 text-center'}>Set ±</th>
+              <th className={compact ? 'py-2 px-3 text-right' : 'py-2.5 px-3 text-right'}>Pt ±</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-white/[0.06] bg-transparent">
@@ -75,27 +75,28 @@ export const PoolStandingsTable: React.FC<PoolStandingsTableProps> = ({
                   <td className={`${compact ? 'py-2 px-2' : 'py-3 px-2'} text-center font-mono text-slate-400`}>
                     {r.played}
                   </td>
-                  <td className={`${compact ? 'py-2 px-2' : 'py-3 px-2'} text-center font-mono text-slate-200`}>
+                  <td className={`${compact ? 'py-2 px-2' : 'py-3 px-2'} text-center font-mono text-slate-200 font-bold`}>
                     {r.wins}-{r.losses}
-                  </td>
-                  <td className={`${compact ? 'py-2 px-2' : 'py-3 px-2'} text-center font-mono font-black text-[#FACC15]`}>
-                    {r.fivbPoints}
                   </td>
                   <td className={`${compact ? 'py-2 px-2' : 'py-3 px-2'} text-center font-mono text-slate-300`}>
                     {r.setsWon}:{r.setsLost}
                   </td>
-                  <td className={`${compact ? 'py-2 px-3' : 'py-3 px-3'} text-right font-mono text-slate-400`}>
-                    {r.pointsAgainst === 0 && r.pointsFor === 0
-                      ? '—'
-                      : r.pointsAgainst === 0
-                      ? 'MAX'
-                      : r.pointRatio.toFixed(2)}
+                  <td className={`${compact ? 'py-2 px-2' : 'py-3 px-2'} text-center font-mono font-bold text-[#FACC15]`}>
+                    {r.setsWon - r.setsLost > 0 ? `+${r.setsWon - r.setsLost}` : r.setsWon - r.setsLost}
+                  </td>
+                  <td className={`${compact ? 'py-2 px-3' : 'py-3 px-3'} text-right font-mono text-slate-300`}>
+                    {r.pointsFor - r.pointsAgainst > 0
+                      ? `+${r.pointsFor - r.pointsAgainst}`
+                      : r.pointsFor - r.pointsAgainst}
                   </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
+        <div className="px-4 py-2 border-t border-white/[0.06] text-[10px] text-slate-400">
+          Tie-breaker: <strong className="text-slate-300">Match Wins → Set Diff → Point Diff → Head-to-Head</strong>
+        </div>
       </div>
     )}
   </div>

@@ -2036,6 +2036,52 @@ function invalidateTournamentsCache(): void {
   tournamentDetailCache.invalidate();
 }
 
+export const marketingService = {
+  async subscribe(payload: { email: string; fullName?: string; source?: string }) {
+    return deduplicatedPost<{ subscribed: boolean }>('/marketing/subscribe', payload);
+  },
+  async unsubscribe(token: string) {
+    return request<{ unsubscribed: boolean; alreadyUnsubscribed: boolean; email: string }>(
+      `/marketing/unsubscribe?token=${encodeURIComponent(token)}`,
+      { method: 'GET' }
+    );
+  },
+  async getSubscribers() {
+    return request<{
+      activeCount: number;
+      unsubscribedCount: number;
+      subscribers: Array<{
+        id: string;
+        email: string;
+        fullName: string | null;
+        source: string;
+        isSubscribed: boolean;
+        createdAt: string;
+        unsubscribedAt: string | null;
+      }>;
+    }>('/admin/marketing/subscribers', { method: 'GET' });
+  },
+  async sendCampaign(payload: {
+    subject: string;
+    headline: string;
+    body: string;
+    ctaLabel?: string;
+    ctaUrl?: string;
+    bannerUrl?: string;
+  }) {
+    return request<{
+      totalTargeted: number;
+      sentCount: number;
+      failedCount: number;
+      batchesCount: number;
+      errors: string[];
+    }>('/admin/marketing/send', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+};
+
 export const tournamentService = {
   getCachedTournaments(): { data: Tournament[]; isStale: boolean } | null {
     return tournamentsCache.get('default');
@@ -2088,6 +2134,9 @@ export const tournamentService = {
   ): Promise<{
     team: TournamentTeam;
     teamId: string;
+    teamStatus?: string;
+    inviteCode?: string;
+    isWaitlisted?: boolean;
     payment: {
       bankId: string;
       bankName: string;
@@ -2100,6 +2149,64 @@ export const tournamentService = {
   }> {
     const res = await deduplicatedPost<any>(
       `/tournaments/${encodeURIComponent(slugOrId)}/register`,
+      payload
+    );
+    invalidateTournamentsCache();
+    return res;
+  },
+
+  async getTeamJoinInfo(
+    slugOrId: string,
+    teamCode: string
+  ): Promise<{
+    tournament: {
+      id: string;
+      slug: string;
+      name: string;
+      startDate: string;
+      location: string;
+      minBirthYear: number | null;
+      maxSquadSize: number;
+      isRosterLocked: boolean;
+      isRegistrationOpen: boolean;
+    };
+    team: {
+      id: string;
+      name: string;
+      shortName?: string;
+      schoolName?: string;
+      inviteCode: string;
+      teamStatus: string;
+      currentPlayersCount: number;
+      takenJerseyNumbers: number[];
+    };
+  }> {
+    return request(
+      `/tournaments/${encodeURIComponent(slugOrId)}/join?team=${encodeURIComponent(teamCode)}`,
+      { method: 'GET' }
+    );
+  },
+
+  async submitPlayerJoin(
+    slugOrId: string,
+    payload: {
+      teamCode: string;
+      fullName: string;
+      birthYear: number;
+      schoolName: string;
+      countryCode?: string;
+      position: string;
+      jerseyNumber: number;
+      phone: string;
+      email: string;
+      guardianName?: string;
+      guardianPhone: string;
+      waiverAccepted: boolean;
+      marketingOptIn?: boolean;
+    }
+  ): Promise<{ player: TournamentPlayer; teamName: string; tournamentName: string }> {
+    const res = await deduplicatedPost<any>(
+      `/tournaments/${encodeURIComponent(slugOrId)}/join`,
       payload
     );
     invalidateTournamentsCache();
@@ -2161,8 +2268,33 @@ export const tournamentService = {
     return updated;
   },
 
-  async verifyTeamRoster(tournamentId: string, teamId: string): Promise<{ verifiedCount: number }> {
-    const res = await request<{ verifiedCount: number }>(
+  async sendOpsEmails(
+    tournamentId: string,
+    payload: {
+      type: 'APPROVED' | 'SCHEDULE_POOLS' | 'ELIMINATION' | 'PODIUM' | 'CAPTAIN_NOTICE';
+      teamId?: string;
+      albumUrl?: string;
+      customSubject?: string;
+      customMessage?: string;
+    }
+  ): Promise<{
+    totalTargeted: number;
+    sentCount: number;
+    failedCount: number;
+    batchesCount: number;
+    errors: string[];
+  }> {
+    return request(`/admin/tournaments/${encodeURIComponent(tournamentId)}/emails/send-ops`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async verifyTeamRoster(
+    tournamentId: string,
+    teamId: string
+  ): Promise<{ verifiedCount: number; teamStatus?: string; inviteCode?: string }> {
+    const res = await request<{ verifiedCount: number; teamStatus?: string; inviteCode?: string }>(
       `/tournaments/${encodeURIComponent(tournamentId)}/teams/${encodeURIComponent(teamId)}/verify-roster`,
       { method: 'POST' }
     );

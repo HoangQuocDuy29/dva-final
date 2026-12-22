@@ -41,16 +41,44 @@ interface CourtsideMatchesPanelProps {
   onRefresh: () => Promise<void>;
   notify: (msg: string, durationMs?: number) => void;
   readOnly?: boolean;
+  refMode?: boolean;
+  canDeleteMatch?: boolean;
 }
+
+const REF_COURT_STORAGE_KEY = 'dva_ref_selected_court';
 
 export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
   tournament,
   onRefresh,
   notify,
   readOnly = false,
+  refMode = false,
+  canDeleteMatch,
 }) => {
+  const allowDeleteMatch = canDeleteMatch ?? (!readOnly && !refMode);
+  const canEditStructure = !readOnly && !refMode;
   const [stageFilter, setStageFilter] = useState<MatchStageFilterKey>('ALL');
-  const [courtFilter, setCourtFilter] = useState<TournamentCourtFilter>('ALL');
+  const [courtFilter, setCourtFilter] = useState<TournamentCourtFilter>(() => {
+    if (!refMode) return 'ALL';
+    try {
+      const saved = localStorage.getItem(REF_COURT_STORAGE_KEY);
+      if (saved === 'Court A' || saved === 'Court B' || saved === 'ALL') return saved;
+    } catch {
+      // Ignore storage errors
+    }
+    return 'Court A';
+  });
+
+  const handleSelectCourtFilter = (court: TournamentCourtFilter) => {
+    setCourtFilter(court);
+    if (refMode) {
+      try {
+        localStorage.setItem(REF_COURT_STORAGE_KEY, court);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  };
   const [busyAction, setBusyAction] = useState(false);
   const [seedingStep, setSeedingStep] = useState<'GROUP' | 'QF' | 'SF' | 'FINALS' | null>(null);
 
@@ -67,6 +95,10 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
   const [editHomeLabel, setEditHomeLabel] = useState('');
   const [editAwayLabel, setEditAwayLabel] = useState('');
   const [editOfficialId, setEditOfficialId] = useState('');
+  const [editMvpPlayerId, setEditMvpPlayerId] = useState('');
+  const [editMainRefereeName, setEditMainRefereeName] = useState('');
+  const [editLineJudge1, setEditLineJudge1] = useState('');
+  const [editLineJudge2, setEditLineJudge2] = useState('');
   const [editSets, setEditSets] = useState<TournamentSetScore[]>([
     { set: 1, home: 0, away: 0, isCompleted: false },
   ]);
@@ -255,6 +287,14 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
     setEditHomeLabel(match.homeLabel || '');
     setEditAwayLabel(match.awayLabel || '');
     setEditOfficialId(match.officialId || '');
+    setEditMvpPlayerId(match.mvpPlayerId || '');
+    setEditMainRefereeName(
+      match.mainRefereeName ||
+        tournament.officials.find((o) => o.id === match.officialId)?.fullName ||
+        ''
+    );
+    setEditLineJudge1(match.lineJudgeNames?.[0] || '');
+    setEditLineJudge2(match.lineJudgeNames?.[1] || '');
     setEditSets(resolvedFormat === 'BO1_25' ? [initialSets[0]] : initialSets);
   };
 
@@ -370,6 +410,9 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
         homeLabel: editHomeLabel.trim() || undefined,
         awayLabel: editAwayLabel.trim() || undefined,
         officialId: editOfficialId || null,
+        mvpPlayerId: editMvpPlayerId || null,
+        mainRefereeName: editMainRefereeName.trim() || null,
+        lineJudgeNames: [editLineJudge1.trim(), editLineJudge2.trim()].filter(Boolean),
         setScores: normalizedSets,
       });
       await onRefresh();
@@ -539,7 +582,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
           </div>
 
           {/* Schedule Generators & Custom Match CTA */}
-          {!readOnly && (
+          {canEditStructure && (
           <div className="flex flex-wrap items-center gap-2 text-xs">
             {tournament.trackingMode === 'FULL_BRACKET' && (
               <>
@@ -622,7 +665,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
               <button
                 key={court}
                 type="button"
-                onClick={() => setCourtFilter(court)}
+                onClick={() => handleSelectCourtFilter(court)}
                 className={`px-3 py-1 rounded-lg font-bold transition-colors cursor-pointer ${
                   courtFilter === court
                     ? 'bg-[#38BDF8] text-slate-950'
@@ -783,7 +826,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                           </div>
 
                           <div className="flex items-center gap-1.5 shrink-0">
-                            {readOnly ? (
+                            {!canEditStructure ? (
                               <span className="px-2 py-0.5 rounded-lg bg-[#0B0F19] border border-[#1E293B] text-sky-300 font-bold whitespace-nowrap shrink-0">
                                 {normalizeTournamentCourtName(m.courtName)}
                               </span>
@@ -822,27 +865,46 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                         />
 
                         <div className="pt-2 border-t border-[#1E293B] flex flex-wrap items-center justify-between gap-2">
-                          {readOnly ? (
-                            <span className="text-[11px] text-slate-400">
-                              1st Ref:{' '}
-                              <span className="text-slate-200 font-semibold">
-                                {tournament.officials.find((off) => off.id === m.officialId)?.fullName || 'Unassigned'}
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+                            {readOnly ? (
+                              <span>
+                                1st Ref:{' '}
+                                <span className="text-slate-200 font-semibold">
+                                  {m.mainRefereeName ||
+                                    tournament.officials.find((off) => off.id === m.officialId)?.fullName ||
+                                    'Unassigned'}
+                                </span>
                               </span>
-                            </span>
-                          ) : (
-                            <select
-                              value={m.officialId || ''}
-                              onChange={(e) => handleQuickOfficial(m, e.target.value)}
-                              className="px-2 py-1 rounded-lg bg-[#0B0F19] border border-[#1E293B] text-[11px] text-slate-300 max-w-[170px]"
-                            >
-                              <option value="">Assign 1st Referee...</option>
-                              {tournament.officials.map((off) => (
-                                <option key={off.id} value={off.id}>
-                                  {off.fullName}
+                            ) : (
+                              <select
+                                value={m.officialId || ''}
+                                onChange={(e) => handleQuickOfficial(m, e.target.value)}
+                                className="px-2 py-1 rounded-lg bg-[#0B0F19] border border-[#1E293B] text-[11px] text-slate-300 max-w-[170px]"
+                              >
+                                <option value="">
+                                  {m.mainRefereeName ? `Ref: ${m.mainRefereeName}` : 'Assign 1st Referee...'}
                                 </option>
-                              ))}
-                            </select>
-                          )}
+                                {tournament.officials.map((off) => (
+                                  <option key={off.id} value={off.id}>
+                                    {off.fullName}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                            {m.mvpPlayerId && (() => {
+                              const mvp = tournament.players.find((pl) => pl.id === m.mvpPlayerId);
+                              return mvp ? (
+                                <span className="px-2 py-0.5 rounded bg-amber-950/70 border border-amber-600/50 text-amber-300 font-bold text-[10px]">
+                                  🏆 MVP: #{mvp.jerseyNumber} {mvp.fullName}
+                                </span>
+                              ) : null;
+                            })()}
+                            {m.updatedByName && (
+                              <span className="text-[10px] text-slate-500">
+                                Updated by <strong className="text-slate-300">{m.updatedByName}</strong>
+                              </span>
+                            )}
+                          </div>
 
                           {!readOnly && (
                             <div className="flex items-center gap-1.5">
@@ -852,15 +914,17 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                                 className="px-3 py-1.5 rounded-xl bg-[#F97316] hover:bg-orange-500 text-white font-bold inline-flex items-center gap-1 cursor-pointer"
                               >
                                 <Play className="w-3 h-3" />
-                                <span>Live Score / Edit</span>
+                                <span>{refMode ? 'Live Score' : 'Live Score / Edit'}</span>
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteMatch(m)}
-                                className="p-1.5 rounded-lg bg-slate-800 hover:bg-red-950 text-slate-400 hover:text-red-300 cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              {allowDeleteMatch && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteMatch(m)}
+                                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-red-950 text-slate-400 hover:text-red-300 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                             </div>
                           )}
                         </div>
@@ -896,6 +960,31 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
             </div>
 
             {/* Meta controls */}
+            {refMode ? (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-2xl bg-[#0B0F19] border border-[#1E293B]">
+                <div>
+                  <div className="text-[10px] uppercase text-slate-400">Match</div>
+                  <div className="font-mono font-bold text-white">{editMatchCode} · {editFormat}</div>
+                </div>
+                <div>
+                  <div className="text-[10px] uppercase text-slate-400">Court / Time</div>
+                  <div className="font-bold text-sky-300">{editCourt} {editTime ? `· ${editTime}` : ''}</div>
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-[10px] uppercase text-slate-400 mb-1">Match Status</label>
+                  <select
+                    value={editStatus}
+                    onChange={(e) => setEditStatus(e.target.value as TournamentMatchStatus)}
+                    className="w-full px-2.5 py-1.5 rounded-xl bg-[#111827] border border-[#1E293B] font-bold text-white"
+                  >
+                    <option value="SCHEDULED">SCHEDULED</option>
+                    <option value="LIVE">LIVE</option>
+                    <option value="COMPLETED">COMPLETED</option>
+                  </select>
+                </div>
+              </div>
+            ) : (
+            <>
             <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,0.75fr)_minmax(0,1.45fr)_minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,0.85fr)] gap-2.5">
               <div>
                 <label className="block text-slate-400 mb-1">Match Code</label>
@@ -1025,6 +1114,8 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                 />
               </div>
             </div>
+            </>
+            )}
 
             {/* Set-by-Set Touch Steppers */}
             {(() => {
@@ -1293,6 +1384,101 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                 )}
               </div>
             )}
+
+            {/* Match MVP & Officials Combobox (Datalist) */}
+            <div className="p-3.5 rounded-2xl bg-[#0B0F19] border border-[#1E293B] space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                  Match MVP &amp; Court Officials
+                </span>
+                {scoringMatch.updatedByName && (
+                  <span className="text-[10px] text-slate-400">
+                    Last updated by <strong className="text-white">{scoringMatch.updatedByName}</strong>
+                  </span>
+                )}
+              </div>
+              <datalist id="tournament-officials-datalist">
+                {tournament.officials.map((off) => (
+                  <option key={off.id} value={off.fullName} />
+                ))}
+              </datalist>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                    Match MVP (2 Competing Teams)
+                  </label>
+                  <select
+                    value={editMvpPlayerId}
+                    onChange={(e) => setEditMvpPlayerId(e.target.value)}
+                    className="w-full px-2.5 py-2 rounded-xl bg-[#111827] border border-[#1E293B] text-white"
+                  >
+                    <option value="">-- Select Match MVP --</option>
+                    {[editHomeId, editAwayId].filter(Boolean).map((tid) => {
+                      const tm = teamById.get(tid);
+                      const roster = tournament.players
+                        .filter((p) => p.teamId === tid && p.eligibilityStatus !== 'REJECTED')
+                        .sort((a, b) => a.jerseyNumber - b.jerseyNumber);
+                      if (roster.length === 0) return null;
+                      return (
+                        <optgroup key={tid} label={tm?.name || 'Team'}>
+                          {roster.map((pl) => (
+                            <option key={pl.id} value={pl.id}>
+                              #{pl.jerseyNumber} {pl.fullName} ({pl.position})
+                            </option>
+                          ))}
+                        </optgroup>
+                      );
+                    })}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                    Main Referee (Pick or Type)
+                  </label>
+                  <input
+                    type="text"
+                    list="tournament-officials-datalist"
+                    value={editMainRefereeName}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setEditMainRefereeName(val);
+                      const matched = tournament.officials.find(
+                        (o) => o.fullName.toLowerCase() === val.trim().toLowerCase()
+                      );
+                      setEditOfficialId(matched ? matched.id : '');
+                    }}
+                    placeholder="Select from list or type name..."
+                    className="w-full px-2.5 py-2 rounded-xl bg-[#111827] border border-[#1E293B] text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                    Line Judge 1 (Pick or Type)
+                  </label>
+                  <input
+                    type="text"
+                    list="tournament-officials-datalist"
+                    value={editLineJudge1}
+                    onChange={(e) => setEditLineJudge1(e.target.value)}
+                    placeholder="Line Judge 1..."
+                    className="w-full px-2.5 py-2 rounded-xl bg-[#111827] border border-[#1E293B] text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                    Line Judge 2 (Pick or Type)
+                  </label>
+                  <input
+                    type="text"
+                    list="tournament-officials-datalist"
+                    value={editLineJudge2}
+                    onChange={(e) => setEditLineJudge2(e.target.value)}
+                    placeholder="Line Judge 2..."
+                    className="w-full px-2.5 py-2 rounded-xl bg-[#111827] border border-[#1E293B] text-white"
+                  />
+                </div>
+              </div>
+            </div>
 
             <div className="p-2.5 rounded-xl bg-amber-950/20 border border-amber-800/30 flex items-center gap-2 text-[11px] text-amber-200">
               <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />

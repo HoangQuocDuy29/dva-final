@@ -12,6 +12,8 @@ import {
   Image as ImageIcon,
   Loader2,
   Lock,
+  Mail,
+  Megaphone,
   Plus,
   ShieldCheck,
   Trash2,
@@ -37,6 +39,8 @@ import { CourtsideMatchesPanel } from '../components/tournaments/CourtsideMatche
 import { OfficialsPanel } from '../components/tournaments/OfficialsPanel';
 import { DreamTeamAwardsPanel } from '../components/tournaments/DreamTeamAwardsPanel';
 import { CheckInRosterPanel } from '../components/tournaments/CheckInRosterPanel';
+import { TournamentOpsEmailModal } from '../components/tournaments/TournamentOpsEmailModal';
+import { MarketingNewsletterModal } from '../components/tournaments/MarketingNewsletterModal';
 
 type AdminTourSubTab = 'TEAMS' | 'CHECKIN' | 'MATCHES' | 'OFFICIALS' | 'AWARDS';
 
@@ -64,10 +68,16 @@ function toFinanceSummary(t: Tournament): TournamentFinanceSummary {
 export const TournamentsTab: React.FC = () => {
   const {
     isSuperAdmin,
+    isAdmin,
+    isRef,
     notify,
     data: { tournamentsList },
     setData: { setTournamentsList, setTournamentsSummary },
   } = useAdminDashboard();
+  // SUPERADMIN: full control (create/edit/delete tournament, finance, PII).
+  // ADMIN: tournament operations (Court A/B, teams/rosters, scoring, officials, awards; NO finance/PII/delete).
+  // REF: single-screen Live Matches / Scoring filtered by Court A / Court B.
+  const canOperateTournament = isSuperAdmin || isAdmin;
   const readOnly = !isSuperAdmin;
   const metrics = useAdminMetrics();
 
@@ -78,6 +88,8 @@ export const TournamentsTab: React.FC = () => {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Tournament | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [opsEmailOpen, setOpsEmailOpen] = useState(false);
+  const [newsletterOpen, setNewsletterOpen] = useState(false);
 
   useEffect(() => {
     if (tournamentsList.length > 0 && !tournamentsList.some((t) => t.id === selectedId)) {
@@ -252,6 +264,79 @@ export const TournamentsTab: React.FC = () => {
         },
       ];
 
+  if (isRef) {
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-400/35 flex items-center justify-center">
+              <Trophy className="w-5 h-5 text-amber-300" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="font-heading font-black text-xl text-white">Live Matches / Scoring</h2>
+                <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wide bg-amber-950/80 text-amber-300 border border-amber-600/60">
+                  REF Desk
+                </span>
+              </div>
+              <p className="text-xs text-slate-400">
+                Select your assigned court (Court A / Court B) to update live set scores, match status, MVP &amp; referees.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {tournamentsList.length === 0 ? (
+          <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md p-10 text-center text-xs text-slate-400">
+            No active tournaments found.
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              {tournamentsList.map((t) => {
+                const active = selectedTournament?.id === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setSelectedId(t.id)}
+                    className={`px-3.5 py-2 rounded-2xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-2 ${
+                      active
+                        ? 'bg-orange-500/[0.12] border-orange-500/60 text-white shadow'
+                        : 'bg-white/[0.03] border-white/[0.08] text-slate-400 hover:text-white hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        t.status === 'ONGOING'
+                          ? 'bg-red-500 animate-pulse'
+                          : t.status === 'UPCOMING'
+                          ? 'bg-sky-400'
+                          : 'bg-emerald-400'
+                      }`}
+                    />
+                    <span>{t.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {selectedTournament && (
+              <CourtsideMatchesPanel
+                tournament={selectedTournament}
+                onRefresh={refreshTournaments}
+                notify={notify}
+                readOnly={false}
+                refMode={true}
+                canDeleteMatch={false}
+              />
+            )}
+          </>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -267,14 +352,14 @@ export const TournamentsTab: React.FC = () => {
                 Live &amp; VietQR
               </span>
               {readOnly && (
-                <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wide bg-amber-950/70 text-amber-300 border border-amber-700/60">
-                  Read-Only (ADMIN)
+                <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wide bg-orange-950/70 text-orange-300 border border-orange-700/60">
+                  Tournament Ops (ADMIN)
                 </span>
               )}
             </div>
             <p className="text-xs text-slate-400">
               {readOnly
-                ? 'View DVA Hosted cups, Away tournaments, standings, schedules & official rosters (edit actions restricted to SUPERADMIN).'
+                ? 'Coordinate Court A & Court B, approve/edit rosters, update live scores, officials & awards (finance, PII & delete restricted to SUPERADMIN).'
                 : 'Manage DVA Hosted cups, Away tournaments, VietQR entry fees, 2-court schedules & courtside scoring.'}
             </p>
           </div>
@@ -332,7 +417,80 @@ export const TournamentsTab: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             {tournamentsList.map((t) => {
               const active = selectedTournament?.id === t.id;
-              return (
+              if (isRef) {
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-400/35 flex items-center justify-center">
+              <Trophy className="w-5 h-5 text-amber-300" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="font-heading font-black text-xl text-white">Live Matches / Scoring</h2>
+                <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wide bg-amber-950/80 text-amber-300 border border-amber-600/60">
+                  REF Desk
+                </span>
+              </div>
+              <p className="text-xs text-slate-400">
+                Select your assigned court (Court A / Court B) to update live set scores, match status, MVP &amp; referees.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {tournamentsList.length === 0 ? (
+          <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md p-10 text-center text-xs text-slate-400">
+            No active tournaments found.
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              {tournamentsList.map((t) => {
+                const active = selectedTournament?.id === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setSelectedId(t.id)}
+                    className={`px-3.5 py-2 rounded-2xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-2 ${
+                      active
+                        ? 'bg-orange-500/[0.12] border-orange-500/60 text-white shadow'
+                        : 'bg-white/[0.03] border-white/[0.08] text-slate-400 hover:text-white hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        t.status === 'ONGOING'
+                          ? 'bg-red-500 animate-pulse'
+                          : t.status === 'UPCOMING'
+                          ? 'bg-sky-400'
+                          : 'bg-emerald-400'
+                      }`}
+                    />
+                    <span>{t.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {selectedTournament && (
+              <CourtsideMatchesPanel
+                tournament={selectedTournament}
+                onRefresh={refreshTournaments}
+                notify={notify}
+                readOnly={false}
+                refMode={true}
+                canDeleteMatch={false}
+              />
+            )}
+          </>
+        )}
+      </div>
+    );
+  }
+
+  return (
                 <button
                   key={t.id}
                   type="button"
@@ -450,7 +608,7 @@ export const TournamentsTab: React.FC = () => {
                     </button>
                   )}
 
-                  {!readOnly &&
+                  {canOperateTournament &&
                     (selectedTournament.mode === 'HOSTED' || Boolean(selectedTournament.positionQuotas)) && (
                       <button
                         type="button"
@@ -478,7 +636,7 @@ export const TournamentsTab: React.FC = () => {
                       </button>
                     )}
 
-                  {!readOnly && (
+                  {canOperateTournament && (
                     <button
                       type="button"
                       onClick={() => handleToggleRosterLock(selectedTournament)}
@@ -506,6 +664,30 @@ export const TournamentsTab: React.FC = () => {
                     >
                       {selectedTournament.isActive ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
                       <span>{selectedTournament.isActive ? 'Published' : 'Draft'}</span>
+                    </button>
+                  )}
+
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={() => setOpsEmailOpen(true)}
+                      className="px-3 py-2 rounded-xl bg-sky-500/[0.12] hover:bg-sky-500/[0.20] border border-sky-400/35 text-sky-200 font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      title="Send operational tournament batch emails (Resend Batch)"
+                    >
+                      <Mail className="w-3.5 h-3.5" />
+                      <span>Ops Emails</span>
+                    </button>
+                  )}
+
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={() => setNewsletterOpen(true)}
+                      className="px-3 py-2 rounded-xl bg-purple-500/[0.12] hover:bg-purple-500/[0.20] border border-purple-400/35 text-purple-200 font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      title="Send promotional newsletter to opt-in subscribers (Decree 91/2020 compliant)"
+                    >
+                      <Megaphone className="w-3.5 h-3.5" />
+                      <span>Newsletter</span>
                     </button>
                   )}
 
@@ -568,7 +750,8 @@ export const TournamentsTab: React.FC = () => {
                   tournament={selectedTournament}
                   onRefresh={refreshTournaments}
                   notify={notify}
-                  readOnly={readOnly}
+                  readOnly={!canOperateTournament}
+                  isSuperAdmin={isSuperAdmin}
                 />
               )}
               {subTab === 'CHECKIN' && !readOnly && selectedTournament.mode === 'PARTICIPATING' && (
@@ -583,7 +766,8 @@ export const TournamentsTab: React.FC = () => {
                   tournament={selectedTournament}
                   onRefresh={refreshTournaments}
                   notify={notify}
-                  readOnly={readOnly}
+                  readOnly={!canOperateTournament}
+                  canDeleteMatch={isSuperAdmin}
                 />
               )}
               {subTab === 'AWARDS' && (
@@ -591,7 +775,7 @@ export const TournamentsTab: React.FC = () => {
                   tournament={selectedTournament}
                   onRefresh={refreshTournaments}
                   notify={notify}
-                  readOnly={readOnly}
+                  readOnly={!canOperateTournament}
                 />
               )}
               {subTab === 'OFFICIALS' && (
@@ -600,7 +784,7 @@ export const TournamentsTab: React.FC = () => {
                     tournament={selectedTournament}
                     onRefresh={refreshTournaments}
                     notify={notify}
-                    readOnly={readOnly}
+                    readOnly={!canOperateTournament}
                   />
                   {selectedTournament.rulesContent && (
                     <div className="rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/[0.08] p-5 space-y-2">
@@ -632,6 +816,23 @@ export const TournamentsTab: React.FC = () => {
             </div>
           )}
         </>
+      )}
+
+      {!readOnly && selectedTournament && (
+        <TournamentOpsEmailModal
+          isOpen={opsEmailOpen}
+          tournament={selectedTournament}
+          onClose={() => setOpsEmailOpen(false)}
+          notify={notify}
+        />
+      )}
+
+      {!readOnly && (
+        <MarketingNewsletterModal
+          isOpen={newsletterOpen}
+          onClose={() => setNewsletterOpen(false)}
+          notify={notify}
+        />
       )}
 
       {!readOnly && (

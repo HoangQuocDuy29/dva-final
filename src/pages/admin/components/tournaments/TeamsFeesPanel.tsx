@@ -57,6 +57,7 @@ interface TeamsFeesPanelProps {
   onRefresh: () => Promise<void>;
   notify: (msg: string, durationMs?: number) => void;
   readOnly?: boolean;
+  isSuperAdmin?: boolean;
 }
 
 const AWARDS: Array<{ code: TournamentIndividualAward; short: string }> = [
@@ -74,8 +75,10 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
   onRefresh,
   notify,
   readOnly = false,
+  isSuperAdmin = !readOnly,
 }) => {
   const isHosted = tournament.mode === 'HOSTED';
+  const canManageFinance = !readOnly && isSuperAdmin;
 
   // Add / Edit Team Modal
   const [teamModalOpen, setTeamModalOpen] = useState(false);
@@ -620,9 +623,9 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
               <tr className="bg-white/[0.03] text-slate-400 font-bold border-b border-white/[0.07]">
                 <th className="py-3 px-4">Team</th>
                 <th className="py-3 px-3">Pool / Seed</th>
-                <th className="py-3 px-3">{readOnly ? 'Captain' : 'Captain Contact'}</th>
+                <th className="py-3 px-3">{canManageFinance ? 'Captain Contact' : 'Captain'}</th>
                 <th className="py-3 px-3">Roster</th>
-                {isHosted && !readOnly && <th className="py-3 px-3">Entry Fee &amp; VietQR</th>}
+                {isHosted && canManageFinance && <th className="py-3 px-3">Entry Fee &amp; VietQR</th>}
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
@@ -646,17 +649,47 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                           sizeClass="w-9 h-9"
                         />
                         <div>
-                          <div className="font-bold text-white flex items-center gap-1.5">
+                          <div className="font-bold text-white flex flex-wrap items-center gap-1.5">
                             <span>{tm.name}</span>
                             {tm.isDvaTeam && (
                               <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-red-950 text-red-300 border border-red-700/70">
                                 DVA {tm.dvaSquadLevel || 'SQUAD'}
                               </span>
                             )}
+                            {tm.teamStatus && (
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase border ${
+                                  tm.teamStatus === 'APPROVED'
+                                    ? 'bg-emerald-950/70 text-emerald-300 border-emerald-700/60'
+                                    : tm.teamStatus === 'WAITLIST'
+                                    ? 'bg-amber-950/70 text-amber-300 border-amber-700/60'
+                                    : tm.teamStatus === 'REJECTED'
+                                    ? 'bg-red-950/70 text-red-300 border-red-700/60'
+                                    : 'bg-slate-800/80 text-slate-300 border-slate-700'
+                                }`}
+                              >
+                                {tm.teamStatus}
+                              </span>
+                            )}
                           </div>
-                          {tm.shortName && (
-                            <span className="text-[10px] font-mono text-slate-400">{tm.shortName}</span>
-                          )}
+                          <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-400">
+                            {tm.shortName && <span className="font-mono">{tm.shortName}</span>}
+                            {tm.schoolName && <span className="text-sky-300">· {tm.schoolName}</span>}
+                            {!readOnly && tm.inviteCode && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const joinUrl = `${window.location.origin}/tournaments/${tournament.slug}/join?team=${tm.inviteCode}`;
+                                  navigator.clipboard.writeText(joinUrl);
+                                  notify(`Copied invite link (${tm.inviteCode}): ${joinUrl}`);
+                                }}
+                                className="px-1.5 py-0.5 rounded bg-emerald-950/70 hover:bg-emerald-900/70 border border-emerald-700/60 text-emerald-300 font-mono font-bold cursor-pointer"
+                                title="Copy private athlete join link"
+                              >
+                                Code: {tm.inviteCode} · Copy Link
+                              </button>
+                            )}
+                          </div>
                           {!readOnly && (
                           <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px]">
                             <label
@@ -736,8 +769,8 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
 
                     <td className="py-3 px-3 text-[11px]">
                       <div className="font-semibold text-slate-200">{tm.captainName || '—'}</div>
-                      {!readOnly && tm.captainPhone && <div className="font-mono text-slate-400">{tm.captainPhone}</div>}
-                      {!readOnly && tm.captainEmail && <div className="text-slate-500 truncate max-w-[160px]">{tm.captainEmail}</div>}
+                      {canManageFinance && tm.captainPhone && <div className="font-mono text-slate-400">{tm.captainPhone}</div>}
+                      {canManageFinance && tm.captainEmail && <div className="text-slate-500 truncate max-w-[160px]">{tm.captainEmail}</div>}
                     </td>
 
                     <td className="py-3 px-3 space-y-1">
@@ -792,7 +825,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                       )}
                     </td>
 
-                    {isHosted && !readOnly && (
+                    {isHosted && canManageFinance && (
                       <td className="py-3 px-3 space-y-1">
                         <div className="flex items-center gap-2">
                           <span
@@ -828,7 +861,32 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                         </span>
                       ) : (
                         <div className="flex items-center justify-end gap-1.5">
-                          {isHosted && tm.paymentStatus !== 'PAID' && (
+                          {!readOnly && tm.teamStatus !== 'APPROVED' && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={async () => {
+                                setBusyId(tm.id);
+                                try {
+                                  const res = await tournamentService.verifyTeamRoster(tournament.id, tm.id);
+                                  await onRefresh();
+                                  notify(
+                                    `Approved team "${tm.name}" (${res.verifiedCount} athletes verified${res.inviteCode ? ` · Code: ${res.inviteCode}` : ''}).`
+                                  );
+                                } catch (err: any) {
+                                  notify(err?.message || 'Unable to approve team.');
+                                } finally {
+                                  setBusyId(null);
+                                }
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                              title="Approve entire team & generate athlete invite code"
+                            >
+                              <ShieldCheck className="w-3.5 h-3.5" />
+                              <span>Approve Team</span>
+                            </button>
+                          )}
+                          {isHosted && canManageFinance && tm.paymentStatus !== 'PAID' && (
                             <button
                               type="button"
                               disabled={isBusy}
@@ -839,7 +897,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                               <span>Mark Paid</span>
                             </button>
                           )}
-                          {isHosted && tm.paymentStatus === 'PAID' && (
+                          {isHosted && canManageFinance && tm.paymentStatus === 'PAID' && (
                             <button
                               type="button"
                               disabled={isBusy}
@@ -859,15 +917,17 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => handleDeleteTeam(tm)}
-                            className="p-1.5 rounded-lg bg-slate-800 hover:bg-red-950 text-slate-400 hover:text-red-300 cursor-pointer"
-                            title="Delete team"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {canManageFinance && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleDeleteTeam(tm)}
+                              className="p-1.5 rounded-lg bg-slate-800 hover:bg-red-950 text-slate-400 hover:text-red-300 cursor-pointer"
+                              title="Delete team"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       )}
                     </td>
@@ -1425,6 +1485,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                           >
                             <option value="VERIFIED">VERIFIED (Eligible)</option>
                             <option value="PENDING_CHECK">PENDING_CHECK</option>
+                            <option value="RESERVE">RESERVE</option>
                             <option value="FLAGGED">FLAGGED (Review)</option>
                             <option value="REJECTED">REJECTED (Hidden Public)</option>
                           </select>
@@ -1522,6 +1583,8 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                   const statusBadgeClass =
                     status === 'VERIFIED'
                       ? 'bg-emerald-950/70 text-emerald-300 border-emerald-700/60'
+                      : status === 'RESERVE'
+                      ? 'bg-purple-950/70 text-purple-300 border-purple-700/60'
                       : status === 'FLAGGED'
                       ? 'bg-amber-950/70 text-amber-300 border-amber-700/60'
                       : status === 'REJECTED'
@@ -1592,6 +1655,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                             <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-x-1.5">
                               <span className="font-mono text-orange-400 font-bold">#{pl.jerseyNumber}</span>
                               <span>· {pl.position}</span>
+                              {pl.schoolName && <span className="text-sky-300">· {pl.schoolName}</span>}
                               {pl.height ? <span>· {pl.height}cm</span> : null}
                               {pl.spikeTouch ? <span>· Reach {pl.spikeTouch}cm</span> : null}
                               {!readOnly && !rosterTeam.isAutoSynced && pl.avatarUrl && (
@@ -1605,6 +1669,17 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                                 </button>
                               )}
                             </div>
+                            {canManageFinance && (pl.phone || pl.email || pl.guardianPhone) && (
+                              <div className="text-[10px] text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono">
+                                {pl.phone && <span>Tel: {pl.phone}</span>}
+                                {pl.email && <span>· {pl.email}</span>}
+                                {pl.guardianPhone && (
+                                  <span className="text-amber-300">
+                                    · Guardian{pl.guardianName ? ` (${pl.guardianName})` : ''}: {pl.guardianPhone}
+                                  </span>
+                                )}
+                              </div>
+                            )}
                             {pl.rejectionReason && status !== 'VERIFIED' && (
                               <p className="text-[11px] text-red-300 italic">
                                 Reason: {pl.rejectionReason}
@@ -1625,6 +1700,30 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                             >
                               <UserCheck className="w-3 h-3" />
                               <span>Approve</span>
+                            </button>
+                          )}
+                          {status !== 'RESERVE' && (
+                            <button
+                              type="button"
+                              disabled={busyId === pl.id}
+                              onClick={async () => {
+                                setBusyId(pl.id);
+                                try {
+                                  await tournamentService.updatePlayer(tournament.id, pl.id, {
+                                    eligibilityStatus: 'RESERVE',
+                                  });
+                                  await onRefresh();
+                                  notify(`Marked ${pl.fullName} as RESERVE.`);
+                                } catch (err: any) {
+                                  notify(err?.message || 'Unable to set RESERVE status.');
+                                } finally {
+                                  setBusyId(null);
+                                }
+                              }}
+                              className="px-2 py-1 rounded-lg bg-purple-950/70 hover:bg-purple-900/70 border border-purple-700/60 text-purple-200 font-bold text-[10px] inline-flex items-center gap-1 cursor-pointer"
+                              title="Set athlete as Reserve / Substitute"
+                            >
+                              <span>Reserve</span>
                             </button>
                           )}
                           <button

@@ -22,6 +22,11 @@ const ROLE_RING_STYLES: Record<UserRole, RoleRingStyle> = {
     spinClass: 'animate-[spin_10s_linear_infinite] motion-reduce:animate-none will-change-transform',
     glowClass: 'blur-[2px] opacity-60',
   },
+  REF: {
+    gradient: 'conic-gradient(from 0deg, #F59E0B, #FACC15, #38BDF8, #F59E0B)',
+    spinClass: '',
+    glowClass: 'blur-[2px] opacity-55',
+  },
   COACH: {
     gradient: 'conic-gradient(from 135deg, #8B5CF6, #3B82F6, #06B6D4, #8B5CF6)',
     spinClass: '',

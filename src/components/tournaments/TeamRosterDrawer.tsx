@@ -212,6 +212,7 @@ export const TeamRosterDrawer: React.FC<TeamRosterDrawerProps> = ({
                           <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span className="font-mono text-orange-400 font-bold">#{pl.jerseyNumber}</span>
                             <span>· {posName}</span>
+                            {pl.schoolName && <span className="text-sky-300">· {pl.schoolName}</span>}
                             {pl.skillRank && <span className="px-1.5 py-0.5 rounded bg-sky-500/10 border border-sky-500/25 text-sky-300 text-[10px] font-semibold">USAV {pl.skillRank}</span>}
                             {pl.height && <span>· {pl.height}cm</span>}
                             {pl.spikeTouch && <span>· Spike {pl.spikeTouch}cm</span>}

@@ -1,6 +1,10 @@
 import { Router } from 'express';
-import { isStaff, isSuperAdmin } from '../../middlewares/auth.middleware';
-import { requireSuperAdmin } from '../../middlewares/rbac.middleware';
+import { isRef, isStaff, isSuperAdmin } from '../../middlewares/auth.middleware';
+import {
+  requireSuperAdmin,
+  requireTournamentOps,
+  requireTournamentScorer,
+} from '../../middlewares/rbac.middleware';
 import { ah, publicWriteLimiter } from '../../middlewares/error.middleware';
 import { applyPublicCacheHeaders } from '../../utils/cache';
 import { sanitize } from '../../utils/validation';
@@ -14,6 +18,8 @@ import {
   TOURNAMENT_MATCH_SCHEMA,
   TOURNAMENT_MATCH_SCORE_SCHEMA,
   TOURNAMENT_OFFICIAL_SCHEMA,
+  TOURNAMENT_OPS_EMAIL_SCHEMA,
+  TOURNAMENT_PLAYER_JOIN_SCHEMA,
   TOURNAMENT_PLAYER_SCHEMA,
   TOURNAMENT_PUBLIC_REGISTER_SCHEMA,
   TOURNAMENT_REGISTRATION_TOGGLE_SCHEMA,
@@ -35,6 +41,7 @@ import {
   deleteTournamentPlayer,
   deleteTournamentTeam,
   generateGroupStageSchedule,
+  getPublicTeamJoinInfo,
   getTournamentBySlugOrId,
   getTournamentFinanceSummary,
   importDvaSquadToTeam,
@@ -44,6 +51,7 @@ import {
   seedFinals,
   seedQuarterfinals,
   seedSemifinals,
+  submitPublicPlayerJoin,
   toggleTournamentRegistration,
   toggleTournamentRosterLock,
   toggleTournamentVisibility,
@@ -63,6 +71,7 @@ import {
   submitPublicTournamentCheckIn,
   updateAdminTournamentCheckIn,
 } from './tournaments.checkin.service';
+import { sendTournamentOpsEmails } from './tournaments.ops-email.service';
 
 export const tournamentsRouter = Router();
 
@@ -80,7 +89,7 @@ tournamentsRouter.get(
 tournamentsRouter.get(
   '/tournaments',
   ah(async (req, res) => {
-    const isStaffUser = isStaff(req.user);
+    const isStaffUser = isStaff(req.user) || isRef(req.user);
     const includeContacts = isSuperAdmin(req.user);
     applyPublicCacheHeaders(res, isStaffUser, { maxAgeSec: 60, swrSec: 300 });
     const list = await listTournaments({ isStaffUser, includeContacts });
@@ -92,7 +101,7 @@ tournamentsRouter.get(
 tournamentsRouter.get(
   '/tournaments/:slugOrId',
   ah(async (req, res) => {
-    const isStaffUser = isStaff(req.user);
+    const isStaffUser = isStaff(req.user) || isRef(req.user);
     const includeContacts = isSuperAdmin(req.user);
     const result = await getTournamentBySlugOrId(req.params.slugOrId, {
       isStaffUser,
@@ -118,9 +127,41 @@ tournamentsRouter.post(
   publicWriteLimiter,
   ah(async (req, res) => {
     const data = sanitize(req.body, TOURNAMENT_PUBLIC_REGISTER_SCHEMA, {
-      required: ['name', 'captainName', 'captainPhone', 'regulationsAccepted', 'players'],
+      required: ['name', 'captainName', 'captainPhone', 'regulationsAccepted'],
     });
     const payload = await registerTeamPublic(req.params.slugOrId, data);
+    res.status(201).json(payload);
+  })
+);
+
+// Public Athlete Self-Registration via Private Team Invite Code (?team=CODE)
+tournamentsRouter.get(
+  '/tournaments/:slugOrId/join',
+  ah(async (req, res) => {
+    const info = await getPublicTeamJoinInfo(req.params.slugOrId, String(req.query.team || ''));
+    res.json(info);
+  })
+);
+
+tournamentsRouter.post(
+  '/tournaments/:slugOrId/join',
+  publicWriteLimiter,
+  ah(async (req, res) => {
+    const data = sanitize(req.body, TOURNAMENT_PLAYER_JOIN_SCHEMA, {
+      required: [
+        'teamCode',
+        'fullName',
+        'birthYear',
+        'schoolName',
+        'position',
+        'jerseyNumber',
+        'phone',
+        'email',
+        'guardianPhone',
+        'waiverAccepted',
+      ],
+    });
+    const payload = await submitPublicPlayerJoin(req.params.slugOrId, data);
     res.status(201).json(payload);
   })
 );
@@ -209,6 +250,17 @@ tournamentsRouter.post(
   })
 );
 
+// Admin (SUPERADMIN only): Operational Batch Emails via resend.batch.send
+tournamentsRouter.post(
+  '/admin/tournaments/:id/emails/send-ops',
+  requireSuperAdmin,
+  ah(async (req, res) => {
+    const data = sanitize(req.body ?? {}, TOURNAMENT_OPS_EMAIL_SCHEMA, { required: ['type'] });
+    const summary = await sendTournamentOpsEmails(req.params.id, data as any);
+    res.json(summary);
+  })
+);
+
 // Admin: Create / Update / Visibility / Registration / Roster Lock / Delete Tournament
 tournamentsRouter.post(
   '/tournaments',
@@ -244,7 +296,7 @@ tournamentsRouter.patch(
 
 tournamentsRouter.patch(
   '/tournaments/:id/registration',
-  requireSuperAdmin,
+  requireTournamentOps,
   ah(async (req, res) => {
     const data = sanitize(req.body ?? {}, TOURNAMENT_REGISTRATION_TOGGLE_SCHEMA, { partial: true });
     const updated = await toggleTournamentRegistration(req.params.id, data.isRegistrationOpen);
@@ -254,7 +306,7 @@ tournamentsRouter.patch(
 
 tournamentsRouter.patch(
   '/tournaments/:id/roster-lock',
-  requireSuperAdmin,
+  requireTournamentOps,
   ah(async (req, res) => {
     const data = sanitize(req.body ?? {}, TOURNAMENT_ROSTER_LOCK_SCHEMA, { partial: true });
     const updated = await toggleTournamentRosterLock(req.params.id, data.isRosterLocked);
@@ -274,7 +326,7 @@ tournamentsRouter.delete(
 // Admin: Teams CRUD & Roster Verification / Squad Import
 tournamentsRouter.post(
   '/tournaments/:id/teams',
-  requireSuperAdmin,
+  requireTournamentOps,
   ah(async (req, res) => {
     const data = sanitize(req.body, TOURNAMENT_TEAM_ADMIN_SCHEMA, { required: ['name'] });
     const importDvaSquad = Boolean(req.body?.importDvaSquad);
@@ -285,17 +337,19 @@ tournamentsRouter.post(
 
 tournamentsRouter.put(
   '/tournaments/:id/teams/:teamId',
-  requireSuperAdmin,
+  requireTournamentOps,
   ah(async (req, res) => {
     const data = sanitize(req.body, TOURNAMENT_TEAM_ADMIN_SCHEMA, { partial: true });
-    const updated = await updateTournamentTeam(req.params.id, req.params.teamId, data, req.body || {});
+    const updated = await updateTournamentTeam(req.params.id, req.params.teamId, data, req.body || {}, {
+      isSuperAdmin: isSuperAdmin(req.user),
+    });
     res.json(updated);
   })
 );
 
 tournamentsRouter.post(
   '/tournaments/:id/teams/:teamId/import-dva-squad',
-  requireSuperAdmin,
+  requireTournamentOps,
   ah(async (req, res) => {
     const data = sanitize(req.body ?? {}, TOURNAMENT_IMPORT_SQUAD_SCHEMA, { partial: true });
     const result = await importDvaSquadToTeam(req.params.id, req.params.teamId, data.level);
@@ -305,7 +359,7 @@ tournamentsRouter.post(
 
 tournamentsRouter.post(
   '/tournaments/:id/teams/:teamId/verify-roster',
-  requireSuperAdmin,
+  requireTournamentOps,
   ah(async (req, res) => {
     const result = await verifyTeamRoster(req.params.id, req.params.teamId);
     res.json(result);
@@ -324,7 +378,7 @@ tournamentsRouter.delete(
 // Admin: Players CRUD & FIVB Dream Team
 tournamentsRouter.post(
   '/tournaments/:id/players',
-  requireSuperAdmin,
+  requireTournamentOps,
   ah(async (req, res) => {
     const data = sanitize(req.body, TOURNAMENT_PLAYER_SCHEMA, {
       required: ['teamId', 'fullName', 'jerseyNumber'],
@@ -336,7 +390,7 @@ tournamentsRouter.post(
 
 tournamentsRouter.put(
   '/tournaments/:id/players/:playerId',
-  requireSuperAdmin,
+  requireTournamentOps,
   ah(async (req, res) => {
     const data = sanitize(req.body, TOURNAMENT_PLAYER_SCHEMA, { partial: true });
     const updated = await updateTournamentPlayer(req.params.id, req.params.playerId, data, req.body || {});
@@ -355,7 +409,7 @@ tournamentsRouter.delete(
 
 tournamentsRouter.put(
   '/tournaments/:id/dream-team',
-  requireSuperAdmin,
+  requireTournamentOps,
   ah(async (req, res) => {
     const { dreamTeam } = sanitize(req.body, TOURNAMENT_DREAM_TEAM_SCHEMA, {
       required: ['dreamTeam'],
@@ -384,11 +438,11 @@ const handleUpdateOfficial = (scopedToTournament: boolean) =>
     res.json(updated);
   });
 
-tournamentsRouter.post('/tournaments/:id/officials', requireSuperAdmin, handleCreateOfficial);
-tournamentsRouter.post('/admin/tournaments/:id/officials', requireSuperAdmin, handleCreateOfficial);
-tournamentsRouter.patch('/admin/tournaments/officials/:officialId', requireSuperAdmin, handleUpdateOfficial(false));
-tournamentsRouter.put('/tournaments/:id/officials/:officialId', requireSuperAdmin, handleUpdateOfficial(true));
-tournamentsRouter.patch('/tournaments/:id/officials/:officialId', requireSuperAdmin, handleUpdateOfficial(true));
+tournamentsRouter.post('/tournaments/:id/officials', requireTournamentOps, handleCreateOfficial);
+tournamentsRouter.post('/admin/tournaments/:id/officials', requireTournamentOps, handleCreateOfficial);
+tournamentsRouter.patch('/admin/tournaments/officials/:officialId', requireTournamentOps, handleUpdateOfficial(false));
+tournamentsRouter.put('/tournaments/:id/officials/:officialId', requireTournamentOps, handleUpdateOfficial(true));
+tournamentsRouter.patch('/tournaments/:id/officials/:officialId', requireTournamentOps, handleUpdateOfficial(true));
 
 tournamentsRouter.delete(
   '/tournaments/:id/officials/:officialId',
@@ -424,17 +478,17 @@ const handleSeedFinals = ah(async (req, res) => {
   res.json(result);
 });
 
-tournamentsRouter.post('/admin/tournaments/:id/generate-schedule', requireSuperAdmin, handleGenerateSchedule);
-tournamentsRouter.post('/tournaments/:id/generate-schedule', requireSuperAdmin, handleGenerateSchedule);
-tournamentsRouter.post('/admin/tournaments/:id/seed-quarterfinals', requireSuperAdmin, handleSeedQuarterfinals);
-tournamentsRouter.post('/tournaments/:id/seed-knockout', requireSuperAdmin, handleSeedQuarterfinals);
-tournamentsRouter.post('/admin/tournaments/:id/seed-semifinals', requireSuperAdmin, handleSeedSemifinals);
-tournamentsRouter.post('/admin/tournaments/:id/seed-finals', requireSuperAdmin, handleSeedFinals);
+tournamentsRouter.post('/admin/tournaments/:id/generate-schedule', requireTournamentOps, handleGenerateSchedule);
+tournamentsRouter.post('/tournaments/:id/generate-schedule', requireTournamentOps, handleGenerateSchedule);
+tournamentsRouter.post('/admin/tournaments/:id/seed-quarterfinals', requireTournamentOps, handleSeedQuarterfinals);
+tournamentsRouter.post('/tournaments/:id/seed-knockout', requireTournamentOps, handleSeedQuarterfinals);
+tournamentsRouter.post('/admin/tournaments/:id/seed-semifinals', requireTournamentOps, handleSeedSemifinals);
+tournamentsRouter.post('/admin/tournaments/:id/seed-finals', requireTournamentOps, handleSeedFinals);
 
 // Admin: Matches CRUD & Courtside Live Scorer
 tournamentsRouter.post(
   '/tournaments/:id/matches',
-  requireSuperAdmin,
+  requireTournamentOps,
   ah(async (req, res) => {
     const data = sanitize(req.body, TOURNAMENT_MATCH_SCHEMA, { required: ['matchCode'] });
     const created = await createTournamentMatch(req.params.id, data);
@@ -458,10 +512,11 @@ const handlePatchMatch = (scopedToTournament: boolean) =>
       req.params.matchId,
       data,
       req.body || {},
-      scopedToTournament ? req.params.id : undefined
+      scopedToTournament ? req.params.id : undefined,
+      req.user ? { id: req.user.id, fullName: req.user.fullName, role: req.user.role } : undefined
     );
     res.json(result);
   });
 
-tournamentsRouter.patch('/tournaments/:id/matches/:matchId/score', requireSuperAdmin, handlePatchMatch(true));
-tournamentsRouter.patch('/admin/tournaments/matches/:matchId', requireSuperAdmin, handlePatchMatch(false));
+tournamentsRouter.patch('/tournaments/:id/matches/:matchId/score', requireTournamentScorer, handlePatchMatch(true));
+tournamentsRouter.patch('/admin/tournaments/matches/:matchId', requireTournamentScorer, handlePatchMatch(false));

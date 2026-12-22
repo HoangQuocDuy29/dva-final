@@ -37,7 +37,7 @@ const MemberPortalTab = lazy(() => import('./tabs/MemberPortalTab').then((m) => 
 
 import { AdminTabId } from './types';
 
-const HUB_ALLOWED_ROLES = new Set(['SUPERADMIN', 'ADMIN', 'CAPTAIN', 'COACH', 'PLAYER', 'STAFF']);
+const HUB_ALLOWED_ROLES = new Set(['SUPERADMIN', 'ADMIN', 'REF', 'CAPTAIN', 'COACH', 'PLAYER', 'STAFF']);
 
 const AdminTabLoadingFallback: React.FC = () => (
   <div className="space-y-6">
@@ -79,7 +79,7 @@ export interface AdminDashboardPageProps {
 }
 
 const AdminDashboardShell: React.FC = () => {
-  const { isAdmin, isSuperAdmin, isCaptain, isMemberPortal, onOpenSheets, activeModule } =
+  const { isAdmin, isSuperAdmin, isRef, isCaptain, isMemberPortal, onOpenSheets, activeModule } =
     useAdminDashboard();
   const mainScrollRef = React.useRef<HTMLDivElement>(null);
   const [visitedModules, setVisitedModules] = React.useState<Set<AdminTabId>>(
@@ -219,8 +219,8 @@ const AdminDashboardShell: React.FC = () => {
               </div>
             )}
 
-            {/* MODULE 12: TOURNAMENTS */}
-            {visitedModules.has('TOURNAMENTS') && isAdmin && (
+            {/* MODULE 12: TOURNAMENTS (SUPERADMIN, ADMIN, and REF Live Scoring) */}
+            {visitedModules.has('TOURNAMENTS') && (isAdmin || isRef) && (
               <div className={activeModule === 'TOURNAMENTS' ? '' : 'hidden'}>
                 <TournamentsTab />
               </div>

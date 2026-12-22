@@ -786,6 +786,8 @@ export function toTournamentPlayerDto(
   p: DbTournamentPlayer | any,
   includeSensitive: boolean = false
 ): TournamentPlayer {
+  const resolvedCode = p.countryCode ? String(p.countryCode).trim().toUpperCase() : null;
+  const countryCode = resolvedCode && /^[A-Z]{2}$/.test(resolvedCode) ? resolvedCode : null;
   return {
     id: p.id,
     teamId: p.teamId,
@@ -797,9 +799,17 @@ export function toTournamentPlayerDto(
     height: p.height !== null && p.height !== undefined ? Number(p.height) : undefined,
     spikeTouch: p.spikeTouch !== null && p.spikeTouch !== undefined ? Number(p.spikeTouch) : undefined,
     avatarUrl: p.avatarUrl ?? undefined,
+    schoolName: p.schoolName ?? undefined,
+    ...(countryCode ? { countryCode, countryFlag: countryCodeToFlagEmoji(countryCode) } : {}),
+    replacedPlayerId: p.replacedPlayerId ?? undefined,
     ...(includeSensitive
       ? {
           birthYear: p.birthYear !== null && p.birthYear !== undefined ? Number(p.birthYear) : undefined,
+          phone: p.phone ?? undefined,
+          email: p.email ?? undefined,
+          guardianName: p.guardianName ?? undefined,
+          guardianPhone: p.guardianPhone ?? undefined,
+          waiverAcceptedAt: p.waiverAcceptedAt ? safeIsoString(p.waiverAcceptedAt) : undefined,
           rejectionReason: p.rejectionReason ?? undefined,
         }
       : {}),
@@ -820,6 +830,9 @@ export function toTournamentTeamDto(
     tournamentId: t.tournamentId,
     name: t.name,
     shortName: t.shortName ?? undefined,
+    schoolName: t.schoolName ?? undefined,
+    teamStatus: (t.teamStatus || 'PENDING') as TournamentTeam['teamStatus'],
+    ...(includePrivate && t.inviteCode ? { inviteCode: t.inviteCode } : {}),
     logoUrl: t.logoUrl ?? undefined,
     isDvaTeam: Boolean(t.isDvaTeam),
     dvaSquadLevel: t.dvaSquadLevel ?? undefined,
@@ -879,7 +892,8 @@ export function toTournamentOfficialDto(
 
 export function toTournamentMatchDto(
   m: DbTournamentMatch | any,
-  includeSensitive: boolean = false
+  includeSensitive: boolean = false,
+  includePrivate: boolean = includeSensitive
 ): TournamentMatch {
   return {
     id: m.id,
@@ -904,6 +918,15 @@ export function toTournamentMatchDto(
     winnerTeamId: m.winnerTeamId ?? null,
     officialId: m.officialId ?? null,
     assistantOfficialIds: Array.isArray(m.assistantOfficialIds) ? m.assistantOfficialIds.map(String) : [],
+    mvpPlayerId: m.mvpPlayerId ?? null,
+    mainRefereeName: m.mainRefereeName ?? null,
+    lineJudgeNames: Array.isArray(m.lineJudgeNames) ? m.lineJudgeNames.map(String) : [],
+    ...(includePrivate
+      ? {
+          updatedById: m.updatedById ?? null,
+          updatedByName: m.updatedByName ?? null,
+        }
+      : {}),
     ...(includeSensitive && m.notes ? { notes: m.notes } : {}),
     createdAt: m.createdAt ? safeIsoString(m.createdAt) : undefined,
     updatedAt: m.updatedAt ? safeIsoString(m.updatedAt) : undefined,
@@ -998,6 +1021,7 @@ export function toTournamentDto(
     isRegistrationOpen: Boolean(t.isRegistrationOpen),
     isRosterLocked: Boolean(t.isRosterLocked),
     requireBirthYear: Boolean(t.requireBirthYear),
+    minBirthYear: t.minBirthYear !== null && t.minBirthYear !== undefined ? Number(t.minBirthYear) : null,
     genderRestriction: t.genderRestriction === 'FEMALE' || t.genderRestriction === 'MALE' ? t.genderRestriction : 'ALL',
     maxTeams: Number(t.maxTeams) || 8,
     maxSquadSize: Math.max(6, Number(t.maxSquadSize) || 14),
@@ -1009,6 +1033,9 @@ export function toTournamentDto(
     endDate: t.endDate ?? undefined,
     startTime: t.startTime ?? undefined,
     endTime: t.endTime ?? undefined,
+    matchSlotMinutes: Math.max(20, Number(t.matchSlotMinutes) || 50),
+    bufferMinutes: Math.max(0, Number(t.bufferMinutes) || 10),
+    rosterLockAt: t.rosterLockAt ? safeIsoString(t.rosterLockAt) : null,
     location: t.location || '155 Truong Chinh, Thanh Xuan, Hanoi (DVA Court - BTL Thong Tin)',
     mapsUrl: t.mapsUrl ?? undefined,
     bannerUrl: t.bannerUrl ?? undefined,
@@ -1031,7 +1058,7 @@ export function toTournamentDto(
     podiumOverride,
     teams: visibleTeamsRaw.map((tm) => ({ ...toTournamentTeamDto(tm, includePrivate, includeSensitive), ...(autoSyncedTeamIds.has(tm.id) ? { isAutoSynced: true } : {}) })),
     players: [...visiblePlayersRaw.map((pl) => toTournamentPlayerDto(pl, includeSensitive)), ...derivedPlayers],
-    matches: rawMatches.map((m) => toTournamentMatchDto(m, includeSensitive)),
+    matches: rawMatches.map((m) => toTournamentMatchDto(m, includeSensitive, includePrivate)),
     officials: rawOfficials.map((o) => toTournamentOfficialDto(o, includePrivate, includeSensitive)),
     paidTeamsCount,
     pendingTeamsCount,

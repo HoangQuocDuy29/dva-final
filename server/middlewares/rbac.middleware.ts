@@ -40,6 +40,16 @@ export const requireAdminOrSuperAdmin: RequestHandler = requireRole(
   'Administrator access required.'
 );
 
+export const requireTournamentOps: RequestHandler = requireRole(
+  ['SUPERADMIN', 'ADMIN'],
+  'Only SUPERADMIN or ADMIN can manage tournament operations.'
+);
+
+export const requireTournamentScorer: RequestHandler = requireRole(
+  ['SUPERADMIN', 'ADMIN', 'REF'],
+  'Only SUPERADMIN, ADMIN, or REF can update live match scores.'
+);
+
 export const requireCaptainOrSuperAdmin: RequestHandler = requireRole(
   ['SUPERADMIN', 'CAPTAIN'],
   'Only SUPERADMIN or assigned CAPTAIN can perform this action.'
@@ -58,6 +68,9 @@ const SENSITIVE_FIELD_KEYS = new Set([
   'instagram',
   'toEmail',
   'emergencyContact',
+  'guardianName',
+  'guardianPhone',
+  'birthYear',
   'paymentProof',
   'transferContent',
   'entryFee',

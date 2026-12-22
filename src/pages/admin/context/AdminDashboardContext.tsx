@@ -50,25 +50,28 @@ export const AdminDashboardProvider: React.FC<AdminDashboardProviderProps> = ({
   const currentTabParam = (searchParams.get('tab') || 'OVERVIEW').toUpperCase();
   const currentViewParam = (searchParams.get('view') || 'ORDERS').toUpperCase();
   const isSuperAdmin = currentUser.role === 'SUPERADMIN';
+  const isRef = currentUser.role === 'REF';
   const isCaptain = currentUser.role === 'CAPTAIN';
   const isCoach = currentUser.role === 'COACH';
   const isPlayer = currentUser.role === 'PLAYER';
   const isMemberPortal = isCoach || isPlayer || currentUser.role === 'STAFF';
   const isAdmin = currentUser.role === 'ADMIN' || currentUser.role === 'SUPERADMIN';
 
-  const activeModule: AdminTabId = isCaptain
-    ? (currentTabParam === 'CAPTAIN_PROFILE' ? 'CAPTAIN_PROFILE' : 'VENUES')
-    : isMemberPortal
-      ? MEMBER_ALLOWED_TABS.includes(currentTabParam as AdminTabId)
-        ? (currentTabParam as AdminTabId)
-        : 'MEMBER_OVERVIEW'
-      : isSuperAdmin
-        ? VALID_TABS.includes(currentTabParam as any)
+  const activeModule: AdminTabId = isRef
+    ? 'TOURNAMENTS'
+    : isCaptain
+      ? (currentTabParam === 'CAPTAIN_PROFILE' ? 'CAPTAIN_PROFILE' : 'VENUES')
+      : isMemberPortal
+        ? MEMBER_ALLOWED_TABS.includes(currentTabParam as AdminTabId)
           ? (currentTabParam as AdminTabId)
-          : 'OVERVIEW'
-        : ADMIN_ALLOWED_TABS.includes(currentTabParam as any)
-          ? (currentTabParam as AdminTabId)
-          : 'OVERVIEW';
+          : 'MEMBER_OVERVIEW'
+        : isSuperAdmin
+          ? VALID_TABS.includes(currentTabParam as any)
+            ? (currentTabParam as AdminTabId)
+            : 'OVERVIEW'
+          : ADMIN_ALLOWED_TABS.includes(currentTabParam as any)
+            ? (currentTabParam as AdminTabId)
+            : 'OVERVIEW';
 
   const storeSubView: StoreSubView = VALID_STORE_VIEWS.includes(currentViewParam as StoreSubView)
     ? (currentViewParam as StoreSubView)
@@ -77,6 +80,10 @@ export const AdminDashboardProvider: React.FC<AdminDashboardProviderProps> = ({
   const setActiveModule = useCallback(
     (mod: AdminTabId | string, subView?: string) => {
       const upper = mod.toUpperCase() as AdminTabId;
+      if (isRef) {
+        setSearchParams({ tab: 'tournaments' });
+        return;
+      }
       if (isCaptain) {
         setSearchParams({ tab: upper === 'CAPTAIN_PROFILE' ? 'captain_profile' : 'venues' });
         return;
@@ -94,7 +101,7 @@ export const AdminDashboardProvider: React.FC<AdminDashboardProviderProps> = ({
       }
       setSearchParams(nextParams);
     },
-    [setSearchParams, isSuperAdmin, isCaptain, isMemberPortal]
+    [setSearchParams, isSuperAdmin, isRef, isCaptain, isMemberPortal]
   );
 
   const setStoreSubView = useCallback(
@@ -111,7 +118,8 @@ export const AdminDashboardProvider: React.FC<AdminDashboardProviderProps> = ({
     isSuperAdmin,
     isAdmin,
     isCaptain,
-    isMemberPortal
+    isMemberPortal,
+    isRef
   );
 
   // Court Schedule & Slot Lock Control state (shared across COURTS and BOOKINGS)
@@ -183,6 +191,7 @@ export const AdminDashboardProvider: React.FC<AdminDashboardProviderProps> = ({
     currentUser,
     isAdmin,
     isSuperAdmin,
+    isRef,
     isCaptain,
     isCoach,
     isPlayer,

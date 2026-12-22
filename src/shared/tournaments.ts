@@ -571,16 +571,18 @@ export function computePoolStandings(
     pointRatio: safeRatioValue(r.pointsFor, r.pointsAgainst),
   }));
 
-  // Natural athletic sort
+  // Official DVA Hosted tie-breaker order:
+  // 1. Match Wins -> 2. Set Diff -> 3. Point Diff -> 4. Head-to-Head -> 5. Seed order
   rows.sort((a, b) => {
     if (b.wins !== a.wins) return b.wins - a.wins;
-    if (b.fivbPoints !== a.fivbPoints) return b.fivbPoints - a.fivbPoints;
 
-    const setCmp = compareRatiosDesc(a.setsWon, a.setsLost, b.setsWon, b.setsLost);
-    if (setCmp !== 0) return setCmp;
+    const setDiffA = a.setsWon - a.setsLost;
+    const setDiffB = b.setsWon - b.setsLost;
+    if (setDiffB !== setDiffA) return setDiffB - setDiffA;
 
-    const ptCmp = compareRatiosDesc(a.pointsFor, a.pointsAgainst, b.pointsFor, b.pointsAgainst);
-    if (ptCmp !== 0) return ptCmp;
+    const ptDiffA = a.pointsFor - a.pointsAgainst;
+    const ptDiffB = b.pointsFor - b.pointsAgainst;
+    if (ptDiffB !== ptDiffA) return ptDiffB - ptDiffA;
 
     const aBeatB = h2hWins.get(`${a.teamId}:${b.teamId}`) || 0;
     const bBeatA = h2hWins.get(`${b.teamId}:${a.teamId}`) || 0;
@@ -597,9 +599,8 @@ export function computePoolStandings(
       cur.played > 0 &&
       nxt.played > 0 &&
       cur.wins === nxt.wins &&
-      cur.fivbPoints === nxt.fivbPoints &&
-      compareRatiosDesc(cur.setsWon, cur.setsLost, nxt.setsWon, nxt.setsLost) === 0 &&
-      compareRatiosDesc(cur.pointsFor, cur.pointsAgainst, nxt.pointsFor, nxt.pointsAgainst) === 0
+      cur.setsWon - cur.setsLost === nxt.setsWon - nxt.setsLost &&
+      cur.pointsFor - cur.pointsAgainst === nxt.pointsFor - nxt.pointsAgainst
     ) {
       cur.hasTieWarning = true;
       nxt.hasTieWarning = true;
@@ -659,10 +660,20 @@ export interface GeneratedMatchTemplate {
  * - Pool A (PA-1..PA-6) & Pool B (PB-1..PB-6) interleaved so no team plays two consecutive matches without rest.
  * - Knockout matches (QF, SF, 3RD, FINAL) are seeded separately via Admin bracket actions.
  */
+function addMinutesToHm(startHm: string, addMinutes: number): string {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(startHm.trim());
+  const baseMin = m ? Number(m[1]) * 60 + Number(m[2]) : 8 * 60;
+  const total = (baseMin + Math.max(0, addMinutes)) % (24 * 60);
+  const hh = String(Math.floor(total / 60)).padStart(2, '0');
+  const mm = String(total % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
 export function buildGroupStage12MatchPlan(
   poolATeams: TournamentTeam[],
   poolBTeams: TournamentTeam[],
-  groupSetFormat: TournamentSetFormat = 'BO3'
+  groupSetFormat: TournamentSetFormat = 'BO3',
+  opts?: { startTime?: string; matchSlotMinutes?: number; bufferMinutes?: number }
 ): GeneratedMatchTemplate[] {
   const a = [...poolATeams].sort((x, y) => x.seedOrder - y.seedOrder);
   const b = [...poolBTeams].sort((x, y) => x.seedOrder - y.seedOrder);
@@ -671,7 +682,11 @@ export function buildGroupStage12MatchPlan(
     arr[idx]?.name || `${prefix}${idx + 1}`;
   const idOrNull = (arr: TournamentTeam[], idx: number) => arr[idx]?.id ?? null;
 
-  return [
+  const baseStart = opts?.startTime || '08:00';
+  const stepMinutes = Math.max(20, Number(opts?.matchSlotMinutes) || 50) + Math.max(0, Number(opts?.bufferMinutes) || 10);
+  const slotTime = (roundIdx: number) => addMinutesToHm(baseStart, roundIdx * stepMinutes);
+
+  const basePlan: GeneratedMatchTemplate[] = [
     // Round 1 Pool A (08:00)
     {
       matchCode: 'PA-1',
@@ -835,6 +850,10 @@ export function buildGroupStage12MatchPlan(
       awayLabel: labelOrSeed(b, 3, 'B'),
     },
   ];
+  return basePlan.map((m, idx) => ({
+    ...m,
+    scheduledTime: slotTime(Math.floor(idx / 2)),
+  }));
 }
 
 /**

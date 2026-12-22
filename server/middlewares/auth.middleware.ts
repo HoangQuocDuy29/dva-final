@@ -195,6 +195,7 @@ export const attachAuth: RequestHandler = async (req, _res, next) => {
 
 export const isStaff = (user?: StoredUser) => !!user && (user.role === 'ADMIN' || user.role === 'SUPERADMIN');
 export const isSuperAdmin = (user?: StoredUser) => !!user && user.role === 'SUPERADMIN';
+export const isRef = (user?: StoredUser) => !!user && user.role === 'REF';
 
 type Rule = { method: string; path: RegExp };
 const rule = (method: string, path: RegExp): Rule => ({ method, path });
@@ -229,6 +230,8 @@ const PUBLIC_RULES: Rule[] = [
   rule('GET', /^\/tournaments\/[^/]+\/?$/),
   rule('GET', /^\/tournaments\/[^/]+\/checkin\/?$/),
   rule('POST', /^\/tournaments\/[^/]+\/checkin\/?$/),
+  rule('GET', /^\/tournaments\/[^/]+\/join\/?$/),
+  rule('POST', /^\/tournaments\/[^/]+\/join\/?$/),
   rule('POST', /^\/tournaments\/[^/]+\/register\/?$/),
   rule('POST', /^\/tournaments\/[^/]+\/teams\/[^/]+\/confirm-payment\/?$/),
   rule('GET', /^\/venues\/?$/),
@@ -239,6 +242,9 @@ const PUBLIC_RULES: Rule[] = [
   rule('POST', /^\/venues\/[^/]+\/reveal-contact\/?$/),
   rule('GET', /^\/leadership\/?$/),
   rule('GET', /^\/club-schedules\/?$/),
+  rule('POST', /^\/marketing\/subscribe\/?$/),
+  rule('GET', /^\/marketing\/unsubscribe\/?$/),
+  rule('POST', /^\/marketing\/unsubscribe\/?$/),
 ];
 
 // Explicit allowlist for the restricted ADMIN role (default-deny for all other admin/finance/delete routes).
@@ -271,6 +277,35 @@ const ADMIN_ALLOWED_RULES: Rule[] = [
   rule('GET', /^\/practice\/templates\/?$/),
   rule('GET', /^\/practice\/wallets\/?$/),
   rule('GET', /^\/practice\/wallets\/[^/]+\/transactions\/?$/),
+  // 6. Tournament Operations (Court A/B coordination, roster approval, scoring, officials, seeding; NO delete, NO finance, NO bulk email)
+  rule('PATCH', /^\/tournaments\/[^/]+\/registration\/?$/),
+  rule('PATCH', /^\/tournaments\/[^/]+\/roster-lock\/?$/),
+  rule('POST', /^\/tournaments\/[^/]+\/teams\/?$/),
+  rule('PUT', /^\/tournaments\/[^/]+\/teams\/[^/]+\/?$/),
+  rule('POST', /^\/tournaments\/[^/]+\/teams\/[^/]+\/import-dva-squad\/?$/),
+  rule('POST', /^\/tournaments\/[^/]+\/teams\/[^/]+\/verify-roster\/?$/),
+  rule('POST', /^\/tournaments\/[^/]+\/players\/?$/),
+  rule('PUT', /^\/tournaments\/[^/]+\/players\/[^/]+\/?$/),
+  rule('PUT', /^\/tournaments\/[^/]+\/dream-team\/?$/),
+  rule('POST', /^\/tournaments\/[^/]+\/officials\/?$/),
+  rule('POST', /^\/admin\/tournaments\/[^/]+\/officials\/?$/),
+  rule('PUT', /^\/tournaments\/[^/]+\/officials\/[^/]+\/?$/),
+  rule('PATCH', /^\/tournaments\/[^/]+\/officials\/[^/]+\/?$/),
+  rule('PATCH', /^\/admin\/tournaments\/officials\/[^/]+\/?$/),
+  rule('POST', /^\/admin\/tournaments\/[^/]+\/generate-schedule\/?$/),
+  rule('POST', /^\/tournaments\/[^/]+\/generate-schedule\/?$/),
+  rule('POST', /^\/admin\/tournaments\/[^/]+\/seed-quarterfinals\/?$/),
+  rule('POST', /^\/tournaments\/[^/]+\/seed-knockout\/?$/),
+  rule('POST', /^\/admin\/tournaments\/[^/]+\/seed-semifinals\/?$/),
+  rule('POST', /^\/admin\/tournaments\/[^/]+\/seed-finals\/?$/),
+  rule('POST', /^\/tournaments\/[^/]+\/matches\/?$/),
+  rule('PATCH', /^\/tournaments\/[^/]+\/matches\/[^/]+\/score\/?$/),
+  rule('PATCH', /^\/admin\/tournaments\/matches\/[^/]+\/?$/),
+];
+
+const REF_ALLOWED_RULES: Rule[] = [
+  rule('PATCH', /^\/tournaments\/[^/]+\/matches\/[^/]+\/score\/?$/),
+  rule('PATCH', /^\/admin\/tournaments\/matches\/[^/]+\/?$/),
 ];
 
 const CAPTAIN_ALLOWED_RULES: Rule[] = [
@@ -313,6 +348,13 @@ export const apiAccessPolicy: RequestHandler = (req, res, next) => {
     }
     if (!matches(ADMIN_ALLOWED_RULES, method, req.path)) {
       return void res.status(403).json({ error: 'You do not have permission to access this module.' });
+    }
+    return next();
+  }
+
+  if (role === 'REF') {
+    if (!matches(REF_ALLOWED_RULES, method, req.path)) {
+      return void res.status(403).json({ error: 'Referee access is restricted to live match scoring.' });
     }
     return next();
   }

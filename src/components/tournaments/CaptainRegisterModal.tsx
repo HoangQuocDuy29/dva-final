@@ -71,6 +71,7 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
   const { t } = useTranslation('tournaments', { lng: 'en' });
   const [step, setStep] = useState<'FORM' | 'VIETQR' | 'CONFIRMED'>('FORM');
   const [teamName, setTeamName] = useState('');
+  const [schoolName, setSchoolName] = useState('');
   const [shortName, setShortName] = useState('');
   const [shortNameTouched, setShortNameTouched] = useState(false);
   const [captainName, setCaptainName] = useState('');
@@ -78,9 +79,12 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
   const [captainEmail, setCaptainEmail] = useState('');
   const [regulationsAccepted, setRegulationsAccepted] = useState(false);
   const [notes, setNotes] = useState('');
+  const [rosterMode, setRosterMode] = useState<'INVITE_LINK' | 'MANUAL'>('INVITE_LINK');
   const [players, setPlayers] = useState<DraftPlayerRow[]>(createInitialRoster);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [registeredTeamStatus, setRegisteredTeamStatus] = useState<string>('PENDING');
+  const [registeredInviteCode, setRegisteredInviteCode] = useState<string>('');
 
   // VietQR Step Data
   const [registeredTeamId, setRegisteredTeamId] = useState('');
@@ -100,6 +104,7 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
     setStep('FORM');
     setErrorMsg(null);
     setTeamName('');
+    setSchoolName('');
     setShortName('');
     setShortNameTouched(false);
     setCaptainName('');
@@ -107,9 +112,12 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
     setCaptainEmail('');
     setRegulationsAccepted(false);
     setNotes('');
+    setRosterMode('INVITE_LINK');
     setPlayers(createInitialRoster());
     setPaymentInfo(null);
     setRegisteredTeamId('');
+    setRegisteredTeamStatus('PENDING');
+    setRegisteredInviteCode('');
   }, [isOpen]);
 
   // Poll every 8s (visibility-aware) while VietQR modal is open so webhook PAID updates transition automatically
@@ -171,35 +179,39 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
       return;
     }
 
-    const validPlayers = players.filter((p) => p.fullName.trim().length >= 2);
-    if (validPlayers.length < 6) {
-      setErrorMsg('Please enter at least 6 athletes with valid names (minimum 2 characters each).');
-      return;
-    }
+    const validPlayers =
+      rosterMode === 'MANUAL' ? players.filter((p) => p.fullName.trim().length >= 2) : [];
 
-    if (validPlayers.some((p) => parseJerseyInt(p.jerseyNumber) === null)) {
-      setErrorMsg(t('registration.invalidJerseyError'));
-      return;
-    }
-
-    const submittedDuplicates = findDuplicateJerseyNumbers(validPlayers.map((p) => p.jerseyNumber));
-    if (submittedDuplicates.size > 0) {
-      const numbersText = Array.from(submittedDuplicates)
-        .sort((a, b) => a - b)
-        .map((n) => `#${n}`)
-        .join(', ');
-      setErrorMsg(t('registration.duplicateJerseyError', { numbers: numbersText }));
-      return;
-    }
-
-    if (tournament.requireBirthYear) {
-      const badYear = validPlayers.find((p) => {
-        const y = Number(p.birthYear);
-        return !Number.isInteger(y) || y < 1960 || y > 2015;
-      });
-      if (badYear) {
-        setErrorMsg(t('registration.birthYearError'));
+    if (rosterMode === 'MANUAL') {
+      if (validPlayers.length < 6) {
+        setErrorMsg('Please enter at least 6 athletes with valid names (minimum 2 characters each).');
         return;
+      }
+
+      if (validPlayers.some((p) => parseJerseyInt(p.jerseyNumber) === null)) {
+        setErrorMsg(t('registration.invalidJerseyError'));
+        return;
+      }
+
+      const submittedDuplicates = findDuplicateJerseyNumbers(validPlayers.map((p) => p.jerseyNumber));
+      if (submittedDuplicates.size > 0) {
+        const numbersText = Array.from(submittedDuplicates)
+          .sort((a, b) => a - b)
+          .map((n) => `#${n}`)
+          .join(', ');
+        setErrorMsg(t('registration.duplicateJerseyError', { numbers: numbersText }));
+        return;
+      }
+
+      if (tournament.requireBirthYear) {
+        const badYear = validPlayers.find((p) => {
+          const y = Number(p.birthYear);
+          return !Number.isInteger(y) || y < 1960 || y > 2015;
+        });
+        if (badYear) {
+          setErrorMsg(t('registration.birthYearError'));
+          return;
+        }
       }
     }
 
@@ -207,7 +219,8 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
     try {
       const res = await tournamentService.registerTeam(tournament.slug, {
         name: teamName.trim(),
-        shortName: shortName.trim().toUpperCase() || suggestTeamShortName(teamName) || undefined,
+        schoolName: schoolName.trim() || undefined,
+        shortName: (shortName.trim().toUpperCase() || suggestTeamShortName(teamName) || '').slice(0, 4) || undefined,
         captainName: captainName.trim(),
         captainPhone: captainPhone.trim(),
         captainEmail: captainEmail.trim() || undefined,
@@ -227,9 +240,11 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
       });
 
       setRegisteredTeamId(res.teamId);
+      setRegisteredTeamStatus(res.teamStatus || 'PENDING');
+      setRegisteredInviteCode(res.inviteCode || '');
       setPaymentInfo(res.payment);
 
-      if (res.payment.amount <= 0) {
+      if (res.isWaitlisted || res.payment.amount <= 0) {
         setStep('CONFIRMED');
         await onSuccess();
       } else {
@@ -329,7 +344,7 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
                 <h4 className="font-bold text-sm text-white">1. Team &amp; Captain Information</h4>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="sm:col-span-2">
+                  <div>
                     <label className="block text-slate-300 font-semibold mb-1">Team Name *</label>
                     <input
                       type="text"
@@ -338,14 +353,24 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
                       onChange={(e) => {
                         const nextName = e.target.value;
                         setTeamName(nextName);
-                        if (!shortNameTouched) setShortName(suggestTeamShortName(nextName));
+                        if (!shortNameTouched) setShortName(suggestTeamShortName(nextName).slice(0, 4));
                       }}
-                      placeholder="e.g. Hanoi Spikers Club"
+                      placeholder="e.g. BIS Lions"
                       className="w-full px-3.5 py-2.5 rounded-xl bg-[#111827] border border-[#1E293B] text-white"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-300 font-semibold mb-1">Short Code (Bracket)</label>
+                    <label className="block text-slate-300 font-semibold mb-1">School / Organization</label>
+                    <input
+                      type="text"
+                      value={schoolName}
+                      onChange={(e) => setSchoolName(e.target.value)}
+                      placeholder="e.g. BIS Hanoi / UNIS / Concordia"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#111827] border border-[#1E293B] text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1">Short Code (3–4 chars)</label>
                     <div className="flex items-center gap-2">
                       <TeamLogo
                         logoUrl={null}
@@ -355,13 +380,13 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
                       />
                       <input
                         type="text"
-                        maxLength={6}
+                        maxLength={4}
                         value={shortName}
                         onChange={(e) => {
                           setShortNameTouched(true);
-                          setShortName(e.target.value.toUpperCase());
+                          setShortName(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4));
                         }}
-                        placeholder="HSC"
+                        placeholder="BIS1"
                         className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-[#111827] border border-[#1E293B] text-white font-mono uppercase"
                       />
                     </div>
@@ -408,11 +433,50 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
                 </div>
               </div>
 
-              {/* Section 2: Roster 6-14 Players */}
+              {/* Section 2: Roster Mode (Step 1 Invite Link vs Manual Roster) */}
               <div className="p-4 rounded-2xl bg-[#0B0F19] border border-[#1E293B] space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h4 className="font-bold text-sm text-white">2. Team Roster (6–14 Athletes)</h4>
+                    <h4 className="font-bold text-sm text-white">2. Athlete Registration Mode</h4>
+                    <p className="text-[11px] text-slate-400">
+                      Reserve your team slot now and share a private invite link so athletes submit their own waiver &amp; guardian contact, or enter the roster manually.
+                    </p>
+                  </div>
+                  <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#111827] border border-[#1E293B]">
+                    <button
+                      type="button"
+                      onClick={() => setRosterMode('INVITE_LINK')}
+                      className={`px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                        rosterMode === 'INVITE_LINK'
+                          ? 'bg-[#F97316] text-white'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      Invite Link (Recommended)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRosterMode('MANUAL')}
+                      className={`px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                        rosterMode === 'MANUAL'
+                          ? 'bg-[#F97316] text-white'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      Enter Roster Now
+                    </button>
+                  </div>
+                </div>
+
+                {rosterMode === 'INVITE_LINK' ? (
+                  <div className="p-3.5 rounded-xl bg-sky-950/30 border border-sky-700/40 text-[11px] text-sky-200 leading-relaxed">
+                    Once your team slot is approved by the Organizing Committee, you will receive a private <strong>Team Code &amp; Invite Link</strong> (e.g. <code className="text-white">/tournaments/{tournament.slug}/join?team=CODE</code>) to send to your players so they can fill in their jersey number, position, school, emergency guardian contact, and health waiver directly.
+                  </div>
+                ) : (
+                <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h5 className="font-bold text-xs text-white">Team Roster (6–14 Athletes)</h5>
                     <p className="text-[11px] text-slate-400">
                       Enter jersey number, full name, and position.
                       {tournament.requireBirthYear
@@ -608,6 +672,8 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
                     </div>
                   </div>
                 )}
+                </>
+                )}
               </div>
 
               {/* Section 3: Mandatory Captain Eligibility Pledge */}
@@ -642,7 +708,7 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
                 </div>
                 <button
                   type="submit"
-                  disabled={submitting || !regulationsAccepted || hasJerseyErrors}
+                  disabled={submitting || !regulationsAccepted || (rosterMode === 'MANUAL' && hasJerseyErrors)}
                   className="px-6 py-3 rounded-2xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg cursor-pointer disabled:opacity-50"
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
@@ -738,17 +804,56 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
             </div>
           )}
 
-          {step === 'CONFIRMED' && (
+              {step === 'CONFIRMED' && (
             <div className="text-center py-6 space-y-4">
-              <div className="w-16 h-16 rounded-full bg-emerald-500/20 border-2 border-emerald-500 flex items-center justify-center mx-auto text-emerald-400">
+              <div className={`w-16 h-16 rounded-full border-2 flex items-center justify-center mx-auto ${
+                registeredTeamStatus === 'WAITLIST'
+                  ? 'bg-amber-500/20 border-amber-500 text-amber-400'
+                  : 'bg-emerald-500/20 border-emerald-500 text-emerald-400'
+              }`}>
                 <CheckCircle2 className="w-9 h-9" />
               </div>
               <h4 className="font-heading font-black text-xl text-white">
-                Team Registration Recorded!
+                {registeredTeamStatus === 'WAITLIST'
+                  ? 'Team Added to Waitlist!'
+                  : 'Team Registration Recorded!'}
               </h4>
               <p className="text-xs text-slate-300 max-w-md mx-auto leading-relaxed">
-                Thank you Captain <strong>{captainName}</strong>! Your roster for <strong>{teamName}</strong> has been submitted. Our Organizing Committee will verify your transfer and publish your team to the official tournament roster.
+                {registeredTeamStatus === 'WAITLIST' ? (
+                  <>
+                    All {tournament.maxTeams} primary team slots are currently full. <strong>{teamName}</strong> has been placed on the official <strong>Waitlist</strong>, and we will contact Captain <strong>{captainName}</strong> immediately if a slot opens.
+                  </>
+                ) : (
+                  <>
+                    Thank you Captain <strong>{captainName}</strong>! Your registration for <strong>{teamName}</strong> has been submitted. Once verified by our Organizing Committee, your team will receive its private invite link for athletes to complete registration.
+                  </>
+                )}
               </p>
+              {registeredInviteCode && (
+                <div className="max-w-md mx-auto p-3.5 rounded-2xl bg-emerald-950/30 border border-emerald-700/50 space-y-2 text-left">
+                  <div className="text-[10px] font-bold uppercase text-emerald-300">
+                    Private Athlete Join Link · Team Code: <span className="font-mono text-white">{registeredInviteCode}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <code className="flex-1 text-[11px] text-slate-200 bg-[#0B0F19] px-2.5 py-1.5 rounded-lg border border-white/10 truncate">
+                      {`${window.location.origin}/tournaments/${tournament.slug}/join?team=${registeredInviteCode}`}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopy(
+                          'invite',
+                          `${window.location.origin}/tournaments/${tournament.slug}/join?team=${registeredInviteCode}`
+                        )
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                    >
+                      {copiedKey === 'invite' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedKey === 'invite' ? 'Copied' : 'Copy'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
               <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0B0F19] border border-[#1E293B] text-xs text-slate-300">
                 <Phone className="w-3.5 h-3.5 text-amber-400" />
                 <span>Tournament Hotline / Zalo: <strong className="font-mono text-white">0768 299 329</strong></span>

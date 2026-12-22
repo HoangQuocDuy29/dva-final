@@ -13,6 +13,7 @@ import {
 } from '../../config/prisma';
 import { getOrSetCache, invalidateCache } from '../../utils/cache';
 import { HttpError } from '../../utils/validation';
+import { subscribeMarketingOptIn } from '../marketing/marketing.service';
 import {
   buildBookingVietQrUrl,
   generateTournamentTransferContent,
@@ -174,6 +175,25 @@ export async function getTournamentBySlugOrId(
   };
 }
 
+async function generateUniqueTeamInviteCode(shortOrName: string): Promise<string> {
+  const prefix =
+    (shortOrName || 'TEAM')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '')
+      .slice(0, 4) || 'TEAM';
+  for (let i = 1; i <= 99; i++) {
+    const candidate = `${prefix}${i}`;
+    const exists = await prisma.tournamentTeam.findUnique({
+      where: { inviteCode: candidate },
+      select: { id: true },
+    });
+    if (!exists) return candidate;
+  }
+  const suffix = crypto.randomBytes(2).toString('hex').toUpperCase();
+  return `${prefix}${suffix}`;
+}
+
 export async function registerTeamPublic(slugOrId: string, data: Record<string, any>) {
   if (data.regulationsAccepted !== true) {
     throw new HttpError(400, 'Captain must accept the athlete eligibility & tournament regulations pledge.');
@@ -198,8 +218,9 @@ export async function registerTeamPublic(slugOrId: string, data: Record<string, 
     if (tournament.status !== 'UPCOMING' || !tournament.isRegistrationOpen) {
       throw new HttpError(400, 'Registration for this tournament is currently closed.');
     }
-    if (tournament.requireBirthYear) {
-      const missingBirthYear = (data.players as any[]).find(
+    const rawPlayers = Array.isArray(data.players) ? (data.players as any[]) : [];
+    if (tournament.requireBirthYear && rawPlayers.length > 0) {
+      const missingBirthYear = rawPlayers.find(
         (pl) => pl.birthYear === undefined || pl.birthYear === null
       );
       if (missingBirthYear) {
@@ -210,9 +231,13 @@ export async function registerTeamPublic(slugOrId: string, data: Record<string, 
       }
     }
 
-    const [paidCount, existingTeamsCount, duplicateTeam] = await Promise.all([
+    const [activeSlotsCount, existingTeamsCount, duplicateTeam] = await Promise.all([
       tx.tournamentTeam.count({
-        where: { tournamentId: tournament.id, paymentStatus: 'PAID' },
+        where: {
+          tournamentId: tournament.id,
+          paymentStatus: { not: 'CANCELLED' },
+          teamStatus: { in: ['PENDING', 'APPROVED'] },
+        },
       }),
       tx.tournamentTeam.count({
         where: { tournamentId: tournament.id },
@@ -221,32 +246,30 @@ export async function registerTeamPublic(slugOrId: string, data: Record<string, 
         where: {
           tournamentId: tournament.id,
           paymentStatus: { not: 'CANCELLED' },
+          teamStatus: { not: 'REJECTED' },
           name: { equals: data.name, mode: 'insensitive' },
         },
         select: { id: true },
       }),
     ]);
 
-    if (paidCount >= tournament.maxTeams) {
-      throw new HttpError(
-        409,
-        `Tournament slots are already full (${paidCount}/${tournament.maxTeams} confirmed teams).`
-      );
-    }
     if (duplicateTeam) {
       throw new HttpError(409, `A team named "${data.name}" has already registered for this tournament.`);
     }
 
-    const entryFeeAmount = Math.max(0, Number(tournament.entryFeePerTeam) || 0);
+    const isWaitlisted = activeSlotsCount >= tournament.maxTeams;
+    const entryFeeAmount = isWaitlisted ? 0 : Math.max(0, Number(tournament.entryFeePerTeam) || 0);
     const shortName =
       (data.shortName || data.name)
         .trim()
         .toUpperCase()
         .replace(/[^A-Z0-9]/g, '')
-        .slice(0, 6) || 'TEAM';
+        .slice(0, 4) || 'TEAM';
     const transferContent = await generateUniqueTournamentTransferMemo(shortName);
 
-    const isFree = entryFeeAmount === 0;
+    const isFree = !isWaitlisted && entryFeeAmount === 0;
+    const initialTeamStatus = isWaitlisted ? 'WAITLIST' : isFree ? 'APPROVED' : 'PENDING';
+    const inviteCode = initialTeamStatus === 'APPROVED' ? await generateUniqueTeamInviteCode(shortName) : null;
     const now = new Date();
     const createdTeam = await tx.tournamentTeam.create({
       data: {
@@ -254,6 +277,9 @@ export async function registerTeamPublic(slugOrId: string, data: Record<string, 
         tournamentId: tournament.id,
         name: data.name,
         shortName,
+        schoolName: data.schoolName?.trim() || null,
+        inviteCode,
+        teamStatus: initialTeamStatus,
         logoUrl: null,
         isDvaTeam: false,
         seedOrder: existingTeamsCount + 1,
@@ -269,7 +295,7 @@ export async function registerTeamPublic(slugOrId: string, data: Record<string, 
     });
 
     // Batch insert roster in 1 query (prevents N+1 pool saturation)
-    const playersPayload = (data.players as any[]).map((pl) => ({
+    const playersPayload = rawPlayers.map((pl) => ({
       id: `tp-${crypto.randomUUID()}`,
       teamId: createdTeam.id,
       tournamentId: tournament.id,
@@ -331,6 +357,9 @@ export async function registerTeamPublic(slugOrId: string, data: Record<string, 
   return {
     team: toTournamentTeamDto({ ...createdTeam, players: createdPlayers }, false),
     teamId: createdTeam.id,
+    teamStatus: createdTeam.teamStatus,
+    inviteCode: createdTeam.inviteCode ?? undefined,
+    isWaitlisted: createdTeam.teamStatus === 'WAITLIST',
     payment: {
       bankId: env.bank.id,
       bankName: 'MB Bank (Military Commercial Joint Stock Bank)',
@@ -340,6 +369,153 @@ export async function registerTeamPublic(slugOrId: string, data: Record<string, 
       transferContent,
       qrUrl,
     },
+  };
+}
+
+export async function getPublicTeamJoinInfo(slugOrId: string, teamCodeRaw?: string) {
+  const teamCode = String(teamCodeRaw || '').trim().toUpperCase();
+  if (!teamCode) {
+    throw new HttpError(400, 'Missing team invite code (e.g. ?team=BIS1).');
+  }
+  const tournament = await prisma.tournament.findFirst({
+    where: { OR: [{ id: slugOrId }, { slug: slugOrId }], isActive: true },
+  });
+  if (!tournament) {
+    throw new HttpError(404, 'Tournament not found or unavailable.');
+  }
+  const team = await prisma.tournamentTeam.findFirst({
+    where: {
+      tournamentId: tournament.id,
+      inviteCode: { equals: teamCode, mode: 'insensitive' },
+      teamStatus: { not: 'REJECTED' },
+    },
+    include: {
+      players: {
+        where: { eligibilityStatus: { not: 'REJECTED' } },
+        select: { jerseyNumber: true },
+      },
+    },
+  });
+  if (!team) {
+    throw new HttpError(404, `Invalid or unapproved team code "${teamCode}". Please check with your team captain.`);
+  }
+  return {
+    tournament: {
+      id: tournament.id,
+      slug: tournament.slug,
+      name: tournament.name,
+      startDate: tournament.startDate,
+      location: tournament.location,
+      minBirthYear: tournament.minBirthYear ?? null,
+      maxSquadSize: Math.max(6, Number(tournament.maxSquadSize) || 14),
+      isRosterLocked: Boolean(tournament.isRosterLocked),
+      isRegistrationOpen: Boolean(tournament.isRegistrationOpen),
+    },
+    team: {
+      id: team.id,
+      name: team.name,
+      shortName: team.shortName ?? undefined,
+      schoolName: team.schoolName ?? undefined,
+      inviteCode: team.inviteCode || teamCode,
+      teamStatus: team.teamStatus,
+      currentPlayersCount: team.players.length,
+      takenJerseyNumbers: team.players.map((p) => Number(p.jerseyNumber)),
+    },
+  };
+}
+
+export async function submitPublicPlayerJoin(slugOrId: string, data: Record<string, any>) {
+  if (data.waiverAccepted !== true) {
+    throw new HttpError(400, 'You must confirm the health declaration and liability waiver to register.');
+  }
+  const teamCode = String(data.teamCode || '').trim().toUpperCase();
+  const tournament = await prisma.tournament.findFirst({
+    where: { OR: [{ id: slugOrId }, { slug: slugOrId }], isActive: true },
+  });
+  if (!tournament) throw new HttpError(404, 'Tournament not found.');
+  if (tournament.isRosterLocked) {
+    throw new HttpError(403, 'Official rosters are locked for this tournament. Contact the Organizing Committee.');
+  }
+  if (!tournament.isRegistrationOpen || tournament.status === 'COMPLETED' || tournament.status === 'CANCELLED') {
+    throw new HttpError(400, 'Registration for this tournament is currently closed.');
+  }
+
+  const team = await prisma.tournamentTeam.findFirst({
+    where: {
+      tournamentId: tournament.id,
+      inviteCode: { equals: teamCode, mode: 'insensitive' },
+      teamStatus: { not: 'REJECTED' },
+    },
+  });
+  if (!team) {
+    throw new HttpError(404, `Invalid team invite code "${teamCode}".`);
+  }
+
+  const birthYear = Number(data.birthYear);
+  if (tournament.minBirthYear && birthYear < tournament.minBirthYear) {
+    throw new HttpError(
+      400,
+      `Age eligibility requirement: athletes must be born in ${tournament.minBirthYear} or later.`
+    );
+  }
+
+  const maxSquadSize = Math.max(6, Number(tournament.maxSquadSize) || 14);
+  const existingTeamPlayers = await prisma.tournamentPlayer.findMany({
+    where: { teamId: team.id, eligibilityStatus: { not: 'REJECTED' } },
+    select: { id: true, jerseyNumber: true, email: true, fullName: true },
+  });
+  if (existingTeamPlayers.length >= maxSquadSize) {
+    throw new HttpError(409, `Team "${team.name}" has reached the maximum squad size (${maxSquadSize} athletes).`);
+  }
+
+  const jerseyNumber = Number(data.jerseyNumber);
+  if (existingTeamPlayers.some((p) => Number(p.jerseyNumber) === jerseyNumber)) {
+    throw new HttpError(409, `Jersey number #${jerseyNumber} is already taken on "${team.name}". Please pick another.`);
+  }
+
+  const normalizedEmail = String(data.email || '').trim().toLowerCase();
+  if (existingTeamPlayers.some((p) => p.email && p.email.toLowerCase() === normalizedEmail)) {
+    throw new HttpError(409, 'An athlete with this email is already registered on this team.');
+  }
+
+  const rawCode = String(data.countryCode || 'VN').trim().toUpperCase();
+  const countryCode = /^[A-Z]{2}$/.test(rawCode) ? rawCode : 'VN';
+
+  const created = await prisma.tournamentPlayer.create({
+    data: {
+      id: `tp-${crypto.randomUUID()}`,
+      teamId: team.id,
+      tournamentId: tournament.id,
+      fullName: String(data.fullName).trim(),
+      jerseyNumber,
+      position: data.position || 'OH',
+      birthYear,
+      schoolName: String(data.schoolName || team.schoolName || '').trim() || null,
+      countryCode,
+      phone: String(data.phone).trim(),
+      email: normalizedEmail,
+      guardianName: data.guardianName ? String(data.guardianName).trim() : null,
+      guardianPhone: String(data.guardianPhone).trim(),
+      waiverAcceptedAt: new Date(),
+      eligibilityStatus: 'PENDING_CHECK',
+      isCaptain: false,
+      awards: [],
+    },
+  });
+
+  if (data.marketingOptIn === true && normalizedEmail) {
+    void subscribeMarketingOptIn({
+      email: normalizedEmail,
+      fullName: String(data.fullName).trim(),
+      source: `TOURNAMENT_${tournament.slug}`,
+    }).catch((err: any) => console.warn('[Marketing Opt-In Error]:', err?.message || err));
+  }
+
+  invalidateCache('tournaments');
+  return {
+    player: toTournamentPlayerDto(created, false),
+    teamName: team.name,
+    tournamentName: tournament.name,
   };
 }
 
@@ -770,7 +946,8 @@ export async function updateTournamentTeam(
   tournamentId: string,
   teamId: string,
   data: Record<string, any>,
-  rawBody: Record<string, any>
+  rawBody: Record<string, any>,
+  actor?: { isSuperAdmin?: boolean }
 ) {
   const existing = await prisma.tournamentTeam.findFirst({
     where: { id: teamId, tournamentId },
@@ -778,26 +955,46 @@ export async function updateTournamentTeam(
   });
   if (!existing) throw new HttpError(404, 'Team not found.');
 
-  const nextStatus = data.paymentStatus ?? existing.paymentStatus;
+  const allowSensitive = actor?.isSuperAdmin !== false;
+  const safeData = { ...data };
+  if (!allowSensitive) {
+    // ADMIN cannot mutate financial or PII contact fields
+    delete safeData.paymentStatus;
+    delete safeData.entryFeeAmount;
+    delete safeData.paidAt;
+    delete safeData.transferContent;
+    delete safeData.captainPhone;
+    delete safeData.captainEmail;
+  }
+
+  const nextStatus = allowSensitive ? (safeData.paymentStatus ?? existing.paymentStatus) : existing.paymentStatus;
   let nextPaidAt = existing.paidAt;
-  if (data.paymentStatus === 'PAID') {
-    nextPaidAt = existing.paidAt ?? new Date();
-  } else if (data.paymentStatus === 'PENDING' || data.paymentStatus === 'CANCELLED') {
-    nextPaidAt = null;
+  if (allowSensitive) {
+    if (safeData.paymentStatus === 'PAID') {
+      nextPaidAt = existing.paidAt ?? new Date();
+    } else if (safeData.paymentStatus === 'PENDING' || safeData.paymentStatus === 'CANCELLED') {
+      nextPaidAt = null;
+    }
   }
 
   const rawPool = rawBody?.pool;
   const resolvedPool =
     rawPool === null || rawPool === ''
       ? null
-      : data.pool === 'A' || data.pool === 'B'
-        ? data.pool
+      : safeData.pool === 'A' || safeData.pool === 'B'
+        ? safeData.pool
         : undefined;
+
+  const resolvedInviteCode =
+    safeData.teamStatus === 'APPROVED' && !existing.inviteCode && !safeData.inviteCode
+      ? await generateUniqueTeamInviteCode(safeData.shortName || existing.shortName || existing.name)
+      : undefined;
 
   const updated = await prisma.tournamentTeam.update({
     where: { id: teamId },
     data: {
-      ...data,
+      ...safeData,
+      ...(resolvedInviteCode ? { inviteCode: resolvedInviteCode } : {}),
       ...(resolvedPool !== undefined ? { pool: resolvedPool } : {}),
       ...(rawBody?.manualRankOverride === null || rawBody?.manualRankOverride === ''
         ? { manualRankOverride: null }
@@ -812,7 +1009,7 @@ export async function updateTournamentTeam(
   });
 
   invalidateCache('tournaments');
-  return toTournamentTeamDto(updated, true);
+  return toTournamentTeamDto(updated, true, allowSensitive);
 }
 
 export async function importDvaSquadToTeam(
@@ -890,20 +1087,31 @@ export async function verifyTeamRoster(tournamentId: string, teamId: string) {
   const team = await prisma.tournamentTeam.findFirst({ where: { id: teamId, tournamentId } });
   if (!team) throw new HttpError(404, 'Team not found.');
 
-  const result = await prisma.tournamentPlayer.updateMany({
-    where: {
-      teamId: team.id,
-      tournamentId,
-      eligibilityStatus: { not: 'REJECTED' },
-    },
-    data: {
-      eligibilityStatus: 'VERIFIED',
-      rejectionReason: null,
-    },
-  });
+  const inviteCode = team.inviteCode || (await generateUniqueTeamInviteCode(team.shortName || team.name));
+
+  const [, result] = await prisma.$transaction([
+    prisma.tournamentTeam.update({
+      where: { id: team.id },
+      data: {
+        teamStatus: 'APPROVED',
+        inviteCode,
+      },
+    }),
+    prisma.tournamentPlayer.updateMany({
+      where: {
+        teamId: team.id,
+        tournamentId,
+        eligibilityStatus: { not: 'REJECTED' },
+      },
+      data: {
+        eligibilityStatus: 'VERIFIED',
+        rejectionReason: null,
+      },
+    }),
+  ]);
 
   invalidateCache('tournaments');
-  return { verifiedCount: result.count };
+  return { verifiedCount: result.count, teamStatus: 'APPROVED' as const, inviteCode };
 }
 
 export async function deleteTournamentTeam(tournamentId: string, teamId: string) {
@@ -1257,7 +1465,12 @@ export async function generateGroupStageSchedule(tournamentId: string, forceRese
   const templates = buildGroupStage12MatchPlan(
     poolA,
     poolB,
-    (tournament.groupSetFormat as TournamentSetFormat) || 'BO3'
+    (tournament.groupSetFormat as TournamentSetFormat) || 'BO3',
+    {
+      startTime: tournament.startTime || '08:00',
+      matchSlotMinutes: tournament.matchSlotMinutes || 50,
+      bufferMinutes: tournament.bufferMinutes ?? 10,
+    }
   );
 
   await prisma.$transaction(async (tx) => {
@@ -1562,7 +1775,8 @@ export async function updateTournamentMatchScore(
   matchId: string,
   data: Record<string, any>,
   rawBody: Record<string, any>,
-  tournamentId?: string
+  tournamentId?: string,
+  actor?: { id: string; fullName: string; role: string }
 ) {
   const existing = await prisma.tournamentMatch.findFirst({
     where: tournamentId ? { id: matchId, tournamentId } : { id: matchId },
@@ -1570,26 +1784,54 @@ export async function updateTournamentMatchScore(
   if (!existing) throw new HttpError(404, 'Match not found.');
   const id = existing.tournamentId;
 
-  if (Object.prototype.hasOwnProperty.call(rawBody || {}, 'matchCode') && rawBody.matchCode === null) {
+  const isRefActor = actor?.role === 'REF';
+
+  if (!isRefActor && Object.prototype.hasOwnProperty.call(rawBody || {}, 'matchCode') && rawBody.matchCode === null) {
     throw new HttpError(400, 'matchCode cannot be empty.');
   }
 
-  const forceOverride = Boolean(data.forceOverride);
-  const nextMatchCode = data.matchCode !== undefined ? data.matchCode.trim().toUpperCase() : undefined;
+  const forceOverride = !isRefActor && Boolean(data.forceOverride);
+  const nextMatchCode =
+    !isRefActor && data.matchCode !== undefined ? data.matchCode.trim().toUpperCase() : undefined;
   const nextStatus = (data.status ?? existing.status) as 'SCHEDULED' | 'LIVE' | 'COMPLETED' | 'CANCELLED';
-  const nextFormat = (data.setFormat ?? existing.setFormat) as TournamentSetFormat;
-  const nextHomeId =
-    rawBody?.homeTeamId === null || rawBody?.homeTeamId === ''
+  const nextFormat = (!isRefActor ? (data.setFormat ?? existing.setFormat) : existing.setFormat) as TournamentSetFormat;
+  const nextHomeId = isRefActor
+    ? existing.homeTeamId
+    : rawBody?.homeTeamId === null || rawBody?.homeTeamId === ''
       ? null
       : (data.homeTeamId ?? existing.homeTeamId);
-  const nextAwayId =
-    rawBody?.awayTeamId === null || rawBody?.awayTeamId === ''
+  const nextAwayId = isRefActor
+    ? existing.awayTeamId
+    : rawBody?.awayTeamId === null || rawBody?.awayTeamId === ''
       ? null
       : (data.awayTeamId ?? existing.awayTeamId);
   const nextOfficialId =
     rawBody?.officialId === null || rawBody?.officialId === ''
       ? null
       : (data.officialId ?? existing.officialId);
+  const nextMvpPlayerId =
+    rawBody?.mvpPlayerId === null || rawBody?.mvpPlayerId === ''
+      ? null
+      : (data.mvpPlayerId ?? existing.mvpPlayerId);
+  const nextMainRefereeName =
+    rawBody?.mainRefereeName === null || rawBody?.mainRefereeName === ''
+      ? null
+      : (data.mainRefereeName ?? existing.mainRefereeName);
+  const nextLineJudgeNames =
+    data.lineJudgeNames !== undefined
+      ? (data.lineJudgeNames as string[]).map((s) => s.trim()).filter(Boolean)
+      : undefined;
+
+  if (nextMvpPlayerId && (nextHomeId || nextAwayId)) {
+    const allowedTeams = [nextHomeId, nextAwayId].filter(Boolean) as string[];
+    const mvpPlayer = await prisma.tournamentPlayer.findFirst({
+      where: { id: nextMvpPlayerId, tournamentId: id, teamId: { in: allowedTeams } },
+      select: { id: true },
+    });
+    if (!mvpPlayer) {
+      throw new HttpError(400, 'Match MVP must be an athlete from one of the two competing teams.');
+    }
+  }
 
   const rawScores = data.setScores !== undefined ? data.setScores : existing.setScores;
   const computed = computeSetTotals(rawScores, nextFormat, nextHomeId, nextAwayId, nextStatus);
@@ -1636,21 +1878,25 @@ export async function updateTournamentMatchScore(
       where: { id: matchId },
       data: {
         ...(nextMatchCode !== undefined ? { matchCode: nextMatchCode } : {}),
-        ...(data.matchOrder !== undefined ? { matchOrder: data.matchOrder } : {}),
+        ...(!isRefActor && data.matchOrder !== undefined ? { matchOrder: data.matchOrder } : {}),
         status: nextStatus,
         setFormat: nextFormat,
-        ...(data.courtName !== undefined
+        ...(!isRefActor && data.courtName !== undefined
           ? { courtName: normalizeTournamentCourtName(data.courtName) }
           : {}),
-        ...(data.scheduledTime !== undefined ? { scheduledTime: data.scheduledTime } : {}),
+        ...(!isRefActor && data.scheduledTime !== undefined ? { scheduledTime: data.scheduledTime } : {}),
         homeTeamId: nextHomeId,
         awayTeamId: nextAwayId,
-        ...(data.homeLabel !== undefined ? { homeLabel: data.homeLabel } : {}),
-        ...(data.awayLabel !== undefined ? { awayLabel: data.awayLabel } : {}),
+        ...(!isRefActor && data.homeLabel !== undefined ? { homeLabel: data.homeLabel } : {}),
+        ...(!isRefActor && data.awayLabel !== undefined ? { awayLabel: data.awayLabel } : {}),
         officialId: nextOfficialId,
         ...(data.assistantOfficialIds !== undefined
           ? { assistantOfficialIds: data.assistantOfficialIds }
           : {}),
+        mvpPlayerId: nextMvpPlayerId,
+        mainRefereeName: nextMainRefereeName,
+        ...(nextLineJudgeNames !== undefined ? { lineJudgeNames: nextLineJudgeNames } : {}),
+        ...(actor ? { updatedById: actor.id, updatedByName: actor.fullName } : {}),
         ...(data.notes !== undefined ? { notes: data.notes } : {}),
         setScores: computed.setScores as any,
         homeSetsWon: computed.homeSetsWon,

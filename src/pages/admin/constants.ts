@@ -190,6 +190,19 @@ const COACH_NAV_GROUP: AdminNavGroup = {
   ],
 };
 
+const REF_NAV_GROUP: AdminNavGroup = {
+  id: 'COMMERCE',
+  label: 'COURTSIDE SCORING',
+  items: [
+    {
+      id: 'TOURNAMENTS',
+      label: 'Live Matches / Scoring',
+      icon: Trophy,
+      keywords: ['live', 'scoring', 'referee', 'matches', 'court a', 'court b'],
+    },
+  ],
+};
+
 const PLAYER_NAV_GROUP: AdminNavGroup = {
   id: 'MEMBER',
   label: 'ATHLETE PORTAL',
@@ -206,6 +219,7 @@ export function getVisibleNavGroups(
   isCaptain = false,
   role?: string
 ): AdminNavGroup[] {
+  if (role === 'REF') return [REF_NAV_GROUP];
   if (isCaptain || role === 'CAPTAIN') return [CAPTAIN_NAV_GROUP];
   if (role === 'COACH') return [COACH_NAV_GROUP];
   if (role === 'PLAYER' || role === 'STAFF') return [PLAYER_NAV_GROUP];
@@ -216,7 +230,7 @@ export function getVisibleNavGroups(
 }
 
 export function findNavItem(id: AdminTabId): AdminNavItem | undefined {
-  for (const g of [...ADMIN_NAV_GROUPS, CAPTAIN_NAV_GROUP, COACH_NAV_GROUP, PLAYER_NAV_GROUP]) {
+  for (const g of [...ADMIN_NAV_GROUPS, REF_NAV_GROUP, CAPTAIN_NAV_GROUP, COACH_NAV_GROUP, PLAYER_NAV_GROUP]) {
     const item = g.items.find((i) => i.id === id);
     if (item) return item;
   }
@@ -254,6 +268,7 @@ export function getAdminNavBadges(m: {
 export const USER_ROLE_BADGE: Record<string, string> = {
   SUPERADMIN: 'bg-red-950/80 text-red-300 border-red-500/60',
   ADMIN: 'bg-orange-950/80 text-orange-300 border-orange-500/60',
+  REF: 'bg-amber-950/80 text-amber-300 border-amber-500/60',
   STAFF: 'bg-sky-950/80 text-sky-300 border-sky-500/60',
   COACH: 'bg-purple-950/80 text-purple-300 border-purple-500/60',
   CAPTAIN: 'bg-cyan-950/80 text-cyan-300 border-cyan-500/60',

@@ -5,11 +5,11 @@ import type {
 } from '../shared/trainingPackages';
 export type { TeamRosterMember, TrainingPackageDetails, TrainingPackageType };
 
-export type UserRole = 'SUPERADMIN' | 'ADMIN' | 'STAFF' | 'COACH' | 'CAPTAIN' | 'PLAYER' | 'GUEST';
+export type UserRole = 'SUPERADMIN' | 'ADMIN' | 'REF' | 'STAFF' | 'COACH' | 'CAPTAIN' | 'PLAYER' | 'GUEST';
 
 /** Roles a SUPERADMIN may assign to managed accounts. */
-export type ManagedUserRole = 'ADMIN' | 'STAFF' | 'COACH' | 'CAPTAIN' | 'PLAYER';
-export const MANAGED_USER_ROLES: ManagedUserRole[] = ['ADMIN', 'STAFF', 'COACH', 'CAPTAIN', 'PLAYER'];
+export type ManagedUserRole = 'ADMIN' | 'REF' | 'STAFF' | 'COACH' | 'CAPTAIN' | 'PLAYER';
+export const MANAGED_USER_ROLES: ManagedUserRole[] = ['ADMIN', 'REF', 'STAFF', 'COACH', 'CAPTAIN', 'PLAYER'];
 
 export interface User {
   id: string;
@@ -63,7 +63,7 @@ export type PlayerGender = 'MALE' | 'FEMALE';
 
 export type VolleyballPosition = 'OH' | 'OP' | 'MB' | 'S' | 'L';
 
-export type PlayerEligibilityStatus = 'PENDING_CHECK' | 'VERIFIED' | 'FLAGGED' | 'REJECTED';
+export type PlayerEligibilityStatus = 'PENDING_CHECK' | 'VERIFIED' | 'RESERVE' | 'FLAGGED' | 'REJECTED';
 
 export const POSITION_LABELS: Record<VolleyballPosition, { code: VolleyballPosition; nameVi: string; nameEn: string }> = {
   OH: { code: 'OH', nameVi: 'Outside Hitter', nameEn: 'Outside Hitter' },
@@ -1020,7 +1020,14 @@ export interface TournamentPlayer {
   spikeTouch?: number | null;
   blockTouch?: number | null;
   avatarUrl?: string | null;
+  schoolName?: string;
   birthYear?: number | null;
+  phone?: string;
+  email?: string;
+  guardianName?: string;
+  guardianPhone?: string;
+  waiverAcceptedAt?: string;
+  replacedPlayerId?: string;
   eligibilityStatus: PlayerEligibilityStatus;
   rejectionReason?: string | null;
   isCaptain: boolean;
@@ -1031,11 +1038,16 @@ export interface TournamentPlayer {
   createdAt?: string;
 }
 
+export type TournamentTeamStatus = 'PENDING' | 'APPROVED' | 'WAITLIST' | 'REJECTED';
+
 export interface TournamentTeam {
   id: string;
   tournamentId: string;
   name: string;
   shortName?: string;
+  schoolName?: string;
+  inviteCode?: string;
+  teamStatus?: TournamentTeamStatus;
   logoUrl?: string | null;
   isDvaTeam: boolean;
   isAutoSynced?: boolean;
@@ -1095,6 +1107,11 @@ export interface TournamentMatch {
   winnerTeamId?: string | null;
   officialId?: string | null;
   assistantOfficialIds: string[];
+  mvpPlayerId?: string | null;
+  mainRefereeName?: string | null;
+  lineJudgeNames?: string[];
+  updatedById?: string | null;
+  updatedByName?: string | null;
   notes?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -1339,6 +1356,7 @@ export interface Tournament {
   isRegistrationOpen: boolean;
   isRosterLocked: boolean;
   requireBirthYear: boolean;
+  minBirthYear?: number | null;
   genderRestriction?: TournamentGenderRestriction;
   maxTeams: number;
   maxSquadSize: number;
@@ -1350,6 +1368,9 @@ export interface Tournament {
   endDate?: string;
   startTime?: string;
   endTime?: string;
+  matchSlotMinutes?: number;
+  bufferMinutes?: number;
+  rosterLockAt?: string | null;
   location: string;
   mapsUrl?: string;
   bannerUrl?: string;
@@ -1414,12 +1435,13 @@ export interface TournamentFinanceSummary {
 export interface TournamentPublicRegistrationPayload {
   name: string;
   shortName?: string;
+  schoolName?: string;
   captainName: string;
   captainPhone: string;
   captainEmail?: string;
   regulationsAccepted: boolean;
   notes?: string;
-  players: Array<{
+  players?: Array<{
     fullName: string;
     jerseyNumber: number;
     position: VolleyballPosition;

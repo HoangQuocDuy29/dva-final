@@ -37,9 +37,12 @@ const TournamentCheckInView = lazy(() =>
 const TournamentOfficialRosterView = lazy(() =>
   import('../components/tournaments/TournamentOfficialRosterView').then((m) => ({ default: m.TournamentOfficialRosterView }))
 );
+const TournamentPlayerJoinView = lazy(() =>
+  import('../components/tournaments/TournamentPlayerJoinView').then((m) => ({ default: m.TournamentPlayerJoinView }))
+);
 
-type SubView = 'overview' | 'bracket' | 'schedule' | 'rules' | 'officials' | 'checkin' | 'roster';
-const VALID_SUBVIEWS: readonly SubView[] = ['overview', 'bracket', 'schedule', 'rules', 'officials', 'checkin', 'roster'] as const;
+type SubView = 'overview' | 'bracket' | 'schedule' | 'rules' | 'officials' | 'checkin' | 'roster' | 'join';
+const VALID_SUBVIEWS: readonly SubView[] = ['overview', 'bracket', 'schedule', 'rules', 'officials', 'checkin', 'roster', 'join'] as const;
 
 export const TournamentsPage: React.FC = () => {
   const { t } = useTranslation('tournaments', { lng: 'en' });
@@ -420,6 +423,10 @@ export const TournamentsPage: React.FC = () => {
 
           {activeSubView === 'roster' && (
             <TournamentOfficialRosterView tournament={activeTournament} />
+          )}
+
+          {activeSubView === 'join' && (
+            <TournamentPlayerJoinView tournamentSlug={activeTournament.slug} />
           )}
         </Suspense>
       </div>

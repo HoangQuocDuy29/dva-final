@@ -32,14 +32,15 @@ import { SlowServerPill } from '../../../components/common/GlassLoading';
 const USERS_PAGE_SIZE = 10;
 const ROLE_GROUPS = [
   { id: 'SUPERADMIN', roles: ['SUPERADMIN'], badge: 'SUPERADMIN', badgeKey: 'SUPERADMIN', label: '👑 SUPERADMIN · Chủ Tịch & Điều Hành Tối Cao' },
-  { id: 'ADMIN', roles: ['ADMIN'], badge: 'ADMIN', badgeKey: 'ADMIN', label: '🛡️ ADMIN · Quản Trị Viên Hệ Thống' },
+  { id: 'ADMIN', roles: ['ADMIN'], badge: 'ADMIN', badgeKey: 'ADMIN', label: '🛡️ ADMIN · Quản Trị Viên & Điều Hành Giải' },
+  { id: 'REF', roles: ['REF'], badge: 'REF', badgeKey: 'REF', label: '📣 REF · Trọng Tài / Thư Ký Bàn (Live Scoring)' },
   { id: 'STAFF_COACH', roles: ['COACH', 'STAFF'], badge: 'COACH / STAFF', badgeKey: 'COACH', label: '📋 BAN HUẤN LUYỆN & ĐIỀU PHỐI (COACH / STAFF)' },
   { id: 'CAPTAIN', roles: ['CAPTAIN'], badge: 'CAPTAIN', badgeKey: 'CAPTAIN', label: '🏐 ĐỘI TRƯỞNG CÁC CLB / SÂN (CAPTAIN)' },
   { id: 'PLAYER', roles: ['PLAYER', 'GUEST'], badge: 'PLAYER', badgeKey: 'PLAYER', label: '🏃 THÀNH VIÊN (PLAYER)' },
 ] as const;
-const ROLE_FILTERS = [['ALL', 'Tất cả'], ['SUPERADMIN', 'Superadmin'], ['ADMIN', 'Admin'], ['CAPTAIN', 'Captain'], ['OTHER', 'Khác']] as const;
+const ROLE_FILTERS = [['ALL', 'Tất cả'], ['SUPERADMIN', 'Superadmin'], ['ADMIN', 'Admin'], ['REF', 'Ref'], ['CAPTAIN', 'Captain'], ['OTHER', 'Khác']] as const;
 const normVi = (s?: string) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
-const getRoleGroup = (role?: string) => ROLE_GROUPS.find((g) => (g.roles as readonly string[]).includes(role || '')) || ROLE_GROUPS[4];
+const getRoleGroup = (role?: string) => ROLE_GROUPS.find((g) => (g.roles as readonly string[]).includes(role || '')) || ROLE_GROUPS[5];
 
 function formatLastLogin(iso?: string): string {
   if (!iso) return 'Chưa đăng nhập';

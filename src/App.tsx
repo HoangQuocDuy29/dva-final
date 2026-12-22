@@ -39,6 +39,7 @@ const CourtClubDetailPage = lazy(() =>
 const TrainingPage = lazy(() => import('./pages/TrainingPage').then((m) => ({ default: m.TrainingPage })));
 const ShopPage = lazy(() => import('./pages/ShopPage').then((m) => ({ default: m.ShopPage })));
 const TournamentsPage = lazy(() => import('./pages/TournamentsPage').then((m) => ({ default: m.TournamentsPage })));
+const UnsubscribePage = lazy(() => import('./pages/UnsubscribePage').then((m) => ({ default: m.UnsubscribePage })));
 const MemberRegisterPage = lazy(() => import('./pages/MemberRegisterPage').then((m) => ({ default: m.MemberRegisterPage })));
 const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })));
 const PricingPage = lazy(() => import('./pages/PricingPage').then((m) => ({ default: m.PricingPage })));
@@ -236,6 +237,7 @@ export default function App() {
               <Route path="/tournaments" element={<TournamentsPage />} />
               <Route path="/tournaments/:slug" element={<TournamentsPage />} />
               <Route path="/tournaments/:slug/:subView" element={<TournamentsPage />} />
+              <Route path="/unsubscribe" element={<UnsubscribePage />} />
 
               {/* Automatic Redirects for Legacy Service URLs */}
               <Route path="/booking" element={<RedirectPreserveQuery to="/services/court-booking" />} />

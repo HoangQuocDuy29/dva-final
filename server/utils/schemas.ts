@@ -64,7 +64,7 @@ export const REGISTRATION_STATUSES = ['PENDING', 'CONFIRMED', 'CANCELLED'] as co
 export const APPLICATION_STATUSES = ['PENDING', 'SCHEDULED', 'RETEST', 'APPROVED', 'REJECTED'] as const;
 export const TRYOUT_PAYMENT_STATUSES = ['PENDING', 'PAID', 'FREE'] as const;
 export const ROTATIONS = ['5-1', '6-2', '4-2', 'BEGINNER'] as const;
-export const MANAGED_ROLES = ['ADMIN', 'STAFF', 'COACH', 'CAPTAIN', 'PLAYER'] as const;
+export const MANAGED_ROLES = ['ADMIN', 'REF', 'STAFF', 'COACH', 'CAPTAIN', 'PLAYER'] as const;
 
 export const LOGIN_SCHEMA: Schema = {
   email: EM,
@@ -766,7 +766,7 @@ export const MATCH_STATUSES = ['SCHEDULED', 'LIVE', 'COMPLETED', 'CANCELLED'] as
 export const OFFICIAL_ROLES = ['MAIN_REFEREE', 'LINE_JUDGE', 'SCORER', 'SUPERVISOR'] as const;
 
 export const TOURNAMENT_PRIZE_MODES = ['HONOR_ONLY', 'CASH_AND_TROPHIES'] as const;
-export const PLAYER_ELIGIBILITY_STATUSES = ['PENDING_CHECK', 'VERIFIED', 'FLAGGED', 'REJECTED'] as const;
+export const PLAYER_ELIGIBILITY_STATUSES = ['PENDING_CHECK', 'VERIFIED', 'RESERVE', 'FLAGGED', 'REJECTED'] as const;
 
 const OPTIONAL_PRIZE_JSON: Rule = (v, k) => {
   if (!Array.isArray(v)) throw new HttpError(400, `${k} must be an array`);
@@ -948,6 +948,22 @@ export const TOURNAMENT_CHECKIN_ADMIN_SCHEMA: Schema = {
   email: OPTIONAL_EMAIL,
 };
 
+export const TOURNAMENT_OPS_EMAIL_TYPES = [
+  'APPROVED',
+  'SCHEDULE_POOLS',
+  'ELIMINATION',
+  'PODIUM',
+  'CAPTAIN_NOTICE',
+] as const;
+
+export const TOURNAMENT_OPS_EMAIL_SCHEMA: Schema = {
+  type: E(TOURNAMENT_OPS_EMAIL_TYPES),
+  teamId: S(80),
+  albumUrl: U,
+  customSubject: S(180),
+  customMessage: S(4000),
+};
+
 export const TOURNAMENT_CHECKIN_NOTIFY_SCHEMA: Schema = {
   gatheringNote: S(1000),
   forceResend: B,
@@ -981,9 +997,14 @@ export const TOURNAMENT_IMPORT_SQUAD_SCHEMA: Schema = {
   level: LEVEL_RULE,
 };
 
+export const TEAM_STATUSES = ['PENDING', 'APPROVED', 'WAITLIST', 'REJECTED'] as const;
+
 export const TOURNAMENT_TEAM_ADMIN_SCHEMA: Schema = {
   name: S(120, 2),
   shortName: S(12),
+  schoolName: S(120),
+  inviteCode: S(20),
+  teamStatus: E(TEAM_STATUSES),
   logoUrl: U,
   isDvaTeam: B,
   dvaSquadLevel: LEVEL_RULE,
@@ -1000,9 +1021,11 @@ export const TOURNAMENT_TEAM_ADMIN_SCHEMA: Schema = {
 };
 
 const REGISTRATION_PLAYERS_RULE: Rule = (v, k) => {
+  if (v === undefined || v === null) return [];
   if (!Array.isArray(v)) throw new HttpError(400, `${k} must be an array`);
+  if (v.length === 0) return [];
   if (v.length < 6 || v.length > 14) {
-    throw new HttpError(400, 'Roster must contain between 6 and 14 players.');
+    throw new HttpError(400, 'Roster must contain 0 players (invite-link mode) or between 6 and 14 players.');
   }
   const seenJerseys = new Set<number>();
   return v.map((item, idx) => {
@@ -1031,9 +1054,26 @@ const REGISTRATION_PLAYERS_RULE: Rule = (v, k) => {
   });
 };
 
+export const TOURNAMENT_PLAYER_JOIN_SCHEMA: Schema = {
+  teamCode: S(20, 2),
+  fullName: S(100, 2),
+  birthYear: I(1960, 2018),
+  schoolName: S(120, 2),
+  countryCode: S(5),
+  position: E(POSITIONS),
+  jerseyNumber: I(0, 99),
+  phone: PH,
+  email: EM,
+  guardianName: S(100),
+  guardianPhone: PH,
+  waiverAccepted: B,
+  marketingOptIn: B,
+};
+
 export const TOURNAMENT_PUBLIC_REGISTER_SCHEMA: Schema = {
   name: S(120, 2),
   shortName: S(12),
+  schoolName: S(120),
   captainName: S(100, 2),
   captainPhone: PH,
   captainEmail: OPTIONAL_EMAIL,
@@ -1062,6 +1102,9 @@ export const TOURNAMENT_PLAYER_SCHEMA: Schema = {
   spikeTouch: OPTIONAL_STAT(150, 400),
   avatarUrl: U,
   birthYear: OPTIONAL_BIRTH_YEAR,
+  schoolName: S(120),
+  countryCode: S(5),
+  replacedPlayerId: S(80),
   eligibilityStatus: E(PLAYER_ELIGIBILITY_STATUSES),
   rejectionReason: S(300),
   isCaptain: B,
@@ -1083,6 +1126,9 @@ export const TOURNAMENT_MATCH_SCHEMA: Schema = {
   awayLabel: S(120),
   officialId: S(80),
   assistantOfficialIds: SA(10, 80),
+  mvpPlayerId: S(80),
+  mainRefereeName: S(100),
+  lineJudgeNames: SA(6, 100),
   notes: S(1000),
 };
 
@@ -1114,6 +1160,9 @@ export const TOURNAMENT_MATCH_SCORE_SCHEMA: Schema = {
   awayLabel: S(120),
   officialId: S(80),
   assistantOfficialIds: SA(10, 80),
+  mvpPlayerId: S(80),
+  mainRefereeName: S(100),
+  lineJudgeNames: SA(6, 100),
   notes: S(1000),
   forceOverride: B,
 };

@@ -19,6 +19,7 @@ datasource db {
 enum UserRole {
   SUPERADMIN
   ADMIN
+  REF
   STAFF
   COACH
   CAPTAIN
@@ -669,6 +670,7 @@ model Tournament {
   isRegistrationOpen   Boolean                @default(true)
   isRosterLocked       Boolean                @default(false) // Khóa danh sách VĐV toàn giải trước giờ thi đấu
   requireBirthYear     Boolean                @default(false) // Yêu cầu nhập năm sinh từng VĐV khi đăng ký
+  minBirthYear         Int?                   // Năm sinh tối thiểu cho giải lứa tuổi (VD: 2009 cho U18)
   genderRestriction    String                 @default("ALL") // "ALL" | "FEMALE" | "MALE"
   maxTeams                 Int                    @default(8)
   maxSquadSize             Int                    @default(14)    // Số VĐV tối đa / đội (mặc định 14)
@@ -681,6 +683,9 @@ model Tournament {
   endDate              String?                // YYYY-MM-DD
   startTime            String?                // HH:mm (VD: "07:30")
   endTime              String?                // HH:mm (VD: "19:00")
+  matchSlotMinutes     Int                    @default(50) // Thời lượng dự kiến mỗi trận (phút)
+  bufferMinutes        Int                    @default(10) // Thời gian đệm chống trễ giờ giữa các trận (5-10 phút)
+  rosterLockAt         DateTime?              // Hạn chót chốt danh sách trước giờ khai mạc
   location             String                 @default("155 Truong Chinh, Thanh Xuan, Hanoi (DVA Court - BTL Thong Tin)")
   mapsUrl              String?
   bannerUrl            String?
@@ -718,6 +723,9 @@ model TournamentTeam {
   tournament          Tournament         @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
   name                String
   shortName           String?
+  schoolName          String?            // Trường học / đơn vị (VD: BIS Hanoi, UNIS)
+  inviteCode          String?            @unique // Mã mời riêng cho VĐV tự đăng ký (/tournaments/:slug/join?team=CODE)
+  teamStatus          String             @default("PENDING") // PENDING | APPROVED | WAITLIST | REJECTED
   logoUrl             String?
   isDvaTeam           Boolean            @default(false)
   dvaSquadLevel       PlayerLevel?
@@ -764,8 +772,16 @@ model TournamentPlayer {
   height         Float?
   spikeTouch        Float?
   avatarUrl         String?
-  birthYear         Int?               // Năm sinh VĐV (strip khỏi mọi API Public)
-  eligibilityStatus String             @default("VERIFIED") // PENDING_CHECK | VERIFIED | FLAGGED | REJECTED
+  birthYear         Int?               // Năm sinh VĐV (strip khỏi mọi API Public & ADMIN)
+  schoolName        String?            // Trường học VĐV (hiển thị Public)
+  countryCode       String?            // Mã quốc gia 2 ký tự (VD: VN, US, KR — hiển thị cờ + mã QG Public)
+  phone             String?            // SĐT/Zalo VĐV (chỉ SUPERADMIN xem)
+  email             String?            // Email VĐV (chỉ SUPERADMIN xem)
+  guardianName      String?            // Tên phụ huynh/người giám hộ (chỉ SUPERADMIN xem)
+  guardianPhone     String?            // SĐT phụ huynh khẩn cấp (chỉ SUPERADMIN xem)
+  waiverAcceptedAt  DateTime?          // Thời điểm xác nhận sức khỏe & miễn trừ trách nhiệm
+  replacedPlayerId  String?            // ID VĐV chấn thương được thay thế (Late Substitution)
+  eligibilityStatus String             @default("VERIFIED") // PENDING_CHECK | VERIFIED | RESERVE | FLAGGED | REJECTED
   rejectionReason   String?            // Lý do từ chối / gắn cờ nội bộ Admin (strip khỏi API Public)
   isCaptain         Boolean            @default(false)
   awards         String[]           @default([])
@@ -807,6 +823,11 @@ model TournamentMatch {
   officialId           String?
   official             TournamentOfficial? @relation("PrimaryOfficial", fields: [officialId], references: [id], onDelete: SetNull)
   assistantOfficialIds String[]            @default([])
+  mvpPlayerId          String?             // VĐV MVP trận đấu (thuộc 1 trong 2 đội thi đấu)
+  mainRefereeName      String?             // Tên Trọng tài chính (chọn từ kho hoặc gõ trực tiếp)
+  lineJudgeNames       String[]            @default([]) // Tên Trọng tài biên
+  updatedById          String?             // User ID cập nhật tỉ số gần nhất (Audit)
+  updatedByName        String?             // Tên người cập nhật tỉ số gần nhất (Audit)
   notes                String?             @db.Text
 
   createdAt            DateTime            @default(now())
@@ -876,6 +897,22 @@ model TournamentCheckIn {
   @@index([tournamentId, status, position])
   @@index([tournamentId, createdAt(sort: Asc)])
   @@map("tournament_check_ins")
+}
+
+/// Danh sách đăng ký tự nguyện nhận bản tin quảng cáo (sản phẩm mới / lịch tập DVA — tách biệt hoàn toàn email vận hành giải)
+model MarketingSubscriber {
+  id               String    @id @default(uuid())
+  email            String    @unique
+  fullName         String?
+  source           String    @default("TOURNAMENT_OPT_IN")
+  isSubscribed     Boolean   @default(true)
+  unsubscribeToken String    @unique
+  unsubscribedAt   DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([isSubscribed])
+  @@map("marketing_subscribers")
 }
 
 // ============================================================================

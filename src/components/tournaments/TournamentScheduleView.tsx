@@ -9,6 +9,7 @@ import {
   GitBranch,
   MapPin,
   Medal,
+  Printer,
   Shield,
   Trophy,
   UserPlus,
@@ -293,6 +294,65 @@ export const TournamentScheduleView: React.FC<TournamentScheduleViewProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Live Courtside Strip: Current Match & Up Next for Court A / Court B */}
+      {(() => {
+        const ordered = [...tournament.matches].sort((a, b) => (a.matchOrder ?? 0) - (b.matchOrder ?? 0));
+        const courtCards = (['Court A', 'Court B'] as const).map((court) => {
+          const courtMatches = ordered.filter((m) => normalizeTournamentCourtName(m.courtName) === court);
+          const live = courtMatches.find((m) => m.status === 'LIVE') || null;
+          const upNext = courtMatches.find((m) => m.status === 'SCHEDULED') || null;
+          return { court, live, upNext };
+        });
+        if (!courtCards.some((c) => c.live || c.upNext)) return null;
+        const labelFor = (m: TournamentMatch) => {
+          const h = (m.homeTeamId ? teamMap.get(m.homeTeamId)?.shortName || teamMap.get(m.homeTeamId)?.name : m.homeLabel) || 'TBD';
+          const a = (m.awayTeamId ? teamMap.get(m.awayTeamId)?.shortName || teamMap.get(m.awayTeamId)?.name : m.awayLabel) || 'TBD';
+          return `${h} vs ${a}`;
+        };
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 print:hidden">
+            {courtCards.map(({ court, live, upNext }) => (
+              <div
+                key={court}
+                className="rounded-2xl dva-glass-panel p-4 flex flex-col gap-2.5 border border-white/10"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black uppercase tracking-wider text-sky-300">{court}</span>
+                  {live ? (
+                    <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-black uppercase animate-pulse">
+                      Now Playing · {live.matchCode}
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full bg-white/[0.06] text-slate-300 text-[10px] font-bold uppercase">
+                      Standby
+                    </span>
+                  )}
+                </div>
+                {live && (
+                  <div className="flex items-center justify-between gap-2 text-sm font-bold text-white">
+                    <span className="truncate">{labelFor(live)}</span>
+                    <span className="font-mono text-orange-400 shrink-0">
+                      {live.homeSetsWon} - {live.awaySetsWon}
+                    </span>
+                  </div>
+                )}
+                <div className="text-[11px] text-slate-400 flex items-center justify-between gap-2 pt-1 border-t border-white/[0.06]">
+                  <span className="uppercase font-bold text-slate-500">Up Next</span>
+                  {upNext ? (
+                    <span className="text-slate-200 font-semibold truncate">
+                      {upNext.matchCode} · {labelFor(upNext)}
+                      {upNext.scheduledTime ? ` (${upNext.scheduledTime})` : ''}
+                    </span>
+                  ) : (
+                    <span className="text-slate-500 italic">No upcoming matches</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        );
+      })()}
+
       {/* Stage, Court & Team Filter Bar */}
       <div className="p-3.5 sm:p-4 rounded-3xl dva-glass-panel space-y-3 overflow-hidden">
         {stageFilterOptions.length > 1 && (
@@ -321,6 +381,17 @@ export const TournamentScheduleView: React.FC<TournamentScheduleViewProps> = ({
         )}
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 min-w-0">
+          <div className="flex items-center gap-2 print:hidden">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="px-3 py-1.5 rounded-full dva-glass-pill text-[11px] font-bold text-slate-200 hover:text-white hover:bg-white/10 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              title="Print offline schedule backup"
+            >
+              <Printer className="w-3.5 h-3.5 text-sky-300" />
+              <span>Print Backup</span>
+            </button>
+          </div>
           <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 sm:gap-1.5 p-1 dva-glass-pill text-[11px] sm:text-xs w-full sm:w-auto">
             {(['ALL', 'Court A', 'Court B'] as const).map((c) => (
               <button

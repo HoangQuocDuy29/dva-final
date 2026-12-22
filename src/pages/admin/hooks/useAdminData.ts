@@ -67,7 +67,8 @@ export function useAdminData(
   isSuperAdmin: boolean = false,
   isAdmin: boolean = false,
   isCaptain: boolean = false,
-  isMemberPortal: boolean = false
+  isMemberPortal: boolean = false,
+  isRef: boolean = false
 ) {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [courtsList, setCourtsList] = useState<Court[]>([]);
@@ -101,11 +102,12 @@ export function useAdminData(
 
   const fetchScopeData = useCallback(
     async (scope: AdminTabId, force: boolean = false) => {
-      if ((!isAdmin && !isCaptain) || !authService.hasToken()) return;
+      if ((!isAdmin && !isCaptain && !isRef) || !authService.hasToken()) return;
       if (scope === 'OVERVIEW' || scope === 'USERS' || scope === 'LEADERSHIP' || scope === 'PRACTICE') return;
+      if (isRef && scope !== 'TOURNAMENTS') return;
       if (isCaptain && scope !== 'VENUES' && scope !== 'CAPTAIN_PROFILE') return;
       const effectiveScope: AdminTabId = scope === 'CAPTAIN_PROFILE' ? 'VENUES' : scope;
-      if (!isSuperAdmin && !isCaptain && !ADMIN_PERMITTED_DATA_TABS.has(effectiveScope)) return;
+      if (!isSuperAdmin && !isCaptain && !isRef && !ADMIN_PERMITTED_DATA_TABS.has(effectiveScope)) return;
       if (!force && (loadedScopesRef.current.has(effectiveScope) || inflightScopesRef.current.has(effectiveScope))) return;
 
       inflightScopesRef.current.add(effectiveScope);
@@ -261,9 +263,13 @@ export function useAdminData(
 
   // Refresh overview + ONLY currently visited permitted scopes (never pre-loads unvisited tabs)
   const fetchData = useCallback(async () => {
-    if ((!isAdmin && !isCaptain && !isMemberPortal) || !authService.hasToken()) return;
+    if ((!isAdmin && !isCaptain && !isMemberPortal && !isRef) || !authService.hasToken()) return;
     setLoading(true);
     try {
+      if (isRef) {
+        await fetchScopeData('TOURNAMENTS', true);
+        return;
+      }
       if (isMemberPortal) {
         await loadMemberPortalData();
         return;
@@ -294,13 +300,13 @@ export function useAdminData(
     } finally {
       setLoading(false);
     }
-  }, [activeModule, fetchScopeData, isAdmin, isCaptain, isMemberPortal, isSuperAdmin, loadMemberPortalData, loadOverviewOnly]);
+  }, [activeModule, fetchScopeData, isAdmin, isCaptain, isMemberPortal, isRef, isSuperAdmin, loadMemberPortalData, loadOverviewOnly]);
 
   // Initial Hub mount / role transition: load ONLY overview summary (+ active deep-linked tab if any)
   useEffect(() => {
     loadedScopesRef.current.clear();
     setLoadedScopes(new Set());
-    if ((!isAdmin && !isCaptain && !isMemberPortal) || !authService.hasToken()) {
+    if ((!isAdmin && !isCaptain && !isMemberPortal && !isRef) || !authService.hasToken()) {
       setLoading(false);
       return;
     }
@@ -309,6 +315,10 @@ export function useAdminData(
     (async () => {
       setLoading(true);
       try {
+        if (isRef) {
+          await fetchScopeData('TOURNAMENTS', false);
+          return;
+        }
         if (isMemberPortal) {
           await loadMemberPortalData();
           return;
@@ -334,11 +344,12 @@ export function useAdminData(
     };
     // Intentionally triggered only on role / mount; tab switches below trigger lazy loading
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAdmin, isSuperAdmin, isCaptain, isMemberPortal]);
+  }, [isAdmin, isSuperAdmin, isCaptain, isMemberPortal, isRef]);
 
   // Lazy-fetch exact dataset whenever the user switches to a new tab (with silent SWR revalidation on revisit)
   useEffect(() => {
-    if ((!isAdmin && !isCaptain) || !authService.hasToken()) return;
+    if ((!isAdmin && !isCaptain && !isRef) || !authService.hasToken()) return;
+    if (isRef && activeModule !== 'TOURNAMENTS') return;
     if (activeModule === 'USERS' || activeModule === 'LEADERSHIP' || activeModule === 'PRACTICE') return;
     if (isCaptain && activeModule !== 'VENUES' && activeModule !== 'CAPTAIN_PROFILE') return;
     const effectiveScope: AdminTabId = activeModule === 'CAPTAIN_PROFILE' ? 'VENUES' : activeModule;
@@ -374,7 +385,7 @@ export function useAdminData(
     return () => {
       cancelled = true;
     };
-  }, [activeModule, fetchScopeData, isAdmin, isCaptain, isSuperAdmin, loadOverviewOnly]);
+  }, [activeModule, fetchScopeData, isAdmin, isCaptain, isRef, isSuperAdmin, loadOverviewOnly]);
 
   return {
     loading,
