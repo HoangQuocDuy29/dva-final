@@ -12,6 +12,7 @@ import {
   isValidVnPhone,
   normalizeCheckInPhone,
   normalizePositionQuotas,
+  type TournamentMailTemplate,
 } from '../../../src/shared/tournaments';
 import {
   countryCodeToFlagEmoji,
@@ -816,28 +817,20 @@ export async function deleteAdminTournamentCheckIn(checkInId: string): Promise<{
   return { success: true };
 }
 
-/**
- * SUPERADMIN only: manually send selection result email for 1 decided applicant via Resend.
- */
-export async function notifySingleTournamentCheckIn(
-  checkInId: string,
-  opts: { gatheringNote?: string } = {}
-): Promise<TournamentCheckInNotifyResult> {
-  const record = await prisma.tournamentCheckIn.findUnique({
-    where: { id: checkInId },
-    include: { tournament: true },
-  });
-  if (!record) {
-    throw new HttpError(404, 'Không tìm thấy đơn đăng ký.');
-  }
+export interface TournamentCheckInNotifyOpts {
+  gatheringNote?: string; forceResend?: boolean; templateType?: TournamentMailTemplate;
+  practiceDate?: string; practiceTime?: string; callTime?: string; tournamentHours?: string; teamName?: string; overrideToEmail?: string | null;
+}
+const resolveAlertTeamName = (t: { genderRestriction?: string | null; teams?: Array<{ name: string; isDvaTeam?: boolean }> }, explicit?: string) =>
+  explicit?.trim() || t.teams?.find((x) => x.isDvaTeam || /^dva\b/i.test(x.name))?.name || (t.genderRestriction === 'FEMALE' ? "DVA WOMEN'S" : t.genderRestriction === 'MALE' ? "DVA MEN'S" : 'DVA VOLLEYBALL CLUB');
 
+/** SUPERADMIN only: manually send selection result or PRACTICE/MATCH_DAY alert email for 1 applicant via Resend. */
+export async function notifySingleTournamentCheckIn(checkInId: string, opts: TournamentCheckInNotifyOpts = {}): Promise<TournamentCheckInNotifyResult> {
+  const record = await prisma.tournamentCheckIn.findUnique({ where: { id: checkInId }, include: { tournament: { include: { teams: { select: { name: true, isDvaTeam: true } } } } } });
+  if (!record) throw new HttpError(404, 'Không tìm thấy đơn đăng ký.');
+  const templateType: TournamentMailTemplate = opts.templateType || 'RESULT';
   const decision = normalizeStatus(record.status);
-  if (decision === 'PENDING') {
-    throw new HttpError(
-      400,
-      'VĐV này đang ở trạng thái Chờ duyệt (PENDING). Hãy chọn Được chọn / Dự bị / Không phù hợp trước khi gửi mail.'
-    );
-  }
+  if (templateType === 'RESULT' && decision === 'PENDING') throw new HttpError(400, 'VĐV này đang ở trạng thái Chờ duyệt (PENDING). Hãy chọn Được chọn / Dự bị / Không phù hợp trước khi gửi mail.');
 
   const [selectedCount, registeredCount] = await Promise.all([
     prisma.tournamentCheckIn.count({
@@ -859,38 +852,17 @@ export async function notifySingleTournamentCheckIn(
     fallbackPerPlayerFee: record.tournament.feePerPlayer,
   });
 
-  const scheduleText = formatTournamentScheduleDisplay(record.tournament as any);
   const mailResult = await sendTournamentSelectionResultEmail({
-    toEmail: record.email,
-    fullName: record.fullName,
-    phone: record.phone,
-    position: record.position,
-    jerseyNumber: record.jerseyNumber,
-    decision,
-    tournamentName: record.tournament.name,
-    tournamentSlug: record.tournament.slug,
-    scheduleText,
-    location: record.tournament.location,
-    mapsUrl: record.tournament.mapsUrl,
-    feePerPlayer: feeSplit.perPlayerFee,
-    gatheringNote: opts.gatheringNote,
+    toEmail: (opts.overrideToEmail || '').trim().toLowerCase() || record.email, fullName: record.fullName, phone: record.phone,
+    position: record.position, jerseyNumber: record.jerseyNumber, decision: decision === 'PENDING' ? 'SELECTED' : decision,
+    tournamentName: record.tournament.name, tournamentSlug: record.tournament.slug, scheduleText: formatTournamentScheduleDisplay(record.tournament as any),
+    location: record.tournament.location, mapsUrl: record.tournament.mapsUrl, feePerPlayer: feeSplit.perPlayerFee,
+    ...opts, templateType, teamName: resolveAlertTeamName(record.tournament, opts.teamName),
   });
-
-  if (!mailResult.sent) {
-    return {
-      checkIn: toAdminCheckInDto(record),
-      sent: false,
-      error: mailResult.error || 'Không thể gửi email qua Resend.',
-    };
-  }
-
-  const updated = await prisma.tournamentCheckIn.update({
-    where: { id: record.id },
-    data: {
-      notifiedAt: new Date(),
-      notifiedStatus: decision,
-    },
-  });
+  if (!mailResult.sent) return { checkIn: toAdminCheckInDto(record), sent: false, error: mailResult.error || 'Không thể gửi email qua Resend.' };
+  const updated = templateType === 'RESULT' && !opts.overrideToEmail?.trim()
+    ? await prisma.tournamentCheckIn.update({ where: { id: record.id }, data: { notifiedAt: new Date(), notifiedStatus: decision } })
+    : record;
 
   return {
     checkIn: toAdminCheckInDto(updated),
@@ -907,13 +879,17 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  */
 export async function notifyBatchTournamentCheckIns(
   tournamentId: string,
-  opts: { gatheringNote?: string; forceResend?: boolean } = {}
+  opts: TournamentCheckInNotifyOpts = {}
 ): Promise<TournamentCheckInBatchNotifyResult> {
-  const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId } });
+  const tournament = await prisma.tournament.findUnique({
+    where: { id: tournamentId },
+    include: { teams: { select: { name: true, isDvaTeam: true } } },
+  });
   if (!tournament) {
     throw new HttpError(404, 'Tournament not found.');
   }
 
+  const templateType: TournamentMailTemplate = opts.templateType || 'RESULT';
   const [allRows, totalRegistered] = await Promise.all([
     prisma.tournamentCheckIn.findMany({
       where: { tournamentId, status: { in: ['SELECTED', 'RESERVE', 'REJECTED'] } },
@@ -922,9 +898,12 @@ export async function notifyBatchTournamentCheckIns(
     prisma.tournamentCheckIn.count({ where: { tournamentId } }),
   ]);
 
-  const targets = opts.forceResend
-    ? allRows
-    : allRows.filter((row) => row.notifiedStatus !== row.status);
+  const targets =
+    templateType === 'PRACTICE' || templateType === 'MATCH_DAY'
+      ? allRows.filter((row) => row.status === 'SELECTED')
+      : opts.forceResend
+        ? allRows
+        : allRows.filter((row) => row.notifiedStatus !== row.status);
 
   if (targets.length === 0) {
     return { totalTargeted: 0, sentCount: 0, failedCount: 0, failures: [] };
@@ -964,19 +943,11 @@ export async function notifyBatchTournamentCheckIns(
       scheduleText,
       location: tournament.location,
       mapsUrl: tournament.mapsUrl,
-      feePerPlayer: feeSplit.perPlayerFee,
-      gatheringNote: opts.gatheringNote,
+      feePerPlayer: feeSplit.perPlayerFee, ...opts, templateType, teamName: resolveAlertTeamName(tournament, opts.teamName),
     });
-
     if (mailResult.sent) {
       sentCount += 1;
-      await prisma.tournamentCheckIn.update({
-        where: { id: row.id },
-        data: {
-          notifiedAt: new Date(),
-          notifiedStatus: decision,
-        },
-      });
+      if (templateType === 'RESULT') await prisma.tournamentCheckIn.update({ where: { id: row.id }, data: { notifiedAt: new Date(), notifiedStatus: decision } });
     } else {
       failedCount += 1;
       failures.push({

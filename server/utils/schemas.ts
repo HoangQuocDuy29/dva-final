@@ -951,6 +951,13 @@ export const TOURNAMENT_CHECKIN_ADMIN_SCHEMA: Schema = {
 export const TOURNAMENT_CHECKIN_NOTIFY_SCHEMA: Schema = {
   gatheringNote: S(1000),
   forceResend: B,
+  templateType: E(['RESULT', 'PRACTICE', 'MATCH_DAY'] as const),
+  practiceDate: S(40),
+  practiceTime: S(40),
+  callTime: S(40),
+  tournamentHours: S(40),
+  teamName: S(120),
+  overrideToEmail: OPTIONAL_EMAIL,
 };
 
 export const TOURNAMENT_VISIBILITY_SCHEMA: Schema = {

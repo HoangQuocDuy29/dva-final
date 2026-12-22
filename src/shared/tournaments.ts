@@ -19,6 +19,7 @@ import type {
   VolleyballPosition,
 } from '../types';
 import { SKILL_RANK_LIST } from './skillRanks';
+import { TRYOUT_COURT_GATE_IMAGE, TRYOUT_COURT_GUIDE_IMAGE, TRYOUT_COURT_MAPS_URL } from './tryoutEmail';
 
 export interface DreamTeamSlotMeta {
   slotKey: DreamTeamSlotKey;
@@ -1505,4 +1506,54 @@ export function buildCheckInVietQrUrl(
   const safeAmount = Math.max(0, Math.round(Number(amount) || 0));
   const qrUrl = `https://img.vietqr.io/image/${bankId}-${accountNo}-compact2.png?amount=${safeAmount}&addInfo=${encodeURIComponent(transferContent)}&accountName=${encodeURIComponent(accountName)}`;
   return { qrUrl, transferContent, bankName, accountNo, accountName };
+}
+
+export type TournamentMailTemplate = 'PRACTICE' | 'MATCH_DAY' | 'RESULT';
+export interface TournamentAlertEmailInput {
+  templateType: 'PRACTICE' | 'MATCH_DAY';
+  fullName: string; teamName: string; jerseyNumber?: number | null; position: string;
+  tournamentName: string; tournamentSlug: string;
+  practiceDate?: string; practiceTime?: string; callTime?: string; tournamentHours?: string; venue?: string; note?: string | null;
+}
+
+export const TOURNAMENT_EMAIL_GATE_IMAGE = TRYOUT_COURT_GATE_IMAGE;
+export const TOURNAMENT_EMAIL_VENUE_IMAGE = TRYOUT_COURT_GUIDE_IMAGE;
+const DEFAULT_TOURNAMENT_VENUE = '155 Trường Chinh, Thanh Xuân, Hà Nội (Sân BTL Thông Tin / BTL Thong Tin Court)';
+export const escEmailHtml = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+/** Single source of truth for bilingual VI/EN PRACTICE & MATCH_DAY emails (Resend + Live Preview). */
+export function buildTournamentAlertEmail(i: TournamentAlertEmailInput): { subject: string; html: string } {
+  const isMatch = i.templateType === 'MATCH_DAY';
+  const name = escEmailHtml(i.fullName || 'VĐV'), team = escEmailHtml(i.teamName || "DVA WOMEN'S"), jersey = i.jerseyNumber != null ? `#${escEmailHtml(i.jerseyNumber)}` : 'TBD', pos = escEmailHtml(i.position || '—'), tour = escEmailHtml(i.tournamentName);
+  const slug = encodeURIComponent((i.tournamentSlug || 'womens-black-cat').trim());
+  const scheduleUrl = `https://dva-volleyball-hanoi.com/tournaments/${slug}/schedule`, bracketUrl = `https://dva-volleyball-hanoi.com/tournaments/${slug}/bracket`;
+  const venue = escEmailHtml((i.venue || '').trim() || DEFAULT_TOURNAMENT_VENUE);
+  const note = (i.note || '').trim() ? escEmailHtml(i.note!.trim()).replace(/\r?\n/g, '<br/>') : '';
+  const row = (l: string, v: string) => `<tr><td style="padding:8px 0;border-bottom:1px solid #1e293b;color:#94a3b8;width:40%;vertical-align:top;">${l}</td><td style="padding:8px 0;border-bottom:1px solid #1e293b;color:#f8fafc;text-align:right;">${v}</td></tr>`;
+  const subject = isMatch ? `[DVA] Giờ có mặt & Link theo dõi giải / Match Day Call-Time — ${i.tournamentName}` : `[DVA] Lịch tập duyệt / Pre-Tournament Practice — ${i.tournamentName}`;
+  const infoRows = isMatch
+    ? row('Giờ có mặt / Call-time', `<strong style="color:#facc15;font-family:monospace;font-size:15px;">${escEmailHtml((i.callTime || '').trim() || '07:30')}</strong><br/><span style="color:#94a3b8;font-size:11px;font-style:italic;">có mặt sớm 30 phút để khởi động / arrive 30 mins early for warm-up</span>`) +
+      row('Thời gian giải / Tournament Hours', `<strong style="color:#38bdf8;font-family:monospace;">${escEmailHtml((i.tournamentHours || '').trim() || '08:00 – 17:00')}</strong>`) +
+      row('Địa điểm / Venue', venue) +
+      row('Trang phục &amp; đồ dùng / What to bring', `Quần áo <strong style="color:#fff;">màu đen</strong> <span style="color:#94a3b8;font-style:italic;">(all-black outfit — đội chưa có đồng phục riêng)</span>, giày đánh trong nhà <span style="color:#94a3b8;font-style:italic;">(indoor court shoes)</span>, nước uống cá nhân <span style="color:#94a3b8;font-style:italic;">(personal water bottle)</span>.`)
+    : row('Ngày tập / Date', `<strong style="color:#facc15;font-family:monospace;">${escEmailHtml(formatYmdToDdMmYyyy(i.practiceDate) || i.practiceDate || '—')}</strong>`) +
+      row('Giờ tập / Time', `<strong style="color:#38bdf8;font-family:monospace;">${escEmailHtml((i.practiceTime || '').trim() || '18:00 – 20:00')}</strong>`) +
+      row('Lưu ý giờ giấc / Arrival', `<strong style="color:#fb923c;">Có mặt sớm 15 phút</strong> để khởi động và ổn định đội hình<br/><span style="color:#94a3b8;font-size:11px;font-style:italic;">Please arrive 15 mins early for warm-up</span>`) +
+      row('Địa điểm / Venue', venue) +
+      row('Trang phục / Dress code', `Quần áo thể thao <strong style="color:#fff;">màu đen</strong> <span style="color:#94a3b8;font-style:italic;">(Please wear black sportswear / all-black outfit)</span>`);
+  const noteBlock = note ? `<div style="margin-top:14px;padding:12px 14px;background:#172554;border:1px solid #1d4ed8;border-radius:12px;font-size:12.5px;color:#dbeafe;line-height:1.55;"><strong style="color:#93c5fd;display:block;margin-bottom:4px;">📌 Ghi chú / Note:</strong>${note}</div>` : '';
+  const practiceGuide = isMatch
+    ? ''
+    : `<div style="margin-top:14px;padding:12px 14px;background:#0B0D12;border:1px solid #1E2533;border-radius:12px;font-size:12.5px;line-height:1.6;color:#cbd5e1;"><strong style="color:#fb923c;display:block;margin-bottom:4px;">📍 Hướng dẫn vào sân &amp; Đồ dùng / Venue Access &amp; Gear</strong><div><strong>Lối vào &amp; gửi xe:</strong> Vào cổng <strong>155 Trường Chinh</strong> (Khu Thể Thao / Nhà thi đấu BTL Thông Tin), gửi xe trong khuôn viên theo hướng dẫn bảo vệ rồi đi thẳng vào sân thảm Taraflex DVA.</div><div style="font-size:11.5px;color:#94a3b8;font-style:italic;margin-top:3px;"><strong>Access &amp; Parking:</strong> Enter Gate 155 Truong Chinh (BTL Thong Tin Complex), park inside per security guidance, then head straight into the indoor Taraflex court.</div><div style="margin-top:6px;"><strong>Đồ dùng / What to bring:</strong> Giày indoor <span style="color:#94a3b8;font-style:italic;">(indoor court shoes)</span>, nước uống cá nhân <span style="color:#94a3b8;font-style:italic;">(water bottle)</span>, bó gối nếu có <span style="color:#94a3b8;font-style:italic;">(knee pads)</span>.</div></div>`;
+  const imgTile = (url: string, alt: string, caption: string) =>
+    `<div style="display:inline-block;width:100%;max-width:254px;vertical-align:top;padding:5px;box-sizing:border-box;"><a href="${url}" target="_blank" style="display:block;text-decoration:none;"><img src="${url}" width="100%" alt="${alt}" style="width:100%;max-width:100%;height:auto;border-radius:10px;border:1px solid rgba(255,255,255,0.12);display:block;" /><div style="margin-top:6px;font-size:11px;line-height:1.4;color:#cbd5e1;text-align:center;">${caption}</div></a></div>`;
+  const venuePhotosBlock = `<div style="margin-top:14px;padding:12px 10px 8px;background:#0B0D12;border:1px solid #1E2533;border-radius:12px;"><div style="font-size:12px;font-weight:800;color:#f8fafc;margin:0 4px 8px;">🖼️ Hình ảnh cổng vào &amp; sân / Gate &amp; Venue Guide</div><div style="text-align:center;font-size:0;">${imgTile(TOURNAMENT_EMAIL_GATE_IMAGE, 'Cổng vào 155 Trường Chinh', 'Cổng vào / Entrance Gate (155 Trường Chinh)')}${imgTile(TOURNAMENT_EMAIL_VENUE_IMAGE, 'Sân BTL Thông Tin', 'Sân thi đấu / Venue (Sân BTL Thông Tin)')}</div></div>`;
+  const ctas = isMatch
+    ? `<a href="${bracketUrl}" target="_blank" style="display:inline-block;margin:4px;padding:11px 18px;border-radius:10px;background:linear-gradient(135deg,#b91c1c,#f97316);color:#fff;font-weight:800;font-size:13px;text-decoration:none;">🏆 Bảng đấu / Live Bracket &amp; Standings</a><a href="${scheduleUrl}" target="_blank" style="display:inline-block;margin:4px;padding:11px 18px;border-radius:10px;background:#0f172a;border:1px solid #38bdf8;color:#7dd3fc;font-weight:800;font-size:13px;text-decoration:none;">📅 Lịch thi đấu / Match Schedule &amp; Results</a>`
+    : `<a href="${TRYOUT_COURT_MAPS_URL}" target="_blank" style="display:inline-block;padding:11px 22px;border-radius:10px;background:linear-gradient(135deg,#b91c1c,#f97316);color:#fff;font-weight:800;font-size:13px;text-decoration:none;">🗺️ Chỉ đường đến sân / Open Google Maps</a>`;
+  const captainPrompt = isMatch
+    ? `Nếu có thắc mắc, đến muộn hoặc cần hỗ trợ khẩn cấp trong ngày thi đấu, vui lòng liên hệ Đội trưởng:<br/><span style="color:#94a3b8;font-style:italic;">Questions, running late, or need urgent support on match day? Please contact the Captain:</span>`
+    : `Nếu có câu hỏi, đến muộn hoặc không thể tham gia, vui lòng liên hệ Đội trưởng:<br/><span style="color:#94a3b8;font-style:italic;">Questions, running late, or unable to attend? Please contact:</span>`;
+  const captainBlock = `<div style="margin-top:14px;padding:12px 14px;background:rgba(249,115,22,0.08);border-left:3px solid #f97316;border-radius:10px;font-size:12px;line-height:1.55;color:#e2e8f0;"><div style="color:#cbd5e1;">${captainPrompt}</div><div style="margin-top:6px;font-size:13px;"><strong style="color:#fff;">Hoàng Quốc Duy</strong> <span style="color:#fb923c;">(Captain)</span> • Hotline / Zalo: <a href="tel:0768299329" style="color:#facc15;font-weight:800;font-family:monospace;text-decoration:none;">0768 299 329</a></div></div>`;
+  return { subject, html: `<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"/></head><body style="margin:0;padding:12px;background:#0B0D12;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#e2e8f0;"><div style="max-width:600px;margin:0 auto;background:#11151E;border:1px solid #1E2533;border-radius:16px;overflow:hidden;"><div style="background:linear-gradient(135deg,#991b1b,#ea580c);padding:16px 20px;text-align:center;"><div style="font-size:10px;font-weight:800;letter-spacing:1.8px;color:#ffedd5;text-transform:uppercase;">DVA VOLLEYBALL CLUB · HANOI</div><h2 style="margin:4px 0 2px;font-size:17px;color:#fff;">${isMatch ? '🏐 NGÀY THI ĐẤU / MATCH DAY CALL-TIME' : '🏐 LỊCH TẬP DUYỆT / PRE-TOURNAMENT PRACTICE'}</h2><div style="font-size:12px;color:#fed7aa;font-weight:700;">${tour}</div></div><div style="padding:16px 20px;font-size:13px;line-height:1.55;"><p style="margin:0 0 8px;color:#f8fafc;">Chào <strong>${name}</strong> / Hi <strong>${name}</strong>,</p><p style="margin:0 0 12px;color:#cbd5e1;">Đội <strong style="color:#fb923c;">${team}</strong> · Số áo <strong style="color:#facc15;font-family:monospace;">${jersey}</strong> · Vị trí <strong style="color:#38bdf8;">${pos}</strong>.<br/><span style="font-size:11.5px;color:#94a3b8;font-style:italic;">Team <strong>${team}</strong> · Jersey <strong>${jersey}</strong> · Position <strong>${pos}</strong>.</span></p><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#0B0D12;border:1px solid #1E2533;border-radius:12px;padding:4px 14px;font-size:12.5px;">${infoRows}</table>${noteBlock}${practiceGuide}${venuePhotosBlock}<div style="margin-top:16px;text-align:center;">${ctas}</div>${captainBlock}<div style="margin-top:14px;padding-top:10px;border-top:1px solid #1E2533;font-size:11px;color:#64748b;text-align:center;">DVA Volleyball Club · Hanoi • Hotline/Zalo: 0768 299 329</div></div></div></body></html>` };
 }

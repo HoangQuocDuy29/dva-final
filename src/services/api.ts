@@ -2481,7 +2481,7 @@ export const tournamentService = {
 
   async notifyAdminCheckIn(
     checkInId: string,
-    payload?: { gatheringNote?: string }
+    payload?: { gatheringNote?: string; templateType?: 'RESULT' | 'PRACTICE' | 'MATCH_DAY'; practiceDate?: string; practiceTime?: string; callTime?: string; tournamentHours?: string; teamName?: string; overrideToEmail?: string }
   ): Promise<TournamentCheckInNotifyResult> {
     return request<TournamentCheckInNotifyResult>(
       `/admin/tournaments/checkins/${encodeURIComponent(checkInId)}/notify`,
@@ -2491,7 +2491,7 @@ export const tournamentService = {
 
   async notifyBatchAdminCheckIns(
     tournamentId: string,
-    payload?: { gatheringNote?: string; forceResend?: boolean }
+    payload?: { gatheringNote?: string; forceResend?: boolean; templateType?: 'RESULT' | 'PRACTICE' | 'MATCH_DAY'; practiceDate?: string; practiceTime?: string; callTime?: string; tournamentHours?: string; teamName?: string }
   ): Promise<TournamentCheckInBatchNotifyResult> {
     return request<TournamentCheckInBatchNotifyResult>(
       `/admin/tournaments/${encodeURIComponent(tournamentId)}/checkins/notify-batch`,

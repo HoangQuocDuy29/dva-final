@@ -8,6 +8,7 @@ import {
   ClipboardCopy,
   Copy,
   Download,
+  Eye,
   Image as ImageIcon,
   Link2,
   Loader2,
@@ -36,10 +37,13 @@ import { tournamentService } from '../../../../services/api';
 import {
   POSITION_QUOTA_ORDER,
   buildCheckInVietQrUrl,
+  buildTournamentAlertEmail,
   buildTournamentCheckInVietQrMemo,
+  escEmailHtml,
   formatBtcRosterText,
   formatCheckInDeadlineDisplay,
   sortCheckInsByStrength,
+  type TournamentMailTemplate,
 } from '../../../../shared/tournaments';
 import {
   copyLineupPosterToClipboard,
@@ -105,9 +109,27 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
   const [mailModal, setMailModal] = useState<
     { mode: 'SINGLE'; item: TournamentCheckIn } | { mode: 'BATCH' } | null
   >(null);
+  const [mailTab, setMailTab] = useState<'EDIT' | 'PREVIEW'>('EDIT');
+  const [mailTemplate, setMailTemplate] = useState<TournamentMailTemplate>('PRACTICE');
+  const [practiceDate, setPracticeDate] = useState(tournament.startDate || '');
+  const [practiceTime, setPracticeTime] = useState('18:00 – 20:00');
+  const [callTime, setCallTime] = useState('07:30');
+  const [tournamentHours, setTournamentHours] = useState(
+    tournament.startTime && tournament.endTime ? `${tournament.startTime} – ${tournament.endTime}` : '08:00 – 17:00'
+  );
+  const [overrideToEmail, setOverrideToEmail] = useState('');
   const [gatheringNote, setGatheringNote] = useState('');
   const [forceResend, setForceResend] = useState(false);
   const [sendingMail, setSendingMail] = useState(false);
+  const resolvedTeamName = useMemo(() => resolveDvaTeamInfoForTournament(tournament).teamName, [tournament]);
+
+  const openMailModal = (next: { mode: 'SINGLE'; item: TournamentCheckIn } | { mode: 'BATCH' }) => {
+    setMailTab('EDIT'); setOverrideToEmail(''); setForceResend(false);
+    setPracticeDate(tournament.startDate || '');
+    setTournamentHours(tournament.startTime && tournament.endTime ? `${tournament.startTime} – ${tournament.endTime}` : '08:00 – 17:00');
+    setMailTemplate(next.mode === 'SINGLE' && next.item.status !== 'SELECTED' ? 'RESULT' : 'PRACTICE');
+    setMailModal(next);
+  };
 
   const loadCheckIns = useCallback(async () => {
     if (readOnly) {
@@ -265,38 +287,36 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
   const handleConfirmSendMail = async () => {
     if (!mailModal || sendingMail) return;
     setSendingMail(true);
+    const commonPayload = {
+      gatheringNote: gatheringNote.trim() || undefined,
+      templateType: mailTemplate,
+      teamName: resolvedTeamName,
+      practiceDate: practiceDate.trim() || undefined,
+      practiceTime: practiceTime.trim() || undefined,
+      callTime: callTime.trim() || undefined,
+      tournamentHours: tournamentHours.trim() || undefined,
+    };
     try {
       if (mailModal.mode === 'SINGLE') {
-        const res = await tournamentService.notifyAdminCheckIn(mailModal.item.id, {
-          gatheringNote: gatheringNote.trim() || undefined,
-        });
+        const testTo = overrideToEmail.trim().toLowerCase() || undefined;
+        const res = await tournamentService.notifyAdminCheckIn(mailModal.item.id, { ...commonPayload, overrideToEmail: testTo });
         await loadCheckIns();
         if (res.sent) {
-          notify(`✅ Đã gửi email kết quả (${STATUS_BADGE[mailModal.item.status].label}) tới ${mailModal.item.email}.`);
+          notify(`✅ Đã gửi email (${mailTemplate}) tới ${testTo || mailModal.item.email}.`);
           setMailModal(null);
         } else {
           notify(`❌ Gửi mail thất bại: ${res.error || 'Lỗi Resend'}`);
         }
       } else {
-        const res = await tournamentService.notifyBatchAdminCheckIns(tournament.id, {
-          gatheringNote: gatheringNote.trim() || undefined,
-          forceResend,
-        });
+        const res = await tournamentService.notifyBatchAdminCheckIns(tournament.id, { ...commonPayload, forceResend });
         await loadCheckIns();
-        if (res.totalTargeted === 0) {
-          notify('Không có VĐV nào cần gửi mail (tất cả đã được thông báo cho trạng thái hiện tại).');
-        } else if (res.failedCount === 0) {
-          notify(`✅ Đã gửi thành công ${res.sentCount}/${res.totalTargeted} email thông báo kết quả!`);
-        } else {
-          notify(
-            `Đã gửi ${res.sentCount}/${res.totalTargeted} email (${res.failedCount} lỗi — bấm gửi lại để thử các mail lỗi).`,
-            6000
-          );
-        }
+        if (res.totalTargeted === 0) notify('Không có VĐV nào cần gửi mail.');
+        else if (res.failedCount === 0) notify(`✅ Đã gửi thành công ${res.sentCount}/${res.totalTargeted} email!`);
+        else notify(`Đã gửi ${res.sentCount}/${res.totalTargeted} email (${res.failedCount} lỗi).`, 6000);
         setMailModal(null);
       }
     } catch (err: any) {
-      notify(err?.message || 'Không thể gửi email thông báo kết quả.');
+      notify(err?.message || 'Không thể gửi email.');
     } finally {
       setSendingMail(false);
     }
@@ -335,9 +355,27 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
 
   const batchPreviewTargets = useMemo(() => {
     if (!data) return [];
+    if (mailTemplate === 'PRACTICE' || mailTemplate === 'MATCH_DAY') {
+      return data.checkIns.filter((c) => c.status === 'SELECTED');
+    }
     const decided = data.checkIns.filter((c) => c.status !== 'PENDING');
     return forceResend ? decided : decided.filter((c) => c.notifiedStatus !== c.status);
-  }, [data, forceResend]);
+  }, [data, forceResend, mailTemplate]);
+
+  const mailPreview = useMemo(() => {
+    if (!mailModal) return null;
+    const sample = mailModal.mode === 'SINGLE' ? mailModal.item : batchPreviewTargets[0] || data?.checkIns[0];
+    if (!sample) return { to: '—', subject: tournament.name, html: '<body style="background:#0B0D12;color:#94a3b8;font-family:sans-serif;padding:24px;text-align:center;">Chưa có VĐV để xem trước.</body>' };
+    const to = mailModal.mode === 'SINGLE' ? (overrideToEmail.trim() || sample.email) : `${sample.fullName} <${sample.email}> (+${Math.max(0, batchPreviewTargets.length - 1)} VĐV)`;
+    if (mailTemplate === 'PRACTICE' || mailTemplate === 'MATCH_DAY') {
+      return { to, ...buildTournamentAlertEmail({ templateType: mailTemplate, fullName: sample.fullName, teamName: resolvedTeamName, jerseyNumber: sample.jerseyNumber, position: sample.position, tournamentName: tournament.name, tournamentSlug: tournament.slug, practiceDate, practiceTime, callTime, tournamentHours, note: gatheringNote }) };
+    }
+    return {
+      to,
+      subject: `[DVA Volleyball Club] Thông báo kết quả (${STATUS_BADGE[sample.status].label}) — ${tournament.name}`,
+      html: `<body style="margin:0;padding:20px;background:#0B0D12;color:#e2e8f0;font-family:sans-serif;"><div style="max-width:560px;margin:0 auto;background:#11151E;border:1px solid #1E2533;border-radius:14px;padding:20px;"><div style="color:#f97316;font-size:11px;font-weight:800;letter-spacing:1.4px;">DVA VOLLEYBALL CLUB</div><h3 style="margin:8px 0;color:#4ade80;">${escEmailHtml(STATUS_BADGE[sample.status].label)} · ${escEmailHtml(tournament.name)}</h3><p style="font-size:13px;color:#cbd5e1;">VĐV: <strong>${escEmailHtml(sample.fullName)}</strong> · #${escEmailHtml(sample.jerseyNumber ?? 'TBD')} · ${escEmailHtml(sample.position)}</p>${gatheringNote.trim() ? `<p style="font-size:13px;color:#93c5fd;">Ghi chú: ${escEmailHtml(gatheringNote.trim())}</p>` : ''}</div></body>`,
+    };
+  }, [mailModal, batchPreviewTargets, data, overrideToEmail, mailTemplate, resolvedTeamName, tournament.name, tournament.slug, practiceDate, practiceTime, callTime, tournamentHours, gatheringNote]);
 
   if (readOnly) {
     return (
@@ -517,10 +555,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
 
             <button
               type="button"
-              onClick={() => {
-                setForceResend(false);
-                setMailModal({ mode: 'BATCH' });
-              }}
+              onClick={() => openMailModal({ mode: 'BATCH' })}
               className="h-9 px-3.5 rounded-xl bg-sky-500/[0.12] hover:bg-sky-500/[0.20] border border-sky-400/30 text-sky-200 font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               title="Chỉ gửi mail khi bạn bấm xác nhận (Resend)"
             >
@@ -836,7 +871,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
                               <button
                                 type="button"
                                 disabled={isBusy}
-                                onClick={() => setMailModal({ mode: 'SINGLE', item })}
+                                onClick={() => openMailModal({ mode: 'SINGLE', item })}
                                 className={`px-2.5 py-1.5 rounded-xl border font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 ${
                                   needsMail
                                     ? 'bg-sky-500/[0.12] border-sky-400/30 text-sky-200 hover:bg-sky-500/[0.20]'
@@ -914,144 +949,139 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
         )}
       </div>
 
-      {/* Manual Resend Email Confirmation Modal (ZERO auto-send; Captain decides exact timing) */}
+      {/* Manual Resend Email Confirmation Modal (ZERO auto-send; Spatial Glassmorphism + Live Preview) */}
       {mailModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
-          onClick={() => !sendingMail && setMailModal(null)}
-        >
-          <div
-            className="w-full max-w-lg rounded-3xl bg-[#0E1422] border border-white/15 shadow-2xl overflow-hidden text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <Mail className="w-4 h-4 text-[#38BDF8] shrink-0" />
-                <h4 className="font-heading font-black text-sm text-white truncate">
-                  {mailModal.mode === 'SINGLE'
-                    ? `Gửi Email Kết Quả · ${mailModal.item.fullName}`
-                    : `Gửi Email Kết Quả Hàng Loạt (Resend)`}
-                </h4>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#05070B]/80 backdrop-blur-md" onClick={() => !sendingMail && setMailModal(null)}>
+          <div className="dva-glass-modal w-full max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden text-white" onClick={(e) => e.stopPropagation()}>
+            <div className="px-5 py-3.5 border-b border-white/10 bg-white/[0.03] flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-red-600 to-orange-500 flex items-center justify-center text-white shadow-lg shadow-orange-950/50 shrink-0">
+                  <Mail className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="font-heading font-black text-sm sm:text-base text-white truncate">
+                    {mailModal.mode === 'SINGLE' ? `Gửi Email · ${mailModal.item.fullName}` : `Gửi Email Đội Hình · ${resolvedTeamName}`}
+                  </h4>
+                  <p className="text-[11px] text-slate-400 truncate">Resend · Song ngữ VI / EN · Xem trước trước khi gửi</p>
+                </div>
               </div>
-              <button
-                type="button"
-                disabled={sendingMail}
-                onClick={() => setMailModal(null)}
-                className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300 cursor-pointer shrink-0"
-              >
+              <button type="button" disabled={sendingMail} onClick={() => setMailModal(null)} aria-label="Đóng" className="w-8 h-8 rounded-full bg-white/[0.05] hover:bg-white/10 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white transition-colors cursor-pointer shrink-0">
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-5 space-y-4 text-xs">
-              {mailModal.mode === 'SINGLE' ? (
-                <div className="rounded-2xl bg-[#0B0F19] border border-white/10 p-3.5 space-y-1.5">
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Người nhận:</span>
-                    <span className="font-bold text-white">{mailModal.item.fullName}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Email:</span>
-                    <span className="font-mono text-sky-300">{mailModal.item.email}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Nội dung kết quả:</span>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${STATUS_BADGE[mailModal.item.status].cls}`}>
-                      {STATUS_BADGE[mailModal.item.status].label}
-                    </span>
-                  </div>
-                  {mailModal.item.status === 'SELECTED' && data.feeSplit.perPlayerFee > 0 && (
-                    <div className="flex justify-between pt-1 border-t border-white/10">
-                      <span className="text-slate-400">Đính kèm VietQR:</span>
-                      <span className="font-mono text-[#FACC15] font-bold">
-                        {data.feeSplit.perPlayerFee.toLocaleString('vi-VN')} đ ({buildTournamentCheckInVietQrMemo(tournament.slug, mailModal.item.fullName, mailModal.item.phone)})
-                      </span>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="rounded-2xl bg-[#0B0F19] border border-white/10 p-3.5 space-y-1.5">
-                    <p className="text-slate-300 font-semibold">
-                      Số lượng email sẽ gửi trong đợt này:{' '}
-                      <strong className="text-white font-mono">{batchPreviewTargets.length} người</strong>
-                    </p>
-                    <div className="flex flex-wrap gap-2 text-[11px] font-mono pt-1">
-                      <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">
-                        SELECTED: {batchPreviewTargets.filter((t) => t.status === 'SELECTED').length}
-                      </span>
-                      <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300">
-                        RESERVE: {batchPreviewTargets.filter((t) => t.status === 'RESERVE').length}
-                      </span>
-                      <span className="px-2 py-0.5 rounded bg-red-500/15 text-red-300">
-                        REJECTED: {batchPreviewTargets.filter((t) => t.status === 'REJECTED').length}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-400 pt-1">
-                      Các ứng viên đang ở trạng thái <strong>Chờ duyệt (PENDING)</strong> sẽ không nhận mail. Mail <strong>SELECTED</strong> tự đính kèm VietQR nếu giải có lệ phí/người.
-                    </p>
-                  </div>
-
-                  <label className="flex items-center gap-2 cursor-pointer text-slate-300">
-                    <input
-                      type="checkbox"
-                      checked={forceResend}
-                      onChange={(e) => setForceResend(e.target.checked)}
-                      className="accent-[#F97316] w-4 h-4"
-                    />
-                    <span>Gửi lại cả những người đã nhận mail cho trạng thái hiện tại</span>
-                  </label>
-                </div>
-              )}
-
-              {/* Optional Gathering Note for SELECTED emails */}
-              <div>
-                <label className="block text-slate-200 font-bold mb-1">
-                  Ghi chú tập trung cho VĐV Được chọn (tùy chọn)
-                </label>
-                <textarea
-                  rows={3}
-                  maxLength={1000}
-                  value={gatheringNote}
-                  onChange={(e) => setGatheringNote(e.target.value)}
-                  placeholder="VD: Có mặt tại sân lúc 07:00 để khởi động, mặc áo đấu DVA màu đen, mang theo CCCD..."
-                  className="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-white/10 focus:border-[#F97316] text-xs text-white placeholder:text-slate-500 focus:outline-none"
-                />
+            <div className="px-5 py-3 border-b border-white/10 bg-white/[0.015] space-y-2.5 shrink-0 text-xs">
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/[0.08]">
+                {(['EDIT', 'PREVIEW'] as const).map((tab) => (
+                  <button key={tab} type="button" onClick={() => setMailTab(tab)} className={`py-1.5 px-3 rounded-lg font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all ${mailTab === tab ? 'bg-gradient-to-r from-red-600/90 to-orange-500/90 border border-orange-300/30 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]' : 'border border-transparent text-slate-400 hover:text-white hover:bg-white/[0.04]'}`}>
+                    {tab === 'PREVIEW' && <Eye className="w-3.5 h-3.5" />}
+                    <span>{tab === 'EDIT' ? 'Chỉnh nội dung' : 'Xem trước Email (Preview)'}</span>
+                  </button>
+                ))}
               </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-slate-400 mr-1">Mẫu:</span>
+                {([['PRACTICE', 'Lịch tập duyệt'], ['MATCH_DAY', 'Ngày thi đấu (08:00–17:00)'], ['RESULT', 'Kết quả duyệt']] as const).map(([id, label]) => (
+                  <button key={id} type="button" onClick={() => setMailTemplate(id)} className={`px-3 py-1 rounded-full text-[11px] font-bold border cursor-pointer transition-colors ${mailTemplate === id ? 'bg-orange-500/15 border-orange-400/45 text-orange-200' : 'bg-white/[0.03] border-white/[0.08] text-slate-400 hover:text-white hover:bg-white/[0.06]'}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
-                <button
-                  type="button"
-                  disabled={sendingMail}
-                  onClick={() => setMailModal(null)}
-                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer"
-                >
-                  Hủy (Để gửi sau)
-                </button>
-                <button
-                  type="button"
-                  disabled={
-                    sendingMail ||
-                    (mailModal.mode === 'BATCH' && batchPreviewTargets.length === 0)
-                  }
-                  onClick={() => void handleConfirmSendMail()}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 disabled:opacity-50 text-white font-bold inline-flex items-center gap-1.5 shadow cursor-pointer"
-                >
-                  {sendingMail ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Đang gửi qua Resend...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Send className="w-3.5 h-3.5" />
-                      <span>
-                        {mailModal.mode === 'SINGLE'
-                          ? 'Xác nhận Gửi Mail'
-                          : `Gửi ngay (${batchPreviewTargets.length} mail)`}
-                      </span>
-                    </>
+            <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-5 space-y-3.5 text-xs">
+              {mailTab === 'EDIT' ? (
+                <>
+                  <div className="rounded-2xl bg-white/[0.035] border border-white/10 p-3.5 space-y-2">
+                    {mailModal.mode === 'SINGLE' ? (
+                      <>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-slate-400">VĐV / Đội:</span>
+                          <div className="flex flex-wrap items-center gap-1.5 font-bold text-white">
+                            <span>{mailModal.item.fullName}</span>
+                            <span className="px-2 py-0.5 rounded-full bg-orange-500/15 border border-orange-400/30 text-orange-300 text-[10px]">{resolvedTeamName}</span>
+                            <span className="px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/10 font-mono text-[10px] text-[#FACC15]">{mailModal.item.jerseyNumber != null ? `#${mailModal.item.jerseyNumber}` : 'TBD'}</span>
+                            <span className={`px-1.5 py-0.5 rounded border text-[10px] font-black ${POS_META[mailModal.item.position].badge}`}>{mailModal.item.position}</span>
+                          </div>
+                        </div>
+                        <div className="flex justify-between gap-2 pt-1 border-t border-white/[0.06]"><span className="text-slate-400">Email nhận:</span><span className="font-mono text-sky-300">{mailModal.item.email}</span></div>
+                      </>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-slate-300 font-semibold">Người nhận ({mailTemplate === 'RESULT' ? 'Theo trạng thái duyệt' : 'Đội hình SELECTED'}): <strong className="text-white font-mono">{batchPreviewTargets.length} VĐV</strong></span>
+                        {mailTemplate === 'RESULT' && (
+                          <label className="inline-flex items-center gap-1.5 cursor-pointer text-slate-300">
+                            <input type="checkbox" checked={forceResend} onChange={(e) => setForceResend(e.target.checked)} className="accent-[#F97316]" />
+                            <span>Gửi lại người đã nhận</span>
+                          </label>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {mailTemplate === 'PRACTICE' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-slate-300 font-semibold mb-1.5">Ngày tập / Date</label>
+                        <input type="date" value={practiceDate} onChange={(e) => setPracticeDate(e.target.value)} className="w-full dva-glass-input !rounded-xl px-3.5 py-2 text-xs [color-scheme:dark]" />
+                      </div>
+                      <div>
+                        <label className="block text-slate-300 font-semibold mb-1.5">Giờ tập / Time</label>
+                        <input type="text" maxLength={40} value={practiceTime} onChange={(e) => setPracticeTime(e.target.value)} placeholder="18:00 – 20:00" className="w-full dva-glass-input !rounded-xl px-3.5 py-2 text-xs font-mono" />
+                      </div>
+                    </div>
                   )}
+
+                  {mailTemplate === 'MATCH_DAY' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-slate-300 font-semibold mb-1.5">Giờ có mặt / Call-time</label>
+                        <input type="text" maxLength={40} value={callTime} onChange={(e) => setCallTime(e.target.value)} placeholder="07:30" className="w-full dva-glass-input !rounded-xl px-3.5 py-2 text-xs font-mono" />
+                      </div>
+                      <div>
+                        <label className="block text-slate-300 font-semibold mb-1.5">Thời gian giải / Tournament Hours</label>
+                        <input type="text" maxLength={40} value={tournamentHours} onChange={(e) => setTournamentHours(e.target.value)} placeholder="08:00 – 17:00" className="w-full dva-glass-input !rounded-xl px-3.5 py-2 text-xs font-mono" />
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1.5">Ghi chú / Note <span className="text-slate-500 font-normal">(ẩn nếu để trống)</span></label>
+                    <textarea rows={3} maxLength={1000} value={gatheringNote} onChange={(e) => setGatheringNote(e.target.value)} placeholder="VD: Mang theo băng gối, đến đúng giờ khởi động..." className="w-full dva-glass-input !rounded-xl px-3.5 py-2.5 text-xs" />
+                  </div>
+
+                  {mailModal.mode === 'SINGLE' && (
+                    <div>
+                      <label className="block text-slate-400 font-semibold mb-1.5">Gửi test tới email khác <span className="text-slate-500 font-normal">(để trống = gửi tới {mailModal.item.email})</span></label>
+                      <input type="email" value={overrideToEmail} onChange={(e) => setOverrideToEmail(e.target.value)} placeholder="VD: admin-test@gmail.com" className="w-full dva-glass-input !rounded-xl px-3.5 py-2 text-xs font-mono" />
+                    </div>
+                  )}
+                </>
+              ) : (
+                mailPreview && (
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.03] overflow-hidden">
+                    <div className="px-4 py-2.5 border-b border-white/10 bg-white/[0.03] flex items-start justify-between gap-3 text-[11px]">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex gap-2"><span className="text-slate-400 font-semibold shrink-0">To:</span><span className="font-mono text-sky-300 truncate">{mailPreview.to}</span></div>
+                        <div className="flex gap-2"><span className="text-slate-400 font-semibold shrink-0">Subject:</span><span className="text-white font-bold leading-snug">{mailPreview.subject}</span></div>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold shrink-0">dva-volleyball-hanoi.com</span>
+                    </div>
+                    <iframe title="Xem trước Email HTML" sandbox="" srcDoc={mailPreview.html} className="w-full h-[470px] bg-[#0B0D12] border-0 block" />
+                  </div>
+                )
+              )}
+            </div>
+
+            <div className="px-5 py-3.5 border-t border-white/10 bg-white/[0.03] flex flex-wrap items-center justify-between gap-2 shrink-0 text-xs">
+              <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span>Chỉ gửi thật qua Resend khi bạn bấm xác nhận</span>
+              </div>
+              <div className="flex items-center gap-2 ml-auto">
+                <button type="button" disabled={sendingMail} onClick={() => setMailModal(null)} className="px-4 py-2 rounded-full bg-white/[0.05] hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white font-semibold transition-colors cursor-pointer">Hủy</button>
+                <button type="button" disabled={sendingMail || (mailModal.mode === 'BATCH' && batchPreviewTargets.length === 0)} onClick={() => void handleConfirmSendMail()} className="px-5 py-2 rounded-full bg-gradient-to-r from-red-600 to-orange-500 hover:brightness-110 disabled:opacity-50 text-white font-bold inline-flex items-center gap-1.5 shadow-lg shadow-orange-950/40 cursor-pointer transition-all">
+                  {sendingMail ? <><Loader2 className="w-3.5 h-3.5 animate-spin" /><span>Đang gửi...</span></> : <><Send className="w-3.5 h-3.5" /><span>{mailModal.mode === 'SINGLE' ? (overrideToEmail.trim() ? 'Gửi Email Test' : 'Gửi Email') : `Gửi thật (${batchPreviewTargets.length} mail)`}</span></>}
                 </button>
               </div>
             </div>

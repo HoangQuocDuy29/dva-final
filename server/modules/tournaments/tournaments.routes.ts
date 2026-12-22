@@ -196,10 +196,7 @@ tournamentsRouter.post(
   requireSuperAdmin,
   ah(async (req, res) => {
     const data = sanitize(req.body ?? {}, TOURNAMENT_CHECKIN_NOTIFY_SCHEMA, { partial: true });
-    const result = await notifySingleTournamentCheckIn(req.params.checkInId, {
-      gatheringNote: data.gatheringNote,
-    });
-    res.json(result);
+    res.json(await notifySingleTournamentCheckIn(req.params.checkInId, data));
   })
 );
 
@@ -208,11 +205,7 @@ tournamentsRouter.post(
   requireSuperAdmin,
   ah(async (req, res) => {
     const data = sanitize(req.body ?? {}, TOURNAMENT_CHECKIN_NOTIFY_SCHEMA, { partial: true });
-    const result = await notifyBatchTournamentCheckIns(req.params.id, {
-      gatheringNote: data.gatheringNote,
-      forceResend: Boolean(data.forceResend),
-    });
-    res.json(result);
+    res.json(await notifyBatchTournamentCheckIns(req.params.id, { ...data, forceResend: Boolean(data.forceResend) }));
   })
 );
 

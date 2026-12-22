@@ -2,8 +2,10 @@ import crypto from 'crypto';
 import { Resend } from 'resend';
 import dotenv from 'dotenv';
 import {
+  buildTournamentAlertEmail,
   buildTournamentCheckInVietQrMemo,
   formatTournamentScheduleDisplay,
+  type TournamentMailTemplate,
 } from '../../src/shared/tournaments';
 import {
   buildTryoutInvitationEmailHtml,
@@ -3492,6 +3494,8 @@ export interface TournamentSelectionEmailPayload {
   mapsUrl?: string | null;
   feePerPlayer: number;
   gatheringNote?: string | null;
+  templateType?: TournamentMailTemplate;
+  teamName?: string; practiceDate?: string; practiceTime?: string; callTime?: string; tournamentHours?: string;
 }
 
 export function buildTournamentCheckInVietQr(
@@ -3540,7 +3544,9 @@ export async function sendTournamentSelectionResultEmail(
   let subject: string;
   let html: string;
 
-  if (payload.decision === 'SELECTED') {
+  if (payload.templateType === 'PRACTICE' || payload.templateType === 'MATCH_DAY') {
+    ({ subject, html } = buildTournamentAlertEmail({ ...payload, templateType: payload.templateType, teamName: payload.teamName || "DVA WOMEN'S", note: payload.gatheringNote }));
+  } else if (payload.decision === 'SELECTED') {
     subject = `[DVA Volleyball Club] 🎉 Chúc mừng bạn góp mặt trong đội hình thi đấu — ${payload.tournamentName}`;
     const fee = Math.max(0, Math.round(Number(payload.feePerPlayer) || 0));
     const qrBlock =
