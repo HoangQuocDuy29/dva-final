@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, Component, ErrorInfo, ReactNode } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, Component, ErrorInfo, ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { 
   Calendar as CalendarIcon, 
@@ -37,7 +37,9 @@ import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import { VietQRModal } from '../components/common/VietQRModal';
 import { ContactBanner } from '../components/common/ContactBanner';
 import { CommercePauseBanner } from '../components/common/CommercePauseBanner';
+import { ConnectionRetryCard } from '../components/common/GlassLoading';
 import { useSystemStatus } from '../context/SystemStatusContext';
+import { useSafariResumeRefresh } from '../utils/safariLifecycle';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -135,10 +137,19 @@ const CourtBookingContent: React.FC = () => {
     return list;
   }, []);
 
-  // Courts state initialized safely to empty array; loading is true on initial mount
-  const [courts, setCourts] = useState<Court[]>([]);
-  const [isLoadingCourts, setIsLoadingCourts] = useState<boolean>(true);
-  const [selectedCourtId, setSelectedCourtId] = useState<string>(paramCourtId || '');
+  // Hydrate courts from SWR cache so selectedCourtId is known immediately (eliminates initial double-fetch)
+  const [initialCourtsCache] = useState(() => courtService.getCachedCourts());
+  const [courts, setCourts] = useState<Court[]>(() =>
+    initialCourtsCache ? initialCourtsCache.data.filter((fc) => fc.isActive !== false) : []
+  );
+  const [isLoadingCourts, setIsLoadingCourts] = useState<boolean>(() => !initialCourtsCache);
+  const [courtsLoadError, setCourtsLoadError] = useState<string | null>(null);
+  const [selectedCourtId, setSelectedCourtId] = useState<string>(() => {
+    if (paramCourtId) return paramCourtId;
+    const cachedActive = initialCourtsCache?.data.filter((fc) => fc.isActive !== false) ?? [];
+    return cachedActive[0]?.id || '';
+  });
+  const courtsLoadedRef = useRef(Boolean(initialCourtsCache && !initialCourtsCache.isStale));
 
   const [bookingDate, setBookingDate] = useState<string>(todayStr);
   const [existingBookings, setExistingBookings] = useState<Booking[]>([]);
@@ -265,72 +276,77 @@ const CourtBookingContent: React.FC = () => {
     }
   };
 
-// Load real-time bookings & closed slots (silent tick skips static courts list to cut DB queries)
-  const fetchRealtimeStatus = async (silent: boolean = false) => {
+  // Load static courts list once on mount / resume (never re-fetched on every date/court switch)
+  const loadCourts = useCallback(async (forceRefresh = false, showSpinner = false) => {
+    if (showSpinner) setIsLoadingCourts(true);
+    setCourtsLoadError(null);
+    try {
+      const fetchedCourts = await courtService.getCourts({ forceRefresh });
+      const activeCourts = Array.isArray(fetchedCourts)
+        ? fetchedCourts.filter((fc) => fc.isActive !== false)
+        : [];
+      setCourts(activeCourts);
+      courtsLoadedRef.current = true;
+      if (activeCourts.length > 0) {
+        setSelectedCourtId((prev) =>
+          prev && activeCourts.some((c) => c.id === prev) ? prev : activeCourts[0].id
+        );
+      }
+    } catch (err: any) {
+      console.warn('Courts load notice:', err);
+      setCourtsLoadError(err?.message || 'Không thể tải danh sách sân.');
+    } finally {
+      setIsLoadingCourts(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (courtsLoadedRef.current) return;
+    void loadCourts(Boolean(initialCourtsCache?.isStale), !initialCourtsCache);
+  }, [initialCourtsCache, loadCourts]);
+
+  // Load real-time bookings & closed slots only once a court is selected (eliminates mount double-fetch)
+  const fetchRealtimeStatus = useCallback(async (silent: boolean = false) => {
+    if (!selectedCourtId) return;
     if (!silent) setIsRefreshing(true);
     try {
-      const [fetchedCourts, fetchedBookings, fetchedClosed] = await Promise.all([
-        silent ? Promise.resolve(null) : courtService.getCourts(),
+      const [fetchedBookings, fetchedClosed] = await Promise.all([
         bookingService.getBookings({ date: bookingDate, courtId: selectedCourtId }),
-        courtService.getClosedSlots(selectedCourtId, bookingDate)
+        courtService.getClosedSlots(selectedCourtId, bookingDate),
       ]);
-
-      if (fetchedCourts !== null) {
-        if (Array.isArray(fetchedCourts) && fetchedCourts.length > 0) {
-          const activeCourts = fetchedCourts.filter((fc) => fc.isActive !== false);
-          setCourts(activeCourts);
-          if (activeCourts.length > 0) {
-            setSelectedCourtId((prev) => {
-              if (prev && activeCourts.some((c) => c.id === prev)) {
-                return prev;
-              }
-              return activeCourts[0].id;
-            });
-          }
-        } else {
-          setCourts([]);
-        }
-      }
-      if (Array.isArray(fetchedBookings)) {
-        setExistingBookings(fetchedBookings);
-      } else {
-        setExistingBookings([]);
-      }
-      if (Array.isArray(fetchedClosed)) {
-        setClosedSlots(fetchedClosed);
-      } else {
-        setClosedSlots([]);
-      }
+      setExistingBookings(Array.isArray(fetchedBookings) ? fetchedBookings : []);
+      setClosedSlots(Array.isArray(fetchedClosed) ? fetchedClosed : []);
     } catch (err) {
       console.warn('Real-time sync notice:', err);
     } finally {
       if (!silent) setIsRefreshing(false);
-      setIsLoadingCourts(false);
     }
-  };
+  }, [selectedCourtId, bookingDate]);
 
   useEffect(() => {
-    // 1. Tải ngay khi vào trang hoặc đổi sân/ngày
-    fetchRealtimeStatus(false);
+    if (!selectedCourtId) return;
+    void fetchRealtimeStatus(false);
 
-    // 2. Tự động đồng bộ mỗi 10 giây CHỈ khi tab trình duyệt đang mở hiển thị (tránh đánh thức DB khi tab ẩn)
+    // Auto-sync every 10s ONLY when tab is visible
     const syncInterval = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-      fetchRealtimeStatus(true);
+      void fetchRealtimeStatus(true);
     }, 10_000);
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        fetchRealtimeStatus(true);
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       clearInterval(syncInterval);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [selectedCourtId, bookingDate]);
+  }, [selectedCourtId, bookingDate, fetchRealtimeStatus]);
+
+  useSafariResumeRefresh(
+    () => {
+      if (courts.length === 0 || courtsLoadError) {
+        void loadCourts(true, courts.length === 0);
+      }
+      void fetchRealtimeStatus(true);
+    },
+    { minHiddenMs: 10_000, isEmpty: courts.length === 0 || Boolean(courtsLoadError) }
+  );
 
   // Pricing calculation
   const sessionHours = selectedSlotObj?.durationHours || 1.5;
@@ -635,6 +651,15 @@ const CourtBookingContent: React.FC = () => {
                   </div>
                 </div>
               ))
+            ) : courtsLoadError && courts.length === 0 ? (
+              <div className="col-span-full">
+                <ConnectionRetryCard
+                  compact
+                  message={courtsLoadError}
+                  retrying={isLoadingCourts}
+                  onRetry={() => void loadCourts(true, true)}
+                />
+              </div>
             ) : courts.length === 0 ? (
               <div className={`col-span-full py-12 text-center text-slate-400 ${GLASS_PANEL}`}>
                 No active courts available at the moment.
@@ -823,7 +848,7 @@ const CourtBookingContent: React.FC = () => {
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
               Quick Date Select (Present to Future):
             </span>
-            <div className="flex flex-nowrap overflow-x-auto scrollbar-none gap-2 py-2 touch-pan-x -mx-2 px-2 sm:mx-0 sm:px-0">
+            <div className="flex flex-nowrap overflow-x-auto scrollbar-none gap-2 py-2 -mx-2 px-2 sm:mx-0 sm:px-0">
               {upcomingDays.map((day) => {
                 const isDaySelected = day.dateStr === bookingDate;
                 return (

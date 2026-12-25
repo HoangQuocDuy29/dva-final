@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { optimizeCloudinaryUrl } from '../../../utils/cloudinary';
 
 export interface AthleteRosterAvatarProps {
   avatarUrl?: string;
@@ -28,8 +29,10 @@ export const AthleteRosterAvatar: React.FC<AthleteRosterAvatarProps> = ({
   return (
     <div className="w-12 h-14 rounded-xl border border-slate-700/60 bg-slate-900 overflow-hidden relative shrink-0 flex items-center justify-center shadow-sm">
       <img
-        src={avatarUrl}
+        src={optimizeCloudinaryUrl(avatarUrl, 'thumb')}
         alt={fullName}
+        loading="lazy"
+        decoding="async"
         referrerPolicy="no-referrer"
         onError={() => setImageError(true)}
         className="w-full h-full object-cover object-top"

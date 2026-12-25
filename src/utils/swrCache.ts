@@ -7,6 +7,7 @@ export interface SwrCache<T> {
   get: (key?: string) => SwrCacheResult<T> | null;
   set: (key: string, data: T) => void;
   invalidate: (keyPrefix?: string) => void;
+  clearInflight: () => void;
   fetch: (opts: {
     key?: string;
     fetcher: () => Promise<T>;
@@ -14,10 +15,15 @@ export interface SwrCache<T> {
   }) => Promise<T>;
 }
 
-const registeredCaches = new Set<{ invalidate: () => void }>();
+const registeredCaches = new Set<{ invalidate: () => void; clearInflight: () => void }>();
 
 export function invalidateAllSwrCaches(): void {
   registeredCaches.forEach((c) => c.invalidate());
+}
+
+/** Clears hung in-flight promises (e.g. when iOS Safari wakes from background/bfcache). */
+export function clearAllInflightSwrPromises(): void {
+  registeredCaches.forEach((c) => c.clearInflight());
 }
 
 /**
@@ -123,6 +129,10 @@ export function createSwrCache<T>(opts: {
     }
   };
 
+  const clearInflight = (): void => {
+    inflight.clear();
+  };
+
   const fetch = async (params: {
     key?: string;
     fetcher: () => Promise<T>;
@@ -136,12 +146,13 @@ export function createSwrCache<T>(opts: {
       }
     }
 
-    const existing = inflight.get(key);
+    const existing = !params.forceRefresh ? inflight.get(key) : undefined;
     if (existing) {
       return existing;
     }
 
-    const promise = (async () => {
+    let promise!: Promise<T>;
+    promise = (async () => {
       try {
         const fresh = await params.fetcher();
         set(key, fresh);
@@ -153,7 +164,9 @@ export function createSwrCache<T>(opts: {
         }
         throw err;
       } finally {
-        inflight.delete(key);
+        if (inflight.get(key) === promise) {
+          inflight.delete(key);
+        }
       }
     })();
 
@@ -161,7 +174,7 @@ export function createSwrCache<T>(opts: {
     return promise;
   };
 
-  const api: SwrCache<T> = { get, set, invalidate, fetch };
+  const api: SwrCache<T> = { get, set, invalidate, clearInflight, fetch };
   registeredCaches.add(api);
   return api;
 }

@@ -114,14 +114,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
         </div>
       )}
       <div className="relative w-full max-w-md">
-        {/* Ambient Brand Glow behind Frosted Glass Card */}
+        {/* Ambient Brand Glow behind Frosted Glass Card (desktop only) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-12 -left-10 w-52 h-52 rounded-full bg-rose-600/25 blur-3xl"
+          className="hidden md:block pointer-events-none absolute -top-12 -left-10 w-52 h-52 rounded-full bg-rose-600/25 blur-3xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-12 -right-10 w-52 h-52 rounded-full bg-orange-500/20 blur-3xl"
+          className="hidden md:block pointer-events-none absolute -bottom-12 -right-10 w-52 h-52 rounded-full bg-orange-500/20 blur-3xl"
         />
 
         {isXmas && <XmasCardSnowCap />}

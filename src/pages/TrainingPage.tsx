@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Calendar,
@@ -29,8 +29,10 @@ import { CourseDetailModal } from '../components/training/CourseDetailModal';
 import { RefundRequestModal } from '../components/training/RefundRequestModal';
 import { TrainingRegistrationModal } from '../components/training/TrainingRegistrationModal';
 import { CommercePauseBanner } from '../components/common/CommercePauseBanner';
+import { ConnectionRetryCard } from '../components/common/GlassLoading';
 import { useSystemStatus } from '../context/SystemStatusContext';
 import { Reveal } from '../components/ui/Reveal';
+import { useSafariResumeRefresh } from '../utils/safariLifecycle';
 
 export { resolveTrainingPackageCode, formatTrainingTransferContent };
 
@@ -153,33 +155,43 @@ export const TrainingPage: React.FC = () => {
   }, []);
 
   const [unavailableNotice, setUnavailableNotice] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const loadTrainingData = useCallback(async (forceRefresh = false, showSpinner = false) => {
+    if (showSpinner) setIsLoading(true);
+    setLoadError(null);
+    try {
+      const [courseRes, coachRes] = await Promise.all([
+        trainingService.getCourses({ forceRefresh }),
+        coachService.getCoaches({ forceRefresh }),
+      ]);
+      const normalizedCourses = Array.isArray(courseRes)
+        ? courseRes.filter((c) => c.isActive !== false).map(normalizeCoursePublicData)
+        : [];
+      setCourses(normalizedCourses);
+      setCoaches(Array.isArray(coachRes) ? coachRes : []);
+    } catch (err: any) {
+      console.error('[TrainingPage] Error loading training data:', err);
+      setLoadError(err?.message || 'Không thể tải danh sách khóa học & huấn luyện viên.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     const coursesNeedsFetch = !initialCoursesCache || initialCoursesCache.isStale;
     const coachesNeedsFetch = !initialCoachesCache || initialCoachesCache.isStale;
     if (!coursesNeedsFetch && !coachesNeedsFetch) return;
-    if (!initialCoursesCache || !initialCoachesCache) setIsLoading(true);
+    void loadTrainingData(
+      Boolean(initialCoursesCache?.isStale || initialCoachesCache?.isStale),
+      !initialCoursesCache || !initialCoachesCache
+    );
+  }, [initialCoursesCache, initialCoachesCache, loadTrainingData]);
 
-    Promise.all([
-      trainingService.getCourses({ forceRefresh: Boolean(initialCoursesCache?.isStale) }),
-      coachService.getCoaches({ forceRefresh: Boolean(initialCoachesCache?.isStale) }),
-    ])
-      .then(([courseRes, coachRes]) => {
-        const normalizedCourses = Array.isArray(courseRes)
-          ? courseRes.filter((c) => c.isActive !== false).map(normalizeCoursePublicData)
-          : [];
-        setCourses(normalizedCourses);
-        setCoaches(Array.isArray(coachRes) ? coachRes : []);
-      })
-      .catch((err) => {
-        console.error('[TrainingPage] Error loading training data:', err);
-        if (!initialCoursesCache) setCourses([]);
-        if (!initialCoachesCache) setCoaches([]);
-      })
-      .finally(() => {
-        setIsLoading(false);
-      });
-  }, []);
+  useSafariResumeRefresh(
+    () => void loadTrainingData(true, courses.length === 0),
+    { isEmpty: (!isLoading && courses.length === 0) || Boolean(loadError) }
+  );
 
   // Deep Link: ?book=<id|slug> (hoặc ?course=<id>&action=book) mở thẳng Form đăng ký; ?courseId=<id> mở CourseDetailModal
   useEffect(() => {
@@ -389,6 +401,12 @@ export const TrainingPage: React.FC = () => {
                 </div>
               ))}
             </div>
+          ) : loadError && courses.length === 0 ? (
+            <ConnectionRetryCard
+              message={loadError}
+              retrying={isLoading}
+              onRetry={() => void loadTrainingData(true, true)}
+            />
           ) : courses.filter((c) => matchesLevelFilter(c, levelFilter)).length === 0 ? (
             <div className="p-14 dva-glass-panel rounded-3xl border-dashed text-center space-y-2">
               <Calendar className="w-10 h-10 text-slate-500 mx-auto" />

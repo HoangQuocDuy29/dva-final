@@ -123,7 +123,7 @@ function createPgPool(): Pool {
   // Supabase Free Nano / Session & Transaction Pooler protection: cap pool at 5, release idle after 10s
   const newPool = new Pool({
     connectionString: databaseUrl,
-    connectionTimeoutMillis: 5000,
+    connectionTimeoutMillis: 10_000,
     idleTimeoutMillis: env.pgPoolIdleTimeoutMs,
     max: env.pgPoolMax,
     keepAlive: true,
@@ -161,8 +161,9 @@ if (env.nodeEnv !== 'production') {
 }
 
 export const dbCircuitBreaker = createDatabaseCircuitBreaker({
-  transientOpenMs: 20_000,
+  transientOpenMs: 5_000,
   quotaOpenMs: 60_000,
+  failureThreshold: 2,
 });
 
 // ----------------------------------------------------------------------------

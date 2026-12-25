@@ -248,7 +248,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     <>
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 md:hidden animate-in fade-in duration-200"
+          className="fixed inset-0 bg-black/70 z-40 md:hidden animate-in fade-in duration-200"
           onClick={() => setMobileMenuOpen(false)}
           aria-hidden="true"
         />
@@ -260,12 +260,12 @@ export const Navbar: React.FC<NavbarProps> = ({
       >
       {/* Khối Navbar chính (Inner Capsule): Permanent Floating Glass Pill on Public routes */}
       <div
-        className={`pointer-events-auto transition-[background-color,box-shadow,border-color,max-width,height] duration-300 ease-out flex items-center justify-between w-full gap-2 sm:gap-3 md:gap-2.5 lg:gap-5 ${
+        className={`dva-nav-pill pointer-events-auto transition-[background-color,box-shadow,border-color] duration-300 ease-out flex items-center justify-between w-full gap-2 sm:gap-3 md:gap-2.5 lg:gap-5 ${
           isAdminRoute
             ? 'max-w-none rounded-none h-20 border-b border-white/10 bg-[#0B0D12]/90 backdrop-blur-2xl px-4 sm:px-6 lg:px-8'
             : compactNav
               ? 'mt-3 max-w-6xl rounded-full h-14 bg-[#0B0E14]/80 backdrop-blur-md border border-white/[0.14] shadow-[0_8px_32px_rgba(0,0,0,0.45)] px-4 sm:px-6'
-              : 'mt-3 max-w-7xl rounded-full h-15 bg-[#0B0E14]/55 backdrop-blur-md border border-white/[0.08] shadow-[0_4px_20px_rgba(0,0,0,0.28)] px-4 sm:px-6 lg:px-7'
+              : 'mt-3 max-w-7xl rounded-full h-14 md:h-15 bg-[#0B0E14]/55 backdrop-blur-md border border-white/[0.08] shadow-[0_4px_20px_rgba(0,0,0,0.28)] px-4 sm:px-6 lg:px-7'
         }`}
       >
         {/* Brand Wordmark & Dynamic Logo Slot */}
@@ -557,6 +557,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <img
                       src={optimizeCloudinaryUrl(currentUser.avatarUrl.trim(), 'thumb')}
                       alt={currentUser.fullName}
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       onError={() => setAvatarError(true)}
                       className="w-full h-full object-cover"
@@ -661,7 +662,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
         <div
-          className="w-full md:hidden pointer-events-auto transition-all duration-300 ease-out animate-in slide-in-from-top-2 max-h-[calc(100vh-5.75rem)] overflow-y-auto no-scrollbar mt-3 max-w-6xl rounded-3xl bg-[#0B0D12]/85 backdrop-blur-2xl border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.75)] p-4 space-y-3"
+          className="w-full md:hidden pointer-events-auto transition-opacity duration-200 ease-out animate-in slide-in-from-top-2 max-h-[calc(100dvh-5.75rem)] overflow-y-auto overscroll-contain no-scrollbar mt-3 max-w-6xl rounded-3xl bg-[#0B0D12]/95 border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.75)] p-4 space-y-3"
         >
           
           {/* User status in mobile drawer if logged in (hidden on /admin/* routes) */}

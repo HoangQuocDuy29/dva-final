@@ -411,7 +411,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
   return (
     <div className="space-y-5">
       {/* Header Summary + Position Target Bar (Single backdrop-blur-xl glass panel inside this view) */}
-      <div className="dva-glass-panel rounded-3xl bg-white/[0.03] backdrop-blur-xl border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] p-4 sm:p-6 space-y-4">
+      <div className="dva-glass-panel rounded-3xl bg-white/[0.03] border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] p-4 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">

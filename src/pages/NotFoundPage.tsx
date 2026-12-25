@@ -6,8 +6,8 @@ export const NotFoundPage: React.FC = () => {
   return (
     <div className="min-h-[75vh] flex items-center justify-center px-4 py-16">
       <div className="dva-glass-panel max-w-lg w-full mx-auto rounded-3xl p-8 sm:p-10 text-center space-y-6 relative overflow-hidden">
-        <div className="pointer-events-none absolute -top-20 -right-20 w-48 h-48 rounded-full bg-orange-500/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-20 -left-20 w-48 h-48 rounded-full bg-rose-600/20 blur-3xl" />
+        <div className="hidden md:block pointer-events-none absolute -top-20 -right-20 w-48 h-48 rounded-full bg-orange-500/20 blur-3xl" />
+        <div className="hidden md:block pointer-events-none absolute -bottom-20 -left-20 w-48 h-48 rounded-full bg-rose-600/20 blur-3xl" />
 
         <div className="relative space-y-4">
           <div className="dva-glass-pill inline-flex items-center gap-2 px-3.5 py-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-orange-300">

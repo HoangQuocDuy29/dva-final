@@ -6,6 +6,7 @@ import { newsService } from '../../../services/api';
 import { Pagination } from '../../../components/common/Pagination';
 import { useAdminDashboard } from '../context/AdminDashboardContext';
 import { NewsFormModal } from '../components/news/NewsFormModal';
+import { optimizeCloudinaryUrl } from '../../../utils/cloudinary';
 
 const NEWS_PAGE_SIZE = 6;
 
@@ -169,8 +170,10 @@ export const NewsTab: React.FC = () => {
                 {(story.imageUrl || story.image || story.thumbnail) && (
                   <div className="w-full h-36 rounded-xl overflow-hidden bg-white/[0.03] border border-white/10 mb-2">
                     <img
-                      src={story.imageUrl || story.image || story.thumbnail}
+                      src={optimizeCloudinaryUrl(story.imageUrl || story.image || story.thumbnail, 'card')}
                       alt={story.title}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       onError={(e) => {
                         e.currentTarget.onerror = null;

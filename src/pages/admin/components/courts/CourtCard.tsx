@@ -8,6 +8,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Court, DAYS_OF_WEEK } from '../../../../types';
+import { optimizeCloudinaryUrl } from '../../../../utils/cloudinary';
 import {
   getSlotsForSubCourt,
   normalizeWeeklySchedule,
@@ -69,8 +70,10 @@ export const CourtCard: React.FC<CourtCardProps> = ({
       <div>
         <div className="relative h-36 w-full bg-white/[0.04] overflow-hidden">
           <img
-            src={court.imageUrl || '/courts/btl.webp'}
+            src={optimizeCloudinaryUrl(court.imageUrl || '/courts/btl.webp', 'card')}
             alt={court.name}
+            loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             className={`w-full h-full object-cover transition-all ${
               isMaintenance ? 'opacity-50 grayscale-[40%]' : ''

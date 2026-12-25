@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { CoachProfile, TrainingCourse } from '../../../../types';
 import { RECOMMENDED_SKILL_RANK_PRESETS } from '../../../../shared/skillRanks';
 import { formatCourseSchedules, parseCourseSchedules } from '../../../../shared/trainingPackages';
+import { optimizeCloudinaryUrl } from '../../../../utils/cloudinary';
 
 const SCHEDULE_QUICK_PRESETS = ['Thứ 2 (19:00 - 21:30)', 'Thứ 4 (19:00 - 21:30)', 'Thứ 6 (19:00 - 21:30)', 'Thứ 7 (19:00 - 21:30)', 'Chủ Nhật (14:30 - 17:00)'] as const;
 
@@ -231,7 +232,7 @@ export const CourseFormModal: React.FC<CourseFormModalProps> = ({
               <div className="flex flex-wrap gap-1.5">
                 {selectedCoaches.map((c, idx) => (
                   <span key={c.id} className="inline-flex items-center gap-1.5 pl-1 pr-2 py-1 rounded-full bg-orange-500/15 border border-orange-400/35 text-xs text-white">
-                    {c.avatarUrl ? <img src={c.avatarUrl} alt={c.name} className="w-6 h-6 rounded-full object-cover object-top bg-gradient-to-b from-[#252E42] to-[#111622] border border-amber-400/40 shrink-0" /> : <span className="w-6 h-6 rounded-full bg-orange-500/30 text-[10px] font-bold flex items-center justify-center shrink-0">{c.name.slice(0, 2).toUpperCase()}</span>}
+                    {c.avatarUrl ? <img src={optimizeCloudinaryUrl(c.avatarUrl, 'thumb')} alt={c.name} loading="lazy" decoding="async" className="w-6 h-6 rounded-full object-cover object-top bg-gradient-to-b from-[#252E42] to-[#111622] border border-amber-400/40 shrink-0" /> : <span className="w-6 h-6 rounded-full bg-orange-500/30 text-[10px] font-bold flex items-center justify-center shrink-0">{c.name.slice(0, 2).toUpperCase()}</span>}
                     <span className="font-semibold">{c.name}</span>
                     {selectedCoaches.length > 1 && idx > 0 && <button type="button" onClick={() => moveCoach(idx, -1)} aria-label="Đẩy lên" className="text-slate-300 hover:text-amber-300 cursor-pointer"><ArrowUp className="w-3 h-3" /></button>}
                     {selectedCoaches.length > 1 && idx < selectedCoaches.length - 1 && <button type="button" onClick={() => moveCoach(idx, 1)} aria-label="Đẩy xuống" className="text-slate-300 hover:text-amber-300 cursor-pointer"><ArrowDown className="w-3 h-3" /></button>}

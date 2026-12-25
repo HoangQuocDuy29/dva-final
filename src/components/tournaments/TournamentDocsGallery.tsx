@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { CalendarDays, ExternalLink, FileText, Maximize2, X } from 'lucide-react';
-import { optimizeCloudinaryUrl } from '../../utils/cloudinary';
+import { buildCloudinarySrcSet, optimizeCloudinaryUrl } from '../../utils/cloudinary';
 
 interface TournamentDocsGalleryProps {
   tournamentName: string;
@@ -88,6 +88,7 @@ export const TournamentDocsGallery: React.FC<TournamentDocsGalleryProps> = ({
           {items.map((item) => {
             const Icon = item.icon;
             const previewSrc = optimizeCloudinaryUrl(item.url, 'detail');
+            const previewSrcSet = buildCloudinarySrcSet(item.url, [400, 600, 1000]);
             return (
               <div
                 key={item.id}
@@ -122,8 +123,11 @@ export const TournamentDocsGallery: React.FC<TournamentDocsGalleryProps> = ({
                 >
                   <img
                     src={previewSrc}
+                    srcSet={previewSrcSet}
+                    sizes="(max-width: 768px) 100vw, 50vw"
                     alt={`${tournamentName} — ${item.title}`}
                     loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     className={`w-full object-contain transition-transform duration-300 group-hover:scale-[1.02] ${
                       compact ? 'max-h-[300px]' : 'max-h-[420px]'
@@ -175,8 +179,9 @@ export const TournamentDocsGallery: React.FC<TournamentDocsGalleryProps> = ({
 
           <div className="flex-1 min-h-0 flex items-center justify-center pt-3 overflow-auto">
             <img
-              src={zoomed.url}
+              src={optimizeCloudinaryUrl(zoomed.url, 'zoom')}
               alt={`${tournamentName} — ${zoomed.title}`}
+              decoding="async"
               referrerPolicy="no-referrer"
               onClick={(e) => e.stopPropagation()}
               className="max-w-full max-h-full object-contain rounded-xl shadow-2xl"

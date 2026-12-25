@@ -101,12 +101,18 @@ const AdminDashboardShell: React.FC = () => {
 
   return (
     <div className="dva-dashboard-shell relative h-[100dvh] bg-[#0B0D12] text-white flex overflow-hidden">
-      {/* Warm Dark Ambient Mesh Lighting Layer (DVA Orange + Cherry Rose + Deep Amber) */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0" aria-hidden="true">
-        <div className="absolute -top-24 -left-16 w-[440px] h-[440px] rounded-full bg-orange-500/15 blur-[130px]" />
-        <div className="absolute top-1/4 -right-24 w-[460px] h-[460px] rounded-full bg-rose-600/15 blur-[130px]" />
-        <div className="absolute -bottom-28 left-1/3 w-[520px] h-[420px] rounded-full bg-amber-900/20 blur-[130px]" />
-      </div>
+      {/* Warm Dark Ambient Mesh Lighting Layer (Zero-blur radial-gradient equivalent for mobile GPU smoothness) */}
+      <div
+        className="pointer-events-none fixed inset-0 z-0 bg-[#0B0D12]"
+        style={{
+          backgroundImage: [
+            'radial-gradient(36rem 36rem at 8% 4%, rgba(249, 115, 22, 0.14), transparent 68%)',
+            'radial-gradient(38rem 38rem at 94% 32%, rgba(225, 29, 72, 0.14), transparent 68%)',
+            'radial-gradient(42rem 34rem at 45% 98%, rgba(120, 53, 15, 0.22), transparent 70%)',
+          ].join(', '),
+        }}
+        aria-hidden="true"
+      />
 
       {/* Spatial Floating Pill Dock (Desktop left-4 pill + Mobile bottom pill + Glass drawer) */}
       <AdminSidebar />

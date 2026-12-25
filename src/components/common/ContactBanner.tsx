@@ -11,9 +11,9 @@ export const ContactBanner: React.FC<ContactBannerProps> = ({ className = '', co
     <div
       className={`dva-glass-panel rounded-3xl border-amber-500/25 shadow-[0_20px_50px_rgba(0,0,0,0.45)] p-5 sm:p-6 lg:p-7 relative overflow-hidden ${className}`}
     >
-      {/* Background glow effects */}
-      <div className="absolute top-0 right-0 w-80 h-40 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-10 w-60 h-30 bg-blue-500/10 rounded-full blur-2xl pointer-events-none" />
+      {/* Background glow effects (desktop only to avoid mobile Gaussian blur overhead) */}
+      <div className="hidden md:block absolute top-0 right-0 w-80 h-40 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="hidden md:block absolute bottom-0 left-10 w-60 h-30 bg-blue-500/10 rounded-full blur-2xl pointer-events-none" />
 
       <div className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-5 sm:gap-6">
         {/* Left Side: Callout text with amber phone icon */}

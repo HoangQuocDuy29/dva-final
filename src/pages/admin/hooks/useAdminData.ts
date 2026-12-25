@@ -33,6 +33,7 @@ import {
   venueService,
 } from '../../../services/api';
 import { normalizeCourtWeeklySchedule } from '../../../shared/schedule';
+import { useSafariResumeRefresh } from '../../../utils/safariLifecycle';
 import { AdminTabId } from '../types';
 
 function normalizeActiveCourts(fetchedCourts: unknown): Court[] {
@@ -386,6 +387,28 @@ export function useAdminData(
       cancelled = true;
     };
   }, [activeModule, fetchScopeData, isAdmin, isCaptain, isRef, isSuperAdmin, loadOverviewOnly]);
+
+  // Auto-refresh active admin scope when iOS Safari tab resumes from background / bfcache
+  useSafariResumeRefresh(
+    () => {
+      if ((!isAdmin && !isCaptain && !isMemberPortal && !isRef) || !authService.hasToken()) return;
+      if (isMemberPortal) {
+        void loadMemberPortalData();
+        return;
+      }
+      const effectiveScope: AdminTabId = activeModule === 'CAPTAIN_PROFILE' ? 'VENUES' : activeModule;
+      if (effectiveScope === 'OVERVIEW' && isAdmin && !isCaptain) {
+        void loadOverviewOnly();
+      } else {
+        void fetchScopeData(effectiveScope, true);
+      }
+    },
+    {
+      minHiddenMs: 30_000,
+      isEmpty: !loading && loadedScopes.size === 0,
+      enabled: (isAdmin || isCaptain || isMemberPortal || isRef) && authService.hasToken(),
+    }
+  );
 
   return {
     loading,

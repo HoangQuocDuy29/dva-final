@@ -187,6 +187,9 @@ const clubSchedulesCache = createSwrCache<ClubScheduleSlot[]>({
 const TOKEN_KEY = 'dva_token';
 const CURRENT_USER_KEY = 'dva_current_user';
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
+const GET_REQUEST_TIMEOUT_MS = 12_000;
+const GET_RETRY_DELAYS_MS = [400, 1200] as const;
+const RETRYABLE_HTTP_STATUSES = new Set([408, 502, 503, 504]);
 
 function safeStorageGet(key: string): string | null {
   try {
@@ -280,92 +283,134 @@ export function subscribeApiLoading(listener: (count: number) => void): () => vo
   };
 }
 
+function sleepWithAbort(ms: number, signal?: AbortSignal | null): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 /**
  * Request wrapper.
  * - Attaches the JWT.
+ * - Auto-retries idempotent GET requests up to 2 times (400ms -> 1200ms, 12s timeout) on Safari
+ *   suspended-socket failures (`Load failed`), timeouts, or transient 408/502/503/504 responses.
  * - Throws ApiError for every failed response (409 slot conflicts, 400 validation, 401/403 auth...).
- * - Falls back cleanly when the /api backend is unreachable or returns 404/5xx (e.g. standalone Vite or static hosting).
+ * - Falls back cleanly only when caller explicitly supplies fallbackData (never inside SWR caches).
  */
 async function request<T>(endpoint: string, options?: ApiRequestOptions, fallbackData?: T): Promise<T> {
-  const { timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS, skipAuth = false, ...fetchOptions } = options ?? {};
+  const { timeoutMs, skipAuth = false, ...fetchOptions } = options ?? {};
+  const method = (fetchOptions.method || 'GET').toUpperCase();
+  const isGet = method === 'GET';
+  const effectiveTimeoutMs = timeoutMs ?? (isGet ? GET_REQUEST_TIMEOUT_MS : DEFAULT_REQUEST_TIMEOUT_MS);
+  const maxRetries = isGet ? GET_RETRY_DELAYS_MS.length : 0;
   const token = skipAuth ? null : safeStorageGet(TOKEN_KEY);
   const url = getApiUrl(endpoint);
+  const externalSignal = fetchOptions.signal;
+  const hasBody = fetchOptions.body !== undefined && fetchOptions.body !== null;
+
   inflightApiRequests += 1;
   notifyApiLoading();
 
-  const controller = new AbortController();
-  let timedOut = false;
-  const externalSignal = fetchOptions.signal;
-  const onExternalAbort = () => controller.abort();
-  if (externalSignal) {
-    if (externalSignal.aborted) {
-      controller.abort();
-    } else {
-      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
-    }
-  }
-  const timeoutHandle =
-    timeoutMs > 0
-      ? setTimeout(() => {
-          timedOut = true;
-          controller.abort();
-        }, timeoutMs)
-      : null;
-
   try {
-    let res: Response;
-    try {
-      const hasBody = fetchOptions.body !== undefined && fetchOptions.body !== null;
-      res = await fetch(url, {
-        ...fetchOptions,
-        signal: controller.signal,
-        credentials: fetchOptions.credentials ?? 'same-origin',
-        headers: {
-          ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...fetchOptions.headers,
-        },
-      });
-    } catch (err: any) {
-      if (fallbackData !== undefined) {
-        console.warn(`[API] Server unreachable for ${endpoint}, showing offline fallback.`, err);
-        return fallbackData;
+    for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+      const controller = new AbortController();
+      let timedOut = false;
+      const onExternalAbort = () => controller.abort();
+      if (externalSignal) {
+        if (externalSignal.aborted) {
+          controller.abort();
+        } else {
+          externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+        }
       }
-      if (timedOut || err?.name === 'AbortError') {
-        throw new ApiError(408, 'Request timed out. The server may be waking up — please try again.');
-      }
-      throw new ApiError(0, 'Cannot reach the server. Please check your connection and try again.');
-    }
+      const timeoutHandle =
+        effectiveTimeoutMs > 0
+          ? setTimeout(() => {
+              timedOut = true;
+              controller.abort();
+            }, effectiveTimeoutMs)
+          : null;
 
-    if (!res.ok) {
-      let message = `Request failed (HTTP ${res.status})`;
       try {
-        const body = await res.json();
-        if (body?.message) message = body.message;
-        else if (body?.error) message = body.error;
-      } catch {
-        // non-JSON error body
+        let res: Response;
+        try {
+          res = await fetch(url, {
+            ...fetchOptions,
+            ...(attempt > 0 && isGet && !fetchOptions.cache ? { cache: 'no-cache' as RequestCache } : {}),
+            signal: controller.signal,
+            credentials: fetchOptions.credentials ?? 'same-origin',
+            headers: {
+              ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+              ...fetchOptions.headers,
+            },
+          });
+        } catch (err: any) {
+          const externallyAborted = Boolean(externalSignal?.aborted);
+          const canRetry = isGet && !externallyAborted && attempt < maxRetries;
+          if (canRetry) {
+            await sleepWithAbort(GET_RETRY_DELAYS_MS[attempt], externalSignal);
+            continue;
+          }
+          if (fallbackData !== undefined) {
+            console.warn(`[API] Server unreachable for ${endpoint}, showing offline fallback.`, err);
+            return fallbackData;
+          }
+          if (timedOut || err?.name === 'AbortError') {
+            throw new ApiError(408, 'Kết nối tạm thời bị chậm. Vui lòng thử lại.');
+          }
+          throw new ApiError(0, 'Không thể kết nối máy chủ. Vui lòng kiểm tra mạng và thử lại.');
+        }
+
+        if (!res.ok) {
+          if (isGet && RETRYABLE_HTTP_STATUSES.has(res.status) && attempt < maxRetries && !externalSignal?.aborted) {
+            await sleepWithAbort(GET_RETRY_DELAYS_MS[attempt], externalSignal);
+            continue;
+          }
+          let message = `Request failed (HTTP ${res.status})`;
+          try {
+            const body = await res.json();
+            if (body?.message) message = body.message;
+            else if (body?.error) message = body.error;
+          } catch {
+            // non-JSON error body
+          }
+          const currentToken = safeStorageGet(TOKEN_KEY);
+          if (
+            res.status === 401 &&
+            token &&
+            endpoint !== '/auth/login' &&
+            currentToken === token
+          ) {
+            clearSession();
+            window.dispatchEvent(new Event('dva:session-expired'));
+          }
+          if ((res.status === 404 || res.status >= 500) && fallbackData !== undefined) {
+            console.warn(`[API] ${endpoint} failed with ${res.status}, showing offline fallback.`);
+            return fallbackData;
+          }
+          throw new ApiError(res.status, message);
+        }
+        return await res.json();
+      } finally {
+        if (timeoutHandle !== null) clearTimeout(timeoutHandle);
+        if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
       }
-      const currentToken = safeStorageGet(TOKEN_KEY);
-      if (
-        res.status === 401 &&
-        token &&
-        endpoint !== '/auth/login' &&
-        currentToken === token
-      ) {
-        clearSession();
-        window.dispatchEvent(new Event('dva:session-expired'));
-      }
-      if ((res.status === 404 || res.status >= 500) && fallbackData !== undefined) {
-        console.warn(`[API] ${endpoint} failed with ${res.status}, showing offline fallback.`);
-        return fallbackData;
-      }
-      throw new ApiError(res.status, message);
     }
-    return await res.json();
+    throw new ApiError(0, 'Không thể kết nối máy chủ. Vui lòng thử lại.');
   } finally {
-    if (timeoutHandle !== null) clearTimeout(timeoutHandle);
-    if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
     inflightApiRequests = Math.max(0, inflightApiRequests - 1);
     notifyApiLoading();
   }
@@ -559,11 +604,10 @@ export const homeService = {
       key: 'default',
       forceRefresh: opts?.forceRefresh,
       fetcher: async () => {
-        const res = await request<HomeSummaryPayload>('/home/summary', undefined, {
-          courts: [],
-          seniorCaptain: null,
-          news: [],
-        });
+        const res = await request<HomeSummaryPayload>(
+          '/home/summary',
+          opts?.forceRefresh ? { cache: 'no-cache' } : undefined
+        );
         const cleanedCourts = Array.isArray(res?.courts) ? res.courts.map(normalizeCourtRecord) : [];
         const news = Array.isArray(res?.news) ? res.news.map(normalizeNewsPost) : [];
         const payload: HomeSummaryPayload = {
@@ -607,7 +651,10 @@ export const playerService = {
       key: buildPlayersCacheKey(params),
       forceRefresh: params?.forceRefresh,
       fetcher: async () => {
-        const rows = await request<Player[]>(endpoint, {}, []);
+        const rows = await request<Player[]>(
+          endpoint,
+          params?.forceRefresh ? { cache: 'no-cache' } : undefined
+        );
         return Array.isArray(rows) ? rows : [];
       },
     });
@@ -709,25 +756,16 @@ export const courtService = {
 
   async getCourts(opts?: { adminMode?: boolean; forceRefresh?: boolean }): Promise<Court[]> {
     const fetchAndNormalize = async (): Promise<Court[]> => {
-      const saved = localStorage.getItem('dva_courts');
-      let fallback: Court[] = [];
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed)) fallback = parsed;
-        } catch {
-          fallback = [];
-        }
-      }
-      const res = await request<Court[]>(
-        '/courts',
-        opts?.adminMode ? { cache: 'no-store' } : undefined,
-        fallback
-      );
-      const rawList = Array.isArray(res) ? res : fallback;
+      const reqOpts = opts?.adminMode
+        ? { cache: 'no-store' as RequestCache }
+        : opts?.forceRefresh
+          ? { cache: 'no-cache' as RequestCache }
+          : undefined;
+      const res = await request<Court[]>('/courts', reqOpts);
+      const rawList = Array.isArray(res) ? res : [];
       const cleaned = rawList.map(normalizeCourtRecord);
       if (cleaned.length > 0) {
-        localStorage.setItem('dva_courts', JSON.stringify(cleaned));
+        safeStorageSet('dva_courts', JSON.stringify(cleaned));
       }
       return cleaned;
     };
@@ -966,21 +1004,12 @@ export const trainingService = {
 
   async getCourses(opts?: { adminMode?: boolean; forceRefresh?: boolean }): Promise<TrainingCourse[]> {
     const fetchCourses = async (): Promise<TrainingCourse[]> => {
-      const saved = localStorage.getItem('dva_courses');
-      let fallback: TrainingCourse[] = [];
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed)) fallback = parsed;
-        } catch {
-          fallback = [];
-        }
-      }
-      const res = await request<TrainingCourse[]>(
-        '/training/courses',
-        opts?.adminMode ? { cache: 'no-store' } : undefined,
-        fallback
-      );
+      const reqOpts = opts?.adminMode
+        ? { cache: 'no-store' as RequestCache }
+        : opts?.forceRefresh
+          ? { cache: 'no-cache' as RequestCache }
+          : undefined;
+      const res = await request<TrainingCourse[]>('/training/courses', reqOpts);
       return Array.isArray(res) ? res : [];
     };
 
@@ -1132,21 +1161,12 @@ export const coachService = {
 
   async getCoaches(opts?: { adminMode?: boolean; forceRefresh?: boolean }): Promise<CoachProfile[]> {
     const fetchCoaches = async (): Promise<CoachProfile[]> => {
-      const saved = localStorage.getItem('dva_coaches');
-      let fallback: CoachProfile[] = [];
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed)) fallback = parsed;
-        } catch {
-          fallback = [];
-        }
-      }
-      const res = await request<CoachProfile[]>(
-        '/coaches',
-        opts?.adminMode ? { cache: 'no-store' } : undefined,
-        fallback
-      );
+      const reqOpts = opts?.adminMode
+        ? { cache: 'no-store' as RequestCache }
+        : opts?.forceRefresh
+          ? { cache: 'no-cache' as RequestCache }
+          : undefined;
+      const res = await request<CoachProfile[]>('/coaches', reqOpts);
       return Array.isArray(res) ? res : [];
     };
 
@@ -1418,29 +1438,12 @@ export const newsService = {
     const endpoint = `/news${query ? `?${query}` : ''}`;
 
     const fetchFromApi = async (): Promise<NewsPost[]> => {
-      const saved = localStorage.getItem('dva_news');
-      let fullFallback: NewsPost[] = [];
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed)) fullFallback = parsed.map(normalizeNewsPost);
-        } catch {
-          fullFallback = [];
-        }
-      }
-      const filteredFallback = fullFallback.filter((item) => {
-        if (categoryParam && item.category !== categoryParam) return false;
-        if (searchParam) {
-          const q = searchParam.toLowerCase();
-          if (!item.title.toLowerCase().includes(q) && !item.excerpt.toLowerCase().includes(q)) return false;
-        }
-        return true;
-      });
-      const res = await request<NewsPost[]>(
-        endpoint,
-        params?.adminMode ? { cache: 'no-store' } : undefined,
-        filteredFallback
-      );
+      const reqOpts = params?.adminMode
+        ? { cache: 'no-store' as RequestCache }
+        : params?.forceRefresh
+          ? { cache: 'no-cache' as RequestCache }
+          : undefined;
+      const res = await request<NewsPost[]>(endpoint, reqOpts);
       return Array.isArray(res) ? res.map(normalizeNewsPost) : [];
     };
 
@@ -1460,10 +1463,10 @@ export const newsService = {
       key: id,
       forceRefresh: opts?.forceRefresh,
       fetcher: async () => {
-        const saved = localStorage.getItem('dva_news');
-        const list: NewsPost[] = saved ? JSON.parse(saved).map(normalizeNewsPost) : [];
-        const fallbackPost = list.find((n) => n.id === id || n.slug === id) || ({ id, slug: id, title: '', excerpt: '', content: '', author: '', authorName: '', authorRole: '', thumbnail: '', publishedAt: '', readTimeMinutes: 1, category: 'GENERAL' } as unknown as NewsPost);
-        const res = await request<NewsPost>(`/news/${id}`, {}, fallbackPost);
+        const res = await request<NewsPost>(
+          `/news/${id}`,
+          opts?.forceRefresh ? { cache: 'no-cache' } : undefined
+        );
         return normalizeNewsPost(res);
       },
     });
@@ -1813,19 +1816,17 @@ export const storeService = {
     }
 
     const cacheKey = buildStoreProductsCacheKey(params);
-    try {
-      return await storeProductsCache.fetch({
-        key: cacheKey,
-        forceRefresh: params.forceRefresh,
-        fetcher: async () => {
-          const data = await request<StoreProduct[]>(endpoint, params.forceRefresh ? { cache: 'no-store' } : undefined);
-          return Array.isArray(data) ? data : [];
-        },
-      });
-    } catch (err) {
-      console.warn('[API] Failed fetching store products, showing empty fallback.', err);
-      return [];
-    }
+    return storeProductsCache.fetch({
+      key: cacheKey,
+      forceRefresh: params.forceRefresh,
+      fetcher: async () => {
+        const data = await request<StoreProduct[]>(
+          endpoint,
+          params.forceRefresh ? { cache: 'no-cache' } : undefined
+        );
+        return Array.isArray(data) ? data : [];
+      },
+    });
   },
 
   async getProduct(idOrSlug: string): Promise<StoreProduct> {
@@ -2106,8 +2107,7 @@ export const tournamentService = {
       fetcher: async () => {
         const rows = await request<Tournament[]>(
           '/tournaments',
-          opts?.forceRefresh ? { cache: 'no-store' } : {},
-          []
+          opts?.forceRefresh ? { cache: 'no-cache' } : undefined
         );
         return Array.isArray(rows) ? rows : [];
       },
@@ -2640,7 +2640,8 @@ export const venueService = {
   async getPublicVenues(opts: { forceRefresh?: boolean } = {}): Promise<VolleyballVenue[]> {
     return venuesCache.fetch({
       key: 'public',
-      fetcher: () => request<VolleyballVenue[]>('/venues'),
+      fetcher: () =>
+        request<VolleyballVenue[]>('/venues', opts.forceRefresh ? { cache: 'no-cache' } : undefined),
       forceRefresh: opts.forceRefresh,
     });
   },
@@ -2652,7 +2653,11 @@ export const venueService = {
     const clean = slug.trim().toLowerCase();
     return venueClubDetailCache.fetch({
       key: clean,
-      fetcher: () => request<VenueClubDetailResponse>(`/venues/teams/${encodeURIComponent(clean)}`),
+      fetcher: () =>
+        request<VenueClubDetailResponse>(
+          `/venues/teams/${encodeURIComponent(clean)}`,
+          opts.forceRefresh ? { cache: 'no-cache' } : undefined
+        ),
       forceRefresh: opts.forceRefresh,
     });
   },
@@ -2803,7 +2808,8 @@ export const leadershipService = {
   async getPublic(opts: { forceRefresh?: boolean } = {}): Promise<LeadershipMember[]> {
     return leadershipCache.fetch({
       key: 'public',
-      fetcher: () => request<LeadershipMember[]>('/leadership'),
+      fetcher: () =>
+        request<LeadershipMember[]>('/leadership', opts.forceRefresh ? { cache: 'no-cache' } : undefined),
       forceRefresh: opts.forceRefresh,
     });
   },
@@ -2847,7 +2853,8 @@ export const clubScheduleService = {
   async getPublic(opts: { forceRefresh?: boolean } = {}): Promise<ClubScheduleSlot[]> {
     return clubSchedulesCache.fetch({
       key: 'public',
-      fetcher: () => request<ClubScheduleSlot[]>('/club-schedules'),
+      fetcher: () =>
+        request<ClubScheduleSlot[]>('/club-schedules', opts.forceRefresh ? { cache: 'no-cache' } : undefined),
       forceRefresh: opts.forceRefresh,
     });
   },

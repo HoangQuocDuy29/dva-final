@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   Calendar, 
@@ -20,7 +20,8 @@ import { homeService, leadershipService } from '../services/api';
 import { formatEnglishDate } from '../utils/date';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import { DEFAULT_LEADERSHIP_FALLBACK, getLeadershipInitials, getLeadershipTheme } from '../utils/leadership';
-import { SlowServerPill } from '../components/common/GlassLoading';
+import { ConnectionRetryCard, SlowServerPill } from '../components/common/GlassLoading';
+import { useSafariResumeRefresh } from '../utils/safariLifecycle';
 import { XmasHomeBannerSection } from '../components/common/SeasonalOverlay';
 import { useSystemStatus } from '../context/SystemStatusContext';
 import { AnimatedNumber, onSpotlightMove, Reveal } from '../components/ui/Reveal';
@@ -105,6 +106,7 @@ export const HomePage: React.FC = () => {
     () => leadershipService.getCachedPublic() || DEFAULT_LEADERSHIP_FALLBACK
   );
   const [isLoading, setIsLoading] = useState<boolean>(() => !initialCache);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Leadership slider refs & state
   const sliderRef = useRef<HTMLDivElement>(null);
@@ -145,11 +147,12 @@ export const HomePage: React.FC = () => {
     };
   }, [leadershipMembers.length]);
 
-  // Smooth continuous auto-sliding loop (pauses off-screen via IntersectionObserver & respects prefers-reduced-motion)
+  // Smooth continuous auto-sliding loop (desktop only; disabled on touch devices to avoid 60fps scrollLeft jank)
   useEffect(() => {
     const container = sliderRef.current;
     if (singleSetWidth <= 0 || !container) return;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (window.matchMedia?.('(pointer: coarse)').matches) return;
 
     let animId = 0;
     let inView = true;
@@ -323,23 +326,39 @@ export const HomePage: React.FC = () => {
     };
   }, []);
 
+  const loadHomeData = useCallback(async (forceRefresh = false, showSpinner = false) => {
+    if (showSpinner) setIsLoading(true);
+    setLoadError(null);
+    try {
+      const summary = await homeService.getSummary({ forceRefresh });
+      setCourts(summary.courts);
+      setSeniorCaptainData(summary.seniorCaptain);
+      setNews(summary.news);
+    } catch (err: any) {
+      console.error('[HomePage] Error loading homepage data:', err);
+      setLoadError(err?.message || 'Không thể tải dữ liệu trang chủ.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (initialCache && !initialCache.isStale) return;
-    if (!initialCache) setIsLoading(true);
-    homeService
-      .getSummary({ forceRefresh: Boolean(initialCache?.isStale) })
-      .then((summary) => {
-        setCourts(summary.courts);
-        setSeniorCaptainData(summary.seniorCaptain);
-        setNews(summary.news);
-      })
-      .catch((err) => {
-        console.error('[HomePage] Error loading homepage data:', err);
-      })
-      .finally(() => {
-        setIsLoading(false);
-      });
-  }, []);
+    void loadHomeData(Boolean(initialCache?.isStale), !initialCache);
+  }, [initialCache, loadHomeData]);
+
+  useSafariResumeRefresh(
+    () => {
+      void loadHomeData(true, courts.length === 0 && news.length === 0);
+      leadershipService
+        .getPublic({ forceRefresh: true })
+        .then((rows) => {
+          if (Array.isArray(rows) && rows.length > 0) setLeadershipMembers(rows);
+        })
+        .catch(() => {});
+    },
+    { isEmpty: (!isLoading && courts.length === 0 && news.length === 0) || Boolean(loadError) }
+  );
 
   const seniorCaptain =
     seniorCaptainData ||
@@ -464,6 +483,10 @@ export const HomePage: React.FC = () => {
                         <img
                           src={optimizeCloudinaryUrl(seniorCaptain.avatarUrl, 'thumb')}
                           alt={seniorCaptain.fullName}
+                          width={44}
+                          height={44}
+                          loading="lazy"
+                          decoding="async"
                           className="w-11 h-11 rounded-xl object-cover border border-orange-500/40"
                         />
                         <span className="absolute -bottom-1.5 -right-1.5 px-1.5 py-0.5 rounded-md bg-gradient-to-r from-red-600 to-orange-500 font-athletic font-black text-[10px] leading-none text-white shadow ring-1 ring-[#0B0D12]">
@@ -500,8 +523,8 @@ export const HomePage: React.FC = () => {
 
       </section>
 
-      {/* INFINITE MARQUEE WITH EDGE FADING MASK */}
-      <div className="py-5 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)] [-webkit-mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
+      {/* INFINITE MARQUEE WITH EDGE FADING MASK (Desktop mask-image only to save mobile GPU alpha pass) */}
+      <div className="py-5 overflow-hidden md:[mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)] md:[-webkit-mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
         <div className="dva-marquee-track hover:[animation-play-state:paused]">
           {[0, 1].map((dup) => (
             <div key={dup} aria-hidden={dup === 1 || undefined} className="flex shrink-0 items-center gap-8 pr-8">
@@ -794,8 +817,8 @@ export const HomePage: React.FC = () => {
           </div>
           </Reveal>
 
-          {/* Carousel Slider with transparent CSS mask-image edge fade */}
-          <div className="relative -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 [mask-image:linear-gradient(to_right,transparent,black_3%,black_97%,transparent)] [-webkit-mask-image:linear-gradient(to_right,transparent,black_3%,black_97%,transparent)]">
+          {/* Carousel Slider with transparent CSS mask-image edge fade (desktop only) */}
+          <div className="relative -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 md:[mask-image:linear-gradient(to_right,transparent,black_3%,black_97%,transparent)] md:[-webkit-mask-image:linear-gradient(to_right,transparent,black_3%,black_97%,transparent)]">
             <div
               ref={sliderRef}
               onScroll={handleSliderScroll}
@@ -806,7 +829,6 @@ export const HomePage: React.FC = () => {
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
               className="overflow-x-auto scrollbar-none flex cursor-grab active:cursor-grabbing select-none py-4 px-2"
-              style={{ WebkitOverflowScrolling: 'touch' }}
             >
               <div className="flex">
                 {/* Set 0 (Buffer Set for seamless backward wrap) */}
@@ -874,6 +896,13 @@ export const HomePage: React.FC = () => {
               </div>
               <SlowServerPill active />
             </div>
+          ) : courts.length === 0 && loadError ? (
+            <ConnectionRetryCard
+              compact
+              message={loadError}
+              retrying={isLoading}
+              onRetry={() => void loadHomeData(true, true)}
+            />
           ) : courts.length === 1 ? (
             (() => {
               const court = courts[0];
@@ -1037,6 +1066,15 @@ export const HomePage: React.FC = () => {
                 </div>
               </div>
             ))
+          ) : latestNews.length === 0 && loadError ? (
+            <div className="col-span-full">
+              <ConnectionRetryCard
+                compact
+                message={loadError}
+                retrying={isLoading}
+                onRetry={() => void loadHomeData(true, true)}
+              />
+            </div>
           ) : latestNews.length === 0 ? (
             <div className="col-span-full py-12 text-center text-slate-500 bg-[#161F30]/50 border border-slate-800 rounded-3xl">
               No articles have been published yet.

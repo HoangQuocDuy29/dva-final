@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Image as ImageIcon, Loader2, Upload, Send, Pin, ChevronDown, Check } from 'lucide-react';
 import { NewsPost, NEWS_CATEGORIES } from '../../../../types';
-import { uploadToCloudinary, buildCloudinaryFolder } from '../../../../utils/cloudinary';
+import { uploadToCloudinary, buildCloudinaryFolder, optimizeCloudinaryUrl } from '../../../../utils/cloudinary';
 
 export interface NewsFormModalProps {
   isOpen: boolean;
@@ -257,8 +257,10 @@ export const NewsFormModal: React.FC<NewsFormModalProps> = ({
               <div className="w-20 h-14 rounded-xl bg-white/[0.05] border border-white/12 overflow-hidden flex items-center justify-center shrink-0">
                 {newsThumbnail ? (
                   <img
-                    src={newsThumbnail}
+                    src={optimizeCloudinaryUrl(newsThumbnail, 'thumb')}
                     alt="News preview"
+                    loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     onError={(e) => {
                       e.currentTarget.onerror = null;

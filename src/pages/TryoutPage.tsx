@@ -38,7 +38,7 @@ export const TryoutPage: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen text-white py-10 sm:py-12 overflow-x-hidden">
+    <div className="min-h-screen text-white py-10 sm:py-12 overflow-x-clip">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
         {/* Breadcrumb */}
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-400">
@@ -51,8 +51,8 @@ export const TryoutPage: React.FC = () => {
 
         {/* HERO & OVERVIEW SECTION */}
         <section className="relative overflow-hidden dva-glass-panel rounded-3xl border-orange-500/25 p-6 sm:p-10 shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
-          <div className="absolute -top-24 -right-24 w-80 h-80 bg-red-600/15 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="hidden md:block absolute -top-24 -right-24 w-80 h-80 bg-red-600/15 rounded-full blur-3xl pointer-events-none" />
+          <div className="hidden md:block absolute -bottom-24 -left-24 w-80 h-80 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
 
           <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-7 space-y-5">
@@ -81,7 +81,7 @@ export const TryoutPage: React.FC = () => {
 
                 <Link
                   to="/information/skill-levels"
-                  className="inline-flex items-center gap-2 px-5 py-3.5 rounded-full font-semibold text-xs sm:text-sm text-orange-200 hover:text-white bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/30 backdrop-blur-md transition-all"
+                  className="inline-flex items-center gap-2 px-5 py-3.5 rounded-full font-semibold text-xs sm:text-sm text-orange-200 hover:text-white bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/30 transition-all"
                 >
                   <span>🇺🇸</span>
                   <span>Bảng Phân Cấp Trình Độ (USAV)</span>
@@ -98,7 +98,7 @@ export const TryoutPage: React.FC = () => {
 
             {/* Minimum 5+ Athletes Callout Card */}
             <div className="lg:col-span-5">
-              <div className="rounded-2xl bg-white/[0.04] backdrop-blur-2xl border border-orange-500/35 p-5 sm:p-6 shadow-xl space-y-3">
+              <div className="rounded-2xl bg-[#0B0F19]/80 border border-orange-500/35 p-5 sm:p-6 shadow-xl space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/15 border border-orange-500/35 text-orange-300 text-[10px] font-black uppercase tracking-wider">
                     <Users className="w-3.5 h-3.5" />
@@ -269,8 +269,8 @@ export const TryoutPage: React.FC = () => {
 
         {/* SECTION 3: TRY-OUT REGISTRATION CTA CARD */}
         <section className="relative overflow-hidden dva-glass-panel rounded-3xl border-orange-500/35 p-7 sm:p-10 shadow-2xl shadow-orange-950/20 text-center">
-          <div className="absolute -top-20 right-1/4 w-72 h-72 bg-red-600/15 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-20 left-1/4 w-72 h-72 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="hidden md:block absolute -top-20 right-1/4 w-72 h-72 bg-red-600/15 rounded-full blur-3xl pointer-events-none" />
+          <div className="hidden md:block absolute -bottom-20 left-1/4 w-72 h-72 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
 
           <div className="relative z-10 max-w-3xl mx-auto space-y-5">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-orange-500/15 border border-orange-500/35 text-orange-300 text-xs font-bold uppercase tracking-wider">

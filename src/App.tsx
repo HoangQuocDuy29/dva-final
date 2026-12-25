@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useCallback, useRef, Suspense, lazy } from 'react';
+import React, { Component, useState, useEffect, useCallback, useRef, Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Analytics } from '@vercel/analytics/react';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
 import type { RippleOrigin } from './components/WaterRippleReveal';
 import { HomePage } from './pages/HomePage';
+import { isChunkLoadError, triggerOneTimeChunkReload } from './utils/safariLifecycle';
 
 const HUB_ROLES = new Set(['SUPERADMIN', 'ADMIN', 'CAPTAIN', 'COACH', 'STAFF']);
 const getPostLoginPath = (role?: string) => (HUB_ROLES.has(role || '') ? '/admin/dashboard' : '/');
@@ -114,10 +115,75 @@ function ScrollToTop() {
     const sameCourtMap = pathname === '/services/court-map' && prevPathRef.current === '/services/court-map';
     prevPathRef.current = pathname;
     if (sameCourtMap) return;
-    window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, [pathname, search]);
   return null;
 }
+
+class GlobalRouteErrorBoundary extends Component<
+  { children: React.ReactNode },
+  { hasError: boolean; isChunkError: boolean }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, isChunkError: false };
+  }
+
+  static getDerivedStateFromError(error: unknown) {
+    return { hasError: true, isChunkError: isChunkLoadError(error) };
+  }
+
+  componentDidCatch(error: unknown) {
+    if (isChunkLoadError(error)) {
+      triggerOneTimeChunkReload();
+    } else {
+      console.error('[App ErrorBoundary]', error);
+    }
+  }
+
+  render() {
+    if (!this.state.hasError) return this.props.children;
+    return (
+      <div className="min-h-[65vh] flex items-center justify-center px-4 py-16">
+        <div className="dva-glass-card max-w-md w-full p-8 text-center space-y-4">
+          <h2 className="font-heading font-black text-xl text-white">
+            {this.state.isChunkError ? 'Phiên bản mới vừa được cập nhật' : 'Đã xảy ra sự cố hiển thị'}
+          </h2>
+          <p className="text-xs text-slate-400 leading-relaxed">
+            {this.state.isChunkError
+              ? 'Tab hiện tại đang giữ mã nguồn cũ. Bấm tải lại để đồng bộ phiên bản mới nhất.'
+              : 'Vui lòng tải lại trang để tiếp tục sử dụng.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="px-5 py-2.5 rounded-full bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 text-white text-xs font-bold shadow cursor-pointer hover:brightness-110 transition-all"
+          >
+            Tải lại trang
+          </button>
+        </div>
+      </div>
+    );
+  }
+}
+
+const PublicAmbientBackdrop: React.FC = () => {
+  const { pathname } = useLocation();
+  if (isDashboardPath(pathname)) return null;
+  return (
+    <div
+      className="fixed inset-0 -z-10 pointer-events-none bg-[#07090F]"
+      style={{
+        backgroundImage: [
+          'radial-gradient(46rem 46rem at 4% 4%, rgba(185, 28, 28, 0.17), transparent 68%)',
+          'radial-gradient(44rem 44rem at 96% 48%, rgba(234, 88, 12, 0.12), transparent 68%)',
+          'radial-gradient(56rem 34rem at 50% 102%, rgba(30, 41, 59, 0.34), transparent 70%)',
+        ].join(', '),
+      }}
+      aria-hidden="true"
+    />
+  );
+};
 
 const RedirectPreserveQuery: React.FC<{ to: string }> = ({ to }) => {
   const location = useLocation();
@@ -188,12 +254,8 @@ export default function App() {
       <GlobalTopLoader />
       <ScrollToTop />
       <div className="relative isolate min-h-[100dvh] flex flex-col text-white font-sans selection:bg-red-600 selection:text-white overflow-x-clip w-full max-w-full">
-        {/* Seamless Ambient Backdrop (Single fixed dark canvas + Crimson/Orange/Slate mesh glows) */}
-        <div className="fixed inset-0 -z-10 pointer-events-none overflow-hidden bg-[#07090F] dva-gpu-layer" aria-hidden="true">
-          <div className="absolute -top-32 -left-24 w-[28rem] h-[28rem] sm:w-[38rem] sm:h-[38rem] rounded-full bg-red-700/[0.16] blur-[120px]" />
-          <div className="absolute top-[38%] -right-28 w-[26rem] h-[26rem] sm:w-[36rem] sm:h-[36rem] rounded-full bg-orange-600/[0.12] blur-[130px]" />
-          <div className="absolute -bottom-36 left-1/2 -translate-x-1/2 w-[32rem] h-[22rem] sm:w-[48rem] sm:h-[28rem] rounded-full bg-slate-800/[0.28] blur-[130px]" />
-        </div>
+        {/* Seamless Ambient Backdrop (Single zero-blur radial-gradient canvas; omitted on /admin) */}
+        <PublicAmbientBackdrop />
         
         {/* Navbar (Clean international sports club navigation, no internal scripts/sheets buttons) */}
         <PublicNavbarGuard
@@ -203,6 +265,7 @@ export default function App() {
 
         {/* Main Routes */}
         <MainShell>
+          <GlobalRouteErrorBoundary>
           <Suspense fallback={<PageLoadingFallback />}>
             <Routes>
               <Route path="/" element={<HomePage />} />
@@ -277,6 +340,7 @@ export default function App() {
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </Suspense>
+          </GlobalRouteErrorBoundary>
         </MainShell>
 
         {/* Professional Footer with Embedded Arena Map (Hidden on /admin/* routes) */}

@@ -1191,8 +1191,8 @@ export const MemberRegisterPage: React.FC = () => {
 
         {/* Official DVA Athlete Membership Card Notification Modal */}
         {submittedApp && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in">
-            <div className="max-w-xl w-full rounded-3xl bg-[#0B0D12]/85 backdrop-blur-2xl border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden text-white relative max-h-[90vh] flex flex-col">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 animate-in fade-in">
+            <div className="max-w-xl w-full rounded-3xl bg-[#0B0D12]/90 backdrop-blur-2xl border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden text-white relative max-h-[90dvh] flex flex-col">
               {/* Header */}
               <div className="bg-white/[0.03] px-5 sm:px-6 py-4 border-b border-white/10 flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-3 min-w-0">
@@ -1219,9 +1219,9 @@ export const MemberRegisterPage: React.FC = () => {
               </div>
 
               {/* Scrollable Pass Body */}
-              <div className="p-4 sm:p-6 space-y-4 overflow-y-auto no-scrollbar">
-                {/* Spatial Glass DVA Member Pass Card */}
-                <div className="rounded-3xl bg-gradient-to-br from-orange-500/20 via-rose-600/15 to-white/[0.04] backdrop-blur-2xl border border-white/20 p-4 sm:p-6 shadow-2xl relative overflow-hidden">
+              <div className="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain no-scrollbar">
+                {/* Spatial Glass DVA Member Pass Card (single-layer GPU: no nested blur inside modal) */}
+                <div className="rounded-3xl bg-gradient-to-br from-orange-500/20 via-rose-600/15 to-white/[0.04] border border-white/20 p-4 sm:p-6 shadow-2xl relative overflow-hidden">
                   <div className="absolute right-4 -bottom-6 font-black text-8xl text-white/[0.04] select-none pointer-events-none font-heading">
                     DVA
                   </div>
@@ -1381,7 +1381,7 @@ export const MemberRegisterPage: React.FC = () => {
             onSubmit={handleSubmit}
             noValidate
             data-register-card="true"
-            className={`dva-glass-panel relative overflow-hidden rounded-3xl backdrop-blur-2xl p-4 sm:p-8 ${
+            className={`dva-glass-panel relative overflow-hidden rounded-3xl p-4 sm:p-8 ${
               isXmas ? 'border-slate-200/25 shadow-[0_0_28px_rgba(186,230,253,0.12)]' : ''
             }`}
           >
@@ -1546,7 +1546,7 @@ export const MemberRegisterPage: React.FC = () => {
                     <div
                       role="listbox"
                       aria-labelledby="register-level-label"
-                      className="absolute left-0 right-0 mt-2 rounded-2xl bg-[#0E1118]/95 backdrop-blur-2xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.8)] z-50 p-1.5 space-y-1 animate-in fade-in"
+                      className="absolute left-0 right-0 mt-2 rounded-2xl bg-[#0E1118]/98 border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.8)] z-50 p-1.5 space-y-1 animate-in fade-in"
                     >
                       {LEVEL_ORDER.map((lvl) => {
                         const opt = copy.levels[lvl];

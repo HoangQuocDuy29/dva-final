@@ -280,7 +280,7 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md animate-in fade-in" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 animate-in fade-in" onClick={onClose}>
       {toastOpen && missingFields.length > 0 && (
         <div role="status" className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] max-w-[92vw] px-4 py-2.5 rounded-2xl bg-slate-950/95 border border-rose-500/50 text-xs font-semibold text-rose-200 shadow-2xl flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
           <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />

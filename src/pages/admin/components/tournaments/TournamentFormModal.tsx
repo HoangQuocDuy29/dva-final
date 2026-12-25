@@ -11,7 +11,7 @@ import {
   TournamentStatus,
   TournamentTrackingMode,
 } from '../../../../types';
-import { buildCloudinaryFolder, uploadToCloudinary } from '../../../../utils/cloudinary';
+import { buildCloudinaryFolder, optimizeCloudinaryUrl, uploadToCloudinary } from '../../../../utils/cloudinary';
 import {
   DEFAULT_POSITION_QUOTAS,
   POSITION_QUOTA_ORDER,
@@ -783,8 +783,10 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
                 </div>
                 {rulesPosterUrl && (
                   <img
-                    src={rulesPosterUrl}
+                    src={optimizeCloudinaryUrl(rulesPosterUrl, 'card')}
                     alt="Preview Poster Điều Lệ"
+                    loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     className="w-full h-28 object-contain rounded-lg bg-[#080B12] border border-white/10"
                   />
@@ -830,8 +832,10 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
                 </div>
                 {timelinePosterUrl && (
                   <img
-                    src={timelinePosterUrl}
+                    src={optimizeCloudinaryUrl(timelinePosterUrl, 'card')}
                     alt="Preview Bảng Timeline"
+                    loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     className="w-full h-28 object-contain rounded-lg bg-[#080B12] border border-white/10"
                   />

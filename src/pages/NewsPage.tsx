@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -13,7 +13,8 @@ import { newsService } from '../services/api';
 import { ShareButton } from '../components/common/ShareButton';
 import { formatEnglishDate } from '../utils/date';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary';
-import { SlowServerPill } from '../components/common/GlassLoading';
+import { ConnectionRetryCard, SlowServerPill } from '../components/common/GlassLoading';
+import { useSafariResumeRefresh } from '../utils/safariLifecycle';
 
 interface NewsPageProps {
   currentUser: UserType;
@@ -43,6 +44,7 @@ export const NewsPage: React.FC<NewsPageProps> = ({ currentUser: _currentUser })
   const [initialCache] = useState(() => newsService.getCachedNews());
   const [newsList, setNewsList] = useState<NewsPost[]>(() => initialCache?.data ?? []);
   const [loading, setLoading] = useState<boolean>(() => !initialCache);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -59,32 +61,40 @@ export const NewsPage: React.FC<NewsPageProps> = ({ currentUser: _currentUser })
     [t]
   );
 
-  const fetchNews = async () => {
+  const fetchNews = useCallback(async (force = false) => {
     const category = selectedCategory === 'ALL' ? undefined : selectedCategory;
-    const cached = newsService.getCachedNews({ category });
+    const cached = force ? null : newsService.getCachedNews({ category });
     if (cached) {
       setNewsList(cached.data);
       setLoading(false);
+      setLoadError(null);
       if (!cached.isStale) return;
-    } else if (newsList.length === 0) {
+    } else if (force || newsList.length === 0) {
       setLoading(true);
     }
+    setLoadError(null);
     try {
       const data = await newsService.getNews({
         category,
-        forceRefresh: Boolean(cached?.isStale),
+        forceRefresh: force || Boolean(cached?.isStale),
       });
       setNewsList(data);
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
+      setLoadError(e?.message || 'Không thể tải danh sách tin tức.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedCategory, newsList.length]);
 
   useEffect(() => {
-    void fetchNews();
+    void fetchNews(false);
   }, [selectedCategory]);
+
+  useSafariResumeRefresh(
+    () => void fetchNews(true),
+    { isEmpty: (!loading && newsList.length === 0) || Boolean(loadError) }
+  );
 
   // Reset về trang 1 khi đổi danh mục hoặc từ khóa tìm kiếm
   useEffect(() => {
@@ -212,6 +222,12 @@ export const NewsPage: React.FC<NewsPageProps> = ({ currentUser: _currentUser })
             </div>
             <SlowServerPill active />
           </div>
+        ) : loadError && newsList.length === 0 ? (
+          <ConnectionRetryCard
+            message={loadError}
+            retrying={loading}
+            onRetry={() => void fetchNews(true)}
+          />
         ) : paginatedNews.length === 0 ? (
           <div className="dva-glass-panel rounded-3xl p-12 text-center space-y-2 dva-content-reveal">
             <p className="text-sm font-bold text-slate-300">{t('search.emptyTitle')}</p>

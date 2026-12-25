@@ -158,7 +158,7 @@ export const CountrySelect: React.FC<CountrySelectProps> = ({
       {/* DROPDOWN POPUP */}
       {isOpen && (
         <div
-          className="absolute z-50 left-0 right-0 mt-1.5 bg-[#111827] border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden backdrop-blur-xl animate-in fade-in zoom-in-95 duration-100"
+          className="absolute z-50 left-0 right-0 mt-1.5 bg-[#111827] border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-100"
           style={{ minWidth: '280px' }}
         >
           {/* SEARCH INPUT BAR */}

@@ -108,7 +108,7 @@ export const VietQRModal: React.FC<VietQRModalProps> = ({ booking, onClose, onPa
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md animate-in fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 animate-in fade-in">
       <div className="w-[95%] sm:w-full max-w-xl md:max-w-2xl dva-glass-modal overflow-hidden text-white flex flex-col max-h-[90dvh]">
         {/* Modal Header */}
         <div className="bg-white/[0.03] px-4 sm:px-6 py-3.5 sm:py-5 border-b border-white/10 flex items-center justify-between shrink-0">

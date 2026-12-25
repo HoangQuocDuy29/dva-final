@@ -29,7 +29,7 @@ export const RefundRequestModal: React.FC<{ code: string | null; onClose: () => 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80" onClick={onClose}>
       <div className="w-full max-w-md dva-glass-modal text-white overflow-hidden" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-white/[0.03]">
           <div><h3 className="font-heading font-black text-base">Nhận Hoàn Tiền 100% — DVA</h3><p className="text-[11px] font-mono text-amber-400">Mã đơn: {code}</p></div>

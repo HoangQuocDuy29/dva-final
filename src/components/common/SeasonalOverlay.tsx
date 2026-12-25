@@ -94,7 +94,7 @@ const SantaReindeerSleighSvg: React.FC = () => (
     viewBox="0 0 320 76"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
-    className="w-[180px] sm:w-[250px] h-auto drop-shadow-[0_0_10px_rgba(186,230,253,0.32)]"
+    className="w-[180px] sm:w-[250px] h-auto"
     aria-hidden="true"
   >
     {/* Subtle stardust trail behind sleigh */}
@@ -210,9 +210,15 @@ export const SeasonalOverlay: React.FC<SeasonalOverlayProps> = ({ theme }) => {
     setTreeDismissed(false);
   }, [theme]);
 
-  // Pure HTML5 Canvas particle engine (<= 35 desktop, <= 16 mobile, pauses when hidden)
+  // Pure HTML5 Canvas particle engine (desktop >= 768px only; disabled on mobile/touch to guarantee 60fps zoom)
   useEffect(() => {
     if (theme === 'NONE') return;
+    if (
+      window.matchMedia?.('(max-width: 767px)').matches ||
+      window.matchMedia?.('(pointer: coarse)').matches
+    ) {
+      return;
+    }
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -380,12 +386,12 @@ export const SeasonalOverlay: React.FC<SeasonalOverlayProps> = ({ theme }) => {
 
   return (
     <>
-      {/* Full-viewport single-layer Canvas for seasonal particles (never blocks clicks/scroll) */}
+      {/* Full-viewport single-layer Canvas for seasonal particles (desktop only; hidden on mobile < 768px) */}
       <canvas
         ref={canvasRef}
         aria-hidden="true"
         data-seasonal-canvas={theme}
-        className="fixed inset-0 z-30 pointer-events-none dva-gpu-layer"
+        className="hidden md:block fixed inset-0 z-30 pointer-events-none dva-gpu-layer"
       />
 
       {theme === 'WINTER_XMAS' && (
@@ -396,23 +402,23 @@ export const SeasonalOverlay: React.FC<SeasonalOverlayProps> = ({ theme }) => {
             className="fixed top-0 inset-x-0 bg-gradient-to-b from-sky-200/15 to-transparent h-16 pointer-events-none z-30"
           />
 
-          {/* Santa Claus & Antlered Reindeer Sleigh gliding smoothly across the upper sky (22s cycle) */}
+          {/* Santa Claus & Antlered Reindeer Sleigh gliding smoothly across upper sky (desktop only) */}
           <div
             aria-hidden="true"
             data-seasonal-santa="true"
-            className="fixed top-[4.65rem] sm:top-[5.15rem] left-0 right-0 z-30 pointer-events-none overflow-hidden h-20"
+            className="hidden md:block fixed top-[4.65rem] sm:top-[5.15rem] left-0 right-0 z-30 pointer-events-none overflow-hidden h-20"
           >
             <div className="dva-santa-flight inline-block opacity-55 sm:opacity-65">
               <SantaReindeerSleighSvg />
             </div>
           </div>
 
-          {/* Bottom-Left Realistic Christmas Tree with Mikasa V200W Volleyball Ornaments + Merry Christmas Pill */}
+          {/* Bottom-Left Realistic Christmas Tree (desktop >= 768px only to keep mobile viewport clean & smooth) */}
           {!treeDismissed && (
             <aside
               aria-label="DVA Christmas Decoration"
               data-seasonal-tree="true"
-              className="fixed bottom-20 left-3 sm:bottom-4 sm:left-4 z-40 pointer-events-none flex flex-col items-center gap-1 select-none"
+              className="hidden md:flex fixed bottom-4 left-4 z-40 pointer-events-none flex-col items-center gap-1 select-none"
             >
               <div className="relative">
                 <button
@@ -429,12 +435,13 @@ export const SeasonalOverlay: React.FC<SeasonalOverlayProps> = ({ theme }) => {
                   alt="Cây thông Noel DVA treo bóng chuyền Mikasa V200W"
                   width={104}
                   height={160}
+                  loading="lazy"
                   decoding="async"
                   draggable={false}
-                  className="w-[70px] sm:w-[104px] h-auto object-contain drop-shadow-[0_10px_22px_rgba(0,0,0,0.55)]"
+                  className="w-[104px] h-auto object-contain drop-shadow-[0_10px_22px_rgba(0,0,0,0.55)]"
                 />
               </div>
-              <div className="bg-white/[0.05] backdrop-blur-md border border-sky-200/20 rounded-full px-3.5 py-1.5 text-xs font-medium text-sky-100 shadow-[0_6px_18px_rgba(0,0,0,0.35)] whitespace-nowrap">
+              <div className="bg-[#0B0D12]/85 border border-sky-200/20 rounded-full px-3.5 py-1.5 text-xs font-medium text-sky-100 shadow-[0_6px_18px_rgba(0,0,0,0.35)] whitespace-nowrap">
                 Merry Christmas
               </div>
             </aside>
@@ -543,8 +550,8 @@ const FrostCornerSvg: React.FC<{ className?: string }> = ({ className = '' }) =>
       <rect width="220" height="160" fill={`url(#${gradId})`} />
       <rect width="120" height="100" fill={`url(#${coreId})`} />
 
-      {/* Delicate, ultra-fine feathered frost needles (no crossing web lines) */}
-      <g stroke="#f1f5f9" strokeLinecap="round" strokeLinejoin="round">
+      {/* Delicate, ultra-fine feathered frost needles & crystal stipple (desktop only; keeps mobile <= 8 SVG rects total) */}
+      <g className="hidden md:inline" stroke="#f1f5f9" strokeLinecap="round" strokeLinejoin="round">
         {/* Soft corner ice fern 1 */}
         <path
           d="M4 4 L28 24 M12 11 L17 5 M12 11 L6 16 M20 17 L26 12 M20 17 L15 23"
@@ -587,8 +594,8 @@ const FrostCornerSvg: React.FC<{ className?: string }> = ({ className = '' }) =>
         />
       </g>
 
-      {/* Ultra-fine stippled ice-crystal dust (dense frosted-window texture) */}
-      <g fill="#f1f5f9">
+      {/* Ultra-fine stippled ice-crystal dust (desktop only — avoids 1,120 SVG nodes on mobile zoom) */}
+      <g className="hidden md:inline" fill="#f1f5f9">
         {FROST_CORNER_SPECKS.map((sp, idx) => (
           <rect key={idx} x={sp.x} y={sp.y} width={sp.s} height={sp.s} rx={0.2} fillOpacity={sp.o} />
         ))}
@@ -858,7 +865,7 @@ export const XmasHomeBannerSection: React.FC<{ commercePaused?: boolean }> = ({ 
               <span>Seasonal Special • Winter 2026</span>
             </span>
 
-            <h2 className="font-heading font-black italic text-3xl sm:text-5xl leading-tight px-3 py-1 text-transparent bg-clip-text bg-gradient-to-r from-sky-100 via-white to-amber-200 tracking-tight drop-shadow-[0_4px_20px_rgba(186,230,253,0.22)]">
+            <h2 className="font-heading font-black italic text-3xl sm:text-5xl leading-tight px-3 py-1 text-transparent bg-clip-text bg-gradient-to-r from-sky-100 via-white to-amber-200 tracking-tight md:drop-shadow-[0_4px_20px_rgba(186,230,253,0.22)]">
               Merry Christmas
             </h2>
 
@@ -899,7 +906,7 @@ export const XmasHomeBannerSection: React.FC<{ commercePaused?: boolean }> = ({ 
                       decoding="async"
                       draggable={false}
                       onError={() => hideImg('santa')}
-                      className="h-32 sm:h-52 lg:h-60 w-auto object-contain drop-shadow-[0_14px_24px_rgba(0,0,0,0.55)]"
+                      className="h-32 sm:h-52 lg:h-60 w-auto object-contain md:drop-shadow-[0_14px_24px_rgba(0,0,0,0.55)]"
                     />
                   </div>
                 )}
@@ -916,7 +923,7 @@ export const XmasHomeBannerSection: React.FC<{ commercePaused?: boolean }> = ({ 
                       decoding="async"
                       draggable={false}
                       onError={() => hideImg('tree')}
-                      className="h-40 sm:h-64 lg:h-72 w-auto object-contain drop-shadow-[0_18px_30px_rgba(0,0,0,0.65)]"
+                      className="h-40 sm:h-64 lg:h-72 w-auto object-contain md:drop-shadow-[0_18px_30px_rgba(0,0,0,0.65)]"
                     />
                   </div>
                 )}
@@ -933,7 +940,7 @@ export const XmasHomeBannerSection: React.FC<{ commercePaused?: boolean }> = ({ 
                       decoding="async"
                       draggable={false}
                       onError={() => hideImg('reindeer')}
-                      className="h-32 sm:h-52 lg:h-60 w-auto object-contain drop-shadow-[0_14px_24px_rgba(0,0,0,0.55)]"
+                      className="h-32 sm:h-52 lg:h-60 w-auto object-contain md:drop-shadow-[0_14px_24px_rgba(0,0,0,0.55)]"
                     />
                   </div>
                 )}

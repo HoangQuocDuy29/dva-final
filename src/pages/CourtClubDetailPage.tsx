@@ -128,7 +128,7 @@ export const CourtClubDetailPage: React.FC = () => {
 
         <div className="dva-glass-panel rounded-3xl overflow-hidden shadow-2xl">
           <div className="relative h-48 sm:h-64 bg-slate-900/70">
-            {heroCover && <img src={optimizeCloudinaryUrl(heroCover, 'detail')} alt={club.name} className="w-full h-full object-cover" />}
+            {heroCover && <img src={optimizeCloudinaryUrl(heroCover, 'detail')} alt={club.name} decoding="async" className="w-full h-full object-cover" />}
             <div className="absolute inset-0 bg-gradient-to-t from-[#0B0D12]/90 via-[#0B0D12]/35 to-transparent" />
             {club.venue.isDvaOfficial && <span className="absolute top-4 right-4 inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-black uppercase bg-gradient-to-r from-red-600 to-orange-500 text-white"><Sparkles className="w-3.5 h-3.5" />DVA Official</span>}
           </div>
@@ -137,7 +137,7 @@ export const CourtClubDetailPage: React.FC = () => {
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div className="flex flex-col sm:flex-row sm:items-end gap-4 min-w-0">
                 <div className="w-24 h-24 rounded-3xl overflow-hidden bg-[#0B0D12] border-4 border-white/15 shadow-2xl flex items-center justify-center shrink-0">
-                  {club.logoUrl ? <img src={optimizeCloudinaryLogoUrl(club.logoUrl, 160)} alt={club.name} className="w-full h-full object-cover" /> : <span className="font-heading font-black text-3xl text-orange-400">{getClubInitials(club.name)}</span>}
+                  {club.logoUrl ? <img src={optimizeCloudinaryLogoUrl(club.logoUrl, 160)} alt={club.name} decoding="async" className="w-full h-full object-cover" /> : <span className="font-heading font-black text-3xl text-orange-400">{getClubInitials(club.name)}</span>}
                 </div>
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap gap-2">
@@ -176,7 +176,7 @@ export const CourtClubDetailPage: React.FC = () => {
                 const isContactVisible = Boolean(visibleBySession[s.id] ?? false);
 
                 return (
-                  <div key={s.id} className={`p-3.5 rounded-2xl border space-y-2.5 ${cancelled ? 'opacity-50 bg-white/[0.03] border-amber-500/40' : rt.state === 'LIVE' ? 'opacity-80 dva-glass-card border-emerald-500/40' : rt.state === 'UPCOMING' ? 'bg-gradient-to-r from-orange-500/15 to-white/[0.04] backdrop-blur-xl border-orange-400/75' : 'dva-glass-card rounded-2xl'}`}>
+                  <div key={s.id} className={`p-3.5 rounded-2xl border space-y-2.5 ${cancelled ? 'opacity-50 bg-white/[0.03] border-amber-500/40' : rt.state === 'LIVE' ? 'opacity-80 dva-glass-card border-emerald-500/40' : rt.state === 'UPCOMING' ? 'bg-gradient-to-r from-orange-500/15 to-white/[0.04] border-orange-400/75' : 'dva-glass-card rounded-2xl'}`}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2 text-xs">
                         <span className="px-2.5 py-0.5 rounded-lg bg-orange-500/15 border border-orange-500/40 text-orange-300 font-extrabold">{formatDaysOfWeek(s.daysOfWeek)}</span>
@@ -227,7 +227,7 @@ export const CourtClubDetailPage: React.FC = () => {
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   {gallery.map((u, i) => (
                     <button key={`${u}-${i}`} type="button" onClick={() => setLightboxIndex(i)} className="aspect-[4/3] rounded-2xl overflow-hidden border border-white/15 hover:border-orange-500/60 cursor-pointer">
-                      <img src={optimizeCloudinaryUrl(u, 'card')} alt="" className="w-full h-full object-cover" loading="lazy" />
+                      <img src={optimizeCloudinaryUrl(u, 'card')} alt="" className="w-full h-full object-cover" loading="lazy" decoding="async" />
                     </button>
                   ))}
                 </div>

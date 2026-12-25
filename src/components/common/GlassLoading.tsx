@@ -94,3 +94,47 @@ export const SlowServerPill: React.FC<SlowServerPillProps> = ({
     </div>
   );
 };
+
+interface ConnectionRetryCardProps {
+  message?: string | null;
+  onRetry: () => void;
+  retrying?: boolean;
+  compact?: boolean;
+  className?: string;
+}
+
+/**
+ * Clean lightweight connection-error fallback with a Retry CTA so network/Safari-wake errors
+ * are never confused with an empty database ("No data").
+ */
+export const ConnectionRetryCard: React.FC<ConnectionRetryCardProps> = ({
+  message,
+  onRetry,
+  retrying = false,
+  compact = false,
+  className = '',
+}) => (
+  <div
+    role="alert"
+    className={`dva-glass-card rounded-3xl border-amber-500/35 text-center space-y-3 ${
+      compact ? 'p-6' : 'p-10 sm:p-12 max-w-xl mx-auto my-6'
+    } ${className}`}
+  >
+    <p className="text-sm font-bold text-amber-200">
+      Không thể tải dữ liệu lúc này
+    </p>
+    <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
+      {message || 'Kết nối mạng vừa bị gián đoạn hoặc tab vừa thức dậy từ nền. Bấm thử lại để đồng bộ ngay.'}
+    </p>
+    <div className="pt-1">
+      <button
+        type="button"
+        disabled={retrying}
+        onClick={onRetry}
+        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 disabled:opacity-60 text-white text-xs font-bold shadow cursor-pointer transition-all"
+      >
+        <span>{retrying ? 'Đang tải lại...' : 'Thử lại'}</span>
+      </button>
+    </div>
+  </div>
+);

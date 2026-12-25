@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   Search,
@@ -22,7 +22,8 @@ import {
 } from '../types';
 import { SKILL_RANK_LIST } from '../shared/skillRanks';
 import { playerService } from '../services/api';
-import { SlowServerPill } from '../components/common/GlassLoading';
+import { ConnectionRetryCard, SlowServerPill } from '../components/common/GlassLoading';
+import { useSafariResumeRefresh } from '../utils/safariLifecycle';
 import { matchAndScorePlayer, normalizeSearchText } from '../utils/vietnameseSearch';
 import { Reveal } from '../components/ui/Reveal';
 import { PlayerCard } from '../components/players/PlayerCard';
@@ -48,6 +49,7 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
     initialCache ? initialCache.data.filter((p) => p.isActive !== false) : []
   );
   const [loading, setLoading] = useState<boolean>(() => !initialCache);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [selectedPosition, setSelectedPosition] = useState<string>('ALL');
   const [selectedGender, setSelectedGender] = useState<'ALL' | PlayerGender>('ALL');
@@ -110,23 +112,30 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
   const isAdmin = currentUser.role === 'ADMIN' || currentUser.role === 'SUPERADMIN';
 
   // Load players with SWR cache hydration + background revalidation when stale
-  const fetchPlayers = async (forceRefresh = false) => {
-    if (!initialCache) setLoading(true);
+  const fetchPlayers = useCallback(async (forceRefresh = false, showSpinner = false) => {
+    if (showSpinner) setLoading(true);
+    setLoadError(null);
     try {
       const data = await playerService.getPlayers({ forceRefresh });
       const activeOnly = Array.isArray(data) ? data.filter((p) => p.isActive !== false) : [];
       setPlayers(activeOnly);
-    } catch (err) {
+    } catch (err: any) {
       console.error('[PlayersPage] Error fetching players:', err);
-      if (!initialCache) setPlayers([]);
+      setLoadError(err?.message || 'Không thể tải danh sách vận động viên.');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    void fetchPlayers(Boolean(initialCache?.isStale));
-  }, []);
+    if (initialCache && !initialCache.isStale) return;
+    void fetchPlayers(Boolean(initialCache?.isStale), !initialCache);
+  }, [initialCache, fetchPlayers]);
+
+  useSafariResumeRefresh(
+    () => void fetchPlayers(true, players.length === 0),
+    { isEmpty: (!loading && players.length === 0) || Boolean(loadError) }
+  );
 
   // Reset pagination when level, search, position, gender, or USAV rank changes
   useEffect(() => {
@@ -477,7 +486,7 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
                 <div
                   role="listbox"
                   aria-label="Filter by position"
-                  className="absolute left-0 right-0 sm:right-auto top-[calc(100%+8px)] rounded-2xl bg-[#0E1118]/95 backdrop-blur-2xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.85)] p-1.5 z-50 sm:min-w-[220px]"
+                  className="absolute left-0 right-0 sm:right-auto top-[calc(100%+8px)] rounded-2xl bg-[#0E1118]/95 border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.85)] p-1.5 z-50 sm:min-w-[220px]"
                 >
                   {POSITION_OPTIONS.map((item) => {
                     const isSelected = selectedPosition === item.id;
@@ -537,7 +546,7 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
                 <div
                   role="listbox"
                   aria-label="Filter by gender"
-                  className="absolute left-0 right-0 sm:right-auto top-[calc(100%+8px)] rounded-2xl bg-[#0E1118]/95 backdrop-blur-2xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.85)] p-1.5 z-50 sm:min-w-[210px]"
+                  className="absolute left-0 right-0 sm:right-auto top-[calc(100%+8px)] rounded-2xl bg-[#0E1118]/95 border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.85)] p-1.5 z-50 sm:min-w-[210px]"
                 >
                   {GENDER_OPTIONS.map((item) => {
                     const isSelected = selectedGender === item.id;
@@ -607,7 +616,7 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
                 <div
                   role="listbox"
                   aria-label="Filter by USAV rank"
-                  className="absolute left-0 right-0 sm:right-auto top-[calc(100%+8px)] rounded-2xl bg-[#0E1118]/95 backdrop-blur-2xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.85)] p-1.5 z-50 sm:min-w-[240px]"
+                  className="absolute left-0 right-0 sm:right-auto top-[calc(100%+8px)] rounded-2xl bg-[#0E1118]/95 border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.85)] p-1.5 z-50 sm:min-w-[240px]"
                 >
                   <button
                     type="button"
@@ -712,6 +721,12 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
                 </div>
                 <SlowServerPill active />
               </div>
+            ) : loadError && players.length === 0 ? (
+              <ConnectionRetryCard
+                message={loadError}
+                retrying={loading}
+                onRetry={() => void fetchPlayers(true, true)}
+              />
             ) : paginatedPlayers.length === 0 ? (
               <div className="p-16 rounded-3xl dva-glass-panel border-dashed text-center space-y-3 dva-content-reveal">
                 <User className="w-10 h-10 text-slate-500 mx-auto" />

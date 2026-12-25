@@ -5,6 +5,7 @@ import { coachService } from '../../../services/api';
 import { useAdminDashboard } from '../context/AdminDashboardContext';
 import { createDefaultCoachForm } from '../constants';
 import { CoachFormModal } from '../components/coaches/CoachFormModal';
+import { optimizeCloudinaryUrl } from '../../../utils/cloudinary';
 
 export const CoachesTab: React.FC = () => {
   const {
@@ -98,8 +99,10 @@ export const CoachesTab: React.FC = () => {
                   <div className="w-14 h-14 rounded-2xl bg-white/[0.05] border border-white/12 overflow-hidden flex items-center justify-center shrink-0">
                     {coach.avatarUrl ? (
                       <img
-                        src={coach.avatarUrl}
+                        src={optimizeCloudinaryUrl(coach.avatarUrl, 'thumb')}
                         alt={coach.name}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover"
                         onError={(e) => {
                           (e.target as HTMLElement).style.display = 'none';

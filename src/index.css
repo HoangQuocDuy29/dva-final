@@ -293,6 +293,29 @@ input:-webkit-autofill:active {
   -webkit-text-fill-color: #ffffff !important;
   caret-color: #ffffff;
 }
+@media (max-width: 767px) {
+  .dva-gpu-layer {
+    will-change: auto;
+  }
+  .dva-glass-panel {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background-color: rgba(13, 17, 26, 0.9);
+  }
+  .dva-glass-modal {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background-color: rgba(11, 13, 18, 0.96);
+  }
+  [class*="backdrop-blur"] {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .dva-nav-pill {
+    background-color: rgba(11, 14, 20, 0.92) !important;
+  }
+}
+
 @media (max-width: 639px) {
   .dva-dashboard-shell input:not([type="checkbox"]):not([type="radio"]),
   .dva-dashboard-shell select,

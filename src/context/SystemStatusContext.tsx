@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { systemService } from '../services/api';
+import { useSafariResumeRefresh } from '../utils/safariLifecycle';
 import type { SeasonalTheme, SystemCommerceStatus } from '../types';
 
 export const DEFAULT_COMMERCE_PAUSE_MESSAGE =
@@ -60,6 +61,10 @@ export const SystemStatusProvider: React.FC<{ children: React.ReactNode }> = ({ 
     window.addEventListener('focus', handleFocus);
     return () => window.removeEventListener('focus', handleFocus);
   }, [refreshStatus]);
+
+  useSafariResumeRefresh(() => {
+    void refreshStatus();
+  }, { minHiddenMs: 30_000, isEmpty: !isLoaded });
 
   const setSystemStatus = useCallback((next: SystemCommerceStatus) => {
     setStatus(normalizeStatus(next));

@@ -252,6 +252,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
               srcSet={bannerSrcSet}
               sizes="(max-width: 768px) 100vw, 1200px"
               alt={tournament.name}
+              decoding="async"
               className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out"
               referrerPolicy="no-referrer"
             />
@@ -297,9 +298,9 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
               )}
             </div>
 
-            {/* Countdown Box (when UPCOMING) */}
+            {/* Countdown Box (when UPCOMING — single-layer GPU, no nested blur inside dva-glass-panel) */}
             {countdown && (
-              <div className="p-4 rounded-2xl bg-white/[0.05] backdrop-blur-lg border border-white/10 space-y-1.5 shrink-0">
+              <div className="p-4 rounded-2xl bg-white/[0.06] border border-white/10 space-y-1.5 shrink-0">
                 <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-[#F97316]" />
                   Kick-off Countdown

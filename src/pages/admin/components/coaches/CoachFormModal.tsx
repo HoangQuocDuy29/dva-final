@@ -1,7 +1,7 @@
 import React from 'react';
 import { X, Award, Loader2, Upload } from 'lucide-react';
 import { CoachProfile } from '../../../../types';
-import { uploadToCloudinary, buildCloudinaryFolder } from '../../../../utils/cloudinary';
+import { uploadToCloudinary, buildCloudinaryFolder, optimizeCloudinaryUrl } from '../../../../utils/cloudinary';
 
 export interface CoachFormModalProps {
   isOpen: boolean;
@@ -151,8 +151,10 @@ export const CoachFormModal: React.FC<CoachFormModalProps> = ({
               <div className="w-16 h-16 rounded-2xl bg-white/[0.05] border border-white/12 overflow-hidden flex items-center justify-center shrink-0">
                 {coachForm.avatarUrl ? (
                   <img
-                    src={coachForm.avatarUrl}
+                    src={optimizeCloudinaryUrl(coachForm.avatarUrl, 'thumb')}
                     alt="Coach preview"
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover"
                   />
                 ) : (

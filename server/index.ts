@@ -47,11 +47,54 @@ app.use(compressionMiddleware);
 app.use(express.json({ limit: '3mb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 
-// Health Check Endpoint (Cloud uptime monitor — intentionally DB-free)
-app.get('/health', (_req, res) => {
+// Health Check Endpoint — runs throttled lightweight `SELECT 1` (60s cooldown, 2.5s timeout)
+// so 10-minute external cron pings keep Supabase Pooler warm and auto-heal the circuit breaker.
+const HEALTH_DB_PING_INTERVAL_MS = 60_000;
+const HEALTH_DB_PING_TIMEOUT_MS = 2_500;
+let lastHealthDbPingAt = 0;
+let lastHealthDbOk = true;
+let inflightHealthDbPing: Promise<boolean> | null = null;
+
+async function probeDatabaseHealth(): Promise<boolean> {
+  const now = Date.now();
+  if (now - lastHealthDbPingAt < HEALTH_DB_PING_INTERVAL_MS && !dbCircuitBreaker.isOpen()) {
+    return lastHealthDbOk;
+  }
+  if (inflightHealthDbPing) return inflightHealthDbPing;
+
+  inflightHealthDbPing = (async () => {
+    let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+    try {
+      await Promise.race([
+        prisma.$queryRaw`SELECT 1`,
+        new Promise<never>((_, reject) => {
+          timeoutHandle = setTimeout(() => reject(new Error('Health DB ping timeout')), HEALTH_DB_PING_TIMEOUT_MS);
+        }),
+      ]);
+      dbCircuitBreaker.markSuccess();
+      lastHealthDbOk = true;
+      lastHealthDbPingAt = Date.now();
+      return true;
+    } catch (err) {
+      lastHealthDbOk = false;
+      lastHealthDbPingAt = Date.now();
+      console.warn('[Health] Database ping degraded:', extractConciseErrorMessage(err));
+      return false;
+    } finally {
+      if (timeoutHandle) clearTimeout(timeoutHandle);
+      inflightHealthDbPing = null;
+    }
+  })();
+
+  return inflightHealthDbPing;
+}
+
+app.get('/health', async (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const dbOk = await probeDatabaseHealth();
   res.status(200).json({
     status: 'ok',
-    database: dbCircuitBreaker.isOpen() ? 'degraded' : 'ok',
+    database: dbOk && !dbCircuitBreaker.isOpen() ? 'ok' : 'degraded',
     uptime: process.uptime(),
     timestamp: new Date().toISOString(),
   });
@@ -97,8 +140,21 @@ async function setupViteOrStatic(): Promise<void> {
   const distPath = fs.existsSync(path.resolve(__dirname, 'index.html'))
     ? __dirname
     : path.resolve(ROOT_DIR, 'dist');
-  app.use(express.static(distPath, { maxAge: '7d', etag: true }));
+  app.use(
+    express.static(distPath, {
+      maxAge: '7d',
+      etag: true,
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('index.html')) {
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        }
+      },
+    })
+  );
   app.get('*', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     res.sendFile(path.resolve(distPath, 'index.html'));
   });
 }

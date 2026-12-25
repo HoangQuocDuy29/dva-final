@@ -293,7 +293,7 @@ export const SkillLevelsPage: React.FC = () => {
   const copy = CONTENT[lang];
 
   return (
-    <div className="min-h-screen bg-[#0B0F19] text-white py-10 sm:py-12 overflow-x-hidden">
+    <div className="min-h-screen bg-[#0B0F19] text-white py-10 sm:py-12 overflow-x-clip">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-12">
         {/* Top Bar: Breadcrumb + Single-Language Segmented Pill */}
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -339,8 +339,8 @@ export const SkillLevelsPage: React.FC = () => {
 
         {/* HERO & INTERNATIONAL ORIGIN BOX */}
         <section className="relative overflow-hidden dva-glass-panel rounded-3xl border-blue-500/25 p-6 sm:p-10 shadow-2xl">
-          <div className="absolute -top-24 -right-24 w-80 h-80 bg-blue-600/15 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-red-600/15 rounded-full blur-3xl pointer-events-none" />
+          <div className="hidden md:block absolute -top-24 -right-24 w-80 h-80 bg-blue-600/15 rounded-full blur-3xl pointer-events-none" />
+          <div className="hidden md:block absolute -bottom-24 -left-24 w-80 h-80 bg-red-600/15 rounded-full blur-3xl pointer-events-none" />
 
           <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-7 space-y-4">
@@ -394,7 +394,7 @@ export const SkillLevelsPage: React.FC = () => {
 
             {/* Official USAV Source Citation Card */}
             <div className="lg:col-span-5">
-              <div className="rounded-2xl bg-[#0B0F19]/90 backdrop-blur-md border border-slate-700/80 p-5 sm:p-6 shadow-xl space-y-4">
+              <div className="rounded-2xl bg-[#0B0F19]/92 border border-slate-700/80 p-5 sm:p-6 shadow-xl space-y-4">
                 <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
                   <div className="flex items-center gap-2.5">
                     <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600/30 via-slate-900 to-red-600/30 border border-blue-500/40 flex items-center justify-center text-xl">
@@ -585,8 +585,8 @@ export const SkillLevelsPage: React.FC = () => {
 
         {/* BOTTOM CTA */}
         <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#161F30] via-[#1B1325] to-[#0E1524] border-2 border-orange-500/40 p-7 sm:p-10 shadow-2xl text-center">
-          <div className="absolute -top-20 right-1/4 w-72 h-72 bg-red-600/15 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-20 left-1/4 w-72 h-72 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="hidden md:block absolute -top-20 right-1/4 w-72 h-72 bg-red-600/15 rounded-full blur-3xl pointer-events-none" />
+          <div className="hidden md:block absolute -bottom-20 left-1/4 w-72 h-72 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
 
           <div className="relative z-10 max-w-2xl mx-auto space-y-5">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-orange-500/10 border border-orange-500/30 text-orange-300 text-xs font-bold uppercase tracking-wider">

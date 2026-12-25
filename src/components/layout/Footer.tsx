@@ -226,7 +226,7 @@ export const Footer: React.FC = () => {
                 width="100%"
                 height="100%"
                 className="rounded-xl"
-                style={{ border: 0, filter: 'grayscale(0.2) contrast(1.1) invert(0.9) hue-rotate(180deg)' }}
+                style={{ border: 0 }}
                 allowFullScreen={false}
                 loading="lazy"
                 referrerPolicy="no-referrer-when-downgrade"

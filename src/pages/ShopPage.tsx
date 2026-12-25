@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { SlowServerPill } from '../components/common/GlassLoading';
+import { ConnectionRetryCard, SlowServerPill } from '../components/common/GlassLoading';
 import { CommercePauseBanner } from '../components/common/CommercePauseBanner';
 import { useSystemStatus } from '../context/SystemStatusContext';
 import { onSpotlightMove, Reveal } from '../components/ui/Reveal';
+import { useSafariResumeRefresh } from '../utils/safariLifecycle';
 import {
   ShoppingBag,
   Sparkles,
@@ -653,40 +654,44 @@ export const ShopPage: React.FC = () => {
     }
   }, [deliveryMethod, specificAddress, selectedWard, selectedDistrict, selectedProvince, formatAddressFn]);
 
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const fetchCatalog = useCallback(async (showSpinner: boolean, forceRefresh = false) => {
+    if (showSpinner) setLoading(true);
+    setLoadError(null);
+    try {
+      const res = await storeService.getProducts({ activeOnly: true, forceRefresh });
+      const activeList = Array.isArray(res)
+        ? res.filter((p) => p.isActive !== false && p.isPaused !== true)
+        : [];
+      setProducts(activeList);
+    } catch (err: any) {
+      setLoadError(err?.message || 'Không thể tải danh mục sản phẩm.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    let mounted = true;
-    const fetchCatalog = async (showSpinner: boolean, forceRefresh = false) => {
-      if (showSpinner) setLoading(true);
-      try {
-        const res = await storeService.getProducts({ activeOnly: true, forceRefresh });
-        if (mounted) {
-          const activeList = Array.isArray(res)
-            ? res.filter((p) => p.isActive !== false && p.isPaused !== true)
-            : [];
-          setProducts(activeList);
-        }
-      } catch {
-        if (mounted && showSpinner) setProducts([]);
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    };
     if (!initialCache || initialCache.isStale) {
-      fetchCatalog(!initialCache, Boolean(initialCache?.isStale));
+      void fetchCatalog(!initialCache, Boolean(initialCache?.isStale));
     }
 
     const handleCrossTabSync = (e: StorageEvent) => {
       if (e.key === STORE_PRODUCTS_SYNC_KEY) {
         storeService.invalidateProductsCache(false);
-        fetchCatalog(false, true);
+        void fetchCatalog(false, true);
       }
     };
     window.addEventListener('storage', handleCrossTabSync);
     return () => {
-      mounted = false;
       window.removeEventListener('storage', handleCrossTabSync);
     };
-  }, [initialCache]);
+  }, [initialCache, fetchCatalog]);
+
+  useSafariResumeRefresh(
+    () => void fetchCatalog(products.length === 0, true),
+    { isEmpty: (!loading && products.length === 0) || Boolean(loadError) }
+  );
 
   // Resolve target product if viewing dedicated detail route /shop/:categorySlug/:productSlug
   const currentDetailProduct = useMemo(() => {
@@ -954,7 +959,7 @@ export const ShopPage: React.FC = () => {
 
             <CommercePauseBanner className="mb-6" />
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 dva-glass-panel rounded-3xl bg-white/[0.03] backdrop-blur-xl border border-white/10 p-5 sm:p-8 lg:p-10 shadow-[0_24px_64px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.06)]">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 dva-glass-panel rounded-3xl bg-white/[0.03] border border-white/10 p-5 sm:p-8 lg:p-10 shadow-[0_24px_64px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.06)]">
             {/* LEFT: MULTI-ANGLE GALLERY & HIGH-RES ZOOM VIEWER (5 cols) */}
             {(() => {
               const safeIdx = Math.min(detailImageIndex, Math.max(0, detailGallery.length - 1));
@@ -1462,7 +1467,7 @@ export const ShopPage: React.FC = () => {
         <>
           {/* HERO BANNER */}
           <section className="relative overflow-hidden border-b border-white/[0.06] bg-transparent pt-10 pb-14">
-            <div className="absolute inset-0 pointer-events-none opacity-25">
+            <div className="hidden md:block absolute inset-0 pointer-events-none opacity-25">
               <div className="absolute -top-24 left-1/4 w-96 h-96 bg-red-600/20 rounded-full blur-3xl" />
               <div className="absolute top-12 right-1/4 w-80 h-80 bg-orange-500/15 rounded-full blur-3xl" />
             </div>
@@ -1553,6 +1558,12 @@ export const ShopPage: React.FC = () => {
           <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-8 sm:pt-10">
             {loading ? (
               <ShopProductGridSkeleton />
+            ) : loadError && products.length === 0 ? (
+              <ConnectionRetryCard
+                message={loadError}
+                retrying={loading}
+                onRetry={() => void fetchCatalog(true, true)}
+              />
             ) : products.length === 0 ? (
               <div className="dva-glass-panel rounded-3xl p-10 sm:p-12 text-center space-y-4 max-w-xl mx-auto my-12 shadow-2xl animate-in fade-in">
                 <div className="w-16 h-16 rounded-2xl bg-red-500/15 border border-red-500/35 text-orange-400 flex items-center justify-center mx-auto shadow-inner">

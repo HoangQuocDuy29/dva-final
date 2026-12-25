@@ -10,7 +10,8 @@ import {
   resolveDefaultTournament,
 } from '../shared/tournaments';
 import { ShareButton } from '../components/common/ShareButton';
-import { SlowServerPill } from '../components/common/GlassLoading';
+import { ConnectionRetryCard, SlowServerPill } from '../components/common/GlassLoading';
+import { useSafariResumeRefresh } from '../utils/safariLifecycle';
 import { TournamentOverviewView } from '../components/tournaments/TournamentOverviewView';
 
 const TournamentBracketView = lazy(() =>
@@ -54,6 +55,7 @@ export const TournamentsPage: React.FC = () => {
     initialCache ? initialCache.data : []
   );
   const [loading, setLoading] = useState<boolean>(() => !initialCache);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedTeamForDrawer, setSelectedTeamForDrawer] = useState<TournamentTeam | null>(null);
   const [registerModalOpen, setRegisterModalOpen] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
@@ -77,12 +79,15 @@ export const TournamentsPage: React.FC = () => {
     };
   }, [switcherOpen]);
 
-  const loadTournaments = useCallback(async (forceRefresh = false) => {
+  const loadTournaments = useCallback(async (forceRefresh = false, showSpinner = false) => {
+    if (showSpinner) setLoading(true);
+    setLoadError(null);
     try {
       const list = await tournamentService.getTournaments({ forceRefresh });
       setTournaments(list);
-    } catch (err) {
+    } catch (err: any) {
       console.error('[TournamentsPage] Failed loading tournaments:', err);
+      setLoadError(err?.message || 'Không thể tải danh sách giải đấu.');
     } finally {
       setLoading(false);
     }
@@ -90,8 +95,13 @@ export const TournamentsPage: React.FC = () => {
 
   useEffect(() => {
     if (initialCache && !initialCache.isStale) return;
-    void loadTournaments(Boolean(initialCache?.isStale));
+    void loadTournaments(Boolean(initialCache?.isStale), !initialCache);
   }, [initialCache, loadTournaments]);
+
+  useSafariResumeRefresh(
+    () => void loadTournaments(true, tournaments.length === 0),
+    { isEmpty: (!loading && tournaments.length === 0) || Boolean(loadError) }
+  );
 
   // Handle direct /tournaments/rules or /tournaments/bracket shortcuts without a slug
   const resolvedSlug = useMemo(() => {
@@ -174,6 +184,18 @@ export const TournamentsPage: React.FC = () => {
     );
   }
 
+  if (!activeTournament && loadError) {
+    return (
+      <div className="min-h-[65vh] bg-transparent text-white py-20 px-4 flex items-center justify-center">
+        <ConnectionRetryCard
+          message={loadError}
+          retrying={loading}
+          onRetry={() => void loadTournaments(true, true)}
+        />
+      </div>
+    );
+  }
+
   if (!activeTournament) {
     return (
       <div className="min-h-screen bg-[#0B0F19] text-white py-24 px-4 flex flex-col items-center justify-center text-center space-y-4">
@@ -224,7 +246,7 @@ export const TournamentsPage: React.FC = () => {
   const visibleNavTabs = navTabs.filter((tab) => !tab.hidden);
 
   return (
-    <div className="min-h-screen bg-[#0B0F19] text-white py-8 sm:py-12 overflow-x-hidden">
+    <div className="min-h-screen bg-[#0B0F19] text-white py-8 sm:py-12 overflow-x-clip">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         {/* Persistent Header & Smart Tournament Switcher */}
         <div className="relative z-30 rounded-3xl dva-glass-panel p-4 sm:p-6 space-y-5 overflow-visible">

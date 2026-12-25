@@ -10,7 +10,7 @@ import {
   resolvePlayerSquads,
 } from '../../../../types';
 import { SKILL_RANK_LIST } from '../../../../shared/skillRanks';
-import { uploadToCloudinary } from '../../../../utils/cloudinary';
+import { optimizeCloudinaryUrl, uploadToCloudinary } from '../../../../utils/cloudinary';
 import { CountrySelect } from '../../../../components/common/CountrySelect';
 
 export interface PlayerFormModalProps {
@@ -265,8 +265,10 @@ export const PlayerFormModal: React.FC<PlayerFormModalProps> = ({
               <div className="w-16 h-20 rounded-xl bg-white/[0.04] border border-white/12 overflow-hidden flex items-center justify-center shrink-0">
                 {playerForm.avatarUrl ? (
                   <img
-                    src={playerForm.avatarUrl}
+                    src={optimizeCloudinaryUrl(playerForm.avatarUrl, 'thumb')}
                     alt="Preview"
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover"
                   />
                 ) : (

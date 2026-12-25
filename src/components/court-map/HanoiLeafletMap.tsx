@@ -62,7 +62,7 @@ function createVenueIcon(item: MapVenueItem, isSelected: boolean): L.DivIcon {
         ? '<span style="font-weight:900;font-size:8px;color:#fff;">FREE</span>'
         : `<span style="font-weight:800;font-size:11px;color:#f8fafc;">${matchingSessionsCount}</span>`;
   const logoImg = logoSrc
-    ? `<img src="${esc(logoSrc)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:9999px;background:#0B0D12;" onerror="this.style.display='none'" />`
+    ? `<img src="${esc(logoSrc)}" alt="" loading="lazy" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:9999px;background:#0B0D12;" onerror="this.style.display='none'" />`
     : '';
   const teamBadge = teamCount > 1
     ? `<span style="position:absolute;top:-5px;right:-10px;z-index:4;padding:1px 5px;border-radius:9999px;background:#0B0D12;border:1px solid rgba(255,255,255,.22);color:#f8fafc;font-size:9px;font-weight:800;line-height:1.2;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.65);pointer-events:none;">${teamCount} CLB</span>`

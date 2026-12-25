@@ -14,10 +14,12 @@ export interface HoldReleaseManagerOptions {
 }
 
 export interface DatabaseCircuitBreakerOptions {
-  /** Duration in ms to short-circuit queries after a transient connection drop (default: 20s). */
+  /** Duration in ms to short-circuit queries after transient connection drops (default: 5s). */
   transientOpenMs?: number;
   /** Duration in ms to short-circuit queries after a quota exceeded error (default: 60s). */
   quotaOpenMs?: number;
+  /** Number of consecutive transient failures within 30s before opening the circuit (default: 2). */
+  failureThreshold?: number;
   /** Clock provider for deterministic unit tests. */
   nowMs?: () => number;
   /** Logger callback fired once each time the circuit opens/extends. */
@@ -76,13 +78,17 @@ export function extractConciseErrorMessage(err: unknown): string {
  * and connection pools are not flooded on every incoming request, then auto-probes once cooled down.
  */
 export function createDatabaseCircuitBreaker(options: DatabaseCircuitBreakerOptions = {}) {
-  const transientOpenMs = options.transientOpenMs ?? 20_000;
+  const transientOpenMs = options.transientOpenMs ?? 5_000;
   const quotaOpenMs = options.quotaOpenMs ?? 60_000;
+  const failureThreshold = Math.max(1, options.failureThreshold ?? 2);
+  const failureWindowMs = 30_000;
   const nowMs = options.nowMs ?? (() => Date.now());
 
   let openUntil = 0;
   let lastReason = '';
   let lastIsQuota = false;
+  let consecutiveTransientFailures = 0;
+  let lastTransientAt = 0;
 
   const isOpen = (): boolean => nowMs() < openUntil;
 
@@ -102,13 +108,28 @@ export function createDatabaseCircuitBreaker(options: DatabaseCircuitBreakerOpti
   const trip = (err: unknown): boolean => {
     if (!isDatabaseUnavailableError(err)) return false;
     const isQuota = isDatabaseQuotaError(err);
-    const duration = isQuota ? quotaOpenMs : transientOpenMs;
     const now = nowMs();
+    lastReason = extractConciseErrorMessage(err);
+
+    if (!isQuota) {
+      if (now - lastTransientAt > failureWindowMs) {
+        consecutiveTransientFailures = 0;
+      }
+      consecutiveTransientFailures += 1;
+      lastTransientAt = now;
+      if (consecutiveTransientFailures < failureThreshold) {
+        console.warn(
+          `[Database Circuit] Transient failure ${consecutiveTransientFailures}/${failureThreshold} (keeping circuit closed for retry): ${lastReason}`
+        );
+        return true;
+      }
+    }
+
+    const duration = isQuota ? quotaOpenMs : transientOpenMs;
     const shouldLog = now >= openUntil || (isQuota && !lastIsQuota);
 
     openUntil = now + duration;
     lastIsQuota = isQuota;
-    lastReason = extractConciseErrorMessage(err);
 
     if (shouldLog) {
       if (options.onTrip) {
@@ -124,6 +145,8 @@ export function createDatabaseCircuitBreaker(options: DatabaseCircuitBreakerOpti
   };
 
   const markSuccess = (): void => {
+    consecutiveTransientFailures = 0;
+    lastTransientAt = 0;
     if (openUntil !== 0) {
       openUntil = 0;
       lastIsQuota = false;

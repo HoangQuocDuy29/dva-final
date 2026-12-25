@@ -95,7 +95,7 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md animate-in fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 animate-in fade-in"
       onClick={onClose}
     >
       {/* Spatial Glassmorphism Modal with Flex Scroll Body + Fixed Safe-Area Footer */}
@@ -104,19 +104,19 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Scrollable Top + Body */}
-        <div className="flex-1 overflow-y-auto no-scrollbar">
+        <div className="flex-1 overflow-y-auto overscroll-contain no-scrollbar">
           {/* 1. HERO HEADER */}
           <div className="relative bg-white/[0.03] p-5 sm:p-7 border-b border-white/10">
             {/* Top Row: Badges (Left) + Actions (Right) */}
             <div className="flex items-start justify-between gap-3 mb-4">
               <div className="flex flex-wrap items-center gap-2">
                 {course.level && (
-                  <span className="px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider bg-orange-500/15 text-orange-300 border border-orange-500/35 backdrop-blur-md shadow-sm">
+                  <span className="px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider bg-orange-500/15 text-orange-300 border border-orange-500/35 shadow-sm">
                     {course.level}
                   </span>
                 )}
                 {course.tag && (
-                  <span className="px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider bg-amber-500/15 text-amber-200 border border-amber-500/35 backdrop-blur-md shadow-sm">
+                  <span className="px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider bg-amber-500/15 text-amber-200 border border-amber-500/35 shadow-sm">
                     {course.tag}
                   </span>
                 )}
@@ -306,8 +306,8 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
           </div>
         </div>
 
-        {/* 6. STICKY BOTTOM ACTION BAR (Never clipped on laptop or iOS Safari) */}
-        <div className="shrink-0 bg-[#0B0D12]/90 backdrop-blur-xl px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-5 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+        {/* 6. STICKY BOTTOM ACTION BAR (Never clipped on laptop or iOS Safari; no nested blur) */}
+        <div className="shrink-0 bg-[#0B0D12]/95 px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-5 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
               {isScrimmage ? 'Session Fee' : 'Tuition Fee'}

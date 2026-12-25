@@ -43,6 +43,7 @@ import {
   calcDistanceKm,
 } from '../utils/venueSchedule';
 import { optimizeCloudinaryLogoUrl, optimizeCloudinaryUrl } from '../utils/cloudinary';
+import { useSafariResumeRefresh } from '../utils/safariLifecycle';
 import { HanoiLeafletMap, type MapVenueItem, type MapViewportTarget, type UserGeoPoint } from '../components/court-map/HanoiLeafletMap';
 import { SessionStatusBlock } from '../components/court-map/SessionStatusBlock';
 import { SlowServerPill } from '../components/common/GlassLoading';
@@ -166,6 +167,10 @@ export const CourtMapPage: React.FC = () => {
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void loadVenues(false); }, [loadVenues]);
+  useSafariResumeRefresh(
+    () => void loadVenues(true),
+    { isEmpty: (!loading && venues.length === 0) || Boolean(error) }
+  );
 
   // Outside click closes desktop dropdowns
   useEffect(() => {
@@ -1100,7 +1105,7 @@ export const CourtMapPage: React.FC = () => {
   );
 
   return (
-    <div className="min-h-[calc(100vh-5rem)] bg-transparent text-white flex flex-col">
+    <div className="min-h-[calc(100dvh-5rem)] bg-transparent text-white flex flex-col">
       {/* Header & Clustered Filter Bar */}
       <section className="bg-transparent pt-3 relative z-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-3">
@@ -1298,7 +1303,7 @@ export const CourtMapPage: React.FC = () => {
       {/* Map + Sidebar Container (no backdrop-blur on immediate map ancestor so fixed fullscreen never traps) */}
       <section className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 lg:py-5">
         <div
-          className={`flex flex-col lg:flex-row lg:h-[calc(100vh-15.5rem)] lg:min-h-[580px] rounded-2xl lg:rounded-3xl bg-white/[0.04] border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.35)] relative ${
+          className={`flex flex-col lg:flex-row lg:h-[calc(100dvh-15.5rem)] lg:min-h-[580px] rounded-2xl lg:rounded-3xl bg-white/[0.04] border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.35)] relative ${
             isFullscreen ? '' : 'overflow-hidden'
           }`}
         >
@@ -1509,7 +1514,7 @@ export const CourtMapPage: React.FC = () => {
             className={`fixed inset-0 bg-black/65 transition-opacity duration-300 ease-out ${isSheetOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
           />
           <div
-            className={`fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] rounded-t-3xl overflow-hidden border-t border-white/15 bg-[#0B0D12]/95 backdrop-blur-2xl flex flex-col transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] rounded-t-3xl overflow-hidden overscroll-contain border-t border-white/15 bg-[#0B0D12]/95 backdrop-blur-2xl flex flex-col transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               isSheetOpen ? 'translate-y-0' : 'translate-y-full'
             }`}
           >
@@ -1528,7 +1533,7 @@ export const CourtMapPage: React.FC = () => {
             onClick={() => setFilterSheetOpen(false)}
             className="fixed inset-0 bg-black/65"
           />
-          <div className="fixed inset-x-0 bottom-0 z-[960] rounded-t-3xl bg-[#0B0D12]/95 backdrop-blur-2xl border-t border-white/15 max-h-[82dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-5 shadow-2xl">
+          <div className="fixed inset-x-0 bottom-0 z-[960] rounded-t-3xl bg-[#0B0D12]/95 backdrop-blur-2xl border-t border-white/15 max-h-[82dvh] overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-5 shadow-2xl">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="w-4 h-4 text-orange-400" />

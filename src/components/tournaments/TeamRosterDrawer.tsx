@@ -84,7 +84,7 @@ export const TeamRosterDrawer: React.FC<TeamRosterDrawerProps> = ({
         type="button"
         aria-label="Close team roster drawer"
         onClick={onClose}
-        className="absolute inset-0 bg-black/75 backdrop-blur-sm cursor-default"
+        className="absolute inset-0 bg-black/80 cursor-default"
       />
 
       <aside className="relative w-full max-w-lg h-full bg-[#0B0D12]/90 backdrop-blur-2xl border-l border-white/15 shadow-2xl flex flex-col text-white overflow-hidden animate-in slide-in-from-right duration-200">
@@ -180,6 +180,8 @@ export const TeamRosterDrawer: React.FC<TeamRosterDrawerProps> = ({
                           <img
                             src={optimizeCloudinaryUrl(pl.avatarUrl, 'thumb')}
                             alt={pl.fullName}
+                            loading="lazy"
+                            decoding="async"
                             className="w-10 h-10 rounded-xl object-cover object-top border border-slate-700 shrink-0"
                           />
                         ) : (

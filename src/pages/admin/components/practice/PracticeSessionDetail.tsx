@@ -9,6 +9,7 @@ import type {
 } from '../../../../types';
 import { normalizePracticeName } from '../../../../shared/practiceKey';
 import { matchAndScorePlayer } from '../../../../utils/vietnameseSearch';
+import { optimizeCloudinaryUrl } from '../../../../utils/cloudinary';
 import {
   PRACTICE_POSITION_SHORT, PRACTICE_STATUS_LABEL, type SessionStats, formatDateDdMmYyyy,
   formatPracticeDateVi, formatPracticeRosterZaloText, formatVnd, renderPracticeRosterToClipboardPng,
@@ -422,7 +423,7 @@ export const PracticeSessionDetail: React.FC<PracticeSessionDetailProps> = React
                       <tr key={att.id} className={`transition-colors ${isDropped ? 'bg-white/[0.015] opacity-70' : 'hover:bg-white/[0.03]'}`}>
                         <td className="py-2.5 px-3 font-bold text-slate-400">{idx + 1}</td>
                         <td className="py-2.5 px-2 text-center">
-                          {avatarUrl ? <img src={avatarUrl} alt={att.fullName} loading="lazy" className="w-8 h-8 rounded-full object-cover border border-white/15 mx-auto" /> : <span className="inline-block w-8 h-8 rounded-full border border-dashed border-white/10 mx-auto align-middle" title="Chưa có trong Squad" />}
+                          {avatarUrl ? <img src={optimizeCloudinaryUrl(avatarUrl, 'thumb')} alt={att.fullName} loading="lazy" decoding="async" className="w-8 h-8 rounded-full object-cover border border-white/15 mx-auto" /> : <span className="inline-block w-8 h-8 rounded-full border border-dashed border-white/10 mx-auto align-middle" title="Chưa có trong Squad" />}
                         </td>
                         <td className="py-2.5 px-2 text-center">
                           {isSuperAdmin ? (
@@ -487,7 +488,7 @@ export const PracticeSessionDetail: React.FC<PracticeSessionDetailProps> = React
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-[11px] font-bold text-slate-500">#{idx + 1}</span>
-                          {avatarUrl && <img src={avatarUrl} alt={att.fullName} loading="lazy" className="w-7 h-7 rounded-full object-cover border border-white/15 shrink-0" />}
+                          {avatarUrl && <img src={optimizeCloudinaryUrl(avatarUrl, 'thumb')} alt={att.fullName} loading="lazy" decoding="async" className="w-7 h-7 rounded-full object-cover border border-white/15 shrink-0" />}
                           <FlagChip code={flagCode} compact />
                           <span className={`text-xs font-bold ${isDropped ? 'line-through text-slate-400' : 'text-white'}`}>{att.fullName}</span>
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-300">{PRACTICE_POSITION_SHORT[att.desiredPosition]}</span>
@@ -522,7 +523,7 @@ export const PracticeSessionDetail: React.FC<PracticeSessionDetailProps> = React
                       <div key={att.id} className="dva-glass-card rounded-2xl px-3.5 py-2.5 border-amber-400/25 flex flex-wrap items-center justify-between gap-2.5 text-xs">
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-200 border border-amber-400/40 shrink-0">DỰ BỊ #{wIdx + 1}</span>
-                          {avatarUrl && <img src={avatarUrl} alt={att.fullName} loading="lazy" className="w-7 h-7 rounded-full object-cover border border-white/15 shrink-0" />}
+                          {avatarUrl && <img src={optimizeCloudinaryUrl(avatarUrl, 'thumb')} alt={att.fullName} loading="lazy" decoding="async" className="w-7 h-7 rounded-full object-cover border border-white/15 shrink-0" />}
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-bold text-white truncate">{att.fullName}</span>

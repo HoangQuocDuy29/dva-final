@@ -273,7 +273,7 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/80">
       <div className="w-full max-w-3xl dva-glass-modal text-white flex flex-col max-h-[90dvh] overflow-hidden">
         {/* Header */}
         <div className="bg-white/[0.03] px-5 sm:px-6 py-4 border-b border-white/10 flex items-center justify-between shrink-0">

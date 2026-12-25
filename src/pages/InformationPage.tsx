@@ -56,7 +56,7 @@ export const InformationPage: React.FC = () => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#0B0F19] text-white py-12 overflow-x-hidden">
+    <div className="min-h-screen bg-[#0B0F19] text-white py-12 overflow-x-clip">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
         
         {/* Header */}
@@ -74,7 +74,7 @@ export const InformationPage: React.FC = () => {
 
         {/* FEATURED SUB-PAGE NAVIGATION CARD: DVA SQUAD TRY-OUT PROGRAM */}
         <section className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#161F30] via-[#1C1428] to-[#161F30] border-2 border-orange-500/40 p-6 sm:p-7 shadow-2xl">
-          <div className="absolute -right-12 -top-12 w-56 h-56 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="hidden md:block absolute -right-12 -top-12 w-56 h-56 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="space-y-2.5 max-w-2xl">
               <div className="flex flex-wrap items-center gap-2">
@@ -518,8 +518,8 @@ export const InformationPage: React.FC = () => {
         {/* SECTION 5: CALL-TO-ACTION (CTA) BANNER */}
         <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#161F30] via-[#1A1225] to-[#0E1524] border border-orange-500/30 p-8 sm:p-12 shadow-2xl shadow-orange-950/20 text-center">
           {/* Background Ambient Glow Effects */}
-          <div className="absolute top-0 right-1/4 w-72 sm:w-96 h-72 sm:h-96 bg-red-600/10 rounded-full blur-3xl pointer-events-none -z-0" />
-          <div className="absolute bottom-0 left-1/4 w-72 sm:w-96 h-72 sm:h-96 bg-orange-500/10 rounded-full blur-3xl pointer-events-none -z-0" />
+          <div className="hidden md:block absolute top-0 right-1/4 w-72 sm:w-96 h-72 sm:h-96 bg-red-600/10 rounded-full blur-3xl pointer-events-none -z-0" />
+          <div className="hidden md:block absolute bottom-0 left-1/4 w-72 sm:w-96 h-72 sm:h-96 bg-orange-500/10 rounded-full blur-3xl pointer-events-none -z-0" />
 
           <div className="relative z-10 max-w-2xl mx-auto space-y-5">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-orange-500/10 border border-orange-500/30 text-orange-400 text-xs font-bold uppercase tracking-wider">

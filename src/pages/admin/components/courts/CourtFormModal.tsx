@@ -7,6 +7,7 @@ import {
 } from '../../../../utils/cloudinary';
 import { useAdminDashboard } from '../../context/AdminDashboardContext';
 import { WeeklyScheduleEditor } from './WeeklyScheduleEditor';
+import { optimizeCloudinaryUrl } from '../../../../utils/cloudinary';
 
 export interface CourtFormModalProps {
   isOpen: boolean;
@@ -241,8 +242,10 @@ export const CourtFormModal: React.FC<CourtFormModalProps> = ({
             <div className="flex items-center gap-3">
               {courtForm.imageUrl && (
                 <img
-                  src={courtForm.imageUrl}
+                  src={optimizeCloudinaryUrl(courtForm.imageUrl, 'thumb')}
                   alt="Court Preview"
+                  loading="lazy"
+                  decoding="async"
                   className="w-16 h-12 rounded-2xl object-cover border border-white/15 shrink-0 bg-white/[0.04]"
                 />
               )}
