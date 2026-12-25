@@ -1,18 +1,26 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Send, X, AlertCircle, Loader2, CheckCircle2, AlertTriangle, MailPlus } from 'lucide-react';
-import { GuestSessionPayload } from '../../../types';
-import { adminService, trainingService } from '../../../services/api';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Send, X, AlertCircle, Loader2, CheckCircle2, AlertTriangle, MailPlus, Search } from 'lucide-react';
+import { GuestSessionPayload, normalizeGuestPhone } from '../../../types';
+import { adminService, memberService, trainingService } from '../../../services/api';
+import { normalizeSearchText } from '../../../utils/vietnameseSearch';
 import { useAdminDashboard } from '../context/AdminDashboardContext';
 import { createDefaultGuestForm, createGuestFormFromSession } from '../constants';
 
+type AutofillItem = { key: string; source: 'TRYOUT' | 'GUEST'; fullName: string; email: string; phone: string; height?: number; weight?: number; position?: string; level?: string; jersey?: number };
+const POS_RULES: readonly [RegExp, string][] = [[/outside|chu cong|\boh\b/, 'OH'], [/middle|phu cong|\bmb\b/, 'MB'], [/opposite|doi chuyen|\bopp?\b/, 'OP'], [/setter|chuyen hai|\bs\b/, 'S'], [/libero|\bl\b/, 'L']];
+const mapPos = (v?: string | null) => { const n = normalizeSearchText(String(v || '')); return POS_RULES.find(([re]) => re.test(n))?.[1] || null; };
+const mapLvl = (v?: string | null) => { const n = normalizeSearchText(String(v || '')); return /senior|doi 1|advanced/.test(n) ? 'Senior' : /junior|ban chuyen|intermediate/.test(n) ? 'Junior' : /youth|kid|tuyen tre|development/.test(n) ? 'Youth' : /all|moi cap/.test(n) ? 'All Levels' : null; };
+
 export const GuestSessionEmailModal: React.FC = () => {
   const {
+    isSuperAdmin,
     isGuestModalOpen,
     closeGuestModal,
     guestModalPrefill,
     guestModalError,
     setGuestModalError,
-    setData: { setGuestSessions, setTrainingRegs },
+    data: { applications, guestSessions, loadedScopes },
+    setData: { setApplications, setGuestSessions, setTrainingRegs },
     notify,
   } = useAdminDashboard();
   const sourceRegId = guestModalPrefill?.id?.startsWith('reg:') ? guestModalPrefill.id.slice(4) : null;
@@ -20,20 +28,71 @@ export const GuestSessionEmailModal: React.FC = () => {
   const [isSendingGuestMail, setIsSendingGuestMail] = useState(false);
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
   const [guestForm, setGuestForm] = useState<GuestSessionPayload>(createDefaultGuestForm);
+  const [quickQuery, setQuickQuery] = useState('');
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickPicked, setQuickPicked] = useState(false);
   const dateInputRef = useRef<HTMLInputElement>(null);
+  const quickBoxRef = useRef<HTMLDivElement>(null);
+  const appsLoadedRef = useRef(false);
 
   // Reset the form on every open: blank for "+ New Guest Email", pre-filled for re-book.
   useEffect(() => {
     if (!isGuestModalOpen) return;
-    setDuplicateWarning(null);
-    setGuestForm(
-      guestModalPrefill ? createGuestFormFromSession(guestModalPrefill) : createDefaultGuestForm()
-    );
+    setDuplicateWarning(null); setQuickQuery(''); setQuickOpen(false); setQuickPicked(false);
+    setGuestForm(guestModalPrefill ? createGuestFormFromSession(guestModalPrefill) : createDefaultGuestForm());
+    if (isSuperAdmin && applications.length === 0 && !loadedScopes.has('APPLICATIONS') && !appsLoadedRef.current) {
+      appsLoadedRef.current = true;
+      memberService.getApplications().then((r) => { if (Array.isArray(r) && r.length) setApplications(r); }).catch(() => { appsLoadedRef.current = false; });
+    }
     if (guestModalPrefill) {
       const t = window.setTimeout(() => dateInputRef.current?.focus(), 60);
       return () => window.clearTimeout(t);
     }
-  }, [isGuestModalOpen, guestModalPrefill]);
+  }, [isGuestModalOpen, guestModalPrefill, isSuperAdmin, applications.length, loadedScopes, setApplications]);
+
+  useEffect(() => {
+    if (!quickOpen) return;
+    const onDown = (e: MouseEvent) => { if (!quickBoxRef.current?.contains(e.target as Node)) setQuickOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setQuickOpen(false); };
+    document.addEventListener('mousedown', onDown); document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [quickOpen]);
+
+  const candidates = useMemo<AutofillItem[]>(() => {
+    const out: AutofillItem[] = [];
+    const byKey = new Map<string, AutofillItem>();
+    const add = (c: AutofillItem) => {
+      const em = c.email.trim().toLowerCase(), ph = normalizeGuestPhone(c.phone);
+      const hit = (em && byKey.get(`e:${em}`)) || (ph.length >= 8 && byKey.get(`p:${ph}`)) || undefined;
+      if (hit) {
+        hit.email ||= c.email; hit.phone ||= c.phone; hit.height ||= c.height; hit.weight ||= c.weight;
+        hit.position ||= c.position; hit.level ||= c.level; hit.jersey ||= c.jersey; return;
+      }
+      out.push(c);
+      if (em) byKey.set(`e:${em}`, c);
+      if (ph.length >= 8) byKey.set(`p:${ph}`, c);
+    };
+    for (const a of applications) if (a?.fullName) add({ key: `t:${a.id}`, source: 'TRYOUT', fullName: a.fullName.trim(), email: (a.gmail || '').trim(), phone: (a.zalo || '').trim(), height: a.height > 0 ? a.height : undefined, weight: a.weight > 0 ? a.weight : undefined, position: a.position, level: a.level, jersey: a.desiredJerseyNumber > 0 ? a.desiredJerseyNumber : undefined });
+    for (const g of guestSessions) if (g?.guestName) add({ key: `g:${g.id}`, source: 'GUEST', fullName: g.guestName.trim(), email: (g.guestEmail || '').trim(), phone: (g.phone || '').trim(), height: g.height && g.height > 0 ? g.height : undefined, weight: g.weight && g.weight > 0 ? g.weight : undefined, position: g.position, level: g.level });
+    return out;
+  }, [applications, guestSessions]);
+
+  const matches = useMemo(() => {
+    const raw = quickQuery.trim();
+    if (!raw) return candidates.slice(0, 7);
+    const q = normalizeSearchText(raw), qPh = normalizeGuestPhone(raw), qNum = raw.replace(/^#/, '');
+    return candidates.filter((c) => normalizeSearchText(c.fullName).includes(q) || c.email.toLowerCase().includes(raw.toLowerCase()) || (qPh.length >= 2 && normalizeGuestPhone(c.phone).includes(qPh)) || (c.jersey !== undefined && /^\d+$/.test(qNum) && String(c.jersey) === qNum)).slice(0, 7);
+  }, [candidates, quickQuery]);
+
+  const applyCandidate = (c: AutofillItem) => {
+    setGuestForm((p) => ({ ...p, fullName: c.fullName, guestEmail: c.email, phone: c.phone, height: c.height ? String(c.height) : '', weight: c.weight ? String(c.weight) : '', position: mapPos(c.position) || p.position, level: mapLvl(c.level) || p.level }));
+    setQuickQuery(c.fullName); setQuickPicked(true); setQuickOpen(false); setGuestModalError(null);
+  };
+  const clearCandidate = () => {
+    setQuickQuery(''); setQuickOpen(false);
+    if (quickPicked) setGuestForm((p) => ({ ...p, fullName: '', guestEmail: '', phone: '', height: '', weight: '', position: 'OH', level: 'Junior' }));
+    setQuickPicked(false);
+  };
 
   const rebookHighlight = guestModalPrefill
     ? 'rounded-2xl p-3 -mx-1 bg-violet-500/[0.06] ring-1 ring-violet-400/30'
@@ -207,6 +266,34 @@ export const GuestSessionEmailModal: React.FC = () => {
         )}
 
         <form onSubmit={handleSendGuestSessionEmail} className="space-y-4">
+          <div ref={quickBoxRef} className="relative rounded-2xl bg-white/[0.03] border border-white/10 p-3 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-bold text-slate-200">Điền nhanh từ danh sách Tryout / Khách cũ <span className="font-normal text-slate-500">(tùy chọn)</span></label>
+              {(quickQuery || quickPicked) && (
+                <button type="button" onClick={clearCandidate} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/[0.06] hover:bg-white/15 text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer"><X className="w-3 h-3" />Xóa</button>
+              )}
+            </div>
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" />
+              <input type="text" value={quickQuery} onFocus={() => setQuickOpen(true)} onChange={(e) => { setQuickQuery(e.target.value); setQuickOpen(true); }} placeholder="Tìm theo tên, SĐT, email hoặc số áo..." className="w-full dva-glass-input pl-8.5 pr-3 py-2 text-xs" />
+            </div>
+            {quickOpen && (
+              <div className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-2xl bg-[#0E1118]/98 border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.85)] max-h-60 overflow-y-auto overscroll-contain p-1.5 space-y-0.5">
+                {matches.length === 0 ? (
+                  <div className="px-3 py-2 text-[11px] text-slate-400 text-center">Không tìm thấy — bạn có thể nhập tay bên dưới.</div>
+                ) : matches.map((c) => (
+                  <button key={c.key} type="button" onClick={() => applyCandidate(c)} className="w-full text-left px-3 py-2 rounded-xl hover:bg-white/[0.08] transition-colors cursor-pointer space-y-0.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-white truncate">{c.fullName}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${c.source === 'TRYOUT' ? 'bg-sky-500/15 text-sky-300 border-sky-400/35' : 'bg-purple-500/15 text-purple-200 border-purple-400/35'}`}>{c.source === 'TRYOUT' ? 'Tryout' : 'Guest cũ'}</span>
+                    </div>
+                    <div className="text-[11px] text-slate-400 truncate">{[c.email, c.phone, mapPos(c.position) || c.position, c.jersey ? `#${c.jersey}` : ''].filter(Boolean).join(' • ')}</div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* Họ tên & Email */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
