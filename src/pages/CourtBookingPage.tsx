@@ -17,6 +17,7 @@ import {
   Info,
   RefreshCw,
   Lock,
+  Link2,
   ChevronRight,
   MapPin
 } from 'lucide-react';
@@ -37,6 +38,7 @@ import { optimizeCloudinaryUrl } from '../utils/cloudinary';
 import { VietQRModal } from '../components/common/VietQRModal';
 import { ContactBanner } from '../components/common/ContactBanner';
 import { CommercePauseBanner } from '../components/common/CommercePauseBanner';
+import { TermsConsentCheckbox } from '../components/TermsConsentCheckbox';
 import { ConnectionRetryCard } from '../components/common/GlassLoading';
 import { useSystemStatus } from '../context/SystemStatusContext';
 import { useSafariResumeRefresh } from '../utils/safariLifecycle';
@@ -102,7 +104,11 @@ const GLASS_SELECTED = 'border-orange-500/70 bg-orange-500/[0.08]';
 const CourtBookingContent: React.FC = () => {
   const { commercePaused, message: commercePauseMessage } = useSystemStatus();
   const [searchParams] = useSearchParams();
-  const paramCourtId = searchParams.get('courtId');
+  const paramCourt = (searchParams.get('court') || searchParams.get('courtId') || '').trim();
+  const paramSubCourt = (searchParams.get('subCourt') || searchParams.get('sub') || '').trim().replace(/^court\s+/i, 'Sân ');
+  const paramDate = (searchParams.get('date') || '').trim();
+  const paramTime = (searchParams.get('slots') || searchParams.get('time') || '').trim();
+  const paramAutoScroll = searchParams.get('autoScroll') === '1' || searchParams.get('autoScroll') === 'true';
 
   // Real-time current date helper
   const getTodayDateString = () => {
@@ -145,15 +151,25 @@ const CourtBookingContent: React.FC = () => {
   const [isLoadingCourts, setIsLoadingCourts] = useState<boolean>(() => !initialCourtsCache);
   const [courtsLoadError, setCourtsLoadError] = useState<string | null>(null);
   const [selectedCourtId, setSelectedCourtId] = useState<string>(() => {
-    if (paramCourtId) return paramCourtId;
     const cachedActive = initialCourtsCache?.data.filter((fc) => fc.isActive !== false) ?? [];
+    if (paramCourt) {
+      const hit = cachedActive.find((c) => c.id === paramCourt || c.code?.toLowerCase() === paramCourt.toLowerCase());
+      return hit ? hit.id : paramCourt;
+    }
     return cachedActive[0]?.id || '';
   });
   const courtsLoadedRef = useRef(Boolean(initialCourtsCache && !initialCourtsCache.isStale));
 
-  const [bookingDate, setBookingDate] = useState<string>(todayStr);
+  const [bookingDate, setBookingDate] = useState<string>(() =>
+    /^\d{4}-\d{2}-\d{2}$/.test(paramDate) && paramDate >= todayStr ? paramDate : todayStr
+  );
   const [existingBookings, setExistingBookings] = useState<Booking[]>([]);
   const [closedSlots, setClosedSlots] = useState<ClosedSlot[]>([]);
+  const [realtimeLoadedKey, setRealtimeLoadedKey] = useState<string>('');
+  const [prefillNotice, setPrefillNotice] = useState<{ type: 'ready' | 'unavailable'; text: string } | null>(null);
+  const [copiedShareLink, setCopiedShareLink] = useState(false);
+  const prefillDoneRef = useRef(false);
+  const contactSectionRef = useRef<HTMLDivElement | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const selectedCourt: Court | undefined = courts.find((c) => c.id === selectedCourtId) || courts[0];
@@ -169,7 +185,7 @@ const CourtBookingContent: React.FC = () => {
   }, [selectedCourt]);
 
   const hasSubCourts = subCourts.length > 0;
-  const [selectedSubCourt, setSelectedSubCourt] = useState<string>('Sân A');
+  const [selectedSubCourt, setSelectedSubCourt] = useState<string>(() => paramSubCourt || 'Sân A');
 
   // Synchronize default subCourt when court changes
   useEffect(() => {
@@ -264,6 +280,8 @@ const CourtBookingContent: React.FC = () => {
     }
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [termsAgreed, setTermsAgreed] = useState(false);
+  const [termsError, setTermsError] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successReceipt, setSuccessReceipt] = useState<Booking | null>(null);
 
@@ -288,9 +306,10 @@ const CourtBookingContent: React.FC = () => {
       setCourts(activeCourts);
       courtsLoadedRef.current = true;
       if (activeCourts.length > 0) {
-        setSelectedCourtId((prev) =>
-          prev && activeCourts.some((c) => c.id === prev) ? prev : activeCourts[0].id
-        );
+        setSelectedCourtId((prev) => {
+          const hit = activeCourts.find((c) => c.id === prev || (prev && c.code?.toLowerCase() === prev.toLowerCase()));
+          return hit ? hit.id : activeCourts[0].id;
+        });
       }
     } catch (err: any) {
       console.warn('Courts load notice:', err);
@@ -316,6 +335,7 @@ const CourtBookingContent: React.FC = () => {
       ]);
       setExistingBookings(Array.isArray(fetchedBookings) ? fetchedBookings : []);
       setClosedSlots(Array.isArray(fetchedClosed) ? fetchedClosed : []);
+      setRealtimeLoadedKey(`${selectedCourtId}|${bookingDate}`);
     } catch (err) {
       console.warn('Real-time sync notice:', err);
     } finally {
@@ -413,6 +433,33 @@ const CourtBookingContent: React.FC = () => {
     return 'AVAILABLE';
   };
 
+  // One-shot URL pre-fill hydration ONLY after live availability has loaded (never selects unavailable/booked slots)
+  useEffect(() => {
+    if (!paramTime || prefillDoneRef.current || !selectedCourt || selectedCourt.id !== selectedCourtId || realtimeLoadedKey !== `${selectedCourtId}|${bookingDate}`) return;
+    prefillDoneRef.current = true;
+    const freeSlot = paramTime.split(',').map((t) => t.trim()).filter(Boolean)
+      .map((tok) => { const r = parseSlotLabel(tok); return availableSlots.find((s) => (r ? s.start === r.start && s.end === r.end : s.start === tok.padStart(5, '0') || s.label === tok)); })
+      .find((s): s is CourtTimeSlot => s !== undefined && getSlotStatus(s) === 'AVAILABLE');
+    if (freeSlot) {
+      setSelectedSlotObj({ ...freeSlot, subCourt: hasSubCourts ? selectedSubCourt : undefined });
+      setPrefillNotice({ type: 'ready', text: 'Đã chọn sẵn lịch sân cho bạn — vui lòng kiểm tra lại và điền thông tin để nhận mã VietQR.' });
+      if (paramAutoScroll) window.setTimeout(() => contactSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+    } else {
+      setSelectedSlotObj(null);
+      setPrefillNotice({ type: 'unavailable', text: `Khung giờ trong link (${paramTime}) hiện đã có người đặt hoặc tạm đóng. Vui lòng chọn khung giờ khác còn trống.` });
+    }
+  }, [paramTime, paramAutoScroll, selectedCourt, selectedCourtId, bookingDate, realtimeLoadedKey, availableSlots, existingBookings, closedSlots, hasSubCourts, selectedSubCourt]);
+
+  const handleCopyBookingLink = () => {
+    if (!selectedCourt || !selectedSlotObj) return;
+    const params = new URLSearchParams({ court: selectedCourt.id, ...(hasSubCourts && selectedSubCourt ? { subCourt: selectedSubCourt } : {}), date: bookingDate, time: `${selectedSlotObj.start}-${selectedSlotObj.end}`, autoScroll: '1' });
+    const url = `${window.location.origin}/services/court-booking?${params.toString()}`;
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).catch(() => {});
+    else { const ta = document.createElement('textarea'); ta.value = url; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); }
+    setCopiedShareLink(true);
+    window.setTimeout(() => setCopiedShareLink(false), 2500);
+  };
+
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
@@ -447,6 +494,11 @@ const CourtBookingContent: React.FC = () => {
       return;
     }
 
+    if (!termsAgreed) {
+      setTermsError(true);
+      return;
+    }
+
     // Verify slot is not closed by admin
     const currentStatus = getSlotStatus(selectedSlotObj);
     if (currentStatus === 'CLOSED') {
@@ -474,6 +526,8 @@ const CourtBookingContent: React.FC = () => {
       setExistingBookings((prev) => [finalBooking, ...prev.filter(b => b.id !== finalBooking.id)]);
       setActiveBooking(finalBooking);
       setShowQRModal(true);
+      setTermsAgreed(false);
+      setTermsError(false);
       try {
         sessionStorage.setItem('dva_active_booking', JSON.stringify(finalBooking));
       } catch {
@@ -1028,6 +1082,12 @@ const CourtBookingContent: React.FC = () => {
               </div>
             )}
 
+            {prefillNotice?.type === 'unavailable' && (
+              <div role="alert" className="mb-4 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/40 text-amber-200 text-xs font-semibold flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" /><span>{prefillNotice.text}</span>
+              </div>
+            )}
+
             {/* Available Sessions Grid */}
             {isLoadingCourts ? (
               <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
@@ -1073,6 +1133,7 @@ const CourtBookingContent: React.FC = () => {
                           ? null
                           : { ...slot, subCourt: hasSubCourts ? selectedSubCourt : undefined }
                       );
+                      setPrefillNotice((prev) => (prev?.type === 'unavailable' ? null : prev));
                     }}
                     className={`p-3 sm:p-4 rounded-2xl border text-left relative overflow-hidden w-full min-w-0 flex flex-col justify-between ${
                       isSelected
@@ -1230,7 +1291,12 @@ const CourtBookingContent: React.FC = () => {
             </div>
 
             {/* Customer Inputs */}
-            <div className="border-t border-white/10 pt-5 space-y-4">
+            <div ref={contactSectionRef} className="border-t border-white/10 pt-5 space-y-4 scroll-mt-24">
+              {prefillNotice?.type === 'ready' && (
+                <div role="status" className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/35 text-emerald-200 text-xs font-semibold flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" /><span>{prefillNotice.text}</span>
+                </div>
+              )}
               <h3 className="font-bold text-xs text-white uppercase tracking-wider">
                 Booking Contact Information:
               </h3>
@@ -1299,9 +1365,15 @@ const CourtBookingContent: React.FC = () => {
           <div className="lg:col-span-5 space-y-4">
             
             <div className={`${GLASS_PANEL} p-6 sm:p-8 space-y-5`}>
-              <h3 className="font-heading font-extrabold text-base text-white border-b border-white/[0.08] pb-3">
-                Order Summary & Checkout
-              </h3>
+              <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+                <h3 className="font-heading font-extrabold text-base text-white">Order Summary & Checkout</h3>
+                {selectedSlotObj && selectedCourt && (
+                  <button type="button" onClick={handleCopyBookingLink} className={`px-3 py-1.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${copiedShareLink ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-white/[0.06] border-white/15 hover:bg-white/[0.12] text-orange-300 hover:text-white'}`}>
+                    {copiedShareLink ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                    <span>{copiedShareLink ? 'Đã copy link!' : 'Copy Link gửi khách'}</span>
+                  </button>
+                )}
+              </div>
 
               <div className="space-y-3 text-xs">
                 
@@ -1394,11 +1466,17 @@ const CourtBookingContent: React.FC = () => {
                     <div>Beneficiary: <strong className="text-white">HOANG QUOC DUY</strong></div>
                   </div>
 
+                  <TermsConsentCheckbox
+                    checked={termsAgreed}
+                    onChange={(v) => { setTermsAgreed(v); if (v) setTermsError(false); }}
+                    error={termsError}
+                  />
+
                   <button
                     type="submit"
-                    disabled={isSubmitting || selectedCourtIsMaintenance || !selectedCourt || isLoadingCourts}
+                    disabled={isSubmitting || selectedCourtIsMaintenance || !selectedCourt || isLoadingCourts || !termsAgreed}
                     className={`w-full py-4 px-6 rounded-2xl font-bold text-sm text-white transition-all flex items-center justify-center gap-2 ${
-                      selectedCourtIsMaintenance || !selectedCourt || isLoadingCourts
+                      selectedCourtIsMaintenance || !selectedCourt || isLoadingCourts || !termsAgreed
                         ? 'bg-slate-800 border border-slate-700 text-slate-400 cursor-not-allowed opacity-75'
                         : 'bg-gradient-to-r from-red-600 to-orange-500 hover:brightness-110 shadow-lg shadow-red-900/40 cursor-pointer'
                     }`}

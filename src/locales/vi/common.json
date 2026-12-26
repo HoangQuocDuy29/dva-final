@@ -66,5 +66,15 @@
     "cancel": "Hủy",
     "confirm": "Xác nhận",
     "close": "Đóng"
+  },
+  "termsConsent": {
+    "prefix": "Tôi đã đọc và đồng ý với ",
+    "terms": "Điều khoản sử dụng",
+    "comma": ", ",
+    "privacy": "Chính sách bảo mật",
+    "and": " và ",
+    "refund": "Chính sách hoàn/hủy",
+    "suffix": " của DVA Volleyball Club.",
+    "required": "Vui lòng tích đồng ý điều khoản và chính sách trước khi tiếp tục."
   }
 }

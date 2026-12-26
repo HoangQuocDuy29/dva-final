@@ -21,6 +21,7 @@ import { VolleyballPosition, PlayerGender, PlayerLevel, RotationKnowledge, Membe
 import { ApiError, memberService, googleScriptSyncService } from '../services/api';
 import { useSystemStatus } from '../context/SystemStatusContext';
 import { XmasButtonSnowRim, XmasCardSnowCap, XmasFrostCorners, XmasMerryTag, XmasSubmitAntlers } from '../components/common/SeasonalOverlay';
+import { TermsConsentCheckbox } from '../components/TermsConsentCheckbox';
 
 type PageLang = 'vi' | 'en';
 
@@ -664,6 +665,8 @@ export const MemberRegisterPage: React.FC = () => {
       return null;
     }
   });
+  const [termsAgreed, setTermsAgreed] = useState(false);
+  const [termsError, setTermsError] = useState(false);
 
   const getFieldLabel = (field: FormField): string =>
     copy.labels[field].replace(/\s*\*$/, '').trim();
@@ -987,6 +990,11 @@ export const MemberRegisterPage: React.FC = () => {
       return;
     }
 
+    if (!termsAgreed) {
+      setTermsError(true);
+      return;
+    }
+
     setFieldErrors({});
     setFormAlert(null);
     setSubmitErrorDetail(null);
@@ -1016,6 +1024,8 @@ export const MemberRegisterPage: React.FC = () => {
         instagram: cleanInstagram ? cleanInstagram : 'None',
       });
       setSubmittedApp(created);
+      setTermsAgreed(false);
+      setTermsError(false);
       try {
         sessionStorage.setItem('dva_submitted_app', JSON.stringify(created));
       } catch {
@@ -1995,13 +2005,19 @@ export const MemberRegisterPage: React.FC = () => {
           )}
 
           {/* Submit Button */}
-          <div className="space-y-2.5">
+          <div className="space-y-3">
+            <TermsConsentCheckbox
+              lang={lang}
+              checked={termsAgreed}
+              onChange={(v) => { setTermsAgreed(v); if (v) setTermsError(false); }}
+              error={termsError}
+            />
             <div className="relative">
               {isXmas && <XmasButtonSnowRim />}
               <button
                 type="submit"
-                disabled={isSubmitting}
-                className={`group/submit relative overflow-hidden w-full flex items-center justify-center gap-3 py-3.5 px-6 rounded-full text-white active:scale-[0.98] transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:pointer-events-none ${
+                disabled={isSubmitting || !termsAgreed}
+                className={`group/submit relative overflow-hidden w-full flex items-center justify-center gap-3 py-3.5 px-6 rounded-full text-white active:scale-[0.98] transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none ${
                   isXmas
                     ? 'bg-gradient-to-r from-[#991B1B] via-[#C2410C] to-[#D97706] hover:brightness-110 border border-amber-200/35 shadow-[inset_0_1px_0_rgba(254,243,199,0.38),0_10px_30px_rgba(217,119,6,0.36)]'
                     : 'bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_28px_rgba(249,115,22,0.35)]'

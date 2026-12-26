@@ -13,6 +13,7 @@ import {
 import { VolleyballPosition } from '../../types';
 import { tournamentService } from '../../services/api';
 import { CountrySelect } from '../common/CountrySelect';
+import { TermsConsentCheckbox } from '../TermsConsentCheckbox';
 
 interface TournamentPlayerJoinViewProps {
   tournamentSlug: string;
@@ -51,6 +52,8 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
   const [guardianName, setGuardianName] = useState('');
   const [guardianPhone, setGuardianPhone] = useState('');
   const [waiverAccepted, setWaiverAccepted] = useState(false);
+  const [termsAgreed, setTermsAgreed] = useState(false);
+  const [termsError, setTermsError] = useState(false);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
@@ -120,6 +123,10 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
     }
     if (!waiverAccepted) {
       setSubmitError('Please confirm the Health Declaration & Liability Waiver to continue.');
+      return;
+    }
+    if (!termsAgreed) {
+      setTermsError(true);
       return;
     }
 
@@ -460,10 +467,17 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                 </span>
               </label>
 
+              {/* Terms & Policy Consent (online.gov.vn compliance) */}
+              <TermsConsentCheckbox
+                checked={termsAgreed}
+                onChange={(v) => { setTermsAgreed(v); if (v) setTermsError(false); }}
+                error={termsError}
+              />
+
               <button
                 type="submit"
-                disabled={submitting || !waiverAccepted}
-                className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg cursor-pointer disabled:opacity-50"
+                disabled={submitting || !waiverAccepted || !termsAgreed}
+                className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                 <span>Submit Athlete Registration</span>

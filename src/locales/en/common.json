@@ -66,5 +66,15 @@
     "cancel": "Cancel",
     "confirm": "Confirm",
     "close": "Close"
+  },
+  "termsConsent": {
+    "prefix": "I have read and agree to the ",
+    "terms": "Terms of Use",
+    "comma": ", ",
+    "privacy": "Privacy Policy",
+    "and": " and ",
+    "refund": "Refund & Cancellation Policy",
+    "suffix": " of DVA Volleyball Club.",
+    "required": "Please agree to the terms and policies before continuing."
   }
 }

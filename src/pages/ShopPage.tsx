@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { ConnectionRetryCard, SlowServerPill } from '../components/common/GlassLoading';
 import { CommercePauseBanner } from '../components/common/CommercePauseBanner';
+import { TermsConsentCheckbox } from '../components/TermsConsentCheckbox';
 import { useSystemStatus } from '../context/SystemStatusContext';
 import { onSpotlightMove, Reveal } from '../components/ui/Reveal';
 import { useSafariResumeRefresh } from '../utils/safariLifecycle';
@@ -546,6 +547,8 @@ export const ShopPage: React.FC = () => {
   // Buy Now Checkout Modal State
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
   const [checkoutStep, setCheckoutStep] = useState<'FORM' | 'PAYMENT' | 'CONFIRMED'>('FORM');
+  const [termsAgreed, setTermsAgreed] = useState(false);
+  const [termsError, setTermsError] = useState(false);
 
   // Checkout Form Fields
   const [selectedSize, setSelectedSize] = useState<string>('L');
@@ -766,6 +769,8 @@ export const ShopPage: React.FC = () => {
     setFormError(null);
     setCreatedOrder(null);
     setPaymentInfo(null);
+    setTermsAgreed(false);
+    setTermsError(false);
 
     const defaultSizes =
       Array.isArray(product.sizes) && product.sizes.length > 0
@@ -790,6 +795,8 @@ export const ShopPage: React.FC = () => {
     setSelectedProduct(null);
     setFormError(null);
     setCheckoutStep('FORM');
+    setTermsAgreed(false);
+    setTermsError(false);
   };
 
   const handleOpenQuickView = (product: StoreProduct) => {
@@ -855,6 +862,11 @@ export const ShopPage: React.FC = () => {
 
     if (commercePaused) {
       setFormError(commercePauseMessage);
+      return;
+    }
+
+    if (!termsAgreed) {
+      setTermsError(true);
       return;
     }
 
@@ -2718,27 +2730,34 @@ export const ShopPage: React.FC = () => {
                   </div>
 
                   {/* SUBMIT BUTTON (Hidden when Commerce Pause is active) */}
-                  <div className="pt-2">
+                  <div className="pt-2 space-y-3">
                     {commercePaused ? (
                       <CommercePauseBanner compact />
                     ) : (
-                      <button
-                        type="submit"
-                        disabled={submitting}
-                        className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white font-heading font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_28px_rgba(249,115,22,0.35)] active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50"
-                      >
-                        {submitting ? (
-                          <>
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            <span>Generating VietQR Payment...</span>
-                          </>
-                        ) : (
-                          <>
-                            <span>Proceed to VietQR Payment</span>
-                            <ArrowRight className="w-4 h-4" />
-                          </>
-                        )}
-                      </button>
+                      <>
+                        <TermsConsentCheckbox
+                          checked={termsAgreed}
+                          onChange={(v) => { setTermsAgreed(v); if (v) setTermsError(false); }}
+                          error={termsError}
+                        />
+                        <button
+                          type="submit"
+                          disabled={submitting || !termsAgreed}
+                          className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white font-heading font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_28px_rgba(249,115,22,0.35)] active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          {submitting ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <span>Generating VietQR Payment...</span>
+                            </>
+                          ) : (
+                            <>
+                              <span>Proceed to VietQR Payment</span>
+                              <ArrowRight className="w-4 h-4" />
+                            </>
+                          )}
+                        </button>
+                      </>
                     )}
                   </div>
                 </form>

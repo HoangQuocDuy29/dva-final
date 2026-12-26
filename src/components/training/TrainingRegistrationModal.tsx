@@ -10,6 +10,7 @@ import {
 import { googleScriptSyncService, trainingService } from '../../services/api';
 import { ShareButton } from '../common/ShareButton';
 import { CommercePauseBanner } from '../common/CommercePauseBanner';
+import { TermsConsentCheckbox } from '../TermsConsentCheckbox';
 import { useSystemStatus } from '../../context/SystemStatusContext';
 
 interface TrainingRegistrationModalProps {
@@ -82,6 +83,8 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
   const [missingFields, setMissingFields] = useState<string[]>([]);
   const [toastOpen, setToastOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [termsAgreed, setTermsAgreed] = useState(false);
+  const [termsError, setTermsError] = useState(false);
   const [tx, setTx] = useState<{ code: string; memo: string; details: TrainingPackageDetails } | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -117,7 +120,7 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
     const rawInit = isFullTeam ? getFullTeamSchedulesByLevel(course, 'Senior') : parseCourseSchedules(course);
     const firstSlot = resolveDatedScheduleOptions(rawInit.length ? rawInit : SCHEDULE_OPTIONS)[0]?.value || SCHEDULE_OPTIONS[0];
     setForm((p) => ({ ...createInitialForm(initialNotes, initialTargetSkill, defaultLevel, firstSlot), fullName: p.fullName, phone: p.phone, email: p.email }));
-    setPasteOpen(false); setPasteText(''); setFormError(null); setFieldErrors({}); setMissingFields([]); setToastOpen(false); setTx(null);
+    setPasteOpen(false); setPasteText(''); setFormError(null); setFieldErrors({}); setMissingFields([]); setToastOpen(false); setTx(null); setTermsAgreed(false); setTermsError(false);
   }, [isOpen, course?.id, course?.title, course?.schedule, initialNotes, initialTargetSkill, lockedLevel, isFullTeam]);
   useEffect(() => () => { if (toastTimer.current) window.clearTimeout(toastTimer.current); }, []);
 
@@ -217,6 +220,7 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
       return;
     }
     if (isPaidPaused) return;
+    if (!termsAgreed) { setTermsError(true); return; }
     setFieldErrors({}); setMissingFields([]); setToastOpen(false);
 
     setBusy(true);
@@ -554,10 +558,17 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
               {isPaidPaused ? (
                 <CommercePauseBanner compact />
               ) : (
-                <button type="submit" disabled={busy} className="w-full py-3.5 px-6 bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white font-bold rounded-full shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_28px_rgba(249,115,22,0.35)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60">
-                  <span>{busy ? 'Creating Registration...' : 'Proceed to VietQR Payment'}</span>
-                  <ChevronRight className="w-4 h-4" />
-                </button>
+                <>
+                  <TermsConsentCheckbox
+                    checked={termsAgreed}
+                    onChange={(v) => { setTermsAgreed(v); if (v) setTermsError(false); }}
+                    error={termsError}
+                  />
+                  <button type="submit" disabled={busy || !termsAgreed} className="w-full py-3.5 px-6 bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white font-bold rounded-full shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_28px_rgba(249,115,22,0.35)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                    <span>{busy ? 'Creating Registration...' : 'Proceed to VietQR Payment'}</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </>
               )}
             </form>
           )}

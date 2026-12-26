@@ -33,6 +33,7 @@ import {
   countryCodeToFlagEmoji,
   resolvePlayerSquads,
 } from '../../types';
+import { TermsConsentCheckbox } from '../TermsConsentCheckbox';
 import { tournamentService } from '../../services/api';
 import { SKILL_RANK_LIST } from '../../shared/skillRanks';
 import {
@@ -122,6 +123,8 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
   const [skillRank, setSkillRank] = useState<SkillRank>('B');
   const [spikeTouch, setSpikeTouch] = useState('');
   const [blockTouch, setBlockTouch] = useState('');
+  const [termsAgreed, setTermsAgreed] = useState(false);
+  const [termsError, setTermsError] = useState(false);
 
   // Inline USAV Guide Bottom Sheet
   const [usavSheetOpen, setUsavSheetOpen] = useState(false);
@@ -336,6 +339,11 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
       }
     }
 
+    if (!termsAgreed) {
+      setTermsError(true);
+      return;
+    }
+
     setSubmitting(true);
     try {
       const payload =
@@ -364,6 +372,8 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
 
       const res = await tournamentService.submitPublicCheckIn(tournament.slug, payload);
       setSubmitResult(res);
+      setTermsAgreed(false);
+      setTermsError(false);
       await fetchCheckInState(true);
     } catch (err: any) {
       setSubmitError(err?.message || 'Unable to submit registration. Please try again.');
@@ -1114,10 +1124,16 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                 </div>
               )}
 
+              <TermsConsentCheckbox
+                checked={termsAgreed}
+                onChange={(v) => { setTermsAgreed(v); if (v) setTermsError(false); }}
+                error={termsError}
+              />
+
               <button
                 type="submit"
-                disabled={submitting || isJerseyTaken}
-                className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 disabled:opacity-50 text-white font-black text-sm shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
+                disabled={submitting || isJerseyTaken || !termsAgreed}
+                className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed text-white font-black text-sm shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 {submitting ? (
                   <>

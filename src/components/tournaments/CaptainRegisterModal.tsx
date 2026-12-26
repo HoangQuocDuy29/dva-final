@@ -19,6 +19,7 @@ import {
 import { Tournament, VolleyballPosition } from '../../types';
 import { tournamentService } from '../../services/api';
 import { TeamLogo } from './TeamLogoBadge';
+import { TermsConsentCheckbox } from '../TermsConsentCheckbox';
 import {
   findDuplicateJerseyNumbers,
   getNextAvailableJerseyNumber,
@@ -78,6 +79,8 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
   const [captainPhone, setCaptainPhone] = useState('');
   const [captainEmail, setCaptainEmail] = useState('');
   const [regulationsAccepted, setRegulationsAccepted] = useState(false);
+  const [termsAgreed, setTermsAgreed] = useState(false);
+  const [termsError, setTermsError] = useState(false);
   const [notes, setNotes] = useState('');
   const [rosterMode, setRosterMode] = useState<'INVITE_LINK' | 'MANUAL'>('INVITE_LINK');
   const [players, setPlayers] = useState<DraftPlayerRow[]>(createInitialRoster);
@@ -111,6 +114,8 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
     setCaptainPhone('');
     setCaptainEmail('');
     setRegulationsAccepted(false);
+    setTermsAgreed(false);
+    setTermsError(false);
     setNotes('');
     setRosterMode('INVITE_LINK');
     setPlayers(createInitialRoster());
@@ -176,6 +181,11 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
 
     if (!regulationsAccepted) {
       setErrorMsg(t('registration.pledgeError'));
+      return;
+    }
+
+    if (!termsAgreed) {
+      setTermsError(true);
       return;
     }
 
@@ -696,6 +706,13 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
                 </div>
               </label>
 
+              {/* Terms & Policy Consent (online.gov.vn compliance) */}
+              <TermsConsentCheckbox
+                checked={termsAgreed}
+                onChange={(v) => { setTermsAgreed(v); if (v) setTermsError(false); }}
+                error={termsError}
+              />
+
               {/* Footer CTA */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#1E293B]">
                 <div>
@@ -708,8 +725,8 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
                 </div>
                 <button
                   type="submit"
-                  disabled={submitting || !regulationsAccepted || (rosterMode === 'MANUAL' && hasJerseyErrors)}
-                  className="px-6 py-3 rounded-2xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg cursor-pointer disabled:opacity-50"
+                  disabled={submitting || !regulationsAccepted || !termsAgreed || (rosterMode === 'MANUAL' && hasJerseyErrors)}
+                  className="px-6 py-3 rounded-2xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>
