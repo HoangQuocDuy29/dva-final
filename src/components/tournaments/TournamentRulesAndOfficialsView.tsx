@@ -152,6 +152,31 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
     [tournament.rulesContent]
   );
 
+  const rulesExtra = tournament.rulesExtraConfig || {};
+  const showFivbBlock = rulesExtra.showFivbBlock !== false;
+  const showEligibilityBlock = rulesExtra.showEligibilityBlock !== false;
+  const showSpectatorBlock = rulesExtra.showSpectatorBlock !== false;
+  const showOperationsBlock = rulesExtra.showOperationsBlock !== false;
+  const hasRightExtraCol = showEligibilityBlock || showSpectatorBlock;
+  const customFivbLines = React.useMemo(
+    () =>
+      (rulesExtra.customFivbRules || '')
+        .replace(/\r\n/g, '\n')
+        .split('\n')
+        .map((line) => line.trim().replace(/^[-*•+]\s+/, ''))
+        .filter(Boolean),
+    [rulesExtra.customFivbRules]
+  );
+  const customEligibilityLines = React.useMemo(
+    () =>
+      (rulesExtra.customEligibilityRules || '')
+        .replace(/\r\n/g, '\n')
+        .split('\n')
+        .map((line) => line.trim().replace(/^[-*•+]\s+/, ''))
+        .filter(Boolean),
+    [rulesExtra.customEligibilityRules]
+  );
+
   const tieBreakers = [
     t('rules.quick.tieStep1'),
     t('rules.quick.tieStep2'),
@@ -390,8 +415,10 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
       </section>
 
       {/* BLOCK 4: FIVB Official Rules & Updates + Local Amateur Eligibility Rules */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {(showFivbBlock || hasRightExtraCol) && (
+      <div className={`grid grid-cols-1 ${showFivbBlock && hasRightExtraCol ? 'lg:grid-cols-2' : ''} gap-6`}>
         {/* FIVB Official Rules & Updates */}
+        {showFivbBlock && (
         <section className="dva-glass-panel rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-5">
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
@@ -405,19 +432,29 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
             </div>
 
             <div className="space-y-3">
-              {[
-                { title: t('rules.fivb.rule1Title'), desc: t('rules.fivb.rule1Desc') },
-                { title: t('rules.fivb.rule2Title'), desc: t('rules.fivb.rule2Desc') },
-                { title: t('rules.fivb.rule3Title'), desc: t('rules.fivb.rule3Desc') },
-              ].map((rule) => (
-                <div
-                  key={rule.title}
-                  className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-1.5"
-                >
-                  <h4 className="font-bold text-xs sm:text-sm text-[#38BDF8]">{rule.title}</h4>
-                  <p className="text-xs text-slate-300 leading-relaxed">{rule.desc}</p>
-                </div>
-              ))}
+              {customFivbLines.length > 0
+                ? customFivbLines.map((line, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 text-xs text-slate-200 leading-relaxed flex items-start gap-2.5"
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#38BDF8] mt-1.5 shrink-0" />
+                      <span className="flex-1">{renderInlineRuleText(line)}</span>
+                    </div>
+                  ))
+                : [
+                    { title: t('rules.fivb.rule1Title'), desc: t('rules.fivb.rule1Desc') },
+                    { title: t('rules.fivb.rule2Title'), desc: t('rules.fivb.rule2Desc') },
+                    { title: t('rules.fivb.rule3Title'), desc: t('rules.fivb.rule3Desc') },
+                  ].map((rule) => (
+                    <div
+                      key={rule.title}
+                      className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-1.5"
+                    >
+                      <h4 className="font-bold text-xs sm:text-sm text-[#38BDF8]">{rule.title}</h4>
+                      <p className="text-xs text-slate-300 leading-relaxed">{rule.desc}</p>
+                    </div>
+                  ))}
             </div>
           </div>
 
@@ -432,15 +469,18 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
             <ExternalLink className="w-3.5 h-3.5 shrink-0" />
           </a>
         </section>
+        )}
 
         {/* Local Amateur Eligibility Rules + Spectator Venue Fee */}
+        {hasRightExtraCol && (
         <div className="space-y-6 flex flex-col">
           {/* Amateur Eligibility */}
+          {showEligibilityBlock && (
           <section className="dva-glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
               <h3 className="font-heading font-black text-base sm:text-lg text-white flex items-center gap-2">
                 <Ban className="w-5 h-5 text-red-400 shrink-0" />
-                <span>{t('rules.eligibility.sectionTitle')}</span>
+                <span>{rulesExtra.eligibilityTitle?.trim() || t('rules.eligibility.sectionTitle')}</span>
               </h3>
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-red-500/15 text-red-300 border border-red-500/30">
                 {t('rules.eligibility.badge')}
@@ -448,28 +488,45 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
             </div>
 
             <div className="rounded-2xl bg-red-950/20 border border-red-800/40 p-4 space-y-2.5">
-              <div className="text-xs sm:text-sm font-bold text-red-300">
-                {t('rules.eligibility.notAllowedTitle')}
-              </div>
+              {customEligibilityLines.length === 0 && (
+                <div className="text-xs sm:text-sm font-bold text-red-300">
+                  {t('rules.eligibility.notAllowedTitle')}
+                </div>
+              )}
               <ul className="space-y-2 text-xs text-slate-200 leading-relaxed">
-                <li className="flex items-start gap-2.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-red-400 mt-1.5 shrink-0" />
-                  <span>{t('rules.eligibility.notAllowed1')}</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-red-400 mt-1.5 shrink-0" />
-                  <span>{t('rules.eligibility.notAllowed2')}</span>
-                </li>
+                {customEligibilityLines.length > 0 ? (
+                  customEligibilityLines.map((line, idx) => (
+                    <li key={idx} className="flex items-start gap-2.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-red-400 mt-1.5 shrink-0" />
+                      <span>{renderInlineRuleText(line)}</span>
+                    </li>
+                  ))
+                ) : (
+                  <>
+                    <li className="flex items-start gap-2.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-red-400 mt-1.5 shrink-0" />
+                      <span>{t('rules.eligibility.notAllowed1')}</span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-red-400 mt-1.5 shrink-0" />
+                      <span>{t('rules.eligibility.notAllowed2')}</span>
+                    </li>
+                  </>
+                )}
               </ul>
             </div>
 
             <div className="rounded-xl bg-white/[0.03] border border-white/10 px-4 py-3 text-xs text-slate-300 flex items-center gap-2.5">
               <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span className="font-medium">{t('rules.eligibility.captainNote')}</span>
+              <span className="font-medium">
+                {rulesExtra.eligibilityNote?.trim() || t('rules.eligibility.captainNote')}
+              </span>
             </div>
           </section>
+          )}
 
           {/* Spectator Entry Fee Card */}
+          {showSpectatorBlock && (
           <section className="dva-glass-panel rounded-3xl border-amber-500/35 bg-gradient-to-br from-amber-500/15 via-white/[0.04] to-white/[0.02] p-5 sm:p-6 space-y-4 flex-1">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/20 pb-3.5">
               <h3 className="font-heading font-black text-base sm:text-lg text-white flex items-center gap-2">
@@ -487,10 +544,12 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
                   <span className="text-slate-300 font-semibold block">
                     {t('rules.spectator.feeLabel')}
                   </span>
-                  <span className="text-[11px] text-slate-400">{t('rules.spectator.feeNote')}</span>
+                  <span className="text-[11px] text-slate-400">
+                    {rulesExtra.spectatorFeeNote?.trim() || t('rules.spectator.feeNote')}
+                  </span>
                 </div>
                 <span className="font-mono font-black text-lg sm:text-xl text-[#FACC15] whitespace-nowrap shrink-0">
-                  {t('rules.spectator.feeValue')}
+                  {rulesExtra.spectatorFeeValue?.trim() || t('rules.spectator.feeValue')}
                 </span>
               </div>
 
@@ -499,14 +558,19 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
                   {t('rules.spectator.freeLabel')}
                 </div>
                 <p className="text-xs text-slate-200 leading-relaxed">
-                  {t('rules.spectator.freeValue')}
+                  {rulesExtra.spectatorFreePolicy?.trim() || t('rules.spectator.freeValue')}
                 </p>
               </div>
             </div>
           </section>
+          )}
         </div>
+        )}
       </div>
+      )}
 
+      {showOperationsBlock && (
+      <>
       {/* BLOCK 5: Section IX. Discipline & Protests */}
       <section className="dva-glass-panel rounded-3xl p-5 sm:p-7 space-y-6">
         <div className="flex items-center gap-2.5 border-b border-white/10 pb-4">
@@ -713,6 +777,8 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
           </div>
         </div>
       </section>
+      </>
+      )}
     </div>
   );
 };

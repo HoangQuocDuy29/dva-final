@@ -7,6 +7,7 @@ import {
   TournamentMode,
   TournamentPrizeMode,
   TournamentPrizeTier,
+  TournamentRulesExtraConfig,
   TournamentSetFormat,
   TournamentStatus,
   TournamentTrackingMode,
@@ -80,6 +81,19 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
   const [internalExpenseNote, setInternalExpenseNote] = useState('');
   const [dvaResultSummary, setDvaResultSummary] = useState('');
   const [rulesContent, setRulesContent] = useState('');
+  const [rulesExtra, setRulesExtra] = useState({
+    showFivbBlock: true,
+    customFivbRules: '',
+    showEligibilityBlock: true,
+    eligibilityTitle: '',
+    customEligibilityRules: '',
+    eligibilityNote: '',
+    showSpectatorBlock: true,
+    spectatorFeeValue: '',
+    spectatorFeeNote: '',
+    spectatorFreePolicy: '',
+    showOperationsBlock: true,
+  });
   const [prizeMode, setPrizeMode] = useState<TournamentPrizeMode>('CASH_AND_TROPHIES');
   const [prizeConfig, setPrizeConfig] = useState<TournamentPrizeTier[]>(DEFAULT_PRIZES);
 
@@ -144,6 +158,20 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
       setInternalExpenseNote(editing.internalExpenseNote || '');
       setDvaResultSummary(editing.dvaResultSummary || '');
       setRulesContent(editing.rulesContent || '');
+      const rx = editing.rulesExtraConfig || {};
+      setRulesExtra({
+        showFivbBlock: rx.showFivbBlock !== false,
+        customFivbRules: rx.customFivbRules || '',
+        showEligibilityBlock: rx.showEligibilityBlock !== false,
+        eligibilityTitle: rx.eligibilityTitle || '',
+        customEligibilityRules: rx.customEligibilityRules || '',
+        eligibilityNote: rx.eligibilityNote || '',
+        showSpectatorBlock: rx.showSpectatorBlock !== false,
+        spectatorFeeValue: rx.spectatorFeeValue || '',
+        spectatorFeeNote: rx.spectatorFeeNote || '',
+        spectatorFreePolicy: rx.spectatorFreePolicy || '',
+        showOperationsBlock: rx.showOperationsBlock !== false,
+      });
       const loadedPrizes = editing.prizeConfig?.length ? editing.prizeConfig : DEFAULT_PRIZES;
       setPrizeConfig(loadedPrizes);
       setPrizeMode(editing.prizeConfig?.length ? resolveTournamentPrizeMode(editing.prizeConfig) : 'HONOR_ONLY');
@@ -190,6 +218,19 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
       setRulesContent(
         `1. COMPETITION FORMAT\n- 8 teams divided into 2 pools (Pool A & Pool B).\n- Group Stage: Single round-robin, BO3 (Sets 1-2 to 25 pts, Deciding Set 3 to 15 pts).\n- All 8 teams advance to Quarterfinals (1A vs 4B, 3A vs 2B, 2A vs 3B, 4A vs 1B).\n\n2. STANDINGS & TIE-BREAKERS\n- FIVB Points: 2-0 = 3 pts | 2-1 = 2 pts | 1-2 = 1 pt | 0-2 = 0 pts.\n- Order: Wins -> FIVB Points -> Set Ratio -> Point Ratio -> Head-to-Head.\n\n3. CHECK-IN & UNIFORM\n- Captains must check in 30 minutes before kick-off with matching numbered jerseys.`
       );
+      setRulesExtra({
+        showFivbBlock: true,
+        customFivbRules: '',
+        showEligibilityBlock: true,
+        eligibilityTitle: '',
+        customEligibilityRules: '',
+        eligibilityNote: '',
+        showSpectatorBlock: true,
+        spectatorFeeValue: '',
+        spectatorFeeNote: '',
+        spectatorFreePolicy: '',
+        showOperationsBlock: true,
+      });
       setPrizeMode('CASH_AND_TROPHIES');
       setPrizeConfig(DEFAULT_PRIZES);
       setFirstName('');
@@ -312,6 +353,21 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
           internalExpenseNote: mode === 'PARTICIPATING' ? internalExpenseNote.trim() : undefined,
           dvaResultSummary: dvaResultSummary.trim() || undefined,
           rulesContent: rulesContent.trim() || undefined,
+          rulesExtraConfig: (() => {
+            const out: TournamentRulesExtraConfig = {};
+            if (!rulesExtra.showFivbBlock) out.showFivbBlock = false;
+            if (rulesExtra.customFivbRules.trim()) out.customFivbRules = rulesExtra.customFivbRules.trim();
+            if (!rulesExtra.showEligibilityBlock) out.showEligibilityBlock = false;
+            if (rulesExtra.eligibilityTitle.trim()) out.eligibilityTitle = rulesExtra.eligibilityTitle.trim();
+            if (rulesExtra.customEligibilityRules.trim()) out.customEligibilityRules = rulesExtra.customEligibilityRules.trim();
+            if (rulesExtra.eligibilityNote.trim()) out.eligibilityNote = rulesExtra.eligibilityNote.trim();
+            if (!rulesExtra.showSpectatorBlock) out.showSpectatorBlock = false;
+            if (rulesExtra.spectatorFeeValue.trim()) out.spectatorFeeValue = rulesExtra.spectatorFeeValue.trim();
+            if (rulesExtra.spectatorFeeNote.trim()) out.spectatorFeeNote = rulesExtra.spectatorFeeNote.trim();
+            if (rulesExtra.spectatorFreePolicy.trim()) out.spectatorFreePolicy = rulesExtra.spectatorFreePolicy.trim();
+            if (!rulesExtra.showOperationsBlock) out.showOperationsBlock = false;
+            return Object.keys(out).length > 0 ? out : null;
+          })(),
           prizeConfig: prizeConfig
             .filter((p) => p.label.trim())
             .map((p) => ({
@@ -1288,6 +1344,143 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
               placeholder="Write tournament rules, eligibility, tie-breaker criteria, and check-in times..."
               className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-[#1E293B] text-slate-200 leading-relaxed"
             />
+          </div>
+
+          {/* Rules Page Extra Blocks Customization (Fallback to Default when blank) */}
+          <div className="rounded-2xl bg-[#0B0F19] border border-[#1E293B] p-4 space-y-3.5">
+            <div>
+              <div className="font-bold text-slate-200">
+                Tùy biến các khối điều lệ phụ trên trang /rules
+              </div>
+              <p className="text-[11px] text-slate-400">
+                Tắt toggle để ẩn khối tương ứng. Để trống các ô nội dung để dùng bản chuẩn mặc định.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {([
+                ['showFivbBlock', 'FIVB Rules'],
+                ['showEligibilityBlock', 'Eligibility Rules'],
+                ['showSpectatorBlock', 'Spectator Ticket'],
+                ['showOperationsBlock', 'Mục IX–XII (Kỷ luật)'],
+              ] as const).map(([key, label]) => (
+                <label
+                  key={key}
+                  className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-[11px] font-bold cursor-pointer transition-colors ${
+                    rulesExtra[key]
+                      ? 'bg-orange-500/15 border-orange-500/45 text-white'
+                      : 'bg-[#111827] border-[#1E293B] text-slate-400'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={rulesExtra[key]}
+                    onChange={(e) => setRulesExtra((prev) => ({ ...prev, [key]: e.target.checked }))}
+                    className="accent-[#F97316]"
+                  />
+                  <span className="truncate">{label}</span>
+                </label>
+              ))}
+            </div>
+
+            {rulesExtra.showFivbBlock && (
+              <div>
+                <label className="block text-[11px] text-sky-300 font-bold mb-1">
+                  FIVB Rules — Nội dung riêng (tùy chọn, mỗi dòng 1 ý)
+                </label>
+                <textarea
+                  rows={2}
+                  value={rulesExtra.customFivbRules}
+                  onChange={(e) => setRulesExtra((p) => ({ ...p, customFivbRules: e.target.value }))}
+                  placeholder="Để trống = hiển thị 3 mục FIVB chuẩn mặc định..."
+                  className="w-full px-3 py-2 rounded-xl bg-[#111827] border border-[#1E293B] text-slate-200 text-xs"
+                />
+              </div>
+            )}
+
+            {rulesExtra.showEligibilityBlock && (
+              <div className="space-y-2 pt-2 border-t border-[#1E293B]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[11px] text-red-300 font-bold mb-1">
+                      Eligibility — Tiêu đề riêng (tùy chọn)
+                    </label>
+                    <input
+                      type="text"
+                      value={rulesExtra.eligibilityTitle}
+                      onChange={(e) => setRulesExtra((p) => ({ ...p, eligibilityTitle: e.target.value }))}
+                      placeholder="Mặc định: Amateur Eligibility Rules (Local Rules)"
+                      className="w-full px-3 py-1.5 rounded-xl bg-[#111827] border border-[#1E293B] text-slate-200 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-red-300 font-bold mb-1">
+                      Eligibility — Ghi chú chân thẻ (tùy chọn)
+                    </label>
+                    <input
+                      type="text"
+                      value={rulesExtra.eligibilityNote}
+                      onChange={(e) => setRulesExtra((p) => ({ ...p, eligibilityNote: e.target.value }))}
+                      placeholder="Mặc định: The Team Captain bears full responsibility..."
+                      className="w-full px-3 py-1.5 rounded-xl bg-[#111827] border border-[#1E293B] text-slate-200 text-xs"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[11px] text-red-300 font-bold mb-1">
+                    Eligibility — Quy định đối tượng tham dự (tùy chọn, mỗi dòng 1 ý)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={rulesExtra.customEligibilityRules}
+                    onChange={(e) => setRulesExtra((p) => ({ ...p, customEligibilityRules: e.target.value }))}
+                    placeholder="Để trống = bản Amateur chuẩn. VD: Học sinh/sinh viên sinh từ năm 2005 trở lên..."
+                    className="w-full px-3 py-2 rounded-xl bg-[#111827] border border-[#1E293B] text-slate-200 text-xs"
+                  />
+                </div>
+              </div>
+            )}
+
+            {rulesExtra.showSpectatorBlock && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-[#1E293B]">
+                <div>
+                  <label className="block text-[11px] text-[#FACC15] font-bold mb-1">
+                    Vé khán giả (tùy chọn)
+                  </label>
+                  <input
+                    type="text"
+                    value={rulesExtra.spectatorFeeValue}
+                    onChange={(e) => setRulesExtra((p) => ({ ...p, spectatorFeeValue: e.target.value }))}
+                    placeholder="VD: Free Entry / 30,000 VND"
+                    className="w-full px-3 py-1.5 rounded-xl bg-[#111827] border border-[#1E293B] text-[#FACC15] font-mono text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-[#FACC15] font-bold mb-1">
+                    Ghi chú thu vé (tùy chọn)
+                  </label>
+                  <input
+                    type="text"
+                    value={rulesExtra.spectatorFeeNote}
+                    onChange={(e) => setRulesExtra((p) => ({ ...p, spectatorFeeNote: e.target.value }))}
+                    placeholder="Mặc định: (collected at gate)."
+                    className="w-full px-3 py-1.5 rounded-xl bg-[#111827] border border-[#1E293B] text-slate-200 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-emerald-300 font-bold mb-1">
+                    Miễn phí vào cửa (tùy chọn)
+                  </label>
+                  <input
+                    type="text"
+                    value={rulesExtra.spectatorFreePolicy}
+                    onChange={(e) => setRulesExtra((p) => ({ ...p, spectatorFreePolicy: e.target.value }))}
+                    placeholder="Mặc định: 100% Free for Athletes & Coaches"
+                    className="w-full px-3 py-1.5 rounded-xl bg-[#111827] border border-[#1E293B] text-slate-200 text-xs"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="pt-3 border-t border-[#1E293B] flex justify-end gap-2">

@@ -370,12 +370,14 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-300 font-semibold mb-1">School / Organization</label>
+                    <label className="block text-slate-300 font-semibold mb-1">
+                      Trường học / Club <span className="text-slate-400 font-normal">(Không bắt buộc)</span>
+                    </label>
                     <input
                       type="text"
                       value={schoolName}
                       onChange={(e) => setSchoolName(e.target.value)}
-                      placeholder="e.g. BIS Hanoi / UNIS / Concordia"
+                      placeholder="VD: BIS Hanoi / UNIS / Đội tự do (Optional)"
                       className="w-full px-3.5 py-2.5 rounded-xl bg-[#111827] border border-[#1E293B] text-white"
                     />
                   </div>
@@ -821,68 +823,121 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
             </div>
           )}
 
-              {step === 'CONFIRMED' && (
-            <div className="text-center py-6 space-y-4">
-              <div className={`w-16 h-16 rounded-full border-2 flex items-center justify-center mx-auto ${
-                registeredTeamStatus === 'WAITLIST'
-                  ? 'bg-amber-500/20 border-amber-500 text-amber-400'
-                  : 'bg-emerald-500/20 border-emerald-500 text-emerald-400'
-              }`}>
-                <CheckCircle2 className="w-9 h-9" />
+          {step === 'CONFIRMED' && (
+            <div className="rounded-3xl bg-[#0F1420] border border-emerald-500/35 overflow-hidden text-white">
+              <div className="px-6 py-5 bg-emerald-950/35 border-b border-emerald-500/20 text-center space-y-2">
+                <div
+                  className={`w-14 h-14 rounded-2xl border flex items-center justify-center mx-auto ${
+                    registeredTeamStatus === 'WAITLIST'
+                      ? 'bg-amber-500/15 border-amber-400/50 text-amber-300'
+                      : 'bg-emerald-500/15 border-emerald-400/50 text-emerald-300'
+                  }`}
+                >
+                  <CheckCircle2 className="w-8 h-8" />
+                </div>
+                <h4 className="font-heading font-black text-lg sm:text-xl text-white">
+                  {registeredTeamStatus === 'WAITLIST'
+                    ? 'Đã Ghi Nhận Vào Danh Sách Chờ · Added to Waitlist'
+                    : 'Đăng Ký Đội Thành Công · Team Registration Submitted'}
+                </h4>
               </div>
-              <h4 className="font-heading font-black text-xl text-white">
-                {registeredTeamStatus === 'WAITLIST'
-                  ? 'Team Added to Waitlist!'
-                  : 'Team Registration Recorded!'}
-              </h4>
-              <p className="text-xs text-slate-300 max-w-md mx-auto leading-relaxed">
-                {registeredTeamStatus === 'WAITLIST' ? (
-                  <>
-                    All {tournament.maxTeams} primary team slots are currently full. <strong>{teamName}</strong> has been placed on the official <strong>Waitlist</strong>, and we will contact Captain <strong>{captainName}</strong> immediately if a slot opens.
-                  </>
-                ) : (
-                  <>
-                    Thank you Captain <strong>{captainName}</strong>! Your registration for <strong>{teamName}</strong> has been submitted. Once verified by our Organizing Committee, your team will receive its private invite link for athletes to complete registration.
-                  </>
-                )}
-              </p>
-              {registeredInviteCode && (
-                <div className="max-w-md mx-auto p-3.5 rounded-2xl bg-emerald-950/30 border border-emerald-700/50 space-y-2 text-left">
-                  <div className="text-[10px] font-bold uppercase text-emerald-300">
-                    Private Athlete Join Link · Team Code: <span className="font-mono text-white">{registeredInviteCode}</span>
+
+              <div className="p-5 sm:p-6 space-y-4">
+                {/* Safe Public Team Summary */}
+                <div className="rounded-2xl bg-[#090D16] border border-white/10 p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-left text-xs">
+                  <div>
+                    <span className="block text-[10px] uppercase tracking-wider font-bold text-slate-400">
+                      Tên đội · Team
+                    </span>
+                    <span className="mt-0.5 block font-heading font-black text-sm text-orange-300">
+                      {teamName}
+                    </span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <code className="flex-1 text-[11px] text-slate-200 bg-[#0B0F19] px-2.5 py-1.5 rounded-lg border border-white/10 truncate">
-                      {`${window.location.origin}/tournaments/${tournament.slug}/join?team=${registeredInviteCode}`}
-                    </code>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleCopy(
-                          'invite',
-                          `${window.location.origin}/tournaments/${tournament.slug}/join?team=${registeredInviteCode}`
-                        )
-                      }
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                  <div>
+                    <span className="block text-[10px] uppercase tracking-wider font-bold text-slate-400">
+                      Giải đấu · Tournament
+                    </span>
+                    <span className="mt-0.5 block font-bold text-sm text-white">
+                      {tournament.name}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] uppercase tracking-wider font-bold text-slate-400">
+                      Trạng thái · Status
+                    </span>
+                    <span
+                      className={`mt-1 inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-bold ${
+                        registeredTeamStatus === 'WAITLIST'
+                          ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
+                          : registeredTeamStatus === 'APPROVED'
+                          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
+                          : 'bg-sky-500/15 border-sky-500/40 text-sky-200'
+                      }`}
                     >
-                      {copiedKey === 'invite' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span>{copiedKey === 'invite' ? 'Copied' : 'Copy'}</span>
-                    </button>
+                      {registeredTeamStatus === 'WAITLIST'
+                        ? 'Danh sách chờ (Waitlist)'
+                        : registeredTeamStatus === 'APPROVED'
+                        ? 'Đã duyệt (Approved)'
+                        : 'Chờ xác nhận (Pending verification)'}
+                    </span>
                   </div>
                 </div>
-              )}
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0B0F19] border border-[#1E293B] text-xs text-slate-300">
-                <Phone className="w-3.5 h-3.5 text-amber-400" />
-                <span>Tournament Hotline / Zalo: <strong className="font-mono text-white">0768 299 329</strong></span>
-              </div>
-              <div>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-6 py-3 rounded-2xl bg-gradient-to-r from-[#8B0000] to-[#F97316] text-white font-bold cursor-pointer"
-                >
-                  Back to Tournament
-                </button>
+
+                {/* Bilingual 24h Nathan Response Alert */}
+                <div className="rounded-2xl bg-sky-950/35 border border-sky-500/35 p-4 text-left space-y-2.5 text-xs leading-relaxed">
+                  <p className="text-slate-100">
+                    <span className="inline-block px-1.5 py-0.5 mr-1.5 rounded bg-sky-500/20 text-sky-300 font-mono text-[10px] font-bold">
+                      VI
+                    </span>
+                    Đăng ký đội thành công! <strong className="text-white">Nathan</strong> sẽ kiểm tra và phản hồi lại bạn qua email/Zalo trong vòng <strong className="text-amber-300">24 giờ</strong>.
+                  </p>
+                  <p className="text-slate-300 border-t border-white/10 pt-2">
+                    <span className="inline-block px-1.5 py-0.5 mr-1.5 rounded bg-white/10 text-slate-300 font-mono text-[10px] font-bold">
+                      EN
+                    </span>
+                    Team registration submitted! <strong className="text-white">Nathan</strong> will review your entry and get back to you within <strong className="text-amber-300">24 hours</strong>.
+                  </p>
+                </div>
+
+                {registeredInviteCode && (
+                  <div className="p-3.5 rounded-2xl bg-emerald-950/30 border border-emerald-700/50 space-y-2 text-left">
+                    <div className="text-[10px] font-bold uppercase text-emerald-300">
+                      Private Athlete Join Link · Team Code: <span className="font-mono text-white">{registeredInviteCode}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <code className="flex-1 text-[11px] text-slate-200 bg-[#0B0F19] px-2.5 py-1.5 rounded-lg border border-white/10 truncate">
+                        {`${window.location.origin}/tournaments/${tournament.slug}/join?team=${registeredInviteCode}`}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleCopy(
+                            'invite',
+                            `${window.location.origin}/tournaments/${tournament.slug}/join?team=${registeredInviteCode}`
+                          )
+                        }
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                      >
+                        {copiedKey === 'invite' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copiedKey === 'invite' ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
+                  <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#090D16] border border-white/10 text-xs text-slate-300">
+                    <Phone className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span>BTC / Nathan (Zalo): <strong className="font-mono text-white">0768 299 329</strong></span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="w-full sm:w-auto px-6 py-2.5 rounded-2xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 text-white font-bold cursor-pointer transition-all"
+                  >
+                    Đóng / Quay lại trang giải đấu
+                  </button>
+                </div>
               </div>
             </div>
           )}

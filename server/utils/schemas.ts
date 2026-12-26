@@ -855,6 +855,25 @@ const OPTIONAL_PODIUM_JSON: Rule = (v, k) => {
   return out;
 };
 
+const OPTIONAL_RULES_EXTRA_JSON: Rule = (v, k) => {
+  if (v === null) return null;
+  if (typeof v !== 'object' || Array.isArray(v)) throw new HttpError(400, `${k} must be an object or null`);
+  const obj = v as Record<string, unknown>;
+  const out: Record<string, any> = {};
+  if (obj.showFivbBlock !== undefined) out.showFivbBlock = B(obj.showFivbBlock, `${k}.showFivbBlock`);
+  if (obj.customFivbRules !== undefined) out.customFivbRules = S(6000)(obj.customFivbRules, `${k}.customFivbRules`);
+  if (obj.showEligibilityBlock !== undefined) out.showEligibilityBlock = B(obj.showEligibilityBlock, `${k}.showEligibilityBlock`);
+  if (obj.eligibilityTitle !== undefined) out.eligibilityTitle = S(160)(obj.eligibilityTitle, `${k}.eligibilityTitle`);
+  if (obj.customEligibilityRules !== undefined) out.customEligibilityRules = S(6000)(obj.customEligibilityRules, `${k}.customEligibilityRules`);
+  if (obj.eligibilityNote !== undefined) out.eligibilityNote = S(500)(obj.eligibilityNote, `${k}.eligibilityNote`);
+  if (obj.showSpectatorBlock !== undefined) out.showSpectatorBlock = B(obj.showSpectatorBlock, `${k}.showSpectatorBlock`);
+  if (obj.spectatorFeeValue !== undefined) out.spectatorFeeValue = S(120)(obj.spectatorFeeValue, `${k}.spectatorFeeValue`);
+  if (obj.spectatorFeeNote !== undefined) out.spectatorFeeNote = S(300)(obj.spectatorFeeNote, `${k}.spectatorFeeNote`);
+  if (obj.spectatorFreePolicy !== undefined) out.spectatorFreePolicy = S(500)(obj.spectatorFreePolicy, `${k}.spectatorFreePolicy`);
+  if (obj.showOperationsBlock !== undefined) out.showOperationsBlock = B(obj.showOperationsBlock, `${k}.showOperationsBlock`);
+  return out;
+};
+
 const OPTIONAL_POSITION_QUOTAS: Rule = (v, k) => {
   if (v === null) return null;
   if (typeof v !== 'object' || Array.isArray(v)) {
@@ -908,6 +927,7 @@ export const TOURNAMENT_SCHEMA: Schema = {
   entryFeePerTeam: I(0, 100_000_000),
   internalExpenseNote: S(3000),
   rulesContent: S(30000),
+  rulesExtraConfig: OPTIONAL_RULES_EXTRA_JSON,
   prizeConfig: OPTIONAL_PRIZE_JSON,
   dvaResultSummary: S(200),
   podiumOverride: OPTIONAL_PODIUM_JSON,
@@ -955,6 +975,7 @@ export const TOURNAMENT_CHECKIN_ADMIN_SCHEMA: Schema = {
 };
 
 export const TOURNAMENT_OPS_EMAIL_TYPES = [
+  'TEAM_APPROVED',
   'APPROVED',
   'SCHEDULE_POOLS',
   'ELIMINATION',
@@ -1006,10 +1027,18 @@ export const TOURNAMENT_IMPORT_SQUAD_SCHEMA: Schema = {
 
 export const TEAM_STATUSES = ['PENDING', 'APPROVED', 'WAITLIST', 'REJECTED'] as const;
 
+const OPTIONAL_SCHOOL_NAME: Rule = (v, k) => {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== 'string') throw new HttpError(400, `${k} must be a string`);
+  const clean = v.trim();
+  if (!clean) return null;
+  return S(120)(clean, k);
+};
+
 export const TOURNAMENT_TEAM_ADMIN_SCHEMA: Schema = {
   name: S(120, 2),
   shortName: S(12),
-  schoolName: S(120),
+  schoolName: OPTIONAL_SCHOOL_NAME,
   inviteCode: S(20),
   teamStatus: E(TEAM_STATUSES),
   logoUrl: U,
@@ -1085,7 +1114,7 @@ export const TOURNAMENT_PLAYER_JOIN_SCHEMA: Schema = {
   gender: E(GENDERS),
   dateOfBirth: OPTIONAL_DATE,
   birthYear: I(1960, 2018),
-  schoolName: S(120, 2),
+  schoolName: OPTIONAL_SCHOOL_NAME,
   countryCode: S(5),
   nationality: S(5),
   position: E(POSITIONS),
@@ -1112,7 +1141,7 @@ export const TOURNAMENT_PLAYER_JOIN_SCHEMA: Schema = {
 export const TOURNAMENT_PUBLIC_REGISTER_SCHEMA: Schema = {
   name: S(120, 2),
   shortName: S(12),
-  schoolName: S(120),
+  schoolName: OPTIONAL_SCHOOL_NAME,
   captainName: S(100, 2),
   captainPhone: PH,
   captainEmail: OPTIONAL_EMAIL,

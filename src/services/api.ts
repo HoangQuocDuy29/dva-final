@@ -2209,7 +2209,7 @@ export const tournamentService = {
       gender: 'MALE' | 'FEMALE';
       dateOfBirth: string;
       birthYear?: number;
-      schoolName: string;
+      schoolName?: string;
       countryCode?: string;
       nationality?: string;
       position: string;
@@ -2295,7 +2295,7 @@ export const tournamentService = {
   async sendOpsEmails(
     tournamentId: string,
     payload: {
-      type: 'APPROVED' | 'SCHEDULE_POOLS' | 'ELIMINATION' | 'PODIUM' | 'CAPTAIN_NOTICE';
+      type: 'TEAM_APPROVED' | 'APPROVED' | 'SCHEDULE_POOLS' | 'ELIMINATION' | 'PODIUM' | 'CAPTAIN_NOTICE';
       teamId?: string;
       playerId?: string;
       albumUrl?: string;

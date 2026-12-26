@@ -697,6 +697,7 @@ model Tournament {
   entryFeePerTeam      Int                    @default(0) // VNĐ (ép 0 nếu PARTICIPATING)
   internalExpenseNote  String?                @db.Text // Ghi chú quỹ/chi phí nội bộ (chỉ Admin xem)
   rulesContent         String?                @db.Text // Điều lệ giải (Markdown/Text)
+  rulesExtraConfig     Json?                  // Tùy biến 3 khối phụ & cụm IX-XII trên /rules (null = mặc định chuẩn)
   prizeConfig          Json?                  // [{ rank, label, cashAmount?, nonCashReward?, prizeMode? }]
   dvaResultSummary     String?                // VD: "3rd Place — FCB Open Cup 2025"
   podiumOverride       Json?                  // Podium & giải cá nhân tùy chỉnh cho DVA_FOCUS

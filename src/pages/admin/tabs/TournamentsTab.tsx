@@ -768,10 +768,10 @@ export const TournamentsTab: React.FC = () => {
                   isSuperAdmin={isSuperAdmin}
                   onOpenApprovalEmailPreview={
                     isSuperAdmin
-                      ? ({ teamId, playerId, banner }) =>
+                      ? ({ type, teamId, playerId, banner }) =>
                           setOpsEmailConfig({
                             open: true,
-                            type: 'APPROVED',
+                            type: type || 'APPROVED',
                             teamId,
                             playerId,
                             tab: 'PREVIEW',

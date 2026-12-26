@@ -192,7 +192,7 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
         gender,
         dateOfBirth: cleanDob,
         birthYear: parsedYear,
-        schoolName: schoolName.trim(),
+        ...(schoolName.trim() ? { schoolName: schoolName.trim() } : {}),
         countryCode,
         nationality: countryCode,
         position,
@@ -517,13 +517,14 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label className="block text-slate-300 font-semibold mb-1">School Name (Trường học) *</label>
+                    <label className="block text-slate-300 font-semibold mb-1">
+                      Trường học / Club <span className="text-slate-400 font-normal">(Không bắt buộc · Optional)</span>
+                    </label>
                     <input
                       type="text"
-                      required
                       value={schoolName}
                       onChange={(e) => setSchoolName(e.target.value)}
-                      placeholder="e.g. BIS Hanoi / UNIS"
+                      placeholder="VD: BIS Hanoi / UNIS / Đội tự do (có thể bỏ trống)"
                       className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/15 text-white text-[16px] sm:text-xs"
                     />
                   </div>

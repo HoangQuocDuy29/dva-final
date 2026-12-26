@@ -35,6 +35,7 @@ import {
   VolleyballPosition,
 } from '../../../../types';
 import { tournamentService } from '../../../../services/api';
+import { TournamentOpsEmailType } from '../../../../shared/tournamentOpsEmail';
 import { buildCloudinaryFolder, optimizeCloudinaryUrl, uploadToCloudinary } from '../../../../utils/cloudinary';
 import { TeamLogo } from '../../../../components/tournaments/TeamLogoBadge';
 import {
@@ -65,7 +66,12 @@ interface TeamsFeesPanelProps {
   notify: (msg: string, durationMs?: number) => void;
   readOnly?: boolean;
   isSuperAdmin?: boolean;
-  onOpenApprovalEmailPreview?: (opts: { teamId: string; playerId?: string; banner?: string }) => void;
+  onOpenApprovalEmailPreview?: (opts: {
+    type?: TournamentOpsEmailType;
+    teamId: string;
+    playerId?: string;
+    banner?: string;
+  }) => void;
 }
 
 const AWARDS: Array<{ code: TournamentIndividualAward; short: string }> = [
@@ -931,9 +937,13 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                                     `Approved team "${tm.name}" (${res.verifiedCount} athletes verified${res.inviteCode ? ` · Code: ${res.inviteCode}` : ''}).`
                                   );
                                   if (canManageFinance && onOpenApprovalEmailPreview) {
+                                    const openCaptainMail = res.verifiedCount === 0;
                                     onOpenApprovalEmailPreview({
+                                      type: openCaptainMail ? 'TEAM_APPROVED' : 'APPROVED',
                                       teamId: tm.id,
-                                      banner: `Đã duyệt cả đội "${tm.name}" (${res.verifiedCount} VĐV VERIFIED). Xem trước mẫu Kết quả duyệt trước khi gửi qua Resend Batch:`,
+                                      banner: openCaptainMail
+                                        ? `Đã duyệt đội "${tm.name}"${res.inviteCode ? ` (Mã mời: ${res.inviteCode})` : ''}. Xem trước email Chấp thuận đội gửi Đội trưởng trước khi gửi qua Resend:`
+                                        : `Đã duyệt cả đội "${tm.name}" (${res.verifiedCount} VĐV VERIFIED). Xem trước mẫu Kết quả duyệt trước khi gửi qua Resend Batch:`,
                                     });
                                   }
                                 } catch (err: any) {
@@ -949,21 +959,22 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                               <span>Duyệt cả đội</span>
                             </button>
                           )}
-                          {canManageFinance && onOpenApprovalEmailPreview && tm.teamStatus === 'APPROVED' && (
+                          {canManageFinance && onOpenApprovalEmailPreview && tm.teamStatus !== 'REJECTED' && (
                             <button
                               type="button"
                               disabled={isBusy}
                               onClick={() =>
                                 onOpenApprovalEmailPreview({
+                                  type: 'TEAM_APPROVED',
                                   teamId: tm.id,
-                                  banner: `Xem trước email Kết quả duyệt cho các VĐV VERIFIED của đội "${tm.name}" trước khi gửi qua Resend Batch:`,
+                                  banner: `Xem trước email Chấp thuận đội gửi Đội trưởng ${tm.captainName || tm.name}${tm.captainEmail ? ` (${tm.captainEmail})` : ''} trước khi gửi qua Resend:`,
                                 })
                               }
-                              className="px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer"
-                              title="Xem trước & gửi Email kết quả duyệt cho cả đội"
+                              className="px-2.5 py-1.5 rounded-lg bg-orange-500/15 hover:bg-orange-500/25 border border-orange-400/40 text-orange-200 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                              title="Xem trước & gửi email Chấp thuận đội cho Đội trưởng"
                             >
                               <Mail className="w-3.5 h-3.5" />
-                              <span>Mail duyệt</span>
+                              <span>Gửi mail duyệt đội</span>
                             </button>
                           )}
                           {isHosted && canManageFinance && tm.paymentStatus !== 'PAID' && (
@@ -1276,6 +1287,22 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                   >
                     <ShieldCheck className="w-3.5 h-3.5" />
                     <span>Approve All Pending ({pendingRosterCount})</span>
+                  </button>
+                )}
+                {canManageFinance && onOpenApprovalEmailPreview && verifiedRosterCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenApprovalEmailPreview({
+                        type: 'APPROVED',
+                        teamId: rosterTeam.id,
+                        banner: `Xem trước email Kết quả duyệt cho ${verifiedRosterCount} VĐV VERIFIED của đội "${rosterTeam.name}" trước khi gửi qua Resend Batch:`,
+                      })
+                    }
+                    className="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>Mail duyệt VĐV ({verifiedRosterCount})</span>
                   </button>
                 )}
                 {!readOnly && !rosterTeam.isAutoSynced && rosterTeam.isDvaTeam && (

@@ -1,4 +1,5 @@
 export type TournamentOpsEmailType =
+  | 'TEAM_APPROVED'
   | 'APPROVED'
   | 'SCHEDULE_POOLS'
   | 'ELIMINATION'
@@ -39,6 +40,70 @@ function wrapOpsShell(title: string, badge: string, bodyHtml: string): string {
   </div>
 </body>
 </html>`;
+}
+
+function formatDisplayDate(raw?: string | null): string {
+  const s = String(raw || '').trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : s;
+}
+
+export function buildTeamApprovedCaptainEmail(p: {
+  tournamentName: string;
+  tournamentSlug: string;
+  teamName: string;
+  captainName: string;
+  startDate: string;
+  startTime?: string;
+  endTime?: string;
+  location?: string;
+  inviteCode?: string | null;
+  customNote?: string;
+}): { subject: string; html: string } {
+  const cleanNote = String(p.customNote || '').trim();
+  const dateLabel = formatDisplayDate(p.startDate);
+  const timeRange = [p.startTime, p.endTime].map((v) => String(v || '').trim()).filter(Boolean).join('–');
+  const scheduleDisplay = timeRange ? `${dateLabel} • ${timeRange}` : dateLabel;
+  const venueDisplay = String(p.location || '').trim() || '155 Trường Chinh, Thanh Xuân, Hà Nội';
+  const cleanCode = String(p.inviteCode || '').trim();
+  const inviteLink = cleanCode
+    ? `${SITE_ORIGIN}/tournaments/${encodeURIComponent(p.tournamentSlug)}/join?team=${encodeURIComponent(cleanCode)}`
+    : '';
+  const subject = `[${p.tournamentName}] Chúc mừng! Đội ${p.teamName} đã được BTC chấp thuận / Team Approved`;
+  const html = wrapOpsShell(
+    `Chúc mừng! Đội ${p.teamName} đã được chấp thuận`,
+    `${p.tournamentName} · Team Approved`,
+    `<p>Chào Đội trưởng <strong style="color:#fff;">${esc(p.captainName)}</strong> / Hi Captain <strong style="color:#fff;">${esc(p.captainName)}</strong>,</p>
+     <p>Chúc mừng đội <strong style="color:#fb923c;">${esc(p.teamName)}</strong> đã chính thức được Ban Tổ Chức <strong>chấp thuận tham gia giải ${esc(p.tournamentName)}</strong>!</p>
+     <p style="font-size:13px;color:#94a3b8;margin-top:-6px;">Congratulations! <strong style="color:#fdba74;">${esc(p.teamName)}</strong> has been officially <strong>APPROVED</strong> by the Organizing Committee to compete in <strong>${esc(p.tournamentName)}</strong>.</p>
+     <div style="margin:16px 0;padding:16px;border-radius:12px;background:#0b0f19;border:1px solid #1e293b;line-height:1.8;">
+       <div><strong>Giải đấu / Tournament:</strong> ${esc(p.tournamentName)}</div>
+       <div><strong>Đội bóng / Team:</strong> <span style="color:#fb923c;font-weight:700;">${esc(p.teamName)}</span></div>
+       <div><strong>Thời gian / Schedule:</strong> ${esc(scheduleDisplay)}</div>
+       <div><strong>Địa điểm / Venue:</strong> ${esc(venueDisplay)}</div>
+     </div>
+     ${
+       inviteLink
+         ? `<div style="margin:16px 0;padding:16px;border-radius:12px;background:#052e16;border:1px solid #15803d;">
+       <div style="font-size:12px;font-weight:800;text-transform:uppercase;color:#86efac;letter-spacing:0.6px;">Link Mời VĐV Tự Đăng Ký / Private Athlete Join Link</div>
+       <p style="margin:6px 0 10px;font-size:13px;color:#dcfce7;">Gửi đường link dưới đây cho các thành viên trong đội để VĐV tự điền thông tin cá nhân, số áo, vị trí &amp; xác nhận tham gia (Mã đội: <strong style="color:#fff;font-family:monospace;">${esc(cleanCode)}</strong>):</p>
+       <p style="margin:0 0 10px;"><a href="${esc(inviteLink)}" style="display:inline-block;padding:10px 18px;border-radius:10px;background:#16a34a;color:#fff;text-decoration:none;font-weight:700;">Mở Link Đăng Ký VĐV / Open Athlete Form</a></p>
+       <div style="font-size:12px;word-break:break-all;color:#93c5fd;">${esc(inviteLink)}</div>
+     </div>`
+         : ''
+     }
+     ${
+       cleanNote
+         ? `<div style="margin:14px 0;padding:12px 14px;border-radius:12px;background:#172554;border:1px solid #1d4ed8;color:#dbeafe;white-space:pre-line;"><strong style="color:#93c5fd;">Ghi chú từ BTC / Organizer Note:</strong><br/>${esc(cleanNote)}</div>`
+         : ''
+     }
+     <div style="margin:16px 0;padding:14px;border-radius:12px;background:#0b0f19;border:1px solid #1e293b;font-size:13px;">
+       <strong style="color:#fde68a;">Liên hệ BTC / Organizer Contact:</strong><br/>
+       <strong style="color:#fff;">Hoàng Quốc Duy (Nathan)</strong> · Hotline / Zalo: <strong style="color:#38bdf8;">0768 299 329</strong>
+     </div>
+     <p><a href="${SITE_ORIGIN}/tournaments/${esc(p.tournamentSlug)}" style="display:inline-block;padding:10px 18px;border-radius:10px;background:#ea580c;color:#fff;text-decoration:none;font-weight:700;">Xem trang giải đấu / View Tournament Hub</a></p>`
+  );
+  return { subject, html };
 }
 
 export function buildAthleteApprovedEmail(p: {

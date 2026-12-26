@@ -59,6 +59,7 @@ import {
   TournamentPlayer,
   TournamentPodiumOverride,
   TournamentPrizeTier,
+  TournamentRulesExtraConfig,
   TournamentSetFormat,
   TournamentStatus,
   TournamentTeam,
@@ -1019,6 +1020,11 @@ export function toTournamentDto(
       ? (t.podiumOverride as TournamentPodiumOverride)
       : null;
 
+  const rulesExtraConfig: TournamentRulesExtraConfig | null =
+    t.rulesExtraConfig && typeof t.rulesExtraConfig === 'object' && !Array.isArray(t.rulesExtraConfig)
+      ? (t.rulesExtraConfig as TournamentRulesExtraConfig)
+      : null;
+
   return {
     id: t.id,
     slug: t.slug,
@@ -1067,6 +1073,7 @@ export function toTournamentDto(
           : 0,
     ...(includeSensitive && t.internalExpenseNote ? { internalExpenseNote: t.internalExpenseNote } : {}),
     rulesContent: t.rulesContent ?? undefined,
+    rulesExtraConfig,
     prizeConfig,
     dvaResultSummary: t.dvaResultSummary ?? undefined,
     podiumOverride,

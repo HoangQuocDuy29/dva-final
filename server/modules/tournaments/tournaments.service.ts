@@ -661,6 +661,10 @@ export async function createTournament(data: Record<string, any>) {
       entryFeePerTeam: Math.max(0, Number(data.entryFeePerTeam) || 0),
       internalExpenseNote: data.internalExpenseNote ?? null,
       rulesContent: data.rulesContent ?? null,
+      rulesExtraConfig:
+        data.rulesExtraConfig && typeof data.rulesExtraConfig === 'object'
+          ? (data.rulesExtraConfig as any)
+          : Prisma.DbNull,
       prizeConfig: (data.prizeConfig ?? []) as any,
       dvaResultSummary: data.dvaResultSummary ?? null,
       podiumOverride: (data.podiumOverride ?? null) as any,
@@ -727,6 +731,7 @@ export async function updateTournament(id: string, data: Record<string, any>, ra
           : {}),
         ...(rawBody?.startTime === null || rawBody?.startTime === '' ? { startTime: null } : {}),
         ...(rawBody?.endTime === null || rawBody?.endTime === '' ? { endTime: null } : {}),
+        ...(rawBody?.rulesExtraConfig === null ? { rulesExtraConfig: Prisma.DbNull } : {}),
         ...(rawBody?.podiumOverride === null ? { podiumOverride: null as any } : {}),
       },
     });

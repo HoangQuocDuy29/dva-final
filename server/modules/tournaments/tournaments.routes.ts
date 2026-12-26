@@ -152,7 +152,6 @@ tournamentsRouter.post(
         'teamCode',
         'fullName',
         'gender',
-        'schoolName',
         'position',
         'jerseyNumber',
         'phone',

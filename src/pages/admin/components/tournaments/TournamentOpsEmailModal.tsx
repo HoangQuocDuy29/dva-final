@@ -14,6 +14,7 @@ import { Tournament } from '../../../../types';
 import { tournamentService } from '../../../../services/api';
 import {
   TournamentOpsEmailType,
+  buildTeamApprovedCaptainEmail,
   buildAthleteApprovedEmail,
   buildCaptainNoticeEmail,
   buildEliminationThankYouEmail,
@@ -46,8 +47,13 @@ interface PreviewRecipient {
 
 const TEMPLATES: Array<{ id: TournamentOpsEmailType; label: string; desc: string }> = [
   {
+    id: 'TEAM_APPROVED',
+    label: '0. Chấp thuận đội — Gửi Đội trưởng (Team Approved)',
+    desc: 'Gửi email song ngữ VI/EN báo đội đã được BTC chấp thuận, kèm link mời VĐV & liên hệ Nathan tới Đội trưởng.',
+  },
+  {
     id: 'APPROVED',
-    label: '1. Kết quả duyệt (Athlete Approved)',
+    label: '1. Kết quả duyệt VĐV (Athlete Approved)',
     desc: 'Gửi email xác nhận duyệt chính thức kèm tên đội, số áo & vị trí tới các VĐV VERIFIED (Resend Batch).',
   },
   {
@@ -144,7 +150,26 @@ export const TournamentOpsEmailModal: React.FC<TournamentOpsEmailModalProps> = (
           (p.eligibilityStatus === 'VERIFIED' || p.eligibilityStatus === 'RESERVE')
       );
 
-      if (type === 'APPROVED') {
+      if (type === 'TEAM_APPROVED') {
+        pushUnique(
+          `team-cap-${tm.id}`,
+          tm.captainName || `Captain (${tm.name})`,
+          tm.captainEmail,
+          tm.name,
+          buildTeamApprovedCaptainEmail({
+            tournamentName: tournament.name,
+            tournamentSlug: tournament.slug,
+            teamName: tm.name,
+            captainName: tm.captainName || 'Captain',
+            startDate: tournament.startDate,
+            startTime: tournament.startTime,
+            endTime: tournament.endTime,
+            location: tournament.location,
+            inviteCode: tm.inviteCode,
+            customNote: customMessage.trim() || undefined,
+          })
+        );
+      } else if (type === 'APPROVED') {
         for (const pl of teamPlayers) {
           if (pl.eligibilityStatus !== 'VERIFIED') continue;
           if (playerId && pl.id !== playerId) continue;
@@ -490,7 +515,7 @@ export const TournamentOpsEmailModal: React.FC<TournamentOpsEmailModalProps> = (
                 )}
               </div>
 
-              {type === 'APPROVED' && (
+              {(type === 'APPROVED' || type === 'TEAM_APPROVED') && (
                 <div>
                   <label className="block text-slate-300 font-bold mb-1">
                     Ghi chú bổ sung từ BTC <span className="text-slate-500 font-normal">(tùy chọn — ẩn nếu để trống)</span>

@@ -4,6 +4,7 @@ import {
   BatchEmailMessage,
   BatchSendSummary,
   TournamentOpsEmailType,
+  buildTeamApprovedCaptainEmail,
   buildAthleteApprovedEmail,
   buildCaptainNoticeEmail,
   buildEliminationThankYouEmail,
@@ -49,7 +50,26 @@ export async function sendTournamentOpsEmails(
     messages.push({ to: clean, subject: built.subject, html: built.html });
   };
 
-  if (payload.type === 'CAPTAIN_NOTICE') {
+  if (payload.type === 'TEAM_APPROVED') {
+    for (const tm of tournament.teams) {
+      if (!tm.captainEmail) continue;
+      pushUnique(
+        tm.captainEmail,
+        buildTeamApprovedCaptainEmail({
+          tournamentName: tournament.name,
+          tournamentSlug: tournament.slug,
+          teamName: tm.name,
+          captainName: tm.captainName || 'Captain',
+          startDate: tournament.startDate,
+          startTime: tournament.startTime ?? undefined,
+          endTime: tournament.endTime ?? undefined,
+          location: tournament.location,
+          inviteCode: tm.inviteCode,
+          customNote: payload.customMessage?.trim() || undefined,
+        })
+      );
+    }
+  } else if (payload.type === 'CAPTAIN_NOTICE') {
     if (!payload.customSubject?.trim() || !payload.customMessage?.trim()) {
       throw new HttpError(400, 'Captain Notice requires both a subject and message.');
     }

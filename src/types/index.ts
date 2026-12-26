@@ -1351,6 +1351,20 @@ export interface TournamentCheckInBatchNotifyResult {
   failures: Array<{ checkInId: string; fullName: string; email: string; error: string }>;
 }
 
+export interface TournamentRulesExtraConfig {
+  showFivbBlock?: boolean;
+  customFivbRules?: string;
+  showEligibilityBlock?: boolean;
+  eligibilityTitle?: string;
+  customEligibilityRules?: string;
+  eligibilityNote?: string;
+  showSpectatorBlock?: boolean;
+  spectatorFeeValue?: string;
+  spectatorFeeNote?: string;
+  spectatorFreePolicy?: string;
+  showOperationsBlock?: boolean;
+}
+
 export interface Tournament {
   id: string;
   slug: string;
@@ -1389,6 +1403,7 @@ export interface Tournament {
   entryFeePerTeam: number;
   internalExpenseNote?: string;
   rulesContent?: string;
+  rulesExtraConfig?: TournamentRulesExtraConfig | null;
   prizeConfig: TournamentPrizeTier[];
   dvaResultSummary?: string;
   podiumOverride?: TournamentPodiumOverride | null;

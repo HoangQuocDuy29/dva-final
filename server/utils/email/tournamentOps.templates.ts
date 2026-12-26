@@ -1,6 +1,7 @@
 import { getMailSender, getResendApiKey, getResendClient } from '../email.service';
 export {
   type TournamentOpsEmailType,
+  buildTeamApprovedCaptainEmail,
   buildAthleteApprovedEmail,
   buildScheduleAndPoolsEmail,
   buildEliminationThankYouEmail,
