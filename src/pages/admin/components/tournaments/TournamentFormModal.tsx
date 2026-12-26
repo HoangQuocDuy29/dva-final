@@ -55,6 +55,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
   const [isRosterLocked, setIsRosterLocked] = useState(false);
   const [requireBirthYear, setRequireBirthYear] = useState(false);
   const [genderRestriction, setGenderRestriction] = useState<TournamentGenderRestriction>('ALL');
+  const [minFemalePerTeam, setMinFemalePerTeam] = useState(0);
   const [maxTeams, setMaxTeams] = useState(8);
   const [maxSquadSize, setMaxSquadSize] = useState(14);
   const [registrationDeadline, setRegistrationDeadline] = useState('');
@@ -106,6 +107,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
       setIsRosterLocked(Boolean(editing.isRosterLocked));
       setRequireBirthYear(Boolean(editing.requireBirthYear));
       setGenderRestriction(editing.genderRestriction || 'ALL');
+      setMinFemalePerTeam(Math.max(0, Number(editing.minFemalePerTeam) || (editing.genderRestriction === 'MIXED' ? 1 : 0)));
       setMaxTeams(editing.maxTeams || 8);
       setMaxSquadSize(editing.maxSquadSize || 14);
       setRegistrationDeadline(editing.registrationDeadline || '');
@@ -161,6 +163,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
       setIsRosterLocked(false);
       setRequireBirthYear(false);
       setGenderRestriction('ALL');
+      setMinFemalePerTeam(0);
       setMaxTeams(8);
       setMaxSquadSize(14);
       setRegistrationDeadline('');
@@ -276,6 +279,10 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
           isRosterLocked,
           requireBirthYear,
           genderRestriction,
+          minFemalePerTeam:
+            genderRestriction === 'MIXED'
+              ? Math.max(1, Math.min(14, Number(minFemalePerTeam) || 1))
+              : Math.max(0, Math.min(14, Number(minFemalePerTeam) || 0)),
           maxTeams: Math.max(4, Math.min(32, Number(maxTeams) || 8)),
           maxSquadSize: Math.max(6, Math.min(30, Number(maxSquadSize) || 14)),
           registrationDeadline: registrationDeadline || (editing ? '' : undefined),
@@ -626,18 +633,40 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
 
           {/* Venue Location & Athlete Gender Restriction */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="sm:col-span-2">
+            <div className={genderRestriction === 'MIXED' || minFemalePerTeam > 0 ? 'sm:col-span-1' : 'sm:col-span-2'}>
               <label className="block text-slate-300 font-semibold mb-1">Venue Location *</label>
               <input type="text" required value={location} onChange={(e) => setLocation(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-[#1E293B] text-white" />
             </div>
             <div>
               <label className="block text-slate-300 font-semibold mb-1">Đối tượng / Giới tính VĐV</label>
-              <select value={genderRestriction} onChange={(e) => setGenderRestriction(e.target.value as TournamentGenderRestriction)} className="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-[#1E293B] text-white">
-                <option value="ALL">Tất cả / Mix (ALL)</option>
+              <select
+                value={genderRestriction}
+                onChange={(e) => {
+                  const next = e.target.value as TournamentGenderRestriction;
+                  setGenderRestriction(next);
+                  setMinFemalePerTeam(next === 'MIXED' ? Math.max(1, minFemalePerTeam) : 0);
+                }}
+                className="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-[#1E293B] text-white"
+              >
+                <option value="ALL">Tất cả (ALL)</option>
+                <option value="MIXED">Mixed Gender (Bắt buộc có Nữ)</option>
                 <option value="FEMALE">Chỉ Nữ (FEMALE Only)</option>
                 <option value="MALE">Chỉ Nam (MALE Only)</option>
               </select>
             </div>
+            {(genderRestriction === 'MIXED' || minFemalePerTeam > 0) && (
+              <div>
+                <label className="block text-pink-300 font-semibold mb-1">Tối thiểu VĐV Nữ / Đội</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={6}
+                  value={minFemalePerTeam}
+                  onChange={(e) => setMinFemalePerTeam(Math.max(0, Math.min(6, Number(e.target.value) || 0)))}
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-pink-500/40 text-pink-200 font-mono font-bold tabular-nums"
+                />
+              </div>
+            )}
           </div>
 
           {/* Visibility, Registration & Eligibility Toggles */}

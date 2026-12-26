@@ -15,6 +15,7 @@ import {
 export interface SendTournamentOpsPayload {
   type: TournamentOpsEmailType;
   teamId?: string;
+  playerId?: string;
   albumUrl?: string;
   customSubject?: string;
   customMessage?: string;
@@ -73,6 +74,7 @@ export async function sendTournamentOpsEmails(
     for (const tm of tournament.teams) {
       for (const pl of tm.players) {
         if (pl.eligibilityStatus !== 'VERIFIED' || !pl.email) continue;
+        if (payload.playerId && pl.id !== payload.playerId) continue;
         pushUnique(
           pl.email,
           buildAthleteApprovedEmail({
@@ -83,6 +85,7 @@ export async function sendTournamentOpsEmails(
             jerseyNumber: pl.jerseyNumber,
             position: pl.position,
             startDate: tournament.startDate,
+            customNote: payload.customMessage?.trim() || undefined,
           })
         );
       }

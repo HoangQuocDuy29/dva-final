@@ -2,7 +2,7 @@ import React, { useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowUpRight, Calendar, MapPin, Shield, Trophy, Users, X } from 'lucide-react';
+import { ArrowUpRight, Calendar, Instagram, MapPin, Shield, Trophy, Users, X } from 'lucide-react';
 import {
   POSITION_LABELS,
   TOURNAMENT_AWARD_LABELS,
@@ -11,7 +11,12 @@ import {
   TournamentTeam,
   countryCodeToFlagEmoji,
 } from '../../types';
-import { computePoolStandings, normalizeTournamentCourtName } from '../../shared/tournaments';
+import {
+  computePoolStandings,
+  countEligibleFemalePlayers,
+  getRequiredFemalesPerTeam,
+  normalizeTournamentCourtName,
+} from '../../shared/tournaments';
 import { optimizeCloudinaryUrl } from '../../utils/cloudinary';
 import { TeamLogoBadge } from './TeamLogoBadge';
 
@@ -77,6 +82,9 @@ export const TeamRosterDrawer: React.FC<TeamRosterDrawerProps> = ({
   const dvaSquadHref = team.dvaSquadLevel
     ? `/players/${team.dvaSquadLevel.toLowerCase()}`
     : '/players';
+  const requiredFemales = getRequiredFemalesPerTeam(tournament);
+  const femaleCount = countEligibleFemalePlayers(roster);
+  const missingFemales = Math.max(0, requiredFemales - femaleCount);
 
   return createPortal(
     <div className="fixed inset-0 z-[60] flex justify-end" role="dialog" aria-modal="true">
@@ -107,6 +115,19 @@ export const TeamRosterDrawer: React.FC<TeamRosterDrawerProps> = ({
                   {team.isDvaTeam && (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-red-600/20 text-red-400 border border-red-500/40">
                       DVA Club
+                    </span>
+                  )}
+                  {requiredFemales > 0 && (
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                        missingFemales === 0
+                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                          : 'bg-amber-500/15 text-amber-300 border-amber-500/45'
+                      }`}
+                    >
+                      {missingFemales === 0
+                        ? `Đủ ĐK Nữ (${femaleCount} Nữ)`
+                        : `Thiếu ${missingFemales} Nữ / Needs ${missingFemales} Female`}
                     </span>
                   )}
                 </div>
@@ -214,10 +235,35 @@ export const TeamRosterDrawer: React.FC<TeamRosterDrawerProps> = ({
                           <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span className="font-mono text-orange-400 font-bold">#{pl.jerseyNumber}</span>
                             <span>· {posName}</span>
+                            {pl.gender && (
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                                  pl.gender === 'FEMALE'
+                                    ? 'bg-pink-500/15 text-pink-300 border-pink-500/35'
+                                    : 'bg-sky-500/10 text-sky-300 border-sky-500/25'
+                                }`}
+                              >
+                                {pl.gender === 'FEMALE' ? '♀ Female' : '♂ Male'}
+                              </span>
+                            )}
                             {pl.schoolName && <span className="text-sky-300">· {pl.schoolName}</span>}
                             {pl.skillRank && <span className="px-1.5 py-0.5 rounded bg-sky-500/10 border border-sky-500/25 text-sky-300 text-[10px] font-semibold">USAV {pl.skillRank}</span>}
                             {pl.height && <span>· {pl.height}cm</span>}
-                            {pl.spikeTouch && <span>· Spike {pl.spikeTouch}cm</span>}
+                            {pl.instagram && pl.instagram !== 'None' && (() => {
+                              const handle = pl.instagram.replace(/^@+/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/\/.*$/, '').trim();
+                              if (!handle) return null;
+                              return (
+                                <a
+                                  href={`https://instagram.com/${encodeURIComponent(handle)}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-0.5 text-pink-300 hover:text-pink-200 transition-colors"
+                                >
+                                  <Instagram className="w-3 h-3 shrink-0" />
+                                  <span>@{handle}</span>
+                                </a>
+                              );
+                            })()}
                           </div>
                         </div>
                       </div>

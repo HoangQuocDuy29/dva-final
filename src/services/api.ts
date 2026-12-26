@@ -2177,6 +2177,8 @@ export const tournamentService = {
       startDate: string;
       location: string;
       minBirthYear: number | null;
+      genderRestriction?: 'ALL' | 'MIXED' | 'FEMALE' | 'MALE';
+      minFemalePerTeam?: number;
       maxSquadSize: number;
       isRosterLocked: boolean;
       isRegistrationOpen: boolean;
@@ -2189,6 +2191,7 @@ export const tournamentService = {
       inviteCode: string;
       teamStatus: string;
       currentPlayersCount: number;
+      femalePlayersCount?: number;
       takenJerseyNumbers: number[];
     };
   }> {
@@ -2203,15 +2206,25 @@ export const tournamentService = {
     payload: {
       teamCode: string;
       fullName: string;
-      birthYear: number;
+      gender: 'MALE' | 'FEMALE';
+      dateOfBirth: string;
+      birthYear?: number;
       schoolName: string;
       countryCode?: string;
+      nationality?: string;
       position: string;
       jerseyNumber: number;
       phone: string;
       email: string;
       guardianName?: string;
-      guardianPhone: string;
+      guardianPhone?: string;
+      emergencyContactPhone: string;
+      level?: string;
+      heightCm?: number;
+      weightKg?: number;
+      spikeReachCm?: number;
+      blockReachCm?: number;
+      instagram?: string;
       waiverAccepted: boolean;
       marketingOptIn?: boolean;
     }
@@ -2284,6 +2297,7 @@ export const tournamentService = {
     payload: {
       type: 'APPROVED' | 'SCHEDULE_POOLS' | 'ELIMINATION' | 'PODIUM' | 'CAPTAIN_NOTICE';
       teamId?: string;
+      playerId?: string;
       albumUrl?: string;
       customSubject?: string;
       customMessage?: string;

@@ -304,6 +304,7 @@ export async function registerTeamPublic(slugOrId: string, data: Record<string, 
       position: pl.position || 'OH',
       height: pl.height ?? null,
       spikeTouch: pl.spikeTouch ?? null,
+      gender: pl.gender ?? null,
       birthYear: pl.birthYear ?? null,
       eligibilityStatus: 'PENDING_CHECK' as const,
       isCaptain: Boolean(pl.isCaptain),
@@ -392,13 +393,19 @@ export async function getPublicTeamJoinInfo(slugOrId: string, teamCodeRaw?: stri
     include: {
       players: {
         where: { eligibilityStatus: { not: 'REJECTED' } },
-        select: { jerseyNumber: true },
+        select: { jerseyNumber: true, gender: true },
       },
     },
   });
   if (!team) {
     throw new HttpError(404, `Invalid or unapproved team code "${teamCode}". Please check with your team captain.`);
   }
+  const genderRestriction =
+    tournament.genderRestriction === 'MIXED' || tournament.genderRestriction === 'FEMALE' || tournament.genderRestriction === 'MALE'
+      ? tournament.genderRestriction
+      : 'ALL';
+  const minFemalePerTeam = Math.max(0, Number(tournament.minFemalePerTeam) || 0);
+  const femalePlayersCount = team.players.filter((p) => String(p.gender || '').toUpperCase() === 'FEMALE').length;
   return {
     tournament: {
       id: tournament.id,
@@ -407,6 +414,8 @@ export async function getPublicTeamJoinInfo(slugOrId: string, teamCodeRaw?: stri
       startDate: tournament.startDate,
       location: tournament.location,
       minBirthYear: tournament.minBirthYear ?? null,
+      genderRestriction,
+      minFemalePerTeam,
       maxSquadSize: Math.max(6, Number(tournament.maxSquadSize) || 14),
       isRosterLocked: Boolean(tournament.isRosterLocked),
       isRegistrationOpen: Boolean(tournament.isRegistrationOpen),
@@ -419,6 +428,7 @@ export async function getPublicTeamJoinInfo(slugOrId: string, teamCodeRaw?: stri
       inviteCode: team.inviteCode || teamCode,
       teamStatus: team.teamStatus,
       currentPlayersCount: team.players.length,
+      femalePlayersCount,
       takenJerseyNumbers: team.players.map((p) => Number(p.jerseyNumber)),
     },
   };
@@ -451,7 +461,29 @@ export async function submitPublicPlayerJoin(slugOrId: string, data: Record<stri
     throw new HttpError(404, `Invalid team invite code "${teamCode}".`);
   }
 
-  const birthYear = Number(data.birthYear);
+  const normalizedGender = String(data.gender || '').trim().toUpperCase();
+  if (normalizedGender !== 'MALE' && normalizedGender !== 'FEMALE') {
+    throw new HttpError(400, 'Please select your gender (MALE or FEMALE).');
+  }
+  if (
+    (tournament.genderRestriction === 'FEMALE' || tournament.genderRestriction === 'MALE') &&
+    normalizedGender !== tournament.genderRestriction
+  ) {
+    throw new HttpError(
+      400,
+      tournament.genderRestriction === 'FEMALE'
+        ? 'This tournament is open to Female athletes only.'
+        : 'This tournament is open to Male athletes only.'
+    );
+  }
+
+  const dateOfBirth = typeof data.dateOfBirth === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.dateOfBirth)
+    ? data.dateOfBirth
+    : null;
+  const birthYear = dateOfBirth ? Number(dateOfBirth.slice(0, 4)) : Number(data.birthYear);
+  if (!Number.isInteger(birthYear) || birthYear < 1960 || birthYear > 2018) {
+    throw new HttpError(400, 'Please enter a valid date of birth.');
+  }
   if (tournament.minBirthYear && birthYear < tournament.minBirthYear) {
     throw new HttpError(
       400,
@@ -478,8 +510,14 @@ export async function submitPublicPlayerJoin(slugOrId: string, data: Record<stri
     throw new HttpError(409, 'An athlete with this email is already registered on this team.');
   }
 
-  const rawCode = String(data.countryCode || 'VN').trim().toUpperCase();
+  const rawCode = String(data.nationality || data.countryCode || 'VN').trim().toUpperCase();
   const countryCode = /^[A-Z]{2}$/.test(rawCode) ? rawCode : 'VN';
+  const emergencyPhone = String(data.emergencyContactPhone || data.guardianPhone || '').trim();
+  const resolvedHeight = data.heightCm ?? data.height ?? null;
+  const resolvedWeight = data.weightKg ?? data.weight ?? null;
+  const resolvedSpike = data.spikeReachCm ?? data.spikeTouch ?? null;
+  const resolvedBlock = data.blockReachCm ?? data.blockTouch ?? null;
+  const cleanInstagram = typeof data.instagram === 'string' && data.instagram.trim() ? data.instagram.trim() : null;
 
   const created = await prisma.tournamentPlayer.create({
     data: {
@@ -489,13 +527,21 @@ export async function submitPublicPlayerJoin(slugOrId: string, data: Record<stri
       fullName: String(data.fullName).trim(),
       jerseyNumber,
       position: data.position || 'OH',
+      gender: normalizedGender,
+      dateOfBirth,
       birthYear,
+      level: data.level || null,
+      height: resolvedHeight,
+      weight: resolvedWeight,
+      spikeTouch: resolvedSpike,
+      blockTouch: resolvedBlock,
+      instagram: cleanInstagram,
       schoolName: String(data.schoolName || team.schoolName || '').trim() || null,
       countryCode,
       phone: String(data.phone).trim(),
       email: normalizedEmail,
       guardianName: data.guardianName ? String(data.guardianName).trim() : null,
-      guardianPhone: String(data.guardianPhone).trim(),
+      guardianPhone: emergencyPhone,
       waiverAcceptedAt: new Date(),
       eligibilityStatus: 'PENDING_CHECK',
       isCaptain: false,
@@ -582,7 +628,16 @@ export async function createTournament(data: Record<string, any>) {
           : mode === 'HOSTED' || Boolean(data.positionQuotas),
       isRosterLocked: Boolean(data.isRosterLocked),
       requireBirthYear: Boolean(data.requireBirthYear),
-      genderRestriction: data.genderRestriction === 'FEMALE' || data.genderRestriction === 'MALE' ? data.genderRestriction : 'ALL',
+      genderRestriction:
+        data.genderRestriction === 'MIXED' || data.genderRestriction === 'FEMALE' || data.genderRestriction === 'MALE'
+          ? data.genderRestriction
+          : 'ALL',
+      minFemalePerTeam:
+        data.minFemalePerTeam !== undefined
+          ? Math.max(0, Math.floor(Number(data.minFemalePerTeam) || 0))
+          : data.genderRestriction === 'MIXED'
+            ? 1
+            : 0,
       maxTeams: data.maxTeams ?? 8,
       maxSquadSize: data.maxSquadSize ?? 14,
       registrationDeadline: data.registrationDeadline ?? null,
@@ -926,6 +981,7 @@ export async function createTournamentTeam(
             height: cp.height,
             spikeTouch: cp.spikeTouch,
             avatarUrl: cp.avatarUrl || null,
+            gender: cp.gender ?? null,
             birthYear: cp.bornYear && cp.bornYear >= 1960 && cp.bornYear <= 2015 ? cp.bornYear : null,
             eligibilityStatus: 'VERIFIED' as const,
             isCaptain: cp.isCaptain,
@@ -1060,6 +1116,7 @@ export async function importDvaSquadToTeam(
       height: cp.height,
       spikeTouch: cp.spikeTouch,
       avatarUrl: cp.avatarUrl || null,
+      gender: cp.gender ?? null,
       birthYear: cp.bornYear && cp.bornYear >= 1960 && cp.bornYear <= 2015 ? cp.bornYear : null,
       eligibilityStatus: 'VERIFIED' as const,
       isCaptain: cp.isCaptain,
@@ -1137,7 +1194,11 @@ export async function deleteTournamentTeam(tournamentId: string, teamId: string)
   return { success: true };
 }
 
-export async function createTournamentPlayer(tournamentId: string, data: Record<string, any>) {
+export async function createTournamentPlayer(
+  tournamentId: string,
+  data: Record<string, any>,
+  includeSensitive: boolean = true
+) {
   const team = await prisma.tournamentTeam.findFirst({
     where: { id: data.teamId, tournamentId },
   });
@@ -1163,10 +1224,16 @@ export async function createTournamentPlayer(tournamentId: string, data: Record<
       fullName: data.fullName,
       jerseyNumber: Number(data.jerseyNumber),
       position: data.position || 'OH',
+      level: data.level ?? null,
       height: data.height ?? null,
+      weight: data.weight ?? null,
       spikeTouch: data.spikeTouch ?? null,
+      blockTouch: data.blockTouch ?? null,
+      instagram: data.instagram ? String(data.instagram).trim() : null,
       avatarUrl: data.avatarUrl || null,
-      birthYear: data.birthYear ?? null,
+      gender: data.gender ?? null,
+      dateOfBirth: data.dateOfBirth ?? null,
+      birthYear: data.birthYear ?? (data.dateOfBirth ? Number(String(data.dateOfBirth).slice(0, 4)) : null),
       eligibilityStatus: nextStatus,
       rejectionReason: nextStatus === 'VERIFIED' ? null : (data.rejectionReason || null),
       isCaptain: Boolean(data.isCaptain),
@@ -1175,14 +1242,15 @@ export async function createTournamentPlayer(tournamentId: string, data: Record<
   });
 
   invalidateCache('tournaments');
-  return toTournamentPlayerDto(created, true);
+  return toTournamentPlayerDto(created, includeSensitive);
 }
 
 export async function updateTournamentPlayer(
   tournamentId: string,
   playerId: string,
   data: Record<string, any>,
-  rawBody: Record<string, any>
+  rawBody: Record<string, any>,
+  includeSensitive: boolean = true
 ) {
   const existing = await prisma.tournamentPlayer.findFirst({
     where: { id: playerId, tournamentId },
@@ -1211,8 +1279,14 @@ export async function updateTournamentPlayer(
     data: {
       ...rest,
       ...(rawBody?.height === null || rawBody?.height === '' ? { height: null } : {}),
+      ...(rawBody?.weight === null || rawBody?.weight === '' ? { weight: null } : {}),
       ...(rawBody?.spikeTouch === null || rawBody?.spikeTouch === '' ? { spikeTouch: null } : {}),
+      ...(rawBody?.blockTouch === null || rawBody?.blockTouch === '' ? { blockTouch: null } : {}),
+      ...(rawBody?.level === null || rawBody?.level === '' ? { level: null } : {}),
+      ...(rawBody?.instagram === null || rawBody?.instagram === '' ? { instagram: null } : {}),
       ...(rawBody?.avatarUrl === null || rawBody?.avatarUrl === '' ? { avatarUrl: null } : {}),
+      ...(rawBody?.gender === null || rawBody?.gender === '' ? { gender: null } : {}),
+      ...(rawBody?.dateOfBirth === null || rawBody?.dateOfBirth === '' ? { dateOfBirth: null } : {}),
       ...(rawBody?.birthYear === null || rawBody?.birthYear === '' ? { birthYear: null } : {}),
       ...(data.eligibilityStatus === 'VERIFIED' ||
       rawBody?.rejectionReason === null ||
@@ -1223,7 +1297,7 @@ export async function updateTournamentPlayer(
   });
 
   invalidateCache('tournaments');
-  return toTournamentPlayerDto(updated, true);
+  return toTournamentPlayerDto(updated, includeSensitive);
 }
 
 export async function deleteTournamentPlayer(tournamentId: string, playerId: string) {

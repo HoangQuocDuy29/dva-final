@@ -8,6 +8,7 @@ import {
   Edit3,
   Flag,
   Lock,
+  Mail,
   Plus,
   Shield,
   ShieldCheck,
@@ -24,6 +25,7 @@ import {
 import {
   PaymentStatus,
   PlayerEligibilityStatus,
+  PlayerGender,
   PlayerLevel,
   TOURNAMENT_AWARD_LABELS,
   Tournament,
@@ -35,7 +37,12 @@ import {
 import { tournamentService } from '../../../../services/api';
 import { buildCloudinaryFolder, optimizeCloudinaryUrl, uploadToCloudinary } from '../../../../utils/cloudinary';
 import { TeamLogo } from '../../../../components/tournaments/TeamLogoBadge';
-import { getNextAvailableJerseyNumber, suggestTeamShortName } from '../../../../shared/tournaments';
+import {
+  countEligibleFemalePlayers,
+  getNextAvailableJerseyNumber,
+  getRequiredFemalesPerTeam,
+  suggestTeamShortName,
+} from '../../../../shared/tournaments';
 import {
   copyLineupPosterToClipboard,
   downloadLineupPosterPng,
@@ -58,6 +65,7 @@ interface TeamsFeesPanelProps {
   notify: (msg: string, durationMs?: number) => void;
   readOnly?: boolean;
   isSuperAdmin?: boolean;
+  onOpenApprovalEmailPreview?: (opts: { teamId: string; playerId?: string; banner?: string }) => void;
 }
 
 const AWARDS: Array<{ code: TournamentIndividualAward; short: string }> = [
@@ -76,6 +84,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
   notify,
   readOnly = false,
   isSuperAdmin = !readOnly,
+  onOpenApprovalEmailPreview,
 }) => {
   const isHosted = tournament.mode === 'HOSTED';
   const canManageFinance = !readOnly && isSuperAdmin;
@@ -105,6 +114,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
   const [newPlayerName, setNewPlayerName] = useState('');
   const [newPlayerJersey, setNewPlayerJersey] = useState('1');
   const [newPlayerPos, setNewPlayerPos] = useState<VolleyballPosition>('OH');
+  const [newPlayerGender, setNewPlayerGender] = useState<PlayerGender | ''>('');
   const [newPlayerHeight, setNewPlayerHeight] = useState('');
   const [newPlayerReach, setNewPlayerReach] = useState('');
   const [newPlayerBirthYear, setNewPlayerBirthYear] = useState('');
@@ -115,6 +125,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
   const [editPlayerName, setEditPlayerName] = useState('');
   const [editPlayerJersey, setEditPlayerJersey] = useState('1');
   const [editPlayerPos, setEditPlayerPos] = useState<VolleyballPosition>('OH');
+  const [editPlayerGender, setEditPlayerGender] = useState<PlayerGender | ''>('');
   const [editPlayerHeight, setEditPlayerHeight] = useState('');
   const [editPlayerReach, setEditPlayerReach] = useState('');
   const [editPlayerBirthYear, setEditPlayerBirthYear] = useState('');
@@ -141,6 +152,18 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
   const verifiedRosterCount = rosterPlayers.filter((p) => p.eligibilityStatus === 'VERIFIED').length;
   const pendingRosterCount = rosterPlayers.filter((p) => p.eligibilityStatus === 'PENDING_CHECK').length;
   const rejectedRosterCount = rosterPlayers.filter((p) => p.eligibilityStatus === 'REJECTED').length;
+  const requiredFemales = getRequiredFemalesPerTeam(tournament);
+  const rosterFemaleCount = countEligibleFemalePlayers(rosterPlayers);
+
+  const confirmMixedApprovalIfNeeded = (teamName: string, playersList: TournamentPlayer[]): boolean => {
+    if (requiredFemales <= 0) return true;
+    const fCount = countEligibleFemalePlayers(playersList);
+    if (fCount >= requiredFemales) return true;
+    const missing = requiredFemales - fCount;
+    return window.confirm(
+      `⚠️ CẢNH BÁO GIẢI MIXED GENDER:\n\nĐội "${teamName}" hiện có ${fCount}/${requiredFemales} VĐV Nữ (Thiếu ${missing} Nữ theo điều lệ).\n\nBạn có chắc chắn vẫn muốn duyệt cả đội này không?`
+    );
+  };
 
   const parsedNewJersey = parseJerseyNumber(newPlayerJersey);
   const newJerseyConflict =
@@ -347,6 +370,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
         fullName: newPlayerName.trim(),
         jerseyNumber: parsedNewJersey,
         position: newPlayerPos,
+        gender: newPlayerGender || null,
         height: newPlayerHeight ? Number(newPlayerHeight) : undefined,
         spikeTouch: newPlayerReach ? Number(newPlayerReach) : undefined,
         birthYear: newPlayerBirthYear ? Number(newPlayerBirthYear) : undefined,
@@ -364,6 +388,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
         )
       );
       setNewPlayerHeight('');
+      setNewPlayerGender('');
       setNewPlayerReach('');
       setNewPlayerBirthYear('');
       setNewPlayerAvatarUrl('');
@@ -383,6 +408,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
     setEditPlayerName(player.fullName);
     setEditPlayerJersey(String(player.jerseyNumber));
     setEditPlayerPos(player.position);
+    setEditPlayerGender(player.gender || '');
     setEditPlayerHeight(player.height !== undefined && player.height !== null ? String(player.height) : '');
     setEditPlayerReach(player.spikeTouch !== undefined && player.spikeTouch !== null ? String(player.spikeTouch) : '');
     setEditPlayerBirthYear(player.birthYear !== undefined && player.birthYear !== null ? String(player.birthYear) : '');
@@ -412,6 +438,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
         fullName: editPlayerName.trim(),
         jerseyNumber: parsedEditJersey,
         position: editPlayerPos,
+        gender: editPlayerGender || null,
         height: editPlayerHeight.trim() ? Number(editPlayerHeight) : null,
         spikeTouch: editPlayerReach.trim() ? Number(editPlayerReach) : null,
         birthYear: editPlayerBirthYear.trim() ? Number(editPlayerBirthYear) : null,
@@ -441,6 +468,13 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
       if (moderatingPlayerId === player.id) setModeratingPlayerId(null);
       await onRefresh();
       notify(`Approved ${player.fullName} (VERIFIED).`);
+      if (canManageFinance && onOpenApprovalEmailPreview) {
+        onOpenApprovalEmailPreview({
+          teamId: player.teamId,
+          playerId: player.id,
+          banner: `Đã duyệt VĐV ${player.fullName} (VERIFIED). Xem trước mẫu Kết quả duyệt trước khi gửi qua Resend:`,
+        });
+      }
     } catch (err: any) {
       notify(err?.message || 'Unable to verify athlete.');
     } finally {
@@ -477,11 +511,18 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
 
   const handleVerifyAllRoster = async () => {
     if (!rosterTeam) return;
+    if (!confirmMixedApprovalIfNeeded(rosterTeam.name, rosterPlayers)) return;
     setBusyId('verify-all');
     try {
       const res = await tournamentService.verifyTeamRoster(tournament.id, rosterTeam.id);
       await onRefresh();
       notify(`Verified ${res.verifiedCount} athletes for ${rosterTeam.name}.`);
+      if (canManageFinance && onOpenApprovalEmailPreview) {
+        onOpenApprovalEmailPreview({
+          teamId: rosterTeam.id,
+          banner: `Đã duyệt cả đội "${rosterTeam.name}" (${res.verifiedCount} VĐV VERIFIED). Xem trước mẫu Kết quả duyệt trước khi gửi qua Resend Batch:`,
+        });
+      }
     } catch (err: any) {
       notify(err?.message || 'Unable to batch verify roster.');
     } finally {
@@ -637,6 +678,8 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                 const flaggedOrRejected = teamPlayers.filter(
                   (p) => p.eligibilityStatus === 'FLAGGED' || p.eligibilityStatus === 'REJECTED'
                 ).length;
+                const teamFemaleCount = countEligibleFemalePlayers(teamPlayers);
+                const teamMissingFemales = Math.max(0, requiredFemales - teamFemaleCount);
                 const isBusy = busyId === tm.id;
                 return (
                   <tr key={tm.id} className="hover:bg-slate-800/30">
@@ -804,8 +847,21 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                           </div>
                         )}
                       </div>
-                      {(pendingPlayers > 0 || flaggedOrRejected > 0 || (teamPlayers.length > 0 && eligiblePlayers < 7)) && (
+                      {(requiredFemales > 0 || pendingPlayers > 0 || flaggedOrRejected > 0 || (teamPlayers.length > 0 && eligiblePlayers < 7)) && (
                         <div className="flex flex-wrap items-center gap-1 text-[10px]">
+                          {requiredFemales > 0 && (
+                            <span
+                              className={`px-1.5 py-0.5 rounded border font-bold ${
+                                teamMissingFemales === 0
+                                  ? 'bg-emerald-950/80 text-emerald-300 border-emerald-700/60'
+                                  : 'bg-amber-950/80 text-amber-300 border-amber-500/60'
+                              }`}
+                            >
+                              {teamMissingFemales === 0
+                                ? `Đủ ĐK Nữ (${teamFemaleCount} Nữ)`
+                                : `Thiếu ${teamMissingFemales} Nữ / Needs ${teamMissingFemales} Female`}
+                            </span>
+                          )}
                           {pendingPlayers > 0 && (
                             <span className="px-1.5 py-0.5 rounded bg-sky-950/80 text-sky-300 border border-sky-800/60 font-semibold">
                               {pendingPlayers} pending
@@ -866,6 +922,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                               type="button"
                               disabled={isBusy}
                               onClick={async () => {
+                                if (!confirmMixedApprovalIfNeeded(tm.name, teamPlayers)) return;
                                 setBusyId(tm.id);
                                 try {
                                   const res = await tournamentService.verifyTeamRoster(tournament.id, tm.id);
@@ -873,6 +930,12 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                                   notify(
                                     `Approved team "${tm.name}" (${res.verifiedCount} athletes verified${res.inviteCode ? ` · Code: ${res.inviteCode}` : ''}).`
                                   );
+                                  if (canManageFinance && onOpenApprovalEmailPreview) {
+                                    onOpenApprovalEmailPreview({
+                                      teamId: tm.id,
+                                      banner: `Đã duyệt cả đội "${tm.name}" (${res.verifiedCount} VĐV VERIFIED). Xem trước mẫu Kết quả duyệt trước khi gửi qua Resend Batch:`,
+                                    });
+                                  }
                                 } catch (err: any) {
                                   notify(err?.message || 'Unable to approve team.');
                                 } finally {
@@ -880,10 +943,27 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                                 }
                               }}
                               className="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer"
-                              title="Approve entire team & generate athlete invite code"
+                              title="Duyệt cả đội & mở Xem trước Email kết quả duyệt"
                             >
                               <ShieldCheck className="w-3.5 h-3.5" />
-                              <span>Approve Team</span>
+                              <span>Duyệt cả đội</span>
+                            </button>
+                          )}
+                          {canManageFinance && onOpenApprovalEmailPreview && tm.teamStatus === 'APPROVED' && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                onOpenApprovalEmailPreview({
+                                  teamId: tm.id,
+                                  banner: `Xem trước email Kết quả duyệt cho các VĐV VERIFIED của đội "${tm.name}" trước khi gửi qua Resend Batch:`,
+                                })
+                              }
+                              className="px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                              title="Xem trước & gửi Email kết quả duyệt cho cả đội"
+                            >
+                              <Mail className="w-3.5 h-3.5" />
+                              <span>Mail duyệt</span>
                             </button>
                           )}
                           {isHosted && canManageFinance && tm.paymentStatus !== 'PAID' && (
@@ -1232,6 +1312,19 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                 <span className="px-2.5 py-1 rounded-lg bg-[#111827] border border-[#1E293B] text-slate-200 font-semibold">
                   Eligible (Non-Rejected): {eligibleRosterCount} / 7 min
                 </span>
+                {requiredFemales > 0 && (
+                  <span
+                    className={`px-2.5 py-1 rounded-lg border font-bold ${
+                      rosterFemaleCount >= requiredFemales
+                        ? 'bg-emerald-950/60 border-emerald-700/60 text-emerald-300'
+                        : 'bg-amber-950/60 border-amber-500/60 text-amber-300'
+                    }`}
+                  >
+                    {rosterFemaleCount >= requiredFemales
+                      ? `Đủ ĐK Nữ (${rosterFemaleCount} Nữ)`
+                      : `Thiếu ${requiredFemales - rosterFemaleCount} Nữ / Needs ${requiredFemales - rosterFemaleCount} Female`}
+                  </span>
+                )}
                 {pendingRosterCount > 0 && (
                   <span className="px-2.5 py-1 rounded-lg bg-sky-950/60 border border-sky-700/60 text-sky-300 font-semibold">
                     Pending Review: {pendingRosterCount}
@@ -1342,6 +1435,16 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                     </option>
                   ))}
                 </select>
+                <select
+                  value={newPlayerGender}
+                  onChange={(e) => setNewPlayerGender(e.target.value as PlayerGender | '')}
+                  title="Giới tính VĐV"
+                  className="col-span-1 sm:col-span-1 px-1.5 py-2 rounded-lg bg-[#111827] border border-[#1E293B] text-slate-200"
+                >
+                  <option value="">GT</option>
+                  <option value="MALE">Nam</option>
+                  <option value="FEMALE">Nữ</option>
+                </select>
                 <input
                   type="number"
                   min={1960}
@@ -1371,9 +1474,9 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                 <button
                   type="submit"
                   disabled={busyId === 'add-player' || uploadingNewAvatar || newJerseyInvalid || Boolean(newJerseyConflict)}
-                  className="col-span-2 sm:col-span-2 px-3 py-2 rounded-lg bg-[#F97316] hover:bg-orange-500 text-white font-bold cursor-pointer disabled:opacity-50"
+                  className="col-span-2 sm:col-span-1 px-2 py-2 rounded-lg bg-[#F97316] hover:bg-orange-500 text-white font-bold cursor-pointer disabled:opacity-50"
                 >
-                  + Add Verified
+                  + Add
                 </button>
               </div>
               {(newJerseyConflict || newJerseyInvalid) && (
@@ -1435,13 +1538,23 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                           <select
                             value={editPlayerPos}
                             onChange={(e) => setEditPlayerPos(e.target.value as VolleyballPosition)}
-                            className="col-span-1 sm:col-span-2 px-2 py-2 rounded-lg bg-[#0B0F19] border border-[#1E293B] text-white"
+                            className="col-span-1 sm:col-span-1 px-2 py-2 rounded-lg bg-[#0B0F19] border border-[#1E293B] text-white"
                           >
                             {POSITIONS.map((pos) => (
                               <option key={pos} value={pos}>
                                 {pos}
                               </option>
                             ))}
+                          </select>
+                          <select
+                            value={editPlayerGender}
+                            onChange={(e) => setEditPlayerGender(e.target.value as PlayerGender | '')}
+                            title="Giới tính VĐV"
+                            className="col-span-1 sm:col-span-1 px-1.5 py-2 rounded-lg bg-[#0B0F19] border border-[#1E293B] text-white"
+                          >
+                            <option value="">GT</option>
+                            <option value="MALE">Nam</option>
+                            <option value="FEMALE">Nữ</option>
                           </select>
                           <input
                             type="number"
@@ -1638,9 +1751,25 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                               <span className={status === 'REJECTED' ? 'line-through text-slate-400' : ''}>
                                 {pl.fullName}
                               </span>
-                              {pl.birthYear && (
+                              {pl.gender && (
+                                <span
+                                  className={`px-1.5 py-0.5 rounded text-[9px] font-black border ${
+                                    pl.gender === 'FEMALE'
+                                      ? 'bg-pink-500/20 text-pink-300 border-pink-500/40'
+                                      : 'bg-sky-500/15 text-sky-300 border-sky-500/35'
+                                  }`}
+                                >
+                                  {pl.gender === 'FEMALE' ? '♀ NỮ' : '♂ NAM'}
+                                </span>
+                              )}
+                              {(pl.dateOfBirth || pl.birthYear) && (
                                 <span className="px-1.5 py-0.5 rounded bg-[#111827] border border-[#1E293B] font-mono text-[10px] font-black text-[#38BDF8]">
-                                  {pl.birthYear}
+                                  {pl.dateOfBirth || pl.birthYear}
+                                </span>
+                              )}
+                              {pl.level && (
+                                <span className="px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/35 text-[9px] font-black uppercase">
+                                  {pl.level}
                                 </span>
                               )}
                               {pl.isCaptain && (
@@ -1656,8 +1785,13 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                               <span className="font-mono text-orange-400 font-bold">#{pl.jerseyNumber}</span>
                               <span>· {pl.position}</span>
                               {pl.schoolName && <span className="text-sky-300">· {pl.schoolName}</span>}
-                              {pl.height ? <span>· {pl.height}cm</span> : null}
-                              {pl.spikeTouch ? <span>· Reach {pl.spikeTouch}cm</span> : null}
+                              {pl.height ? <span>· {pl.height}cm{pl.weight ? `/${pl.weight}kg` : ''}</span> : pl.weight ? <span>· {pl.weight}kg</span> : null}
+                              {pl.spikeTouch ? <span>· Spike {pl.spikeTouch}cm</span> : null}
+                              {pl.blockTouch ? <span>· Block {pl.blockTouch}cm</span> : null}
+                              {pl.instagram && <span className="text-pink-300">· IG: {pl.instagram}</span>}
+                              {canManageFinance && pl.phone && <span className="font-mono text-slate-300">· {pl.phone}</span>}
+                              {canManageFinance && pl.email && <span className="text-slate-300">· {pl.email}</span>}
+                              {canManageFinance && pl.guardianPhone && <span className="font-mono text-amber-300/90">· SOS: {pl.guardianPhone}</span>}
                               {!readOnly && !rosterTeam.isAutoSynced && pl.avatarUrl && (
                                 <button
                                   type="button"
@@ -1700,6 +1834,23 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                             >
                               <UserCheck className="w-3 h-3" />
                               <span>Approve</span>
+                            </button>
+                          )}
+                          {canManageFinance && onOpenApprovalEmailPreview && status === 'VERIFIED' && pl.email && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onOpenApprovalEmailPreview({
+                                  teamId: pl.teamId,
+                                  playerId: pl.id,
+                                  banner: `Xem trước email Kết quả duyệt gửi tới ${pl.fullName} (${pl.email}):`,
+                                })
+                              }
+                              className="px-2 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 font-bold text-[10px] inline-flex items-center gap-1 cursor-pointer"
+                              title="Xem trước & gửi email kết quả duyệt cho VĐV này"
+                            >
+                              <Mail className="w-3 h-3" />
+                              <span>Mail duyệt</span>
                             </button>
                           )}
                           {status !== 'RESERVE' && (

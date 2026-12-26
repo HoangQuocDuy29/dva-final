@@ -671,7 +671,8 @@ model Tournament {
   isRosterLocked       Boolean                @default(false) // Khóa danh sách VĐV toàn giải trước giờ thi đấu
   requireBirthYear     Boolean                @default(false) // Yêu cầu nhập năm sinh từng VĐV khi đăng ký
   minBirthYear         Int?                   // Năm sinh tối thiểu cho giải lứa tuổi (VD: 2009 cho U18)
-  genderRestriction    String                 @default("ALL") // "ALL" | "FEMALE" | "MALE"
+  genderRestriction    String                 @default("ALL") // "ALL" | "MIXED" | "FEMALE" | "MALE"
+  minFemalePerTeam     Int                    @default(0)     // Số VĐV Nữ tối thiểu mỗi đội cho giải MIXED (0 = không bắt buộc)
   maxTeams                 Int                    @default(8)
   maxSquadSize             Int                    @default(14)    // Số VĐV tối đa / đội (mặc định 14)
   registrationDeadline     String?                // YYYY-MM-DD
@@ -770,9 +771,15 @@ model TournamentPlayer {
   jerseyNumber   Int                @default(0)
   position       VolleyballPosition @default(OH)
   height         Float?
-  spikeTouch        Float?
-  avatarUrl         String?
-  birthYear         Int?               // Năm sinh VĐV (strip khỏi mọi API Public & ADMIN)
+  weight         Float?             // Cân nặng kg (optional)
+  spikeTouch     Float?
+  blockTouch     Float?             // Tầm bật chắn cm (optional)
+  level          String?            // Trình độ tự chọn (optional): BEGINNER | INTERMEDIATE | ADVANCED | VARSITY
+  instagram      String?            // Tài khoản Instagram tag ảnh/highlight (optional, hiển thị Public)
+  avatarUrl      String?
+  gender         String?            // Giới tính VĐV: "MALE" | "FEMALE" | null
+  dateOfBirth    String?            // Ngày tháng năm sinh YYYY-MM-DD (strip khỏi mọi API Public, ADMIN & REF)
+  birthYear      Int?               // Năm sinh VĐV (strip khỏi mọi API Public & ADMIN)
   schoolName        String?            // Trường học VĐV (hiển thị Public)
   countryCode       String?            // Mã quốc gia 2 ký tự (VD: VN, US, KR — hiển thị cờ + mã QG Public)
   phone             String?            // SĐT/Zalo VĐV (chỉ SUPERADMIN xem)

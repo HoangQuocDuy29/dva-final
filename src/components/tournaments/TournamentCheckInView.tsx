@@ -196,7 +196,10 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
   const genderRestriction = data?.tournament.genderRestriction || 'ALL';
   const filteredSquadOptions = useMemo(() => {
     if (!data) return [];
-    const base = genderRestriction === 'ALL' ? data.squadOptions : data.squadOptions.filter((p) => p.gender === genderRestriction);
+    const base =
+      genderRestriction === 'FEMALE' || genderRestriction === 'MALE'
+        ? data.squadOptions.filter((p) => p.gender === genderRestriction)
+        : data.squadOptions;
     const q = squadSearch.trim().toLowerCase();
     if (!q) return base;
     return base.filter(
@@ -670,7 +673,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <label className="block text-xs font-bold text-slate-200">Search and select your name from DVA Squad *</label>
-                      {genderRestriction !== 'ALL' && (
+                      {(genderRestriction === 'FEMALE' || genderRestriction === 'MALE') && (
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${genderRestriction === 'FEMALE' ? 'bg-pink-500/15 text-pink-300 border-pink-500/30' : 'bg-sky-500/15 text-sky-300 border-sky-500/30'}`}>
                           {genderRestriction === 'FEMALE' ? 'Female Only' : 'Male Only'}
                         </span>

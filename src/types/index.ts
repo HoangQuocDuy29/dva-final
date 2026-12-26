@@ -1008,6 +1008,8 @@ export interface TournamentSetScore {
   isCompleted: boolean;
 }
 
+export type TournamentPlayerLevel = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED' | 'VARSITY';
+
 export interface TournamentPlayer {
   id: string;
   teamId: string;
@@ -1016,11 +1018,16 @@ export interface TournamentPlayer {
   fullName: string;
   jerseyNumber: number;
   position: VolleyballPosition;
+  level?: TournamentPlayerLevel | string | null;
   height?: number | null;
+  weight?: number | null;
   spikeTouch?: number | null;
   blockTouch?: number | null;
+  instagram?: string | null;
   avatarUrl?: string | null;
+  gender?: PlayerGender | null;
   schoolName?: string;
+  dateOfBirth?: string | null;
   birthYear?: number | null;
   phone?: string;
   email?: string;
@@ -1233,7 +1240,7 @@ export interface TournamentFeeSplitSummary {
   legacyFixedFee: boolean;
 }
 
-export type TournamentGenderRestriction = 'ALL' | 'FEMALE' | 'MALE';
+export type TournamentGenderRestriction = 'ALL' | 'MIXED' | 'FEMALE' | 'MALE';
 
 export interface TournamentCheckInPublicResponse {
   tournament: {
@@ -1358,6 +1365,7 @@ export interface Tournament {
   requireBirthYear: boolean;
   minBirthYear?: number | null;
   genderRestriction?: TournamentGenderRestriction;
+  minFemalePerTeam?: number;
   maxTeams: number;
   maxSquadSize: number;
   registrationDeadline?: string;

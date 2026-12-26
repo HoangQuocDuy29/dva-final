@@ -7,7 +7,7 @@ import {
 } from '../../middlewares/rbac.middleware';
 import { ah, publicWriteLimiter } from '../../middlewares/error.middleware';
 import { applyPublicCacheHeaders } from '../../utils/cache';
-import { sanitize } from '../../utils/validation';
+import { HttpError, sanitize } from '../../utils/validation';
 import {
   TOURNAMENT_CHECKIN_ADMIN_SCHEMA,
   TOURNAMENT_CHECKIN_NOTIFY_SCHEMA,
@@ -151,16 +151,21 @@ tournamentsRouter.post(
       required: [
         'teamCode',
         'fullName',
-        'birthYear',
+        'gender',
         'schoolName',
         'position',
         'jerseyNumber',
         'phone',
         'email',
-        'guardianPhone',
         'waiverAccepted',
       ],
     });
+    if (!data.dateOfBirth && !data.birthYear) {
+      throw new HttpError(400, 'Date of birth is required.');
+    }
+    if (!data.emergencyContactPhone && !data.guardianPhone) {
+      throw new HttpError(400, 'Emergency guardian phone is required.');
+    }
     const payload = await submitPublicPlayerJoin(req.params.slugOrId, data);
     res.status(201).json(payload);
   })
@@ -383,7 +388,7 @@ tournamentsRouter.post(
     const data = sanitize(req.body, TOURNAMENT_PLAYER_SCHEMA, {
       required: ['teamId', 'fullName', 'jerseyNumber'],
     });
-    const created = await createTournamentPlayer(req.params.id, data);
+    const created = await createTournamentPlayer(req.params.id, data, isSuperAdmin(req.user));
     res.status(201).json(created);
   })
 );
@@ -393,7 +398,7 @@ tournamentsRouter.put(
   requireTournamentOps,
   ah(async (req, res) => {
     const data = sanitize(req.body, TOURNAMENT_PLAYER_SCHEMA, { partial: true });
-    const updated = await updateTournamentPlayer(req.params.id, req.params.playerId, data, req.body || {});
+    const updated = await updateTournamentPlayer(req.params.id, req.params.playerId, data, req.body || {}, isSuperAdmin(req.user));
     res.json(updated);
   })
 );

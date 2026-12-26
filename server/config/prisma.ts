@@ -789,6 +789,9 @@ export function toTournamentPlayerDto(
 ): TournamentPlayer {
   const resolvedCode = p.countryCode ? String(p.countryCode).trim().toUpperCase() : null;
   const countryCode = resolvedCode && /^[A-Z]{2}$/.test(resolvedCode) ? resolvedCode : null;
+  const cleanIg = typeof p.instagram === 'string' && p.instagram.trim() && p.instagram.trim().toLowerCase() !== 'none'
+    ? p.instagram.trim()
+    : undefined;
   return {
     id: p.id,
     teamId: p.teamId,
@@ -797,14 +800,20 @@ export function toTournamentPlayerDto(
     fullName: p.fullName,
     jerseyNumber: Number(p.jerseyNumber) || 0,
     position: (p.position || 'OH') as TournamentPlayer['position'],
+    level: p.level ?? undefined,
     height: p.height !== null && p.height !== undefined ? Number(p.height) : undefined,
+    weight: p.weight !== null && p.weight !== undefined ? Number(p.weight) : undefined,
     spikeTouch: p.spikeTouch !== null && p.spikeTouch !== undefined ? Number(p.spikeTouch) : undefined,
+    blockTouch: p.blockTouch !== null && p.blockTouch !== undefined ? Number(p.blockTouch) : undefined,
+    ...(cleanIg ? { instagram: cleanIg } : {}),
     avatarUrl: p.avatarUrl ?? undefined,
+    gender: normalizeGender(p.gender),
     schoolName: p.schoolName ?? undefined,
     ...(countryCode ? { countryCode, countryFlag: countryCodeToFlagEmoji(countryCode) } : {}),
     replacedPlayerId: p.replacedPlayerId ?? undefined,
     ...(includeSensitive
       ? {
+          dateOfBirth: p.dateOfBirth ?? undefined,
           birthYear: p.birthYear !== null && p.birthYear !== undefined ? Number(p.birthYear) : undefined,
           phone: p.phone ?? undefined,
           email: p.email ?? undefined,
@@ -1023,7 +1032,11 @@ export function toTournamentDto(
     isRosterLocked: Boolean(t.isRosterLocked),
     requireBirthYear: Boolean(t.requireBirthYear),
     minBirthYear: t.minBirthYear !== null && t.minBirthYear !== undefined ? Number(t.minBirthYear) : null,
-    genderRestriction: t.genderRestriction === 'FEMALE' || t.genderRestriction === 'MALE' ? t.genderRestriction : 'ALL',
+    genderRestriction:
+      t.genderRestriction === 'MIXED' || t.genderRestriction === 'FEMALE' || t.genderRestriction === 'MALE'
+        ? t.genderRestriction
+        : 'ALL',
+    minFemalePerTeam: Math.max(0, Number(t.minFemalePerTeam) || 0),
     maxTeams: Number(t.maxTeams) || 8,
     maxSquadSize: Math.max(6, Number(t.maxSquadSize) || 14),
     registrationDeadline: t.registrationDeadline ?? undefined,

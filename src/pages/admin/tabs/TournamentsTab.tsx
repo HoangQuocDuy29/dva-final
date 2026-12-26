@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { Tournament, TournamentFinanceSummary } from '../../../types';
+import { TournamentOpsEmailType } from '../../../shared/tournamentOpsEmail';
 import { tournamentService } from '../../../services/api';
 import {
   computeTotalCashPrize,
@@ -88,7 +89,14 @@ export const TournamentsTab: React.FC = () => {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Tournament | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [opsEmailOpen, setOpsEmailOpen] = useState(false);
+  const [opsEmailConfig, setOpsEmailConfig] = useState<{
+    open: boolean;
+    type: TournamentOpsEmailType;
+    teamId?: string;
+    playerId?: string;
+    tab: 'EDIT' | 'PREVIEW';
+    banner?: string;
+  }>({ open: false, type: 'SCHEDULE_POOLS', tab: 'EDIT' });
   const [newsletterOpen, setNewsletterOpen] = useState(false);
 
   useEffect(() => {
@@ -670,7 +678,13 @@ export const TournamentsTab: React.FC = () => {
                   {!readOnly && (
                     <button
                       type="button"
-                      onClick={() => setOpsEmailOpen(true)}
+                      onClick={() =>
+                        setOpsEmailConfig({
+                          open: true,
+                          type: 'SCHEDULE_POOLS',
+                          tab: 'EDIT',
+                        })
+                      }
                       className="px-3 py-2 rounded-xl bg-sky-500/[0.12] hover:bg-sky-500/[0.20] border border-sky-400/35 text-sky-200 font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       title="Send operational tournament batch emails (Resend Batch)"
                     >
@@ -752,6 +766,19 @@ export const TournamentsTab: React.FC = () => {
                   notify={notify}
                   readOnly={!canOperateTournament}
                   isSuperAdmin={isSuperAdmin}
+                  onOpenApprovalEmailPreview={
+                    isSuperAdmin
+                      ? ({ teamId, playerId, banner }) =>
+                          setOpsEmailConfig({
+                            open: true,
+                            type: 'APPROVED',
+                            teamId,
+                            playerId,
+                            tab: 'PREVIEW',
+                            banner,
+                          })
+                      : undefined
+                  }
                 />
               )}
               {subTab === 'CHECKIN' && !readOnly && selectedTournament.mode === 'PARTICIPATING' && (
@@ -818,11 +845,16 @@ export const TournamentsTab: React.FC = () => {
         </>
       )}
 
-      {!readOnly && selectedTournament && (
+      {!readOnly && selectedTournament && opsEmailConfig.open && (
         <TournamentOpsEmailModal
-          isOpen={opsEmailOpen}
+          isOpen={opsEmailConfig.open}
           tournament={selectedTournament}
-          onClose={() => setOpsEmailOpen(false)}
+          initialType={opsEmailConfig.type}
+          initialTeamId={opsEmailConfig.teamId}
+          initialPlayerId={opsEmailConfig.playerId}
+          initialTab={opsEmailConfig.tab}
+          contextBanner={opsEmailConfig.banner}
+          onClose={() => setOpsEmailConfig((prev) => ({ ...prev, open: false }))}
           notify={notify}
         />
       )}

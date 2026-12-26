@@ -1576,3 +1576,23 @@ export function buildTournamentAlertEmail(i: TournamentAlertEmailInput): { subje
   const captainBlock = `<div style="margin-top:14px;padding:12px 14px;background:rgba(249,115,22,0.08);border-left:3px solid #f97316;border-radius:10px;font-size:12px;line-height:1.55;color:#e2e8f0;"><div style="color:#cbd5e1;">${captainPrompt}</div><div style="margin-top:6px;font-size:13px;"><strong style="color:#fff;">Hoàng Quốc Duy</strong> <span style="color:#fb923c;">(Captain)</span> • Hotline / Zalo: <a href="tel:0768299329" style="color:#facc15;font-weight:800;font-family:monospace;text-decoration:none;">0768 299 329</a></div></div>`;
   return { subject, html: `<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"/></head><body style="margin:0;padding:12px;background:#0B0D12;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#e2e8f0;"><div style="max-width:600px;margin:0 auto;background:#11151E;border:1px solid #1E2533;border-radius:16px;overflow:hidden;"><div style="background:linear-gradient(135deg,#991b1b,#ea580c);padding:16px 20px;text-align:center;"><div style="font-size:10px;font-weight:800;letter-spacing:1.8px;color:#ffedd5;text-transform:uppercase;">DVA VOLLEYBALL CLUB · HANOI</div><h2 style="margin:4px 0 2px;font-size:17px;color:#fff;">${isMatch ? '🏐 NGÀY THI ĐẤU / MATCH DAY CALL-TIME' : '🏐 LỊCH TẬP DUYỆT / PRE-TOURNAMENT PRACTICE'}</h2><div style="font-size:12px;color:#fed7aa;font-weight:700;">${tour}</div></div><div style="padding:16px 20px;font-size:13px;line-height:1.55;"><p style="margin:0 0 8px;color:#f8fafc;">Chào <strong>${name}</strong> / Hi <strong>${name}</strong>,</p><p style="margin:0 0 12px;color:#cbd5e1;">Đội <strong style="color:#fb923c;">${team}</strong> · Số áo <strong style="color:#facc15;font-family:monospace;">${jersey}</strong> · Vị trí <strong style="color:#38bdf8;">${pos}</strong>.<br/><span style="font-size:11.5px;color:#94a3b8;font-style:italic;">Team <strong>${team}</strong> · Jersey <strong>${jersey}</strong> · Position <strong>${pos}</strong>.</span></p><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#0B0D12;border:1px solid #1E2533;border-radius:12px;padding:4px 14px;font-size:12.5px;">${infoRows}</table>${noteBlock}${practiceGuide}${venuePhotosBlock}<div style="margin-top:16px;text-align:center;">${ctas}</div>${captainBlock}<div style="margin-top:14px;padding-top:10px;border-top:1px solid #1E2533;font-size:11px;color:#64748b;text-align:center;">DVA Volleyball Club · Hanoi • Hotline/Zalo: 0768 299 329</div></div></div></body></html>` };
 }
+
+/** Returns minimum required female athletes per team for a Mixed tournament (0 when not required). */
+export function getRequiredFemalesPerTeam(t?: {
+  genderRestriction?: string | null;
+  minFemalePerTeam?: number | null;
+} | null): number {
+  if (!t) return 0;
+  const explicit = Math.max(0, Math.floor(Number(t.minFemalePerTeam) || 0));
+  if (explicit > 0) return explicit;
+  return String(t.genderRestriction || '').trim().toUpperCase() === 'MIXED' ? 1 : 0;
+}
+
+/** Counts non-rejected female athletes on a tournament team roster. */
+export function countEligibleFemalePlayers(
+  players: Array<{ gender?: string | null; eligibilityStatus?: string | null }>
+): number {
+  return players.filter(
+    (p) => p.eligibilityStatus !== 'REJECTED' && String(p.gender || '').trim().toUpperCase() === 'FEMALE'
+  ).length;
+}

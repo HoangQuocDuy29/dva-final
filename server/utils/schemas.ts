@@ -886,7 +886,8 @@ export const TOURNAMENT_SCHEMA: Schema = {
   isRegistrationOpen: B,
   isRosterLocked: B,
   requireBirthYear: B,
-  genderRestriction: E(['ALL', 'FEMALE', 'MALE'] as const),
+  genderRestriction: E(['ALL', 'MIXED', 'FEMALE', 'MALE'] as const),
+  minFemalePerTeam: I(0, 14),
   maxTeams: I(2, 32),
   maxSquadSize: I(6, 30),
   registrationDeadline: OPTIONAL_DATE,
@@ -964,6 +965,7 @@ export const TOURNAMENT_OPS_EMAIL_TYPES = [
 export const TOURNAMENT_OPS_EMAIL_SCHEMA: Schema = {
   type: E(TOURNAMENT_OPS_EMAIL_TYPES),
   teamId: S(80),
+  playerId: S(80),
   albumUrl: U,
   customSubject: S(180),
   customMessage: S(4000),
@@ -1054,23 +1056,55 @@ const REGISTRATION_PLAYERS_RULE: Rule = (v, k) => {
         p.birthYear !== undefined && p.birthYear !== null && p.birthYear !== ''
           ? I(1960, 2015)(p.birthYear, `${k}[${idx}].birthYear`)
           : null,
+      gender: p.gender !== undefined && p.gender !== null && p.gender !== '' ? OPTIONAL_GENDER(p.gender, `${k}[${idx}].gender`) : null,
       isCaptain: p.isCaptain !== undefined ? Boolean(p.isCaptain) : false,
     };
   });
 };
 
+const TOURNAMENT_PLAYER_LEVELS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED', 'VARSITY'] as const;
+const OPTIONAL_TOURNAMENT_PLAYER_LEVEL: Rule = (v, k) => {
+  if (v === undefined || v === null) return undefined;
+  if (typeof v !== 'string') throw new HttpError(400, `${k} must be a string`);
+  const clean = v.trim().toUpperCase();
+  if (!clean) return null;
+  if (!(TOURNAMENT_PLAYER_LEVELS as readonly string[]).includes(clean)) {
+    throw new HttpError(400, `${k} must be one of: ${TOURNAMENT_PLAYER_LEVELS.join(', ')}`);
+  }
+  return clean;
+};
+
+const OPTIONAL_STAT = (min: number, max: number): Rule => (v, k) => {
+  if (v === undefined || v === null || v === '') return undefined;
+  return N(min, max)(v, k);
+};
+
 export const TOURNAMENT_PLAYER_JOIN_SCHEMA: Schema = {
   teamCode: S(20, 2),
   fullName: S(100, 2),
+  gender: E(GENDERS),
+  dateOfBirth: OPTIONAL_DATE,
   birthYear: I(1960, 2018),
   schoolName: S(120, 2),
   countryCode: S(5),
+  nationality: S(5),
   position: E(POSITIONS),
   jerseyNumber: I(0, 99),
   phone: PH,
   email: EM,
   guardianName: S(100),
   guardianPhone: PH,
+  emergencyContactPhone: PH,
+  level: OPTIONAL_TOURNAMENT_PLAYER_LEVEL,
+  height: OPTIONAL_STAT(100, 250),
+  heightCm: OPTIONAL_STAT(100, 250),
+  weight: OPTIONAL_STAT(25, 200),
+  weightKg: OPTIONAL_STAT(25, 200),
+  spikeTouch: OPTIONAL_STAT(150, 420),
+  spikeReachCm: OPTIONAL_STAT(150, 420),
+  blockTouch: OPTIONAL_STAT(140, 400),
+  blockReachCm: OPTIONAL_STAT(140, 400),
+  instagram: S(100),
   waiverAccepted: B,
   marketingOptIn: B,
 };
@@ -1087,11 +1121,6 @@ export const TOURNAMENT_PUBLIC_REGISTER_SCHEMA: Schema = {
   players: REGISTRATION_PLAYERS_RULE,
 };
 
-const OPTIONAL_STAT = (min: number, max: number): Rule => (v, k) => {
-  if (v === undefined || v === null || v === '') return undefined;
-  return N(min, max)(v, k);
-};
-
 const OPTIONAL_BIRTH_YEAR: Rule = (v, k) => {
   if (v === undefined || v === null || v === '') return undefined;
   return I(1960, 2015)(v, k);
@@ -1103,9 +1132,15 @@ export const TOURNAMENT_PLAYER_SCHEMA: Schema = {
   fullName: S(100, 2),
   jerseyNumber: I(0, 99),
   position: E(POSITIONS),
+  level: OPTIONAL_TOURNAMENT_PLAYER_LEVEL,
   height: OPTIONAL_STAT(100, 250),
-  spikeTouch: OPTIONAL_STAT(150, 400),
+  weight: OPTIONAL_STAT(25, 200),
+  spikeTouch: OPTIONAL_STAT(150, 420),
+  blockTouch: OPTIONAL_STAT(140, 400),
+  instagram: S(100),
   avatarUrl: U,
+  gender: OPTIONAL_GENDER,
+  dateOfBirth: OPTIONAL_DATE,
   birthYear: OPTIONAL_BIRTH_YEAR,
   schoolName: S(120),
   countryCode: S(5),
