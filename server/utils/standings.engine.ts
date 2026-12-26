@@ -42,7 +42,7 @@ export interface BracketSlotPlan {
   awayLabel: string;
 }
 
-/** Pure function: build QF1–QF4 slot plan from Pool A & Pool B FIVB standings. */
+/** Pure function: build QF1–QF4 slot plan from Pool A & Pool B FIVB standings (keeps placeholders for incomplete pools). */
 export function buildQuarterfinalSlotPlans(
   teams: TournamentTeam[],
   matches: TournamentMatch[],
@@ -52,6 +52,7 @@ export function buildQuarterfinalSlotPlans(
   insufficientPools: boolean;
   poolACount: number;
   poolBCount: number;
+  pendingPools: string[];
 } {
   const poolA = computePoolStandings(teams, matches, 'A');
   const poolB = computePoolStandings(teams, matches, 'B');
@@ -63,8 +64,17 @@ export function buildQuarterfinalSlotPlans(
       insufficientPools: true,
       poolACount: poolA.length,
       poolBCount: poolB.length,
+      pendingPools: [],
     };
   }
+
+  const poolAMatches = matches.filter((m) => m.stage === 'POOL_A');
+  const poolBMatches = matches.filter((m) => m.stage === 'POOL_B');
+  const poolAComplete = poolAMatches.length > 0 && poolAMatches.every((m) => m.status === 'COMPLETED');
+  const poolBComplete = poolBMatches.length > 0 && poolBMatches.every((m) => m.status === 'COMPLETED');
+  const pendingPools: string[] = [];
+  if (!poolAComplete) pendingPools.push('Pool A');
+  if (!poolBComplete) pendingPools.push('Pool B');
 
   const maxPoolOrder = Math.max(
     12,
@@ -75,12 +85,19 @@ export function buildQuarterfinalSlotPlans(
 
   const metaByCode: Record<
     'QF1' | 'QF2' | 'QF3' | 'QF4',
-    { bracketSide: 'LEFT' | 'RIGHT'; courtName: 'Court A' | 'Court B'; scheduledTime: string; orderOffset: number }
+    {
+      bracketSide: 'LEFT' | 'RIGHT';
+      courtName: 'Court A' | 'Court B';
+      scheduledTime: string;
+      orderOffset: number;
+      homePlaceholder: string;
+      awayPlaceholder: string;
+    }
   > = {
-    QF1: { bracketSide: 'LEFT', courtName: 'Court A', scheduledTime: '14:00', orderOffset: 1 },
-    QF3: { bracketSide: 'LEFT', courtName: 'Court B', scheduledTime: '14:00', orderOffset: 2 },
-    QF2: { bracketSide: 'RIGHT', courtName: 'Court A', scheduledTime: '15:00', orderOffset: 3 },
-    QF4: { bracketSide: 'RIGHT', courtName: 'Court B', scheduledTime: '15:00', orderOffset: 4 },
+    QF1: { bracketSide: 'LEFT', courtName: 'Court A', scheduledTime: '14:00', orderOffset: 1, homePlaceholder: '1st Pool A', awayPlaceholder: '4th Pool B' },
+    QF3: { bracketSide: 'LEFT', courtName: 'Court B', scheduledTime: '14:00', orderOffset: 2, homePlaceholder: '3rd Pool A', awayPlaceholder: '2nd Pool B' },
+    QF2: { bracketSide: 'RIGHT', courtName: 'Court A', scheduledTime: '15:00', orderOffset: 3, homePlaceholder: '2nd Pool A', awayPlaceholder: '3rd Pool B' },
+    QF4: { bracketSide: 'RIGHT', courtName: 'Court B', scheduledTime: '15:00', orderOffset: 4, homePlaceholder: '4th Pool A', awayPlaceholder: '1st Pool B' },
   };
 
   const slots: BracketSlotPlan[] = plan.pairings.map((p) => {
@@ -92,10 +109,10 @@ export function buildQuarterfinalSlotPlans(
       courtName: meta.courtName,
       scheduledTime: meta.scheduledTime,
       matchOrder: maxPoolOrder + meta.orderOffset,
-      homeTeamId: p.home.teamId,
-      awayTeamId: p.away.teamId,
-      homeLabel: p.home.teamName,
-      awayLabel: p.away.teamName,
+      homeTeamId: poolAComplete ? p.home.teamId : null,
+      awayTeamId: poolBComplete ? p.away.teamId : null,
+      homeLabel: poolAComplete ? p.home.teamName : meta.homePlaceholder,
+      awayLabel: poolBComplete ? p.away.teamName : meta.awayPlaceholder,
     };
   });
 
@@ -104,6 +121,7 @@ export function buildQuarterfinalSlotPlans(
     insufficientPools: false,
     poolACount: poolA.length,
     poolBCount: poolB.length,
+    pendingPools,
   };
 }
 

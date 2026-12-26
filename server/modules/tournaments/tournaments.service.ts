@@ -1661,6 +1661,7 @@ async function seedQuarterfinalsFromStandingsTx(
   insufficientPools: boolean;
   poolACount: number;
   poolBCount: number;
+  pendingPools: string[];
 }> {
   const [tournament, rawTeams, rawMatches] = await Promise.all([
     tx.tournament.findUnique({ where: { id: tournamentId } }),
@@ -1679,6 +1680,7 @@ async function seedQuarterfinalsFromStandingsTx(
       insufficientPools: true,
       poolACount: plan.poolACount,
       poolBCount: plan.poolBCount,
+      pendingPools: [],
     };
   }
 
@@ -1696,6 +1698,7 @@ async function seedQuarterfinalsFromStandingsTx(
     insufficientPools: false,
     poolACount: plan.poolACount,
     poolBCount: plan.poolBCount,
+    pendingPools: plan.pendingPools,
   };
 }
 
@@ -1703,7 +1706,7 @@ export async function seedQuarterfinals(tournamentId: string, forceOverride: boo
   const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId } });
   if (!tournament) throw new HttpError(404, 'Tournament not found.');
 
-  const { seededCodes, skipped, insufficientPools, poolACount, poolBCount } =
+  const { seededCodes, skipped, insufficientPools, poolACount, poolBCount, pendingPools } =
     await prisma.$transaction((tx) => seedQuarterfinalsFromStandingsTx(tx, tournamentId, forceOverride));
 
   if (insufficientPools) {
@@ -1711,6 +1714,20 @@ export async function seedQuarterfinals(tournamentId: string, forceOverride: boo
       400,
       `Both Pool A (${poolACount}/4) and Pool B (${poolBCount}/4) need 4 teams to seed Quarterfinals (QF1–QF4). / Cần đủ 4 đội ở cả Bảng A và Bảng B để xếp cặp Tứ kết.`
     );
+  }
+
+  const warnings: string[] = [];
+  if (pendingPools.length === 2) {
+    warnings.push(
+      'Vòng bảng (Pool A & Pool B) chưa hoàn tất — đã tạo sẵn 4 khung QF trống (1st Pool A vs 4th Pool B...) để xếp giờ/sân trước; hệ thống sẽ tự điền tên đội khi vòng bảng kết thúc.'
+    );
+  } else if (pendingPools.length === 1) {
+    warnings.push(
+      `${pendingPools[0]} chưa hoàn tất — đã điền đội cho bảng đã xong và giữ placeholder (1st–4th ${pendingPools[0]}) cho nhánh còn lại.`
+    );
+  }
+  if (skipped.length > 0) {
+    warnings.push(`Skipped ${skipped.join(', ')} because match is already LIVE or COMPLETED.`);
   }
 
   const refreshed = await prisma.tournament.findUnique({
@@ -1722,11 +1739,9 @@ export async function seedQuarterfinals(tournamentId: string, forceOverride: boo
   return {
     tournament: toTournamentDto(refreshed, true),
     seededCodes,
+    pendingPools,
     skipped,
-    warnings:
-      skipped.length > 0
-        ? [`Skipped ${skipped.join(', ')} because match is already LIVE or COMPLETED.`]
-        : [],
+    warnings,
   };
 }
 
@@ -2089,8 +2104,12 @@ export async function updateTournamentMatchScore(
       const poolMatches = allMatches.filter((pm) => pm.stage === 'POOL_A' || pm.stage === 'POOL_B');
       const allPoolCompleted =
         poolMatches.length > 0 && poolMatches.every((pm) => pm.status === 'COMPLETED');
+      const samePoolMatches = allMatches.filter((pm) => pm.stage === updatedMatch.stage);
+      const thisPoolCompleted =
+        samePoolMatches.length > 0 && samePoolMatches.every((pm) => pm.status === 'COMPLETED');
+      const hasExistingQf = allMatches.some((km) => km.stage === 'QUARTERFINAL');
 
-      if (allPoolCompleted) {
+      if (allPoolCompleted || (thisPoolCompleted && hasExistingQf)) {
         const autoRes = await seedQuarterfinalsFromStandingsTx(tx, id, forceOverride);
         if (autoRes.seededCodes.length > 0) {
           autoSeededQuarterfinals = true;
