@@ -452,6 +452,11 @@ export const APPLICATION_STATUS_UPDATE_SCHEMA: Schema = {
 export const TRYOUT_PATCH_SCHEMA: Schema = {
   fullName: S(100, 1),
   name: S(100, 1),
+  phone: S(50),
+  zalo: S(50),
+  email: OPTIONAL_EMAIL,
+  gmail: OPTIONAL_EMAIL,
+  instagram: S(100),
   level: LEVEL_RULE,
   skillRank: OPTIONAL_SKILL_RANK,
   status: E(APPLICATION_STATUSES),

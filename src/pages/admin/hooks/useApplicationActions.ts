@@ -83,24 +83,26 @@ export function useApplicationActions() {
     [isSuperAdmin, setApplications, notify]
   );
 
-  const handleUpdateApplicationName = useCallback(
-    async (app: MemberApplication, nextName: string): Promise<MemberApplication | null> => {
+  const handleUpdateApplicationInfo = useCallback(
+    async (
+      app: MemberApplication,
+      info: { fullName: string; zalo: string; gmail: string; instagram: string }
+    ): Promise<MemberApplication | null> => {
       if (!isSuperAdmin) return null;
-      const trimmed = nextName.trim();
-      if (!trimmed) {
-        throw new Error('Họ tên ứng viên không được để trống.');
-      }
-      if (trimmed === (app.fullName || '').trim()) return null;
+      const payload = {
+        fullName: info.fullName.trim(),
+        zalo: info.zalo.trim(),
+        gmail: info.gmail.trim(),
+        instagram: info.instagram.trim(),
+      };
+      if (!payload.fullName) throw new Error('Họ và tên không được để trống.');
 
-      const updated = await memberService.updateTryout(app.id, { fullName: trimmed });
-      const resolvedName = updated.fullName || trimmed;
-      setApplications((prev) =>
-        prev.map((a) => (a.id === app.id ? { ...a, ...updated, fullName: resolvedName } : a))
-      );
-      if (app.status === 'APPROVED' || updated.status === 'APPROVED') {
+      const updated = await memberService.updateTryout(app.id, payload);
+      setApplications((prev) => prev.map((a) => (a.id === app.id ? { ...a, ...updated } : a)));
+      if ((app.status === 'APPROVED' || updated.status === 'APPROVED') && payload.fullName !== (app.fullName || '').trim()) {
         playerService.getPlayers({ adminMode: true }).then(setPlayers);
       }
-      notify(`Đã đổi tên ứng viên → ${resolvedName}.`, 3500);
+      notify(`Đã cập nhật thông tin ${updated.fullName || payload.fullName}.`, 3500);
       return updated;
     },
     [isSuperAdmin, setApplications, setPlayers, notify]
@@ -202,7 +204,7 @@ export function useApplicationActions() {
     handleApproveApplication,
     handleRejectApplication,
     handleUpdateApplicationLevel,
-    handleUpdateApplicationName,
+    handleUpdateApplicationInfo,
     handleChangePaymentStatus,
     handleApplicationUpdated,
     handleUpdateEntryFee,

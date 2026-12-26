@@ -107,13 +107,18 @@ tryoutsRouter.post(
   })
 );
 
+const SUPERADMIN_TRYOUT_INFO_FIELDS = ['fullName', 'name', 'phone', 'zalo', 'email', 'gmail', 'instagram'] as const;
+
 tryoutsRouter.patch(
   '/admin/tryouts/:id',
   requireAdminOrSuperAdmin,
   ah(async (req, res) => {
     const superAdmin = isSuperAdmin(req.user);
-    if (!superAdmin && (req.body?.fullName !== undefined || req.body?.name !== undefined)) {
-      throw new HttpError(403, 'Only SUPERADMIN can edit applicant name.');
+    if (!superAdmin && SUPERADMIN_TRYOUT_INFO_FIELDS.some((k) => req.body?.[k] !== undefined)) {
+      throw new HttpError(403, 'Only SUPERADMIN can edit applicant info.');
+    }
+    if (req.body?.fullName === null || req.body?.name === null) {
+      throw new HttpError(400, 'fullName cannot be empty.');
     }
     assertCanRejectApplication(superAdmin, req.body?.status, req.body?.conclusion, req.body?.outcome);
     const data = sanitize(req.body, TRYOUT_PATCH_SCHEMA, { partial: true });

@@ -1290,6 +1290,11 @@ export const memberService = {
     id: string,
     payload: {
       fullName?: string;
+      zalo?: string;
+      phone?: string;
+      gmail?: string;
+      email?: string;
+      instagram?: string;
       level?: PlayerLevel;
       skillRank?: string | null;
       status?: ApplicationStatus;
@@ -1302,13 +1307,19 @@ export const memberService = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     });
-    if (
-      payload.status === 'APPROVED' ||
-      ((payload.fullName !== undefined || payload.skillRank !== undefined || payload.level !== undefined) &&
-        res.status === 'APPROVED')
-    ) {
+    const contactOrProfileChanged =
+      payload.fullName !== undefined ||
+      payload.zalo !== undefined ||
+      payload.phone !== undefined ||
+      payload.gmail !== undefined ||
+      payload.email !== undefined ||
+      payload.skillRank !== undefined ||
+      payload.level !== undefined;
+    if (payload.status === 'APPROVED' || (contactOrProfileChanged && res.status === 'APPROVED')) {
       playersCache.invalidate();
       homeSummaryCache.invalidate();
+      tournamentsCache.invalidate();
+      tournamentDetailCache.invalidate();
     }
     return res;
   },

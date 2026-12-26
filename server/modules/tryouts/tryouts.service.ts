@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import {
   fromRotationEnum,
+  invalidateUserLookupCache,
   prisma,
   resolveApplicationBirthYear,
   toApplicationDto,
@@ -20,6 +21,7 @@ import {
 } from '../../utils/email.service';
 import { getTryoutDayInfo } from '../../../src/shared/tryoutEmail';
 import { normalizeSkillRank } from '../../../src/shared/skillRanks';
+import { isValidVnPhone, normalizeCheckInPhone } from '../../../src/shared/tournaments';
 import { resolvePlayerSquads } from '../../../src/types';
 import { dispatchGoogleSheetsWebhookAsync } from '../integrations/sheets.service';
 
@@ -90,65 +92,206 @@ async function promoteApplicationToPlayerIfNeeded(tx: any, existing: any): Promi
   return true;
 }
 
+interface ApprovedSyncResult {
+  playerSynced: boolean;
+  tournamentSynced: boolean;
+  syncedUserId: string | null;
+}
+
+const VALID_SYNC_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 async function syncApprovedPlayerFieldsIfNeeded(
   tx: any,
   existing: any,
-  patch: { fullName?: string; level?: AssignedPlayerLevel; skillRank?: string | null }
-): Promise<boolean> {
-  if (existing.status !== 'APPROVED') return false;
+  patch: {
+    fullName?: string;
+    zalo?: string;
+    gmail?: string;
+    level?: AssignedPlayerLevel;
+    skillRank?: string | null;
+  }
+): Promise<ApprovedSyncResult> {
+  const result: ApprovedSyncResult = { playerSynced: false, tournamentSynced: false, syncedUserId: null };
+  if (existing.status !== 'APPROVED') return result;
+
   const oldName = String(existing.fullName || '').trim();
-  if (!oldName) return false;
-  const updateData: Record<string, any> = {};
-  if (patch.fullName !== undefined && patch.fullName !== oldName) updateData.fullName = patch.fullName;
-  if (patch.level !== undefined) updateData.level = patch.level;
-  if (patch.skillRank !== undefined) updateData.skillRank = patch.skillRank;
-  if (Object.keys(updateData).length === 0) return false;
+  const oldEmail = String(existing.gmail || '').trim().toLowerCase();
+  const oldPhone = String(existing.zalo || '').trim();
+  const oldNormPhone = normalizeCheckInPhone(oldPhone);
 
-  const email = String(existing.gmail || '').trim().toLowerCase();
-  const candidates: any[] = await tx.player.findMany({
-    where: {
-      OR: [
-        { fullName: { equals: oldName, mode: 'insensitive' } },
-        ...(email ? [{ user: { email: { equals: email, mode: 'insensitive' } } }] : []),
-      ],
-    },
-    include: { user: { select: { email: true } } },
-  });
+  const nextName = patch.fullName !== undefined ? patch.fullName.trim() : undefined;
+  const nextZalo = patch.zalo !== undefined ? patch.zalo.trim() : undefined;
+  const nextGmail = patch.gmail !== undefined ? patch.gmail.trim().toLowerCase() : undefined;
+  const nameChanged = Boolean(nextName && nextName !== oldName);
+  const zaloChanged = nextZalo !== undefined && nextZalo !== oldPhone;
+  const gmailChanged = nextGmail !== undefined && nextGmail !== oldEmail;
 
-  if (candidates.length === 0) return false;
+  const playerUpdateData: Record<string, any> = {};
+  if (nameChanged && nextName) playerUpdateData.fullName = nextName;
+  if (patch.level !== undefined) playerUpdateData.level = patch.level;
+  if (patch.skillRank !== undefined) playerUpdateData.skillRank = patch.skillRank;
 
-  let target = candidates[0];
-  if (candidates.length > 1) {
-    const appBornYear = resolveApplicationBirthYear(existing);
-    const approvedMs = existing.approvedAt ? new Date(existing.approvedAt).getTime() : null;
-    const scoreOf = (p: any): number => {
-      let score = 0;
-      if (email && String(p.user?.email || '').trim().toLowerCase() === email) score += 10;
-      if (approvedMs && p.createdAt && Math.abs(new Date(p.createdAt).getTime() - approvedMs) <= 60_000) score += 6;
-      if (appBornYear && p.bornYear === appBornYear) score += 4;
-      if (p.position === existing.position) score += 3;
-      if (p.level === existing.level) score += 2;
-      if (existing.height > 0 && Number(p.height) === Number(existing.height)) score += 2;
-      if (existing.desiredJerseyNumber > 0 && Number(p.jerseyNumber) === Number(existing.desiredJerseyNumber)) score += 2;
-      return score;
-    };
-    candidates.sort((a, b) => scoreOf(b) - scoreOf(a));
-    target = candidates[0];
+  const hasContactUpdate = patch.zalo !== undefined || patch.gmail !== undefined;
+  if (Object.keys(playerUpdateData).length === 0 && !hasContactUpdate) return result;
+
+  // 1. Locate linked Player (by old email via User / TournamentCheckIn, old phone via User, or old fullName)
+  const playerOr: Record<string, any>[] = [];
+  if (oldName) playerOr.push({ fullName: { equals: oldName, mode: 'insensitive' } });
+  if (oldEmail) {
+    playerOr.push({ user: { email: { equals: oldEmail, mode: 'insensitive' } } });
+    playerOr.push({ tournamentCheckIns: { some: { email: { equals: oldEmail, mode: 'insensitive' } } } });
+  }
+  if (oldPhone) {
+    playerOr.push({ user: { phoneNumber: oldPhone } });
+    if (oldNormPhone && oldNormPhone !== oldPhone) {
+      playerOr.push({ user: { phoneNumber: oldNormPhone } });
+    }
   }
 
-  if (patch.level !== undefined) {
-    const prevSquads = resolvePlayerSquads(target);
-    updateData.squads =
-      prevSquads.length <= 1
-        ? [patch.level]
-        : [patch.level, ...prevSquads.filter((s) => s !== patch.level)];
+  let target: any = null;
+  if (playerOr.length > 0) {
+    const candidates: any[] = await tx.player.findMany({
+      where: { OR: playerOr },
+      include: {
+        user: { select: { id: true, fullName: true, email: true, phoneNumber: true, role: true } },
+        ...(oldEmail
+          ? {
+              tournamentCheckIns: {
+                where: { email: { equals: oldEmail, mode: 'insensitive' } },
+                select: { id: true },
+                take: 1,
+              },
+            }
+          : {}),
+      },
+    });
+    if (candidates.length === 1) {
+      target = candidates[0];
+    } else if (candidates.length > 1) {
+      const appBornYear = resolveApplicationBirthYear(existing);
+      const approvedMs = existing.approvedAt ? new Date(existing.approvedAt).getTime() : null;
+      const scoreOf = (p: any): number => {
+        let score = 0;
+        const uEmail = String(p.user?.email || '').trim().toLowerCase();
+        const uPhone = String(p.user?.phoneNumber || '').trim();
+        if (oldEmail && uEmail === oldEmail) score += 12;
+        if (Array.isArray(p.tournamentCheckIns) && p.tournamentCheckIns.length > 0) score += 10;
+        if (oldPhone && (uPhone === oldPhone || (oldNormPhone && normalizeCheckInPhone(uPhone) === oldNormPhone))) score += 8;
+        if (approvedMs && p.createdAt && Math.abs(new Date(p.createdAt).getTime() - approvedMs) <= 60_000) score += 6;
+        if (appBornYear && p.bornYear === appBornYear) score += 4;
+        if (p.position === existing.position) score += 3;
+        if (p.level === existing.level) score += 2;
+        if (existing.height > 0 && Number(p.height) === Number(existing.height)) score += 2;
+        if (existing.desiredJerseyNumber > 0 && Number(p.jerseyNumber) === Number(existing.desiredJerseyNumber)) score += 2;
+        return score;
+      };
+      candidates.sort((a, b) => scoreOf(b) - scoreOf(a));
+      target = candidates[0];
+    }
   }
 
-  await tx.player.update({
-    where: { id: target.id },
-    data: updateData,
-  });
-  return true;
+  // 2. Update Player (fullName, level/squads, skillRank)
+  if (target && Object.keys(playerUpdateData).length > 0) {
+    if (patch.level !== undefined) {
+      const prevSquads = resolvePlayerSquads(target);
+      playerUpdateData.squads =
+        prevSquads.length <= 1
+          ? [patch.level]
+          : [patch.level, ...prevSquads.filter((s) => s !== patch.level)];
+    }
+    await tx.player.update({ where: { id: target.id }, data: playerUpdateData });
+    result.playerSynced = true;
+  }
+
+  // 3. Sync linked User (Player.userId -> User.fullName, User.phoneNumber, User.email)
+  //    Used by Squad Tournament Check-In prefill & Player<->Application lookup
+  if (target?.userId && target.user && (nameChanged || zaloChanged || gmailChanged)) {
+    const userPatch: Record<string, any> = {};
+    if (nameChanged && nextName && nextName !== target.user.fullName) userPatch.fullName = nextName;
+    if (zaloChanged && nextZalo !== String(target.user.phoneNumber || '').trim()) {
+      userPatch.phoneNumber = nextZalo || null;
+    }
+    if (gmailChanged && nextGmail && VALID_SYNC_EMAIL_RE.test(nextGmail)) {
+      const curUserEmail = String(target.user.email || '').trim().toLowerCase();
+      const canSyncEmail =
+        curUserEmail !== nextGmail &&
+        (target.user.role === 'PLAYER' || (oldEmail && curUserEmail === oldEmail));
+      if (canSyncEmail) {
+        const emailOwner = await tx.user.findUnique({ where: { email: nextGmail }, select: { id: true } });
+        if (!emailOwner || emailOwner.id === target.userId) {
+          userPatch.email = nextGmail;
+        }
+      }
+    }
+    if (Object.keys(userPatch).length > 0) {
+      await tx.user.update({ where: { id: target.userId }, data: userPatch });
+      result.syncedUserId = target.userId;
+      result.playerSynced = true;
+    }
+  }
+
+  // 4. Sync TournamentCheckIn & TournamentPlayer (email flows: Selection/Practice/Match-Day & Ops Batch Emails)
+  if (nameChanged || zaloChanged || gmailChanged) {
+    const checkInOr: Record<string, any>[] = [];
+    if (target) checkInOr.push({ playerId: target.id });
+    if (oldEmail && oldName) {
+      checkInOr.push({
+        playerId: null,
+        email: { equals: oldEmail, mode: 'insensitive' },
+        fullName: { equals: oldName, mode: 'insensitive' },
+        tournament: { status: { in: ['UPCOMING', 'ONGOING'] } },
+      });
+    }
+    if (checkInOr.length > 0) {
+      const checkIns: any[] = await tx.tournamentCheckIn.findMany({
+        where: { OR: checkInOr },
+        select: { id: true, tournamentId: true, fullName: true, phone: true, email: true },
+      });
+      const normNextPhone = nextZalo !== undefined ? normalizeCheckInPhone(nextZalo) : '';
+      const validNextPhone = Boolean(normNextPhone && isValidVnPhone(normNextPhone));
+      for (const row of checkIns) {
+        const ciPatch: Record<string, any> = {};
+        if (nameChanged && nextName && nextName !== row.fullName) ciPatch.fullName = nextName;
+        if (gmailChanged && nextGmail && VALID_SYNC_EMAIL_RE.test(nextGmail) && nextGmail !== row.email) {
+          ciPatch.email = nextGmail;
+        }
+        if (zaloChanged && validNextPhone && normNextPhone !== row.phone) {
+          const dupPhone = await tx.tournamentCheckIn.findFirst({
+            where: { tournamentId: row.tournamentId, phone: normNextPhone, id: { not: row.id } },
+            select: { id: true },
+          });
+          if (!dupPhone) ciPatch.phone = normNextPhone;
+        }
+        if (Object.keys(ciPatch).length > 0) {
+          await tx.tournamentCheckIn.update({ where: { id: row.id }, data: ciPatch });
+          result.tournamentSynced = true;
+        }
+      }
+    }
+
+    const tpOr: Record<string, any>[] = [];
+    if (target) tpOr.push({ linkedPlayerId: target.id });
+    if (oldEmail && oldName) {
+      tpOr.push({
+        linkedPlayerId: null,
+        email: { equals: oldEmail, mode: 'insensitive' },
+        fullName: { equals: oldName, mode: 'insensitive' },
+        tournament: { status: { in: ['UPCOMING', 'ONGOING'] } },
+      });
+    }
+    if (tpOr.length > 0) {
+      const tpPatch: Record<string, any> = {};
+      if (nameChanged && nextName) tpPatch.fullName = nextName;
+      if (zaloChanged && nextZalo !== undefined) tpPatch.phone = nextZalo || null;
+      if (gmailChanged && nextGmail !== undefined) tpPatch.email = nextGmail || null;
+      if (Object.keys(tpPatch).length > 0) {
+        const tpRes = await tx.tournamentPlayer.updateMany({ where: { OR: tpOr }, data: tpPatch });
+        if ((tpRes?.count ?? 0) > 0) result.tournamentSynced = true;
+      }
+    }
+  }
+
+  return result;
 }
 
 export async function listApplications(includeSensitive: boolean) {
@@ -375,22 +518,20 @@ export async function updateApplicationStatus(
 export async function updateTryoutApplication(
   id: string,
   input: {
-    fullName?: string;
-    name?: string;
-    level?: string;
-    skillRank?: string | null;
-    status?: string;
-    conclusion?: string;
-    outcome?: string;
-    reviewNotes?: string;
-    coachNotes?: string;
-    entryFee?: number;
+    fullName?: string; name?: string; phone?: string; zalo?: string;
+    email?: string; gmail?: string; instagram?: string;
+    level?: string; skillRank?: string | null;
+    status?: string; conclusion?: string; outcome?: string;
+    reviewNotes?: string; coachNotes?: string; entryFee?: number;
   },
   isSuperAdminUser: boolean
 ) {
-  const requestedFullName = input.fullName !== undefined ? input.fullName : input.name;
-  if (!isSuperAdminUser && requestedFullName !== undefined) {
-    throw new HttpError(403, 'Only SUPERADMIN can edit applicant name.');
+  const requestedFullName = input.fullName ?? input.name;
+  const requestedZalo = input.zalo ?? input.phone;
+  const requestedGmail = input.gmail ?? input.email;
+  const requestedInstagram = input.instagram;
+  if (!isSuperAdminUser && [requestedFullName, requestedZalo, requestedGmail, requestedInstagram].some((v) => v !== undefined)) {
+    throw new HttpError(403, 'Only SUPERADMIN can edit applicant info.');
   }
 
   const targetStatus = input.status ?? input.conclusion ?? input.outcome;
@@ -413,6 +554,12 @@ export async function updateTryoutApplication(
   if (trimmedFullName !== undefined && trimmedFullName.length === 0) {
     throw new HttpError(400, 'fullName cannot be empty.');
   }
+  const trimmedZalo = requestedZalo !== undefined ? requestedZalo.trim() : undefined;
+  const trimmedGmail = requestedGmail !== undefined ? requestedGmail.trim().toLowerCase() : undefined;
+  if (trimmedGmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedGmail)) {
+    throw new HttpError(400, 'Invalid email format.');
+  }
+  const trimmedInstagram = requestedInstagram !== undefined ? requestedInstagram.trim() : undefined;
   const nextFullName = trimmedFullName ?? existing.fullName;
 
   const nextLevel =
@@ -429,10 +576,13 @@ export async function updateTryoutApplication(
         : (existing.entryFee ?? 100000);
 
   let promoted = false;
-  let playerSynced = false;
+  let syncResult: ApprovedSyncResult = { playerSynced: false, tournamentSynced: false, syncedUserId: null };
   const updated = await prisma.$transaction(async (tx) => {
     const updateData: Record<string, any> = {};
     if (isSuperAdminUser && trimmedFullName !== undefined) updateData.fullName = trimmedFullName;
+    if (isSuperAdminUser && trimmedZalo !== undefined) updateData.zalo = trimmedZalo;
+    if (isSuperAdminUser && trimmedGmail !== undefined) updateData.gmail = trimmedGmail;
+    if (isSuperAdminUser && trimmedInstagram !== undefined) updateData.instagram = trimmedInstagram;
     if (input.level !== undefined) updateData.level = nextLevel;
     if (input.skillRank !== undefined) updateData.skillRank = nextSkillRank;
     if (input.reviewNotes !== undefined) updateData.reviewNotes = input.reviewNotes;
@@ -462,9 +612,18 @@ export async function updateTryoutApplication(
         skillRank: nextSkillRank,
       });
     }
-    if (!promoted && (trimmedFullName !== undefined || input.level !== undefined || input.skillRank !== undefined)) {
-      playerSynced = await syncApprovedPlayerFieldsIfNeeded(tx, existing, {
+    if (
+      !promoted &&
+      (trimmedFullName !== undefined ||
+        trimmedZalo !== undefined ||
+        trimmedGmail !== undefined ||
+        input.level !== undefined ||
+        input.skillRank !== undefined)
+    ) {
+      syncResult = await syncApprovedPlayerFieldsIfNeeded(tx, existing, {
         ...(isSuperAdminUser && trimmedFullName !== undefined ? { fullName: nextFullName } : {}),
+        ...(isSuperAdminUser && trimmedZalo !== undefined ? { zalo: trimmedZalo } : {}),
+        ...(isSuperAdminUser && trimmedGmail !== undefined ? { gmail: trimmedGmail } : {}),
         ...(input.level !== undefined ? { level: nextLevel } : {}),
         ...(input.skillRank !== undefined ? { skillRank: nextSkillRank } : {}),
       });
@@ -472,8 +631,14 @@ export async function updateTryoutApplication(
     return appUpdated;
   });
 
-  if (promoted || playerSynced) {
-    invalidateCache(['players', 'home']);
+  if (syncResult.syncedUserId) {
+    invalidateUserLookupCache(syncResult.syncedUserId);
+  }
+  const cacheTags: string[] = [];
+  if (promoted || syncResult.playerSynced) cacheTags.push('players', 'home');
+  if (syncResult.tournamentSynced) cacheTags.push('tournaments');
+  if (cacheTags.length > 0) {
+    invalidateCache(cacheTags);
   }
 
   return toApplicationDto(updated, isSuperAdminUser);
@@ -556,10 +721,11 @@ export async function evaluateApplication(
         skillRank: resolvedSkillRank,
       });
       if (!promoted) {
-        playerSynced = await syncApprovedPlayerFieldsIfNeeded(tx, existing, {
+        const synced = await syncApprovedPlayerFieldsIfNeeded(tx, existing, {
           level: resolvedLevel,
           ...(input.skillRank !== undefined ? { skillRank: resolvedSkillRank } : {}),
         });
+        playerSynced = synced.playerSynced;
       }
     }
     return appUpdated;
@@ -737,10 +903,11 @@ export async function sendTryoutEmail(
         skillRank: resolvedSkillRank,
       });
       if (!promoted) {
-        playerSynced = await syncApprovedPlayerFieldsIfNeeded(tx, existing, {
+        const synced = await syncApprovedPlayerFieldsIfNeeded(tx, existing, {
           level: resolvedLevel,
           ...(body.skillRank !== undefined ? { skillRank: resolvedSkillRank } : {}),
         });
+        playerSynced = synced.playerSynced;
       }
     }
     return appUpdated;

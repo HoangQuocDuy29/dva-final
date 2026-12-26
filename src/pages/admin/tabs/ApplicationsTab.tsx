@@ -3,13 +3,11 @@ import {
   AlertCircle,
   Award,
   Calendar,
-  Check,
   CheckCircle2,
   ChevronDown,
   ClipboardCheck,
   Clock,
   Loader2,
-  Mail,
   MoreHorizontal,
   Pencil,
   Search,
@@ -32,6 +30,7 @@ import { useAdminDashboard } from '../context/AdminDashboardContext';
 import { useApplicationActions } from '../hooks/useApplicationActions';
 import { ScheduleTryoutModal } from '../components/applications/ScheduleTryoutModal';
 import { EvaluationScorecardModal } from '../components/applications/EvaluationScorecardModal';
+import { EditTryoutInfoModal } from '../components/applications/EditTryoutInfoModal';
 import { SlowServerPill } from '../../../components/common/GlassLoading';
 
 const APPS_PAGE_SIZE = 10;
@@ -76,7 +75,7 @@ export const ApplicationsTab: React.FC = () => {
     handleApproveApplication,
     handleRejectApplication,
     handleUpdateApplicationLevel,
-    handleUpdateApplicationName,
+    handleUpdateApplicationInfo,
     handleChangePaymentStatus,
     handleApplicationUpdated,
     handleDeleteApplication,
@@ -88,10 +87,8 @@ export const ApplicationsTab: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [schedulingApp, setSchedulingApp] = useState<MemberApplication | null>(null);
   const [evaluatingApp, setEvaluatingApp] = useState<MemberApplication | null>(null);
+  const [editingInfoApp, setEditingInfoApp] = useState<MemberApplication | null>(null);
   const [updatingLevelId, setUpdatingLevelId] = useState<string | null>(null);
-  const [editingNameId, setEditingNameId] = useState<string | null>(null);
-  const [editingNameValue, setEditingNameValue] = useState('');
-  const [savingNameId, setSavingNameId] = useState<string | null>(null);
   const [levelToast, setLevelToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const levelToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -136,47 +133,29 @@ export const ApplicationsTab: React.FC = () => {
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
   }, [openMenuId]);
 
-  const startEditName = (app: MemberApplication) => {
-    if (!isSuperAdmin || savingNameId) return;
-    setEditingNameId(app.id);
-    setEditingNameValue(app.fullName || '');
+  const onSaveApplicantInfo = async (
+    app: MemberApplication,
+    info: { fullName: string; zalo: string; gmail: string; instagram: string }
+  ) => {
+    const updated = await handleUpdateApplicationInfo(app, info);
+    const savedName = updated?.fullName || info.fullName;
+    const syncedApproved =
+      app.status === 'APPROVED' &&
+      (savedName !== (app.fullName || '').trim() ||
+        info.zalo.trim() !== (app.zalo || '').trim() ||
+        info.gmail.trim().toLowerCase() !== (app.gmail || '').trim().toLowerCase());
+    showLevelToast(
+      'success',
+      syncedApproved
+        ? `Đã cập nhật thông tin ${savedName} (đã đồng bộ hồ sơ VĐV & giải đấu)`
+        : `Đã cập nhật thông tin ${savedName}`
+    );
   };
 
-  const cancelEditName = () => {
-    if (savingNameId) return;
-    setEditingNameId(null);
-    setEditingNameValue('');
-  };
-
-  const onSaveInlineName = async (app: MemberApplication) => {
-    if (!isSuperAdmin || savingNameId) return;
-    const trimmed = editingNameValue.trim();
-    if (!trimmed) {
-      showLevelToast('error', 'Họ tên ứng viên không được để trống.');
-      return;
-    }
-    if (trimmed === (app.fullName || '').trim()) {
-      setEditingNameId(null);
-      setEditingNameValue('');
-      return;
-    }
-    setSavingNameId(app.id);
-    try {
-      await handleUpdateApplicationName(app, trimmed);
-      setEditingNameId(null);
-      setEditingNameValue('');
-      showLevelToast(
-        'success',
-        app.status === 'APPROVED'
-          ? `Đã cập nhật tên → ${trimmed} (đã đồng bộ Squad Roster)`
-          : `Đã cập nhật tên ứng viên → ${trimmed}`
-      );
-    } catch (err: any) {
-      showLevelToast('error', err?.message || 'Không thể cập nhật tên ứng viên. Vui lòng thử lại.');
-    } finally {
-      setSavingNameId(null);
-    }
-  };
+  const activeEditingInfoApp = useMemo(
+    () => (editingInfoApp ? applications.find((a) => a.id === editingInfoApp.id) || editingInfoApp : null),
+    [applications, editingInfoApp]
+  );
 
   const activeSchedulingApp = useMemo(
     () => (schedulingApp ? applications.find((a) => a.id === schedulingApp.id) || schedulingApp : null),
@@ -577,76 +556,9 @@ export const ApplicationsTab: React.FC = () => {
                     <tr key={app.id} className="hover:bg-slate-800/40 align-top">
                       {/* 1. Candidate / Profile */}
                       <td className="py-3.5 px-3 space-y-1.5 min-w-[190px]">
-                        {isSuperAdmin && editingNameId === app.id ? (
-                          <div className="flex items-center gap-1 w-full">
-                            <input
-                              type="text"
-                              autoFocus
-                              maxLength={100}
-                              value={editingNameValue}
-                              disabled={savingNameId === app.id}
-                              onChange={(e) => setEditingNameValue(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault();
-                                  void onSaveInlineName(app);
-                                } else if (e.key === 'Escape') {
-                                  e.preventDefault();
-                                  cancelEditName();
-                                }
-                              }}
-                              aria-label="Edit applicant full name"
-                              className="flex-1 min-w-0 bg-[#0B0F19] border border-orange-500/80 rounded-lg px-2.5 py-1 text-[13px] font-bold text-white focus:outline-none focus:ring-1 focus:ring-orange-500 disabled:opacity-60"
-                            />
-                            <button
-                              type="button"
-                              disabled={savingNameId === app.id}
-                              onClick={() => void onSaveInlineName(app)}
-                              title="Lưu tên (Enter)"
-                              aria-label="Save name"
-                              className="p-1.5 rounded-lg bg-emerald-600/90 hover:bg-emerald-500 text-white transition-colors cursor-pointer disabled:opacity-60 shrink-0"
-                            >
-                              {savingNameId === app.id ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <Check className="w-3.5 h-3.5" />
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={savingNameId === app.id}
-                              onClick={cancelEditName}
-                              title="Hủy (Esc)"
-                              aria-label="Cancel edit name"
-                              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer disabled:opacity-60 shrink-0"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ) : isSuperAdmin ? (
-                          <div className="inline-flex items-center gap-1.5 max-w-full">
-                            <span
-                              onDoubleClick={() => startEditName(app)}
-                              title="Double-click để sửa tên"
-                              className="font-bold text-white text-[13px] leading-snug cursor-text hover:text-orange-200 transition-colors"
-                            >
-                              {app.fullName}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => startEditName(app)}
-                              title="Edit Name"
-                              aria-label={`Edit name for ${app.fullName}`}
-                              className="p-1 rounded-md text-slate-400 hover:text-orange-300 hover:bg-slate-800/90 transition-colors cursor-pointer shrink-0"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="font-bold text-white text-[13px] leading-snug">
-                            {app.fullName}
-                          </div>
-                        )}
+                        <div className="font-bold text-white text-[13px] leading-snug">
+                          {app.fullName}
+                        </div>
                         <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-slate-400">
                           {birthYearDisplay && (
                             <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
@@ -974,12 +886,23 @@ export const ApplicationsTab: React.FC = () => {
                               {openMenuId === app.id && (
                                 <div
                                   role="menu"
-                                  className={`absolute right-0 z-30 min-w-[148px] whitespace-nowrap rounded-2xl bg-[#0B0D12]/95 border border-white/15 shadow-[0_12px_32px_rgba(0,0,0,0.85)] p-1.5 space-y-0.5 text-xs ${
+                                  className={`absolute right-0 z-30 min-w-[176px] whitespace-nowrap rounded-2xl bg-[#0B0D12]/95 border border-white/15 shadow-[0_12px_32px_rgba(0,0,0,0.85)] p-1.5 space-y-0.5 text-xs ${
                                     paginatedApplications.length > 2 && index >= paginatedApplications.length - 2
                                       ? 'bottom-full mb-1.5'
                                       : 'top-full mt-1.5'
                                   }`}
                                 >
+                                  {isSuperAdmin && (
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => { setOpenMenuId(null); setEditingInfoApp(app); }}
+                                      className="w-full px-3 py-2 rounded-xl text-left text-orange-300 hover:text-white hover:bg-orange-500/20 font-semibold flex items-center gap-2 cursor-pointer"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5 shrink-0" />
+                                      <span>Chỉnh sửa thông tin</span>
+                                    </button>
+                                  )}
                                   {!isApproved && (
                                     <button
                                       type="button"
@@ -1055,6 +978,16 @@ export const ApplicationsTab: React.FC = () => {
           onClose={() => setEvaluatingApp(null)}
           onUpdated={handleApplicationUpdated}
         />
+
+        {/* SUPERADMIN Edit Applicant Info Modal */}
+        {isSuperAdmin && (
+          <EditTryoutInfoModal
+            application={activeEditingInfoApp}
+            onClose={() => setEditingInfoApp(null)}
+            onSave={onSaveApplicantInfo}
+            onError={(msg) => showLevelToast('error', msg)}
+          />
+        )}
       </div>
 
       {levelToast && (
