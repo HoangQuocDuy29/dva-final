@@ -1,12 +1,14 @@
-import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Award,
   Calendar,
+  Check,
   Clock,
   FileText,
   GitBranch,
+  Link2,
   MapPin,
   Medal,
   Printer,
@@ -26,21 +28,65 @@ import {
 import { MatchScoreboardRow } from './MatchScoreboardRow';
 import { PoolStandingsTable } from './PoolStandingsTable';
 
+const STAGE_TO_SLUG: Record<Exclude<MatchStageFilterKey, 'ALL'>, string> = { POOL: 'group-stage', QUARTERFINAL: 'qf', SEMIFINAL: 'sf', FINALS: 'finals' };
+const SLUG_TO_STAGE: Record<string, MatchStageFilterKey> = { 'group-stage': 'POOL', group: 'POOL', pool: 'POOL', qf: 'QUARTERFINAL', quarterfinals: 'QUARTERFINAL', quarterfinal: 'QUARTERFINAL', sf: 'SEMIFINAL', semifinals: 'SEMIFINAL', semifinal: 'SEMIFINAL', finals: 'FINALS', final: 'FINALS' };
+const parseStageParam = (raw?: string | null): MatchStageFilterKey => SLUG_TO_STAGE[String(raw || '').replace(/^#(stage-)?/, '').trim().toLowerCase()] || 'ALL';
+const parseCourtParam = (raw?: string | null): TournamentCourtFilter => {
+  const v = String(raw || '').trim().toUpperCase();
+  return v === 'A' || v === 'COURT A' ? 'Court A' : v === 'B' || v === 'COURT B' ? 'Court B' : 'ALL';
+};
+
 interface TournamentScheduleViewProps {
   tournament: Tournament;
+  stageParam?: string;
   onSelectTeam: (team: TournamentTeam) => void;
   onOpenRegister: () => void;
 }
 
 export const TournamentScheduleView: React.FC<TournamentScheduleViewProps> = ({
   tournament,
+  stageParam,
   onSelectTeam,
   onOpenRegister,
 }) => {
   const { t } = useTranslation('tournaments', { lng: 'en' });
-  const [stageFilter, setStageFilter] = useState<MatchStageFilterKey>('ALL');
-  const [courtFilter, setCourtFilter] = useState<TournamentCourtFilter>('ALL');
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const urlStage = parseStageParam(stageParam || location.hash);
+  const urlCourt = parseCourtParam(searchParams.get('court'));
+  const [stageFilter, setStageFilter] = useState<MatchStageFilterKey>(urlStage);
+  const [courtFilter, setCourtFilter] = useState<TournamentCourtFilter>(urlCourt);
   const [teamFilter, setTeamFilter] = useState<string>('ALL');
+  const [copiedLink, setCopiedLink] = useState(false);
+  const internalNavRef = useRef(false);
+
+  useEffect(() => {
+    setStageFilter(urlStage);
+    setCourtFilter(urlCourt);
+    if (internalNavRef.current) { internalNavRef.current = false; return; }
+    if (urlStage === 'ALL') return;
+    const targetId = `stage-${STAGE_TO_SLUG[urlStage]}`;
+    const timer = window.setTimeout(() => {
+      (document.getElementById(targetId) || document.getElementById('schedule-empty-stage'))
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 90);
+    return () => window.clearTimeout(timer);
+  }, [urlStage, urlCourt, tournament.slug, tournament.matches.length]);
+
+  const syncUrl = (nextStage: MatchStageFilterKey, nextCourt: TournamentCourtFilter) => {
+    internalNavRef.current = true;
+    const base = `/tournaments/${tournament.slug}/schedule${nextStage === 'ALL' ? '' : `/${STAGE_TO_SLUG[nextStage]}`}`;
+    const q = nextCourt === 'Court A' ? '?court=A' : nextCourt === 'Court B' ? '?court=B' : '';
+    navigate(`${base}${q}`, { replace: true });
+  };
+  const handleSelectStage = (next: MatchStageFilterKey) => { setStageFilter(next); syncUrl(next, courtFilter); };
+  const handleSelectCourt = (next: TournamentCourtFilter) => { setCourtFilter(next); syncUrl(stageFilter, next); };
+  const handleCopyScheduleLink = () => {
+    navigator.clipboard?.writeText(window.location.href).catch(() => undefined);
+    setCopiedLink(true);
+    window.setTimeout(() => setCopiedLink(false), 2000);
+  };
 
   const teamMap = useMemo(
     () => new Map(tournament.teams.map((tm) => [tm.id, tm])),
@@ -278,18 +324,14 @@ export const TournamentScheduleView: React.FC<TournamentScheduleViewProps> = ({
 
   const stageFilterOptions: Array<{ key: MatchStageFilterKey; label: string }> = [
     { key: 'ALL', label: `${t('schedule.allStages')} (${stageCounts.ALL})` },
-    ...(stageCounts.POOL > 0
-      ? [{ key: 'POOL' as const, label: `${t('schedule.poolStage')} (${stageCounts.POOL})` }]
-      : []),
-    ...(stageCounts.QUARTERFINAL > 0
-      ? [{ key: 'QUARTERFINAL' as const, label: `${t('schedule.quarterfinals')} (${stageCounts.QUARTERFINAL})` }]
-      : []),
-    ...(stageCounts.SEMIFINAL > 0
-      ? [{ key: 'SEMIFINAL' as const, label: `${t('schedule.semifinals')} (${stageCounts.SEMIFINAL})` }]
-      : []),
-    ...(stageCounts.FINALS > 0
-      ? [{ key: 'FINALS' as const, label: `${t('schedule.finals')} (${stageCounts.FINALS})` }]
-      : []),
+    ...([
+      ['POOL', t('schedule.poolStage'), stageCounts.POOL],
+      ['QUARTERFINAL', t('schedule.quarterfinals'), stageCounts.QUARTERFINAL],
+      ['SEMIFINAL', t('schedule.semifinals'), stageCounts.SEMIFINAL],
+      ['FINALS', t('schedule.finals'), stageCounts.FINALS],
+    ] as const)
+      .filter(([key, , cnt]) => cnt > 0 || stageFilter === key)
+      .map(([key, lbl, cnt]) => ({ key, label: `${lbl} (${cnt})` })),
   ];
 
   return (
@@ -356,27 +398,33 @@ export const TournamentScheduleView: React.FC<TournamentScheduleViewProps> = ({
       {/* Stage, Court & Team Filter Bar */}
       <div className="p-3.5 sm:p-4 rounded-3xl dva-glass-panel space-y-3 overflow-hidden">
         {stageFilterOptions.length > 1 && (
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-1.5 text-[11px] sm:text-xs">
-            {stageFilterOptions.map((tab, idx) => {
-              const isOddLast =
-                stageFilterOptions.length % 2 === 1 && idx === stageFilterOptions.length - 1;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setStageFilter(tab.key)}
-                  className={`px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-full font-bold transition-colors cursor-pointer text-center leading-tight min-w-0 whitespace-nowrap ${
-                    isOddLast ? 'col-span-2 sm:col-span-1' : ''
-                  } ${
-                    stageFilter === tab.key
-                      ? 'bg-[#F97316] text-white shadow'
-                      : 'dva-glass-pill text-slate-300 hover:text-white hover:bg-white/10'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-1.5 flex-1 min-w-0">
+              {stageFilterOptions.map((tab, idx) => {
+                const isOddLast =
+                  stageFilterOptions.length % 2 === 1 && idx === stageFilterOptions.length - 1;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => handleSelectStage(tab.key)}
+                    className={`px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-full font-bold transition-colors cursor-pointer text-center leading-tight min-w-0 whitespace-nowrap ${
+                      isOddLast ? 'col-span-2 sm:col-span-1' : ''
+                    } ${
+                      stageFilter === tab.key
+                        ? 'bg-[#F97316] text-white shadow'
+                        : 'dva-glass-pill text-slate-300 hover:text-white hover:bg-white/10'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+            <button type="button" onClick={handleCopyScheduleLink} title="Copy direct link to current schedule filter" className="print:hidden px-3 py-1.5 rounded-full dva-glass-pill text-[11px] font-bold text-slate-200 hover:text-white hover:bg-white/10 inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
+              {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Link2 className="w-3.5 h-3.5 text-[#38BDF8]" />}
+              <span>{copiedLink ? 'Đã copy link!' : 'Copy Link'}</span>
+            </button>
           </div>
         )}
 
@@ -397,7 +445,7 @@ export const TournamentScheduleView: React.FC<TournamentScheduleViewProps> = ({
               <button
                 key={c}
                 type="button"
-                onClick={() => setCourtFilter(c)}
+                onClick={() => handleSelectCourt(c)}
                 className={`px-2 sm:px-3.5 py-1.5 rounded-full font-bold transition-colors cursor-pointer whitespace-nowrap text-center ${
                   courtFilter === c
                     ? 'bg-[#38BDF8] text-slate-950'
@@ -427,14 +475,19 @@ export const TournamentScheduleView: React.FC<TournamentScheduleViewProps> = ({
       </div>
 
       {filteredMatches.length === 0 && (
-        <div className="dva-glass-panel rounded-3xl p-10 text-center text-xs text-slate-400">
-          {t('schedule.noFilteredMatches')}
+        <div id="schedule-empty-stage" className="dva-glass-panel rounded-3xl p-10 text-center space-y-3 text-xs text-slate-400 scroll-mt-28">
+          <p>{t('schedule.noFilteredMatches')}</p>
+          {stageFilter !== 'ALL' && (
+            <button type="button" onClick={() => handleSelectStage('ALL')} className="px-4 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-white font-bold cursor-pointer">
+              {t('schedule.allStages')}
+            </button>
+          )}
         </div>
       )}
 
       {/* Stage 1: Group Stage (Integrated Standings + Pool A & Pool B Matches) */}
       {hasGroupMatches && (
-        <section className="space-y-4">
+        <section id="stage-group-stage" className="space-y-4 scroll-mt-28">
           <div className="space-y-1 px-1">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-[#38BDF8]" />
@@ -514,7 +567,7 @@ export const TournamentScheduleView: React.FC<TournamentScheduleViewProps> = ({
 
       {/* Stage 2: Quarter-Finals */}
       {qfMatches.length > 0 && (
-        <section className="space-y-3">
+        <section id="stage-qf" className="space-y-3 scroll-mt-28">
           <div className="space-y-1 px-1">
             <div className="flex items-center gap-2">
               <GitBranch className="w-4 h-4 text-[#F97316]" />
@@ -532,7 +585,7 @@ export const TournamentScheduleView: React.FC<TournamentScheduleViewProps> = ({
 
       {/* Stage 3: Semi-Finals */}
       {sfMatches.length > 0 && (
-        <section className="space-y-3">
+        <section id="stage-sf" className="space-y-3 scroll-mt-28">
           <div className="space-y-1 px-1">
             <div className="flex items-center gap-2">
               <Award className="w-4 h-4 text-purple-400" />
@@ -550,7 +603,7 @@ export const TournamentScheduleView: React.FC<TournamentScheduleViewProps> = ({
 
       {/* Stage 4: Medal Matches (Third Place & Grand Final) */}
       {(thirdMatches.length > 0 || finalMatches.length > 0) && (
-        <section className="space-y-4">
+        <section id="stage-finals" className="space-y-4 scroll-mt-28">
           <div className="flex items-center gap-2 px-1">
             <Trophy className="w-4 h-4 text-[#FACC15]" />
             <h3 className="font-heading font-black text-lg text-white">

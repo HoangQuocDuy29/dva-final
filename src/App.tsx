@@ -113,8 +113,9 @@ function ScrollToTop() {
   const prevPathRef = useRef<string | null>(null);
   useEffect(() => {
     const sameCourtMap = pathname === '/services/court-map' && prevPathRef.current === '/services/court-map';
+    const sameTourSchedule = Boolean(prevPathRef.current) && /^\/tournaments\/[^/]+\/schedule(\/|$)/.test(pathname) && prevPathRef.current!.startsWith(`${pathname.split('/schedule')[0]}/schedule`);
     prevPathRef.current = pathname;
-    if (sameCourtMap) return;
+    if (sameCourtMap || sameTourSchedule) return;
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, [pathname, search]);
   return null;
@@ -300,6 +301,7 @@ export default function App() {
               <Route path="/tournaments" element={<TournamentsPage />} />
               <Route path="/tournaments/:slug" element={<TournamentsPage />} />
               <Route path="/tournaments/:slug/:subView" element={<TournamentsPage />} />
+              <Route path="/tournaments/:slug/:subView/:stage" element={<TournamentsPage />} />
               <Route path="/unsubscribe" element={<UnsubscribePage />} />
 
               {/* Automatic Redirects for Legacy Service URLs */}

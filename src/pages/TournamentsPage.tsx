@@ -48,7 +48,7 @@ const VALID_SUBVIEWS: readonly SubView[] = ['overview', 'bracket', 'schedule', '
 export const TournamentsPage: React.FC = () => {
   const { t } = useTranslation('tournaments', { lng: 'en' });
   const navigate = useNavigate();
-  const { slug, subView } = useParams<{ slug?: string; subView?: string }>();
+  const { slug, subView, stage } = useParams<{ slug?: string; subView?: string; stage?: string }>();
 
   const [initialCache] = useState(() => tournamentService.getCachedTournaments());
   const [tournaments, setTournaments] = useState<Tournament[]>(() =>
@@ -422,6 +422,7 @@ export const TournamentsPage: React.FC = () => {
           {activeSubView === 'schedule' && (
             <TournamentScheduleView
               tournament={activeTournament}
+              stageParam={stage}
               onSelectTeam={setSelectedTeamForDrawer}
               onOpenRegister={() => setRegisterModalOpen(true)}
             />
