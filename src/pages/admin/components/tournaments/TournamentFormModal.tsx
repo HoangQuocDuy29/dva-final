@@ -4,6 +4,7 @@ import {
   PositionQuotas,
   Tournament,
   TournamentGenderRestriction,
+  TournamentKnockoutFormat,
   TournamentMode,
   TournamentPrizeMode,
   TournamentPrizeTier,
@@ -82,6 +83,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
   const [dvaResultSummary, setDvaResultSummary] = useState('');
   const [rulesContent, setRulesContent] = useState('');
   const [rulesExtra, setRulesExtra] = useState({
+    knockoutFormat: 'TOP8_QF' as TournamentKnockoutFormat,
     showFivbBlock: true,
     customFivbRules: '',
     showEligibilityBlock: true,
@@ -160,6 +162,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
       setRulesContent(editing.rulesContent || '');
       const rx = editing.rulesExtraConfig || {};
       setRulesExtra({
+        knockoutFormat: rx.knockoutFormat === 'TOP4_SF' ? 'TOP4_SF' : 'TOP8_QF',
         showFivbBlock: rx.showFivbBlock !== false,
         customFivbRules: rx.customFivbRules || '',
         showEligibilityBlock: rx.showEligibilityBlock !== false,
@@ -219,6 +222,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
         `1. COMPETITION FORMAT\n- 8 teams divided into 2 pools (Pool A & Pool B).\n- Group Stage: Single round-robin, BO3 (Sets 1-2 to 25 pts, Deciding Set 3 to 15 pts).\n- All 8 teams advance to Quarterfinals (1A vs 4B, 3A vs 2B, 2A vs 3B, 4A vs 1B).\n\n2. STANDINGS & TIE-BREAKERS\n- FIVB Points: 2-0 = 3 pts | 2-1 = 2 pts | 1-2 = 1 pt | 0-2 = 0 pts.\n- Order: Wins -> FIVB Points -> Set Ratio -> Point Ratio -> Head-to-Head.\n\n3. CHECK-IN & UNIFORM\n- Captains must check in 30 minutes before kick-off with matching numbered jerseys.`
       );
       setRulesExtra({
+        knockoutFormat: 'TOP8_QF',
         showFivbBlock: true,
         customFivbRules: '',
         showEligibilityBlock: true,
@@ -355,6 +359,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
           rulesContent: rulesContent.trim() || undefined,
           rulesExtraConfig: (() => {
             const out: TournamentRulesExtraConfig = {};
+            if (rulesExtra.knockoutFormat === 'TOP4_SF') out.knockoutFormat = 'TOP4_SF';
             if (!rulesExtra.showFivbBlock) out.showFivbBlock = false;
             if (rulesExtra.customFivbRules.trim()) out.customFivbRules = rulesExtra.customFivbRules.trim();
             if (!rulesExtra.showEligibilityBlock) out.showEligibilityBlock = false;
@@ -1348,6 +1353,43 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
 
           {/* Rules Page Extra Blocks Customization (Fallback to Default when blank) */}
           <div className="rounded-2xl bg-[#0B0F19] border border-[#1E293B] p-4 space-y-3.5">
+            {trackingMode === 'FULL_BRACKET' && (
+              <div className="pb-3 border-b border-[#1E293B] space-y-2">
+                <div>
+                  <div className="font-bold text-slate-200">
+                    Thể thức Vòng Knockout (Sau Vòng bảng)
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    Chọn 8 đội đánh Tứ kết (mặc định) hoặc bỏ qua Tứ kết để Top 2 mỗi bảng vào thẳng Bán kết.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {([
+                    ['TOP8_QF', '8 đội vào Tứ kết (QF1–QF4 → SF → Final)'],
+                    ['TOP4_SF', 'Top 2 mỗi bảng vào thẳng Bán kết (1A–2B, 1B–2A)'],
+                  ] as const).map(([val, label]) => (
+                    <label
+                      key={val}
+                      className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-[11px] font-bold cursor-pointer transition-colors ${
+                        rulesExtra.knockoutFormat === val
+                          ? 'bg-orange-500/15 border-orange-500/50 text-white'
+                          : 'bg-[#111827] border-[#1E293B] text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="knockout-format"
+                        checked={rulesExtra.knockoutFormat === val}
+                        onChange={() => setRulesExtra((p) => ({ ...p, knockoutFormat: val }))}
+                        className="accent-[#F97316]"
+                      />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div>
               <div className="font-bold text-slate-200">
                 Tùy biến các khối điều lệ phụ trên trang /rules

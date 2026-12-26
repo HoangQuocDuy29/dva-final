@@ -2550,11 +2550,12 @@ export const tournamentService = {
     tournamentId: string,
     matchId: string,
     payload: Partial<TournamentMatch> & { forceOverride?: boolean }
-  ): Promise<{ tournament: Tournament; warnings: string[]; autoSeededQuarterfinals?: boolean }> {
+  ): Promise<{ tournament: Tournament; warnings: string[]; autoSeededQuarterfinals?: boolean; autoSeededSemifinals?: boolean }> {
     const res = await request<{
       tournament: Tournament;
       warnings: string[];
       autoSeededQuarterfinals?: boolean;
+      autoSeededSemifinals?: boolean;
     }>(
       `/tournaments/${encodeURIComponent(tournamentId)}/matches/${encodeURIComponent(matchId)}/score`,
       { method: 'PATCH', body: JSON.stringify(payload) }

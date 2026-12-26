@@ -28,6 +28,7 @@ import {
   TournamentCourtFilter,
   computePoolStandings,
   getSetTargetPoints,
+  getTournamentKnockoutFormat,
   isVolleyballSetWon,
   matchesStageFilter,
   matchesTournamentCourtFilter,
@@ -57,6 +58,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
 }) => {
   const allowDeleteMatch = canDeleteMatch ?? (!readOnly && !refMode);
   const canEditStructure = !readOnly && !refMode;
+  const isTop4Sf = getTournamentKnockoutFormat(tournament) === 'TOP4_SF';
   const [stageFilter, setStageFilter] = useState<MatchStageFilterKey>('ALL');
   const [courtFilter, setCourtFilter] = useState<TournamentCourtFilter>(() => {
     if (!refMode) return 'ALL';
@@ -204,7 +206,11 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
       if (res.warnings?.length > 0) {
         notify(res.warnings.join(' '), 6000);
       } else {
-        notify('Đã đẩy 4 đội thắng Tứ kết vào Bán kết (SF1 & SF2)!');
+        notify(
+          isTop4Sf
+            ? 'Đã tạo & xếp cặp Bán kết (SF1: 1A–2B · SF2: 1B–2A) từ BXH Pool A & Pool B!'
+            : 'Đã đẩy 4 đội thắng Tứ kết vào Bán kết (SF1 & SF2)!'
+        );
       }
     } catch (err: any) {
       notify(err?.message || 'Unable to seed Semi-Finals.', 5000);
@@ -417,7 +423,14 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
       });
       await onRefresh();
       setScoringMatch(null);
-      if (res.autoSeededQuarterfinals && res.warnings?.length) {
+      if (res.autoSeededSemifinals) {
+        notify(
+          res.warnings?.length
+            ? `${normalizedCode} completed · Semi-Finals seeded (note: ${res.warnings.join(' ')})`
+            : `Pool Stage completed! Semi-Finals (SF1–SF2) auto-seeded from Top 2 standings.`,
+          5500
+        );
+      } else if (res.autoSeededQuarterfinals && res.warnings?.length) {
         notify(
           `${normalizedCode} completed · Quarterfinals seeded (note: ${res.warnings.join(' ')})`,
           6000
@@ -561,7 +574,9 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
               [
                 { key: 'ALL', label: `All (${stageCounts.ALL})` },
                 { key: 'POOL', label: `Pool Stage (${stageCounts.POOL})` },
-                { key: 'QUARTERFINAL', label: `Quarter-Finals (${stageCounts.QUARTERFINAL})` },
+                ...(!isTop4Sf || stageCounts.QUARTERFINAL > 0
+                  ? [{ key: 'QUARTERFINAL' as const, label: `Quarter-Finals (${stageCounts.QUARTERFINAL})` }]
+                  : []),
                 { key: 'SEMIFINAL', label: `Semi-Finals (${stageCounts.SEMIFINAL})` },
                 { key: 'FINALS', label: `3rd Place & Final (${stageCounts.FINALS})` },
               ] as const
@@ -601,6 +616,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                   <span>Generate 12-Match Group Stage</span>
                 </button>
                 <div className="flex flex-wrap items-center gap-1.5">
+                  {!isTop4Sf && (
                   <button
                     type="button"
                     disabled={busyAction}
@@ -615,11 +631,16 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                     )}
                     <span>1. Seed QF (QF1–QF4)</span>
                   </button>
+                  )}
                   <button
                     type="button"
                     disabled={busyAction}
                     onClick={handleSeedSemifinals}
-                    title="Lấy 4 đội thắng Tứ kết ghép cặp Win QF1 vs Win QF3 & Win QF2 vs Win QF4"
+                    title={
+                      isTop4Sf
+                        ? 'Tạo/điền 2 cặp Bán kết trực tiếp (1A vs 2B & 1B vs 2A) từ Top 2 BXH Vòng bảng'
+                        : 'Lấy 4 đội thắng Tứ kết ghép cặp Win QF1 vs Win QF3 & Win QF2 vs Win QF4'
+                    }
                     className="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                   >
                     {seedingStep === 'SF' ? (
@@ -627,7 +648,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                     ) : (
                       <GitBranch className="w-3.5 h-3.5" />
                     )}
-                    <span>2. Seed SF (SF1–SF2)</span>
+                    <span>{isTop4Sf ? '1. Seed SF (1A–2B, 1B–2A)' : '2. Seed SF (SF1–SF2)'}</span>
                   </button>
                   <button
                     type="button"
@@ -641,7 +662,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                     ) : (
                       <Trophy className="w-3.5 h-3.5" />
                     )}
-                    <span>3. Seed Finals (3rd &amp; Final)</span>
+                    <span>{isTop4Sf ? '2. Seed Finals (3rd & Final)' : '3. Seed Finals (3rd & Final)'}</span>
                   </button>
                 </div>
               </>
@@ -716,7 +737,9 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
               {
                 key: 'SF',
                 title: 'SEMI-FINALS',
-                subtitle: 'SF1 (Win QF1 vs Win QF3) & SF2 (Win QF2 vs Win QF4) · Winners → Final, Losers → 3rd Place',
+                subtitle: isTop4Sf
+                  ? 'SF1 (1st Pool A vs 2nd Pool B) & SF2 (1st Pool B vs 2nd Pool A) · Winners → Final, Losers → 3rd Place'
+                  : 'SF1 (Win QF1 vs Win QF3) & SF2 (Win QF2 vs Win QF4) · Winners → Final, Losers → 3rd Place',
                 badgeClass: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
                 matches: filteredMatches.filter((m) => m.stage === 'SEMIFINAL'),
               },

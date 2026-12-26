@@ -1351,7 +1351,10 @@ export interface TournamentCheckInBatchNotifyResult {
   failures: Array<{ checkInId: string; fullName: string; email: string; error: string }>;
 }
 
+export type TournamentKnockoutFormat = 'TOP8_QF' | 'TOP4_SF';
+
 export interface TournamentRulesExtraConfig {
+  knockoutFormat?: TournamentKnockoutFormat;
   showFivbBlock?: boolean;
   customFivbRules?: string;
   showEligibilityBlock?: boolean;

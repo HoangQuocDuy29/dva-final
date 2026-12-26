@@ -11,7 +11,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { Tournament, TournamentMatch, TournamentTeam } from '../../types';
-import { computePoolStandings, normalizeTournamentCourtName } from '../../shared/tournaments';
+import { computePoolStandings, getTournamentKnockoutFormat, normalizeTournamentCourtName } from '../../shared/tournaments';
 import { PoolStandingsTable } from './PoolStandingsTable';
 import { TeamLogoBadge } from './TeamLogoBadge';
 
@@ -235,6 +235,7 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
     );
   };
 
+  const isTop4Sf = getTournamentKnockoutFormat(tournament) === 'TOP4_SF';
   const qf1 = findMatch('QF1');
   const qf3 = findMatch('QF3');
   const qf2 = findMatch('QF2');
@@ -249,8 +250,18 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
     qf3: { match: qf3, title: 'QF3', home: t('bracket.slots.qf3Home'), away: t('bracket.slots.qf3Away') },
     qf2: { match: qf2, title: 'QF2', home: t('bracket.slots.qf2Home'), away: t('bracket.slots.qf2Away') },
     qf4: { match: qf4, title: 'QF4', home: t('bracket.slots.qf4Home'), away: t('bracket.slots.qf4Away') },
-    sf1: { match: sf1, title: 'SF1', home: t('bracket.slots.sf1Home'), away: t('bracket.slots.sf1Away') },
-    sf2: { match: sf2, title: 'SF2', home: t('bracket.slots.sf2Home'), away: t('bracket.slots.sf2Away') },
+    sf1: {
+      match: sf1,
+      title: 'SF1',
+      home: isTop4Sf ? '1A (1st Pool A)' : t('bracket.slots.sf1Home'),
+      away: isTop4Sf ? '2B (2nd Pool B)' : t('bracket.slots.sf1Away'),
+    },
+    sf2: {
+      match: sf2,
+      title: 'SF2',
+      home: isTop4Sf ? '1B (1st Pool B)' : t('bracket.slots.sf2Home'),
+      away: isTop4Sf ? '2A (2nd Pool A)' : t('bracket.slots.sf2Away'),
+    },
     third: { match: thirdMatch, title: '3RD PLACE', home: t('bracket.slots.thirdHome'), away: t('bracket.slots.thirdAway') },
     final: { match: finalMatch, title: 'FINAL', home: t('bracket.slots.finalHome'), away: t('bracket.slots.finalAway') },
   };
@@ -291,7 +302,9 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
               {poolTitle}
             </span>
             <span className="text-[10px] font-mono text-slate-400">
-              {t('rules.blueprint.poolSub', { count: slotsPerPool })}
+              {isTop4Sf
+                ? `${slotsPerPool} Slots · Top 2 Advance to SF`
+                : t('rules.blueprint.poolSub', { count: slotsPerPool })}
             </span>
           </div>
 
@@ -418,10 +431,11 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
             <span>{t('rules.blueprint.stageKnockout')}</span>
           </div>
 
-          {/* Desktop 5-Column Symmetrical 2-Wing Blueprint */}
+          {/* Desktop Symmetrical 2-Wing Blueprint (3 cols for Top 4 SF, 5 cols for Top 8 QF) */}
           <div className="hidden lg:block rounded-2xl border border-white/10 bg-white/[0.02] p-5">
-            <div className="grid grid-cols-5 gap-3 items-center">
+            <div className={`grid ${isTop4Sf ? 'grid-cols-3 gap-5' : 'grid-cols-5 gap-3'} items-center`}>
               {/* Left Wing QF1 & QF3 */}
+              {!isTop4Sf && (
               <div className="space-y-4">
                 <div className="text-[10px] font-black uppercase tracking-widest text-slate-400 text-center">
                   {t('bracket.leftWing')} · QF
@@ -429,12 +443,13 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
                 {renderBracketMatchCard(slots.qf1.match, slots.qf1.title, slots.qf1.home, slots.qf1.away)}
                 {renderBracketMatchCard(slots.qf3.match, slots.qf3.title, slots.qf3.home, slots.qf3.away)}
               </div>
+              )}
 
               {/* Left Wing SF1 */}
               <div className="space-y-2.5">
                 <div className="text-[10px] font-black uppercase tracking-widest text-slate-400 text-center flex items-center justify-center gap-1">
                   <ArrowRight className="w-3 h-3 text-[#F97316]" />
-                  <span>Semifinal 1</span>
+                  <span>{isTop4Sf ? 'Semifinal 1 (1A vs 2B)' : 'Semifinal 1'}</span>
                 </div>
                 {renderBracketMatchCard(slots.sf1.match, slots.sf1.title, slots.sf1.home, slots.sf1.away)}
               </div>
@@ -461,13 +476,14 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
               {/* Right Wing SF2 */}
               <div className="space-y-2.5">
                 <div className="text-[10px] font-black uppercase tracking-widest text-slate-400 text-center flex items-center justify-center gap-1">
-                  <span>Semifinal 2</span>
+                  <span>{isTop4Sf ? 'Semifinal 2 (1B vs 2A)' : 'Semifinal 2'}</span>
                   <ArrowRight className="w-3 h-3 text-[#38BDF8] rotate-180" />
                 </div>
                 {renderBracketMatchCard(slots.sf2.match, slots.sf2.title, slots.sf2.home, slots.sf2.away)}
               </div>
 
               {/* Right Wing QF2 & QF4 */}
+              {!isTop4Sf && (
               <div className="space-y-4">
                 <div className="text-[10px] font-black uppercase tracking-widest text-slate-400 text-center">
                   {t('bracket.rightWing')} · QF
@@ -475,11 +491,14 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
                 {renderBracketMatchCard(slots.qf2.match, slots.qf2.title, slots.qf2.home, slots.qf2.away)}
                 {renderBracketMatchCard(slots.qf4.match, slots.qf4.title, slots.qf4.home, slots.qf4.away)}
               </div>
+              )}
             </div>
           </div>
 
           {/* Mobile Stacked Vertical Progression Blueprint (No horizontal scroll) */}
           <div className="lg:hidden rounded-2xl border border-white/10 bg-white/[0.02] p-4 space-y-4">
+            {!isTop4Sf && (
+            <>
             <div className="space-y-2.5">
               <div className="text-[10px] font-black uppercase tracking-widest text-slate-400">
                 {t('rules.blueprint.quarterfinals')}
@@ -495,6 +514,8 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
             <div className="flex justify-center">
               <ArrowDown className="w-4 h-4 text-[#F97316]" />
             </div>
+            </>
+            )}
 
             <div className="space-y-2.5">
               <div className="text-[10px] font-black uppercase tracking-widest text-slate-400">
@@ -550,8 +571,9 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
           </h3>
 
           <div className="rounded-3xl border border-white/10 bg-white/[0.02] p-4 sm:p-6 overflow-x-auto no-scrollbar">
-            <div className="min-w-[920px] grid grid-cols-5 gap-4 items-center">
+            <div className={`${isTop4Sf ? 'min-w-[680px] grid-cols-3 gap-6' : 'min-w-[920px] grid-cols-5 gap-4'} grid items-center`}>
               {/* Col 1: Left Wing QF1 & QF3 */}
+              {!isTop4Sf && (
               <div className="space-y-6">
                 <div className="text-[10px] font-black uppercase tracking-widest text-slate-500 text-center">
                   {t('bracket.leftWing')} · QF
@@ -559,11 +581,12 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
                 {renderBracketMatchCard(slots.qf1.match, slots.qf1.title, slots.qf1.home, slots.qf1.away)}
                 {renderBracketMatchCard(slots.qf3.match, slots.qf3.title, slots.qf3.home, slots.qf3.away)}
               </div>
+              )}
 
               {/* Col 2: Left Wing SF1 */}
               <div className="space-y-3">
                 <div className="text-[10px] font-black uppercase tracking-widest text-slate-500 text-center">
-                  Semifinal 1
+                  {isTop4Sf ? 'Semifinal 1 (1A vs 2B)' : 'Semifinal 1'}
                 </div>
                 {renderBracketMatchCard(slots.sf1.match, slots.sf1.title, slots.sf1.home, slots.sf1.away)}
               </div>
@@ -591,12 +614,13 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
               {/* Col 4: Right Wing SF2 */}
               <div className="space-y-3">
                 <div className="text-[10px] font-black uppercase tracking-widest text-slate-500 text-center">
-                  Semifinal 2
+                  {isTop4Sf ? 'Semifinal 2 (1B vs 2A)' : 'Semifinal 2'}
                 </div>
                 {renderBracketMatchCard(slots.sf2.match, slots.sf2.title, slots.sf2.home, slots.sf2.away)}
               </div>
 
               {/* Col 5: Right Wing QF2 & QF4 */}
+              {!isTop4Sf && (
               <div className="space-y-6">
                 <div className="text-[10px] font-black uppercase tracking-widest text-slate-500 text-center">
                   {t('bracket.rightWing')} · QF
@@ -604,6 +628,7 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
                 {renderBracketMatchCard(slots.qf2.match, slots.qf2.title, slots.qf2.home, slots.qf2.away)}
                 {renderBracketMatchCard(slots.qf4.match, slots.qf4.title, slots.qf4.home, slots.qf4.away)}
               </div>
+              )}
             </div>
           </div>
         </section>

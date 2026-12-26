@@ -860,6 +860,7 @@ const OPTIONAL_RULES_EXTRA_JSON: Rule = (v, k) => {
   if (typeof v !== 'object' || Array.isArray(v)) throw new HttpError(400, `${k} must be an object or null`);
   const obj = v as Record<string, unknown>;
   const out: Record<string, any> = {};
+  if (obj.knockoutFormat !== undefined) out.knockoutFormat = E(['TOP8_QF', 'TOP4_SF'] as const)(obj.knockoutFormat, `${k}.knockoutFormat`);
   if (obj.showFivbBlock !== undefined) out.showFivbBlock = B(obj.showFivbBlock, `${k}.showFivbBlock`);
   if (obj.customFivbRules !== undefined) out.customFivbRules = S(6000)(obj.customFivbRules, `${k}.customFivbRules`);
   if (obj.showEligibilityBlock !== undefined) out.showEligibilityBlock = B(obj.showEligibilityBlock, `${k}.showEligibilityBlock`);

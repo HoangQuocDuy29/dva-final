@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { OFFICIAL_ROLE_LABELS, Tournament, TournamentTeam } from '../../types';
 import { ShareButton } from '../common/ShareButton';
-import { formatTournamentScheduleDisplay, isSingleSetFormat } from '../../shared/tournaments';
+import { formatTournamentScheduleDisplay, getTournamentKnockoutFormat, isSingleSetFormat } from '../../shared/tournaments';
 import { OfficialAvatar } from './OfficialAvatar';
 import { TournamentBracketView } from './TournamentBracketView';
 import { TournamentDocsGallery } from './TournamentDocsGallery';
@@ -278,7 +278,9 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
               </div>
               <p className="text-xs text-slate-200 font-medium leading-relaxed">
                 {tournament.trackingMode === 'FULL_BRACKET'
-                  ? t('rules.quick.formatFull', { maxTeams: tournament.maxTeams || 8 })
+                  ? getTournamentKnockoutFormat(tournament) === 'TOP4_SF'
+                    ? `${tournament.maxTeams || 8} Teams · 2 Pools (Pool A & Pool B) · Round-Robin → Top 2 Semi-Finals (1A vs 2B · 1B vs 2A)`
+                    : t('rules.quick.formatFull', { maxTeams: tournament.maxTeams || 8 })
                   : t('rules.quick.formatFocus')}
               </p>
             </div>

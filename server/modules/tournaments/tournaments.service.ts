@@ -24,12 +24,14 @@ import {
   BracketSlotPlan,
   DREAM_TEAM_AWARD_CODES,
   DREAM_TEAM_SLOTS,
+  buildDirectSemifinalSlotPlans,
   buildFinalsSlotPlans,
   buildGroupStage12MatchPlan,
   buildQuarterfinalSlotPlans,
   buildSemifinalSlotPlans,
   computeSetTotals,
   getSetTargetPoints,
+  getTournamentKnockoutFormat,
   isVolleyballSetWon,
   normalizeTournamentCourtName,
   slugifyTournamentName,
@@ -1702,9 +1704,66 @@ async function seedQuarterfinalsFromStandingsTx(
   };
 }
 
+async function seedDirectSemifinalsFromStandingsTx(
+  tx: any,
+  tournamentId: string,
+  forceOverride: boolean
+): Promise<{
+  seededCodes: string[];
+  skipped: string[];
+  insufficientPools: boolean;
+  poolACount: number;
+  poolBCount: number;
+  pendingPools: string[];
+}> {
+  const [tournament, rawTeams, rawMatches] = await Promise.all([
+    tx.tournament.findUnique({ where: { id: tournamentId } }),
+    tx.tournamentTeam.findMany({ where: { tournamentId } }),
+    tx.tournamentMatch.findMany({ where: { tournamentId } }),
+  ]);
+
+  const teamsDto = rawTeams.map((t: any) => toTournamentTeamDto(t, true));
+  const matchesDto = rawMatches.map((m: any) => toTournamentMatchDto(m, true));
+  const plan = buildDirectSemifinalSlotPlans(teamsDto, matchesDto, rawMatches);
+
+  if (plan.insufficientPools || !tournament) {
+    return {
+      seededCodes: [],
+      skipped: [],
+      insufficientPools: true,
+      poolACount: plan.poolACount,
+      poolBCount: plan.poolBCount,
+      pendingPools: [],
+    };
+  }
+
+  const { seededCodes, skipped } = await upsertBracketSlotsTx(
+    tx,
+    tournament,
+    rawMatches,
+    plan.slots,
+    forceOverride
+  );
+
+  return {
+    seededCodes,
+    skipped,
+    insufficientPools: false,
+    poolACount: plan.poolACount,
+    poolBCount: plan.poolBCount,
+    pendingPools: plan.pendingPools,
+  };
+}
+
 export async function seedQuarterfinals(tournamentId: string, forceOverride: boolean) {
   const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId } });
   if (!tournament) throw new HttpError(404, 'Tournament not found.');
+  if (getTournamentKnockoutFormat(tournament as any) === 'TOP4_SF') {
+    throw new HttpError(
+      400,
+      'Giải đấu đang cấu hình thể thức Top 4 vào thẳng Bán kết (không có Tứ kết). Vui lòng dùng Seed SF (SF1–SF2).'
+    );
+  }
 
   const { seededCodes, skipped, insufficientPools, poolACount, poolBCount, pendingPools } =
     await prisma.$transaction((tx) => seedQuarterfinalsFromStandingsTx(tx, tournamentId, forceOverride));
@@ -1748,6 +1807,44 @@ export async function seedQuarterfinals(tournamentId: string, forceOverride: boo
 export async function seedSemifinals(tournamentId: string, forceOverride: boolean) {
   const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId } });
   if (!tournament) throw new HttpError(404, 'Tournament not found.');
+
+  if (getTournamentKnockoutFormat(tournament as any) === 'TOP4_SF') {
+    const { seededCodes, skipped, insufficientPools, poolACount, poolBCount, pendingPools } =
+      await prisma.$transaction((tx) =>
+        seedDirectSemifinalsFromStandingsTx(tx, tournamentId, forceOverride)
+      );
+    if (insufficientPools) {
+      throw new HttpError(
+        400,
+        `Both Pool A (${poolACount}/2) and Pool B (${poolBCount}/2) need at least 2 teams to seed Direct Semifinals (SF1–SF2).`
+      );
+    }
+    const warnings: string[] = [];
+    if (pendingPools.length === 2) {
+      warnings.push(
+        'Vòng bảng (Pool A & Pool B) chưa hoàn tất — đã tạo sẵn 2 khung Bán kết trống (1st Pool A vs 2nd Pool B & 1st Pool B vs 2nd Pool A) để xếp giờ/sân trước; hệ thống sẽ tự điền tên đội khi vòng bảng kết thúc.'
+      );
+    } else if (pendingPools.length === 1) {
+      warnings.push(
+        `${pendingPools[0]} chưa hoàn tất — đã điền đội cho bảng đã xong và giữ placeholder cho nhánh còn lại.`
+      );
+    }
+    if (skipped.length > 0) {
+      warnings.push(`Skipped ${skipped.join(', ')} because match is already LIVE or COMPLETED.`);
+    }
+    const refreshed = await prisma.tournament.findUnique({
+      where: { id: tournamentId },
+      include: TOURNAMENT_FULL_INCLUDE,
+    });
+    invalidateCache('tournaments');
+    return {
+      tournament: toTournamentDto(refreshed, true),
+      seededCodes,
+      pendingSources: pendingPools,
+      skipped,
+      warnings,
+    };
+  }
 
   const { seededCodes, skipped, pendingSources } = await prisma.$transaction(async (tx) => {
     const [rawTeams, rawMatches] = await Promise.all([
@@ -1966,6 +2063,7 @@ export async function updateTournamentMatchScore(
 
   const warnings: string[] = [];
   let autoSeededQuarterfinals = false;
+  let autoSeededSemifinals = false;
 
   await prisma.$transaction(async (tx) => {
     const updatedMatch = await tx.tournamentMatch.update({
@@ -2101,34 +2199,63 @@ export async function updateTournamentMatchScore(
     }
 
     if (updatedMatch.stage === 'POOL_A' || updatedMatch.stage === 'POOL_B') {
+      const tourMeta = await tx.tournament.findUnique({
+        where: { id },
+        select: { rulesExtraConfig: true },
+      });
+      const isTop4Sf = getTournamentKnockoutFormat(tourMeta as any) === 'TOP4_SF';
       const poolMatches = allMatches.filter((pm) => pm.stage === 'POOL_A' || pm.stage === 'POOL_B');
       const allPoolCompleted =
         poolMatches.length > 0 && poolMatches.every((pm) => pm.status === 'COMPLETED');
       const samePoolMatches = allMatches.filter((pm) => pm.stage === updatedMatch.stage);
       const thisPoolCompleted =
         samePoolMatches.length > 0 && samePoolMatches.every((pm) => pm.status === 'COMPLETED');
-      const hasExistingQf = allMatches.some((km) => km.stage === 'QUARTERFINAL');
 
-      if (allPoolCompleted || (thisPoolCompleted && hasExistingQf)) {
-        const autoRes = await seedQuarterfinalsFromStandingsTx(tx, id, forceOverride);
-        if (autoRes.seededCodes.length > 0) {
-          autoSeededQuarterfinals = true;
-        }
-        if (autoRes.skipped.length > 0) {
-          warnings.push(
-            `Pool score updated while Knockout matches (${autoRes.skipped.join(', ')}) are already LIVE/COMPLETED. Review Quarterfinal pairings manually if rankings changed.`
+      if (isTop4Sf) {
+        const hasExistingSf = allMatches.some((km) => km.stage === 'SEMIFINAL');
+        if (allPoolCompleted || (thisPoolCompleted && hasExistingSf)) {
+          const autoRes = await seedDirectSemifinalsFromStandingsTx(tx, id, forceOverride);
+          if (autoRes.seededCodes.length > 0) autoSeededSemifinals = true;
+          if (autoRes.skipped.length > 0) {
+            warnings.push(
+              `Pool score updated while Knockout matches (${autoRes.skipped.join(', ')}) are already LIVE/COMPLETED. Review Semifinal pairings manually if rankings changed.`
+            );
+          }
+        } else if (updatedMatch.status === 'COMPLETED') {
+          const liveOrDoneKnockout = allMatches.some(
+            (km) =>
+              ['SEMIFINAL', 'THIRD_PLACE', 'FINAL'].includes(km.stage) &&
+              ['LIVE', 'COMPLETED'].includes(km.status)
           );
+          if (liveOrDoneKnockout) {
+            warnings.push(
+              'Pool score updated while Knockout matches are already LIVE/COMPLETED. Review Semifinal pairings manually if rankings changed.'
+            );
+          }
         }
-      } else if (updatedMatch.status === 'COMPLETED') {
-        const liveOrDoneKnockout = allMatches.some(
-          (km) =>
-            ['QUARTERFINAL', 'SEMIFINAL', 'THIRD_PLACE', 'FINAL'].includes(km.stage) &&
-            ['LIVE', 'COMPLETED'].includes(km.status)
-        );
-        if (liveOrDoneKnockout) {
-          warnings.push(
-            'Pool score updated while Knockout matches are already LIVE/COMPLETED. Review Quarterfinal pairings manually if rankings changed.'
+      } else {
+        const hasExistingQf = allMatches.some((km) => km.stage === 'QUARTERFINAL');
+        if (allPoolCompleted || (thisPoolCompleted && hasExistingQf)) {
+          const autoRes = await seedQuarterfinalsFromStandingsTx(tx, id, forceOverride);
+          if (autoRes.seededCodes.length > 0) {
+            autoSeededQuarterfinals = true;
+          }
+          if (autoRes.skipped.length > 0) {
+            warnings.push(
+              `Pool score updated while Knockout matches (${autoRes.skipped.join(', ')}) are already LIVE/COMPLETED. Review Quarterfinal pairings manually if rankings changed.`
+            );
+          }
+        } else if (updatedMatch.status === 'COMPLETED') {
+          const liveOrDoneKnockout = allMatches.some(
+            (km) =>
+              ['QUARTERFINAL', 'SEMIFINAL', 'THIRD_PLACE', 'FINAL'].includes(km.stage) &&
+              ['LIVE', 'COMPLETED'].includes(km.status)
           );
+          if (liveOrDoneKnockout) {
+            warnings.push(
+              'Pool score updated while Knockout matches are already LIVE/COMPLETED. Review Quarterfinal pairings manually if rankings changed.'
+            );
+          }
         }
       }
     }
@@ -2146,5 +2273,6 @@ export async function updateTournamentMatchScore(
     tournament: toTournamentDto(refreshed, true),
     warnings,
     autoSeededQuarterfinals,
+    autoSeededSemifinals,
   };
 }

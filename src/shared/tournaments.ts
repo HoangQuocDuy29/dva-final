@@ -1596,3 +1596,10 @@ export function countEligibleFemalePlayers(
     (p) => p.eligibilityStatus !== 'REJECTED' && String(p.gender || '').trim().toUpperCase() === 'FEMALE'
   ).length;
 }
+
+/** Resolves knockout progression mode ('TOP8_QF' default vs 'TOP4_SF' direct semifinals). */
+export function getTournamentKnockoutFormat(t?: {
+  rulesExtraConfig?: { knockoutFormat?: string | null } | null;
+} | null): 'TOP8_QF' | 'TOP4_SF' {
+  return t?.rulesExtraConfig?.knockoutFormat === 'TOP4_SF' ? 'TOP4_SF' : 'TOP8_QF';
+}
