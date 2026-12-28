@@ -6,6 +6,7 @@ import {
   AlertTriangle, Maximize2, Minimize2, SlidersHorizontal, RotateCcw, Link2,
 } from 'lucide-react';
 import { venueService } from '../services/api';
+import { parseSupportedLang, withCurrentLangParam } from '../lib/i18n';
 import type {
   RevealedSessionContact,
   RevealedVenueContact,
@@ -223,6 +224,8 @@ export const CourtMapPage: React.FC = () => {
       next.set('venue', initialVenueParamRef.current);
     }
     if (isFullscreen) next.set('view', 'map');
+    const curLang = parseSupportedLang(new URLSearchParams(window.location.search).get('lang') ?? searchParams.get('lang'));
+    if (curLang) next.set('lang', curLang);
     if (next.toString() !== searchParams.toString()) {
       setSearchParams(next, { replace: true });
     }
@@ -252,7 +255,7 @@ export const CourtMapPage: React.FC = () => {
 
   const handleCopyShareLink = useCallback(async () => {
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(withCurrentLangParam(window.location.href));
       setLinkCopied(true);
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
       copyTimerRef.current = window.setTimeout(() => setLinkCopied(false), 1800);

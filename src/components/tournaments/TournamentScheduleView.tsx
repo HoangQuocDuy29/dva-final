@@ -17,6 +17,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { Tournament, TournamentMatch, TournamentTeam } from '../../types';
+import { parseSupportedLang, withCurrentLangParam } from '../../lib/i18n';
 import {
   MatchStageFilterKey,
   TournamentCourtFilter,
@@ -77,13 +78,18 @@ export const TournamentScheduleView: React.FC<TournamentScheduleViewProps> = ({
   const syncUrl = (nextStage: MatchStageFilterKey, nextCourt: TournamentCourtFilter) => {
     internalNavRef.current = true;
     const base = `/tournaments/${tournament.slug}/schedule${nextStage === 'ALL' ? '' : `/${STAGE_TO_SLUG[nextStage]}`}`;
-    const q = nextCourt === 'Court A' ? '?court=A' : nextCourt === 'Court B' ? '?court=B' : '';
-    navigate(`${base}${q}`, { replace: true });
+    const sp = new URLSearchParams();
+    if (nextCourt === 'Court A') sp.set('court', 'A');
+    else if (nextCourt === 'Court B') sp.set('court', 'B');
+    const curLang = parseSupportedLang(new URLSearchParams(window.location.search).get('lang'));
+    if (curLang) sp.set('lang', curLang);
+    const q = sp.toString();
+    navigate(`${base}${q ? `?${q}` : ''}`, { replace: true });
   };
   const handleSelectStage = (next: MatchStageFilterKey) => { setStageFilter(next); syncUrl(next, courtFilter); };
   const handleSelectCourt = (next: TournamentCourtFilter) => { setCourtFilter(next); syncUrl(stageFilter, next); };
   const handleCopyScheduleLink = () => {
-    navigator.clipboard?.writeText(window.location.href).catch(() => undefined);
+    navigator.clipboard?.writeText(withCurrentLangParam(window.location.href)).catch(() => undefined);
     setCopiedLink(true);
     window.setTimeout(() => setCopiedLink(false), 2000);
   };

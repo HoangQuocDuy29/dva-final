@@ -8,6 +8,7 @@ import {
   UserPlus, Users, Utensils,
 } from 'lucide-react';
 import { ContactBanner } from '../components/common/ContactBanner';
+import { getInitialLang, setAppLanguage } from '../lib/i18n';
 import type { ClubScheduleSlot, ClubScheduleTargetLevel } from '../types';
 import { clubScheduleService } from '../services/api';
 import {
@@ -21,7 +22,7 @@ const SQUAD_ORDER: ClubScheduleTargetLevel[] = ['YOUTH', 'JUNIOR', 'SENIOR'];
 
 export const HowToJoinPage: React.FC = () => {
   const { i18n } = useTranslation('common');
-  const [lang, setLang] = useState<'vi' | 'en'>('vi');
+  const [lang, setLang] = useState<'vi' | 'en'>(() => getInitialLang('vi'));
   const isVi = lang === 'vi';
   const tr = (vi: string, en: string) => (isVi ? vi : en);
 
@@ -31,10 +32,7 @@ export const HowToJoinPage: React.FC = () => {
     return () => { i18n.off('languageChanged', sync); };
   }, [i18n]);
 
-  const selectLang = (next: 'vi' | 'en') => {
-    setLang(next);
-    if ((i18n.language?.startsWith('vi') ? 'vi' : 'en') !== next) void i18n.changeLanguage(next);
-  };
+  const selectLang = (next: 'vi' | 'en') => { setLang(next); setAppLanguage(next); };
 
   // Live schedule slots managed by SUPERADMIN in Admin Dashboard
   const [scheduleSlots, setScheduleSlots] = useState<ClubScheduleSlot[]>(

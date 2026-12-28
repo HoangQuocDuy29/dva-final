@@ -21,6 +21,7 @@ import { tournamentService } from '../../services/api';
 import { TeamLogo } from './TeamLogoBadge';
 import { TermsConsentCheckbox } from '../TermsConsentCheckbox';
 import { CheckoutStepper, CheckoutReconcileNote } from '../CheckoutStepper';
+import { withCurrentLangParam } from '../../lib/i18n';
 import {
   findDuplicateJerseyNumbers,
   getNextAvailableJerseyNumber,
@@ -915,14 +916,14 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
                     </div>
                     <div className="flex items-center gap-2">
                       <code className="flex-1 text-[11px] text-slate-200 bg-[#0B0F19] px-2.5 py-1.5 rounded-lg border border-white/10 truncate">
-                        {`${window.location.origin}/tournaments/${tournament.slug}/join?team=${registeredInviteCode}`}
+                        {withCurrentLangParam(`${window.location.origin}/tournaments/${tournament.slug}/join?team=${registeredInviteCode}`)}
                       </code>
                       <button
                         type="button"
                         onClick={() =>
                           handleCopy(
                             'invite',
-                            `${window.location.origin}/tournaments/${tournament.slug}/join?team=${registeredInviteCode}`
+                            withCurrentLangParam(`${window.location.origin}/tournaments/${tournament.slug}/join?team=${registeredInviteCode}`)
                           )
                         }
                         className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"

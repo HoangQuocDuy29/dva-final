@@ -1,6 +1,6 @@
 import React, { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DVA_LANG_STORAGE_KEY, SupportedLanguage } from '../../lib/i18n';
+import { setAppLanguage, SupportedLanguage } from '../../lib/i18n';
 
 interface LanguageSwitcherProps {
   className?: string;
@@ -77,12 +77,7 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ className = 
     lang: SupportedLanguage
   ) => {
     e.stopPropagation();
-    void i18n.changeLanguage(lang);
-    try {
-      window.localStorage.setItem(DVA_LANG_STORAGE_KEY, lang);
-    } catch {
-      // Ignore storage quota / private mode errors
-    }
+    setAppLanguage(lang);
   };
 
   return (

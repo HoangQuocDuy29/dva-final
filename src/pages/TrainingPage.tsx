@@ -193,6 +193,11 @@ export const TrainingPage: React.FC = () => {
     { isEmpty: (!isLoading && courses.length === 0) || Boolean(loadError) }
   );
 
+  const keepLangParams = (extra?: Record<string, string>): Record<string, string> => {
+    const l = new URLSearchParams(window.location.search).get('lang');
+    return l === 'vi' || l === 'en' ? { ...extra, lang: l } : (extra ?? {});
+  };
+
   // Deep Link: ?book=<id|slug> (hoặc ?course=<id>&action=book) mở thẳng Form đăng ký; ?courseId=<id> mở CourseDetailModal
   useEffect(() => {
     if (isLoading) return;
@@ -217,7 +222,7 @@ export const TrainingPage: React.FC = () => {
         }
       } else {
         setIsModalOpen(false);
-        setSearchParams({}, { replace: true });
+        setSearchParams(keepLangParams(), { replace: true });
         setUnavailableNotice('The requested training program or scrimmage session is currently unavailable or inactive.');
       }
       return;
@@ -234,20 +239,20 @@ export const TrainingPage: React.FC = () => {
       setUnavailableNotice(null);
     } else {
       setDetailCourse(null);
-      setSearchParams({}, { replace: true });
+      setSearchParams(keepLangParams(), { replace: true });
       setUnavailableNotice('The requested training program or scrimmage session is currently unavailable or inactive.');
     }
   }, [isLoading, courses, searchParams, setSearchParams, commercePaused, commercePauseMessage]);
 
   const handleOpenDetail = (course: TrainingCourse) => {
     setDetailCourse(course);
-    setSearchParams({ courseId: course.id }, { replace: true });
+    setSearchParams(keepLangParams({ courseId: course.id }), { replace: true });
   };
 
   const handleCloseDetail = () => {
     setDetailCourse(null);
     if (searchParams.has('courseId')) {
-      setSearchParams({}, { replace: true });
+      setSearchParams(keepLangParams(), { replace: true });
     }
   };
 
@@ -269,13 +274,13 @@ export const TrainingPage: React.FC = () => {
     setInitialRegNotes('');
     setInitialRegSkill('');
     setIsModalOpen(true);
-    setSearchParams({ book: course.id }, { replace: true });
+    setSearchParams(keepLangParams({ book: course.id }), { replace: true });
   };
 
   const handleCloseModal = () => {
     setIsModalOpen(false);
     if (searchParams.has('book') || searchParams.has('action') || searchParams.has('course')) {
-      setSearchParams({}, { replace: true });
+      setSearchParams(keepLangParams(), { replace: true });
     }
   };
 
@@ -743,7 +748,7 @@ export const TrainingPage: React.FC = () => {
         onClose={handleCloseModal}
       />
 
-      <RefundRequestModal code={searchParams.get('refund')} onClose={() => setSearchParams({}, { replace: true })} />
+      <RefundRequestModal code={searchParams.get('refund')} onClose={() => setSearchParams(keepLangParams(), { replace: true })} />
 
     </div>
   );

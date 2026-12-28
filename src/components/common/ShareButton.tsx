@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Share2, Check } from 'lucide-react';
+import { withCurrentLangParam } from '../../lib/i18n';
 
 export interface ShareButtonProps {
   url: string;
@@ -43,12 +44,13 @@ export const ShareButton: React.FC<ShareButtonProps> = ({
   };
 
   const copyFallback = async () => {
+    const targetUrl = withCurrentLangParam(url);
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(targetUrl);
       triggerCopiedFeedback();
     } catch {
       const textarea = document.createElement('textarea');
-      textarea.value = url;
+      textarea.value = targetUrl;
       textarea.style.position = 'fixed';
       textarea.style.opacity = '0';
       document.body.appendChild(textarea);
@@ -69,7 +71,7 @@ export const ShareButton: React.FC<ShareButtonProps> = ({
 
     if (isMobile && typeof navigator.share === 'function') {
       try {
-        await navigator.share({ title, text: text || title, url });
+        await navigator.share({ title, text: text || title, url: withCurrentLangParam(url) });
         return;
       } catch (err) {
         if (err instanceof Error && err.name === 'AbortError') {

@@ -14,6 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import { ContactBanner } from '../components/common/ContactBanner';
+import { getInitialLang, setAppLanguage } from '../lib/i18n';
 import {
   DVA_SQUAD_USAV_MAPPING,
   SKILL_RANK_DVA_HINT,
@@ -271,24 +272,15 @@ const CONTENT: Record<PageLang, PageContent> = {
 
 export const SkillLevelsPage: React.FC = () => {
   const { i18n } = useTranslation('common');
-  const [lang, setLang] = useState<PageLang>('vi');
+  const [lang, setLang] = useState<PageLang>(() => getInitialLang('vi'));
 
   useEffect(() => {
-    const handleGlobalLangChange = (lng: string) => {
-      setLang(lng.startsWith('vi') ? 'vi' : 'en');
-    };
+    const handleGlobalLangChange = (lng: string) => setLang(lng.startsWith('vi') ? 'vi' : 'en');
     i18n.on('languageChanged', handleGlobalLangChange);
-    return () => {
-      i18n.off('languageChanged', handleGlobalLangChange);
-    };
+    return () => { i18n.off('languageChanged', handleGlobalLangChange); };
   }, [i18n]);
 
-  const handleSelectLang = (next: PageLang) => {
-    setLang(next);
-    if ((i18n.language?.startsWith('vi') ? 'vi' : 'en') !== next) {
-      void i18n.changeLanguage(next);
-    }
-  };
+  const handleSelectLang = (next: PageLang) => { setLang(next); setAppLanguage(next); };
 
   const copy = CONTENT[lang];
 

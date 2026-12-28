@@ -23,6 +23,7 @@ import { useSystemStatus } from '../context/SystemStatusContext';
 import { XmasButtonSnowRim, XmasCardSnowCap, XmasFrostCorners, XmasMerryTag, XmasSubmitAntlers } from '../components/common/SeasonalOverlay';
 import { TermsConsentCheckbox } from '../components/TermsConsentCheckbox';
 import { CheckoutStepper, CheckoutReconcileNote } from '../components/CheckoutStepper';
+import { getInitialLang, setAppLanguage } from '../lib/i18n';
 
 type PageLang = 'vi' | 'en';
 
@@ -597,27 +598,15 @@ export const MemberRegisterPage: React.FC = () => {
     return raw === 'SENIOR' || raw === 'JUNIOR' || raw === 'YOUTH' ? (raw as PlayerLevel) : 'JUNIOR';
   })();
 
-  const [lang, setLang] = useState<PageLang>(() => {
-    const qLang = (searchParams.get('lang') || '').trim().toLowerCase();
-    return qLang === 'en' ? 'en' : 'vi';
-  });
+  const [lang, setLang] = useState<PageLang>(() => getInitialLang('vi'));
 
   useEffect(() => {
-    const handleGlobalLangChange = (lng: string) => {
-      setLang(lng.startsWith('vi') ? 'vi' : 'en');
-    };
+    const handleGlobalLangChange = (lng: string) => setLang(lng.startsWith('vi') ? 'vi' : 'en');
     i18n.on('languageChanged', handleGlobalLangChange);
-    return () => {
-      i18n.off('languageChanged', handleGlobalLangChange);
-    };
+    return () => { i18n.off('languageChanged', handleGlobalLangChange); };
   }, [i18n]);
 
-  const handleSelectLang = (next: PageLang) => {
-    setLang(next);
-    if ((i18n.language?.startsWith('vi') ? 'vi' : 'en') !== next) {
-      void i18n.changeLanguage(next);
-    }
-  };
+  const handleSelectLang = (next: PageLang) => { setLang(next); setAppLanguage(next); };
 
   const copy = CONTENT[lang];
 
@@ -1400,7 +1389,7 @@ export const MemberRegisterPage: React.FC = () => {
 
           <div className="relative z-10 space-y-5 sm:space-y-6">
           {isXmas && (
-            <div className="flex items-center justify-between gap-2 -mb-1">
+            <div className="flex items-center justify-between gap-2 pt-1 pl-1">
               <XmasMerryTag />
             </div>
           )}

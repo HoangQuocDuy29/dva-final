@@ -34,6 +34,7 @@ import {
   resolvePlayerSquads,
 } from '../../types';
 import { TermsConsentCheckbox } from '../TermsConsentCheckbox';
+import { withCurrentLangParam } from '../../lib/i18n';
 import { tournamentService } from '../../services/api';
 import { SKILL_RANK_LIST } from '../../shared/skillRanks';
 import {
@@ -172,7 +173,7 @@ export const TournamentCheckInView: React.FC<TournamentCheckInViewProps> = ({ to
   }, [data]);
 
   const handleCopyRegisteredListLink = async () => {
-    const url = `${window.location.origin}${window.location.pathname}#registered-players`;
+    const url = withCurrentLangParam(`${window.location.origin}${window.location.pathname}${window.location.search}#registered-players`);
     await navigator.clipboard?.writeText(url).catch(() => undefined);
     setCopiedListLink(true);
     window.setTimeout(() => setCopiedListLink(false), 2000);

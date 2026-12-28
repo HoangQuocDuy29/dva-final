@@ -40,6 +40,7 @@ import { ContactBanner } from '../components/common/ContactBanner';
 import { CommercePauseBanner } from '../components/common/CommercePauseBanner';
 import { TermsConsentCheckbox } from '../components/TermsConsentCheckbox';
 import { CheckoutStepper, CheckoutReconcileNote } from '../components/CheckoutStepper';
+import { withCurrentLangParam } from '../lib/i18n';
 import { ConnectionRetryCard } from '../components/common/GlassLoading';
 import { useSystemStatus } from '../context/SystemStatusContext';
 import { useSafariResumeRefresh } from '../utils/safariLifecycle';
@@ -454,7 +455,7 @@ const CourtBookingContent: React.FC = () => {
   const handleCopyBookingLink = () => {
     if (!selectedCourt || !selectedSlotObj) return;
     const params = new URLSearchParams({ court: selectedCourt.id, ...(hasSubCourts && selectedSubCourt ? { subCourt: selectedSubCourt } : {}), date: bookingDate, time: `${selectedSlotObj.start}-${selectedSlotObj.end}`, autoScroll: '1' });
-    const url = `${window.location.origin}/services/court-booking?${params.toString()}`;
+    const url = withCurrentLangParam(`${window.location.origin}/services/court-booking?${params.toString()}`);
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).catch(() => {});
     else { const ta = document.createElement('textarea'); ta.value = url; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); }
     setCopiedShareLink(true);
