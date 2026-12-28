@@ -1,0 +1,805 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import {
+  AlertCircle, ArrowRight, Award, Calendar, CalendarDays, CheckCircle2, ChevronRight,
+  Clock, Compass, ExternalLink, Footprints, HeartHandshake, HelpCircle, MapPin,
+  MessageCircle, QrCode, RefreshCcw, ShieldAlert, ShieldCheck, Sparkles, Star,
+  UserPlus, Users, Utensils,
+} from 'lucide-react';
+import { ContactBanner } from '../components/common/ContactBanner';
+import type { ClubScheduleSlot, ClubScheduleTargetLevel } from '../types';
+import { clubScheduleService } from '../services/api';
+import {
+  DEFAULT_CLUB_SCHEDULE_FALLBACK,
+  getClubScheduleLevelTheme,
+  getLocalizedClubScheduleSlot,
+  splitSessionDayTime,
+} from '../utils/clubSchedule';
+
+const SQUAD_ORDER: ClubScheduleTargetLevel[] = ['YOUTH', 'JUNIOR', 'SENIOR'];
+
+export const HowToJoinPage: React.FC = () => {
+  const { i18n } = useTranslation('common');
+  const [lang, setLang] = useState<'vi' | 'en'>('vi');
+  const isVi = lang === 'vi';
+  const tr = (vi: string, en: string) => (isVi ? vi : en);
+
+  useEffect(() => {
+    const sync = (lng: string) => setLang(lng.startsWith('vi') ? 'vi' : 'en');
+    i18n.on('languageChanged', sync);
+    return () => { i18n.off('languageChanged', sync); };
+  }, [i18n]);
+
+  const selectLang = (next: 'vi' | 'en') => {
+    setLang(next);
+    if ((i18n.language?.startsWith('vi') ? 'vi' : 'en') !== next) void i18n.changeLanguage(next);
+  };
+
+  // Live schedule slots managed by SUPERADMIN in Admin Dashboard
+  const [scheduleSlots, setScheduleSlots] = useState<ClubScheduleSlot[]>(
+    () => clubScheduleService.getCachedPublic() ?? DEFAULT_CLUB_SCHEDULE_FALLBACK
+  );
+
+  useEffect(() => {
+    let active = true;
+    clubScheduleService
+      .getPublic()
+      .then((rows) => {
+        if (active && Array.isArray(rows) && rows.length > 0) setScheduleSlots(rows);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const groupedSchedules = useMemo(() => {
+    return SQUAD_ORDER.map((lvl) => ({
+      level: lvl,
+      theme: getClubScheduleLevelTheme(lvl),
+      slots: scheduleSlots.filter((s) => s.targetLevel === lvl || s.targetLevel === 'ALL'),
+    }));
+  }, [scheduleSlots]);
+
+  const squadDescriptions: Record<'YOUTH' | 'JUNIOR' | 'SENIOR', string> = {
+    YOUTH: tr('Đội trẻ & phát triển nền tảng kỹ thuật căn bản, làm quen đội hình 6v6.', 'Youth & fundamental development squad building core 6v6 court skills.'),
+    JUNIOR: tr('Trình độ trung cấp (USAV B–BB): nắm luật 6v6, di chuyển vị trí & giữ bóng ổn định.', 'Intermediate tier (USAV B–BB): solid 6v6 rules, positioning & rally consistency.'),
+    SENIOR: tr('Trình độ nâng cao (USAV A–Open): thuần thục xoay cầu 5-1, bước 1 & tấn công tốc độ cao.', 'Advanced tier (USAV A–Open): fluent 5-1 tactical rotations & high-tempo play.'),
+  };
+
+  const memberPerks: Array<{ text: string; action?: { to: string; label: string } }> = [
+    { text: tr('Vào nhóm chat nội bộ: chủ động nắm lịch chơi thực tế hàng tuần & thông tin giải đấu.', 'Join internal squad chat: get real-time weekly session schedules & tournament announcements.') },
+    { text: tr('Giữ suất thành viên lâu dài: bận nghỉ 1–2 tháng không chơi vẫn được giữ trong nhóm chat.', 'Keep your group spot: stay in the squad chat even if you take a 1–2 month break.') },
+    { text: tr('Ưu tiên hơn khách lẻ ngoài nhóm: ưu tiên đăng ký slot, chọn vị trí sở trường & hỗ trợ khi hủy sát giờ.', 'Priority over non-members: early slot booking, position preference & flexible cancellation support.') },
+    {
+      text: tr('Lưu Profile & Ảnh cá nhân chính thức trên trang danh sách VĐV của đội.', 'Official Athlete Profile & Photo featured on the club squad roster.'),
+      action: { to: '/players', label: tr('Xem danh sách thành viên', 'View Members') },
+    },
+    {
+      text: tr('Giảm giá nội bộ khi mua đồ tại DVA Shop (áo đấu, bóng, bó gối knee pads...).', 'Member-only discounts at DVA Shop (jerseys, balls, knee pads & gear).'),
+      action: { to: '/shop', label: tr('Xem Shop', 'Visit Shop') },
+    },
+    { text: tr('Bảo vệ người mới: nếu buổi đầu chưa đạt mức cơ bản (Newbie không được nhận), hoàn lại 100% phí 100k.', '100% Refund Guarantee if your first-session level is still too new (Newbie) to join a squad.') },
+  ];
+
+  const timelineSteps = [
+    {
+      num: '01',
+      badge: tr('BƯỚC 01', 'STEP 01'),
+      badgeCls: 'bg-red-500/15 border-red-500/35 text-orange-300',
+      nodeCls: 'from-[#B91C1C] to-orange-500 text-white border-orange-300/30',
+      tag: tr('Form Đăng Ký Online', 'Online Registration Form'),
+      title: tr('Điền form đăng ký thành viên', 'Submit the Member Registration Form'),
+      desc: tr(
+        'Điền thông tin cá nhân, chỉ số thể hình, vị trí yêu thích và nhóm trình độ dự kiến (Youth / Junior / Senior) để ban điều hành nắm hồ sơ ban đầu của bạn.',
+        'Fill in your basic profile, court position, and estimated level (Youth / Junior / Senior) so our captains have your initial athlete info.'
+      ),
+      extra: (
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <Link
+            to="/register"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white text-xs font-black shadow-lg transition-all"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>{tr('Mở Form Đăng Ký (/register)', 'Open Registration Form (/register)')}</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+          <Link
+            to="/information/skill-levels"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white/[0.05] hover:bg-white/[0.10] border border-white/12 text-xs font-bold text-slate-200 hover:text-white transition-colors"
+          >
+            <span>🇺🇸</span>
+            <span>{tr('Tham khảo bảng trình độ USAV', 'Check USAV Skill Levels')}</span>
+          </Link>
+        </div>
+      ),
+    },
+    {
+      num: '02',
+      badge: tr('BƯỚC 02', 'STEP 02'),
+      badgeCls: 'bg-orange-500/15 border-orange-500/35 text-orange-300',
+      nodeCls: 'from-red-600 to-amber-500 text-white border-orange-300/30',
+      tag: tr('Email QR 100k · Liên hệ trong 24h', '100k QR Email · Contact within 24h'),
+      title: tr('Nhận Email mã QR phí thành viên & Đội trưởng liên hệ qua Zalo / IG', 'Receive Membership QR Email & Captain Contact via Zalo / IG'),
+      desc: tr(
+        'Ngay sau khi gửi đơn, hệ thống gửi Email xác nhận kèm mã VietQR đóng phí thành viên 100.000đ (1 lần duy nhất). Trong vòng 24 giờ sau khi nộp phí, Đội trưởng sẽ nhắn tin qua Zalo và Instagram để trao đổi kỹ về trình độ và xếp bạn vào 1 trong 3 team.',
+        'Right after submitting, you receive an email with the VietQR for the one-time 100,000 VND membership fee. Within 24 hours of payment, a Team Captain will reach out via Zalo and Instagram to discuss your level and place you into 1 of our 3 squads.'
+      ),
+      extra: (
+        <div className="rounded-2xl bg-amber-500/10 border border-amber-500/35 px-4 py-3 flex items-start gap-2.5 text-xs text-amber-100">
+          <MessageCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+          <span>
+            <strong className="text-amber-300">{tr('Lưu ý quan trọng trên Zalo:', 'Important Zalo Reminder:')}</strong>{' '}
+            {tr(
+              'Hãy bật chế độ "Cho phép người lạ nhắn tin / Nhận tin nhắn từ người lạ" trên Zalo để Đội trưởng liên hệ được với bạn ngay trong 24h.',
+              'Please enable "Allow messages from strangers" in your Zalo privacy settings so the Team Captain can message you without delay.'
+            )}
+          </span>
+        </div>
+      ),
+    },
+    {
+      num: '03',
+      badge: tr('BƯỚC 03', 'STEP 03'),
+      badgeCls: 'bg-amber-500/15 border-amber-500/35 text-amber-300',
+      nodeCls: 'from-orange-500 to-amber-500 text-slate-950 border-amber-200/40',
+      tag: tr('Mở đk trước 2 ngày · Hoàn phí rõ ràng', 'Opens 2 Days Ahead · Fair Refund Policy'),
+      title: tr('Vào nhóm chat, đăng ký buổi chơi & quy định báo nghỉ', 'Join Squad Chat, Book Sessions & Cancellation Rules'),
+      desc: tr(
+        'Trong nhóm chat, trước mỗi buổi chơi 2 ngày, Đội trưởng sẽ mở đăng ký cho các thành viên, chia sẵn đội hình cân bằng và gửi danh sách lên nhóm trước giờ bóng lăn.',
+        'Inside the squad chat, 2 days before each session, the Team Captain opens sign-ups, balances lineups, and posts the match roster ahead of game time.'
+      ),
+      extra: (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+          <div className="rounded-2xl bg-emerald-500/[0.08] border border-emerald-500/30 p-3.5 flex items-start gap-2.5">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+            <div>
+              <strong className="text-emerald-300 block">{tr('Báo nghỉ trước ≥ 3 tiếng', 'Cancel ≥ 3 Hours Before Start')}</strong>
+              <span className="text-slate-300">{tr('Được hoàn lại 100% phí buổi chơi đã đóng.', 'Receive a 100% refund/credit of your session fee.')}</span>
+            </div>
+          </div>
+          <div className="rounded-2xl bg-orange-500/[0.08] border border-orange-500/30 p-3.5 flex items-start gap-2.5">
+            <Clock className="w-4 h-4 text-orange-400 shrink-0 mt-0.5" />
+            <div>
+              <strong className="text-orange-300 block">{tr('Báo nghỉ sát giờ (< 3 tiếng)', 'Late Cancel (< 3 Hours Before Start)')}</strong>
+              <span className="text-slate-300">{tr('Hoàn lại 50% phí buổi chơi (do sân & đội hình đã chốt).', 'Receive a 50% refund (court & lineups are already locked).')}</span>
+            </div>
+          </div>
+        </div>
+      ),
+    },
+    {
+      num: '04',
+      badge: tr('BƯỚC 04', 'STEP 04'),
+      badgeCls: 'bg-sky-500/15 border-sky-500/35 text-sky-300',
+      nodeCls: 'from-sky-500 to-cyan-400 text-slate-950 border-sky-200/40',
+      tag: tr('Đóng phí trước 6h · Check-in & Tiện ích sân', 'Pay 6h Ahead · Check-in & Amenities'),
+      title: tr('Hướng dẫn buổi đầu, đóng phí trước 6 tiếng & tiện ích khi Check-in tại sân', 'First-Session Guidance, Pay 6h Ahead & On-Site Check-in Amenities'),
+      desc: tr(
+        'Ở buổi đầu tiên, Đội trưởng sẽ gửi hướng dẫn đường đi vào sân 155 Trường Chinh chi tiết và cách đóng phí buổi chơi (thường hoàn tất trước giờ chơi 6 tiếng).',
+        'For your first session, the Team Captain sends detailed directions to 155 Truong Chinh Arena and session payment instructions (typically settled 6 hours before play).'
+      ),
+      extra: (
+        <div className="space-y-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="rounded-2xl bg-[#080B12] border border-white/[0.08] p-3 space-y-1">
+              <div className="font-bold text-white flex items-center gap-1.5"><Footprints className="w-3.5 h-3.5 text-orange-400" /><span>{tr('Giày sân trong nhà', 'Indoor Court Shoes')}</span></div>
+              <p className="text-slate-400 text-[11px] leading-relaxed">{tr('Đế cao su sạch (non-marking) bảo vệ thảm Taraflex & chống lật cổ chân.', 'Clean non-marking soles to protect Taraflex flooring & prevent injuries.')}</p>
+            </div>
+            <div className="rounded-2xl bg-[#080B12] border border-white/[0.08] p-3 space-y-1">
+              <div className="font-bold text-white flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-amber-400" /><span>{tr('Đến sớm 10–15 phút', 'Arrive 10–15m Early')}</span></div>
+              <p className="text-slate-400 text-[11px] leading-relaxed">{tr('Gặp Đội trưởng điểm danh, làm quen đội và chuẩn bị vào 15p khởi động đầu giờ.', 'Meet your Team Captain, check in & get ready for the 15-minute opening warm-up.')}</p>
+            </div>
+            <div className="rounded-2xl bg-[#080B12] border border-white/[0.08] p-3 space-y-1">
+              <div className="font-bold text-white flex items-center gap-1.5"><Utensils className="w-3.5 h-3.5 text-emerald-400" /><span>{tr('Ăn nhẹ trước 60–90p', 'Light Meal 60–90m Ahead')}</span></div>
+              <p className="text-slate-400 text-[11px] leading-relaxed">{tr('Tránh để bụng đói hoặc ăn quá no sát giờ bật nhảy cường độ cao.', 'Avoid playing on an empty stomach or eating heavily right before jumping.')}</p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-[#080B12] border border-sky-500/25 p-3.5 space-y-2">
+            <span className="text-[11px] font-black uppercase tracking-wider text-sky-300 block">
+              {tr('Tiện ích có sẵn tại sân khi đến Check-in:', 'On-Site Arena Amenities Upon Check-in:')}
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-[11.5px] text-slate-300">
+              {[
+                tr('Máy lọc nước uống ngay tại sân (tiện tiếp nước bình cá nhân).', 'On-site drinking water dispenser (bring your bottle for free refills).'),
+                tr('Nhà vệ sinh sạch sẽ & phòng thay đồ nhỏ ngay khu vực sân.', 'Restrooms & a compact changing room right beside the court.'),
+                tr('Hệ thống quạt công nghiệp bố trí thoáng mát quanh sân.', 'Industrial cooling fans surrounding the court perimeter.'),
+                tr('Khu tạ nhỏ bên sân nếu bạn muốn tập thể lực bổ trợ thêm.', 'Basic free weights courtside if you want extra strength work.'),
+                tr('Căng tin bán nước đóng chai và một số đồ ăn nhanh tiện lợi.', 'On-site canteen selling bottled drinks and quick snacks.'),
+              ].map((amenity) => (
+                <div key={amenity} className="flex items-start gap-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-sky-400 shrink-0 mt-0.5" />
+                  <span className="leading-snug">{amenity}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ),
+    },
+    {
+      num: '05',
+      badge: tr('BƯỚC 05', 'STEP 05'),
+      badgeCls: 'bg-purple-500/15 border-purple-500/35 text-purple-300',
+      nodeCls: 'from-purple-500 to-indigo-500 text-white border-purple-300/30',
+      tag: tr('Duyệt chính thức · Điều chỉnh Level · Hoàn 100k Newbie', 'Official Approval · Level Match · Newbie Refund'),
+      title: tr('Đánh giá sau buổi đầu & xếp đúng nhóm trình độ', 'Post-Session Review, Level Placement & Newbie Refund Guarantee'),
+      desc: tr(
+        'Sau buổi chơi đầu tiên, Đội trưởng sẽ gửi Email duyệt chính thức bạn vào đội. Nếu level của bạn cao hơn hoặc chưa đồng đều với nhóm hiện tại, Đội trưởng sẽ gợi ý chuyển sang team cao hơn hoặc thấp hơn để bạn chơi thoải mái nhất.',
+        'After your debut session, the Team Captain sends an official approval email. If your level is higher or lower than the group pace, the Captain will recommend moving up or down so rallies stay enjoyable for everyone.'
+      ),
+      extra: (
+        <div className="rounded-2xl bg-[#080B12] border border-sky-500/30 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-start gap-2.5 flex-1 min-w-[220px]">
+            <RefreshCcw className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
+            <p className="text-slate-300 leading-relaxed">
+              <strong className="text-white">{tr('Trường hợp Newbie (mới chơi chưa nắm cơ bản):', 'For Complete Newbies (still learning basics):')}</strong>{' '}
+              {tr(
+                'Rất tiếc CLB chưa thể nhận vào đội đấu tập ngay và sẽ hoàn lại 100% phí thành viên 100.000đ ban đầu. Bạn có thể tham gia các lớp tập kỹ thuật cơ bản trước khi quay lại.',
+                'If you are not yet ready for squad gameplay, we unfortunately cannot admit you yet and will refund 100% of your 100,000 VND membership fee. You are welcome to join our beginner training classes first.'
+              )}
+            </p>
+          </div>
+          <Link to="/services/training-scrimmage" className="px-3.5 py-2 rounded-full bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 font-bold whitespace-nowrap transition-colors">
+            {tr('Xem lớp cơ bản →', 'Beginner Classes →')}
+          </Link>
+        </div>
+      ),
+    },
+    {
+      num: '06',
+      badge: tr('BƯỚC 06', 'STEP 06'),
+      badgeCls: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300',
+      nodeCls: 'from-emerald-500 to-teal-500 text-slate-950 border-emerald-200/40',
+      cardBorder: 'border-emerald-500/25',
+      tag: tr('Lắng nghe & Gắn kết lâu dài', 'Open Feedback & Community'),
+      title: tr('Chia sẻ & đề xuất trực tiếp cùng Đội trưởng sau mỗi buổi chơi', 'Share Feedback & Wishes Openly with Your Team Captain'),
+      desc: tr(
+        'Sau mỗi buổi chơi, bạn hoàn toàn thoải mái nhắn trao đổi với Đội trưởng về cảm nhận buổi đấu, vị trí mong muốn thử sức hoặc bất kỳ đề xuất nào để xây dựng tập thể vui và chất lượng hơn.',
+        'After any session, feel free to chat openly with your Team Captain about match quality, positions you want to try, or ideas to make the club experience even better.'
+      ),
+    },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#07090F] text-white py-10 sm:py-12 overflow-x-clip">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-12">
+        {/* Top Bar: Breadcrumb + Language Switcher */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-400">
+            <Link to="/information" className="hover:text-white transition-colors font-semibold">{tr('Thông tin', 'Information')}</Link>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-600" />
+            <span className="text-orange-400 font-bold">{tr('Quy trình tham gia', 'How to Join')}</span>
+          </nav>
+
+          <div role="group" aria-label="Language switcher" className="inline-flex items-center p-1 rounded-full bg-[#0E131F] border border-white/12 shadow-lg">
+            {(['vi', 'en'] as const).map((code) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => selectLang(code)}
+                aria-pressed={lang === code}
+                className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                  lang === code ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {code === 'vi' ? '🇻🇳 Tiếng Việt' : '🇺🇸 English'}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 1. HERO + INTERACTIVE ZOOMABLE ARENA MAP */}
+        <section className="relative overflow-hidden rounded-3xl bg-[#0D111A] border border-orange-500/25 p-6 sm:p-10 shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
+          <div className="hidden md:block absolute -top-24 -right-24 w-80 h-80 bg-red-600/15 rounded-full blur-3xl pointer-events-none" />
+          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+            <div className="lg:col-span-7 space-y-4 sm:space-y-5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-orange-500/10 border border-orange-500/30 text-orange-300 text-[11px] font-bold uppercase tracking-wider">
+                  <Compass className="w-3.5 h-3.5 text-orange-400 shrink-0" />
+                  <span>{tr('Quy Trình Thành Viên & Sinh Hoạt CLB', 'Club Membership & Session Guide')}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold">
+                  <HeartHandshake className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span>{tr('Hòa đồng · Vui vẻ · Không kèo cọt', 'Friendly · Inclusive · Zero Gambling')}</span>
+                </span>
+              </div>
+
+              <h1 className="text-2xl sm:text-4xl lg:text-[38px] font-black text-white font-heading tracking-tight leading-tight">
+                {tr('Hướng Dẫn Tham Gia & Đến Chơi Tại CLB Bóng Chuyền DVA', 'How to Join & Play at DVA Volleyball Club')}
+              </h1>
+
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                {tr(
+                  'Tổng hợp đầy đủ lịch sinh hoạt 3 đội Youth / Junior / Senior, quyền lợi phí thành viên 100k đóng 1 lần duy nhất, cơ cấu phí buổi chơi (70k luân phiên vị trí / 150k ưu tiên vị trí) và quy trình 6 bước thực tế cùng Đội trưởng.',
+                  'Complete overview of live Youth / Junior / Senior schedules, one-time 100k membership perks, session fees (70k rotating positions / 150k priority position), and our 6-step onboarding with Team Captains.'
+                )}
+              </p>
+
+              <div className="rounded-2xl bg-[#080B12] border border-white/10 px-4 py-3 text-xs flex items-start sm:items-center gap-2.5">
+                <MapPin className="w-4 h-4 text-orange-400 shrink-0 mt-0.5 sm:mt-0" />
+                <div>
+                  <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">{tr('Địa điểm cụm sân chính thức', 'Official Court Location')}</span>
+                  <strong className="text-white font-bold">{tr('Nhà thi đấu BTL Thông Tin — 155 Trường Chinh, Thanh Xuân, Hà Nội', 'BTL Thong Tin — 155 Truong Chinh, Thanh Xuan, Hanoi')}</strong>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 space-y-2">
+              <div className="w-full h-56 sm:h-64 rounded-2xl border border-white/15 bg-[#080B12] p-1 overflow-hidden relative shadow-inner">
+                <a
+                  href="https://maps.google.com/?q=155+Truong+Chinh+Thanh+Xuan+Hanoi"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#0B0D12]/90 border border-white/20 hover:bg-white/15 text-[11px] font-bold text-white transition-colors"
+                >
+                  <span>{tr('Mở trong Maps', 'Open in Maps')}</span>
+                  <ExternalLink className="w-3 h-3 text-orange-400" />
+                </a>
+                <iframe
+                  title="DVA Sports Arena Location"
+                  src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3579.4279507469305!2d105.8314439750799!3d20.995316580645632!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3135ac636fc82dd9%3A0xddf37bc4f391daff!2zTmjDoCB0aGkgxJHhuqV1IELDs25nIGNodXnhu4FuIFRow7RuZyBUaW4!5e1!3m2!1svi!2s!4v1792692619456!5m2!1svi!2s"
+                  width="100%"
+                  height="100%"
+                  className="rounded-xl"
+                  style={{ border: 0 }}
+                  allowFullScreen={false}
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
+              </div>
+              <p className="text-[11px] text-slate-400 text-center">
+                {tr('Bản đồ tương tác (hỗ trợ kéo & phóng to/thu nhỏ) · 155 Trường Chinh', 'Interactive zoomable map · 155 Truong Chinh, Thanh Xuan, Hanoi')}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* 2. LIVE WEEKLY SCHEDULE BY GROUP: YOUTH · JUNIOR · SENIOR (Synced from SuperAdmin Dashboard) */}
+        <section className="space-y-5">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="space-y-1">
+              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-orange-400">
+                <Calendar className="w-3.5 h-3.5" />
+                <span>{tr('Đồng Bộ Trực Tiếp Từ Hệ Thống Quản Trị', 'Live Synced From Club Dashboard')}</span>
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black font-heading text-white">
+                {tr('Khung Giờ Sinh Hoạt 3 Nhóm: Youth · Junior · Senior', 'Weekly Play Schedule: Youth · Junior · Senior')}
+              </h2>
+            </div>
+            <Link to="/players" className="text-xs font-bold text-orange-300 hover:text-white inline-flex items-center gap-1 transition-colors">
+              <span>{tr('Xem danh sách VĐV 3 đội', 'View 3 Squad Rosters')}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {groupedSchedules.map(({ level, theme, slots }) => {
+              const lvlKey = level as 'YOUTH' | 'JUNIOR' | 'SENIOR';
+              return (
+                <div key={level} className="rounded-3xl bg-[#0D111A] border border-white/10 p-5 flex flex-col justify-between gap-4">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider ${theme.badgeClass}`}>
+                        {isVi ? theme.labelVi : theme.labelEn}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-300 leading-relaxed">{squadDescriptions[lvlKey]}</p>
+
+                    <div className="space-y-2 pt-1">
+                      {slots.length === 0 ? (
+                        <div className="rounded-2xl bg-[#080B12] border border-white/[0.06] p-3 text-xs text-slate-400">
+                          {tr('Lịch đang được cập nhật theo tuần trong nhóm chat CLB.', 'Schedule updated weekly inside the squad chat.')}
+                        </div>
+                      ) : (
+                        slots.map((slot) => {
+                          const { sessionDay, activity, courtAllocation } = getLocalizedClubScheduleSlot(slot, isVi);
+                          const { dayLabel, timeLabel } = splitSessionDayTime(sessionDay);
+                          return (
+                            <div key={slot.id} className="rounded-2xl bg-[#080B12] border border-white/[0.08] p-3.5 space-y-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <strong className={`text-xs font-bold ${theme.dayTextClass}`}>{dayLabel}</strong>
+                                {timeLabel && (
+                                  <span className="px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/10 font-mono text-[11px] font-bold text-white shrink-0">
+                                    {timeLabel}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                                <span className={`w-2 h-2 rounded-full shrink-0 ${theme.dotClass}`} />
+                                <span>{activity}</span>
+                              </div>
+                              <div className="text-[11px] text-slate-400">{courtAllocation}</div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 3. TRANSPARENT FEE STRUCTURE & MEMBER PERKS */}
+        <section className="space-y-5">
+          <div className="space-y-1">
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-orange-400">
+              <QrCode className="w-3.5 h-3.5" />
+              <span>{tr('Chi Phí Minh Bạch · Đi Buổi Nào Đóng Buổi Đó', 'Transparent Fees · Pay As You Play')}</span>
+            </span>
+            <h2 className="text-xl sm:text-2xl font-black font-heading text-white">
+              {tr('Phí Thành Viên, Phí Mỗi Buổi Chơi & Các Gói Tập Luyện', 'Membership Fee, Per-Session Rates & Training Packages')}
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            {/* Card A: 100k One-time Membership Fee (5 cols) */}
+            <div className="lg:col-span-5 rounded-3xl bg-gradient-to-b from-[#17121E] to-[#0D111A] border border-orange-500/40 p-5 sm:p-6 flex flex-col justify-between gap-4">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="px-3 py-1 rounded-full bg-orange-500/15 border border-orange-500/35 text-orange-300 text-[10px] font-black uppercase tracking-wider">
+                    {tr('Đóng 1 Lần Duy Nhất', 'One-Time Only')}
+                  </span>
+                  <span className="text-[11px] font-mono font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
+                    {tr('Hoàn 100% nếu Newbie', 'Newbie Refundable')}
+                  </span>
+                </div>
+                <div>
+                  <h3 className="font-heading font-black text-base sm:text-lg text-white">
+                    {tr('Phí Gia Nhập Thành Viên CLB', 'Official Club Membership Fee')}
+                  </h3>
+                  <div className="mt-1.5 flex items-baseline gap-1.5">
+                    <span className="font-heading font-black text-3xl text-orange-400 tabular-nums">100.000đ</span>
+                    <span className="text-xs text-slate-400 font-semibold">{tr('/ trọn đời thành viên', '/ one-time entry')}</span>
+                  </div>
+                </div>
+
+                <ul className="space-y-2.5 text-xs text-slate-200 border-t border-white/10 pt-3.5">
+                  {memberPerks.map((perk) => (
+                    <li key={perk.text} className="flex items-start gap-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                      <span className="leading-relaxed">
+                        {perk.text}
+                        {perk.action && (
+                          <Link
+                            to={perk.action.to}
+                            className="ml-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/40 text-orange-300 hover:text-white text-[11px] font-bold transition-colors align-middle whitespace-nowrap"
+                          >
+                            <span>{perk.action.label}</span>
+                            <ArrowRight className="w-3 h-3" />
+                          </Link>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            {/* Card B & C: Session Fees (70k vs 150k) + Training Packages (7 cols) */}
+            <div className="lg:col-span-7 flex flex-col gap-4">
+              {/* Per-session Matchplay: 70k vs 150k */}
+              <div className="rounded-3xl bg-[#0D111A] border border-white/10 p-5 sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-heading font-black text-base sm:text-lg text-white">
+                    {tr('Phí Mỗi Buổi Chơi Trong Đội (Đi buổi nào đóng buổi đó)', 'Per-Session Matchplay Fee (Pay Only When You Join)')}
+                  </h3>
+                  <span className="px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-bold text-slate-300">
+                    {tr('5–6 Set / Buổi', '5–6 Sets / Session')}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-2xl bg-[#080B12] border border-emerald-500/30 p-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-emerald-300">{tr('Gói Cơ Bản (Phổ biến)', 'Standard Pass')}</span>
+                    </div>
+                    <div className="flex items-baseline gap-1">
+                      <span className="font-heading font-black text-2xl text-white tabular-nums">70.000đ</span>
+                      <span className="text-xs text-slate-400">{tr('/ buổi', '/ session')}</span>
+                    </div>
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      {tr(
+                        'Mỗi set bạn sẽ luân phiên chơi 1 vị trí khác nhau (VD: Set 1 Chủ công → Set 2 Phụ công → Đối chuyền → Libero...). Ai cũng xoay vòng random công bằng như nhau.',
+                        'Rotate fairly through a different position each set (e.g. Set 1 Outside Hitter → Set 2 Middle Blocker → Opposite → Libero...). Everyone rotates equally.'
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl bg-[#080B12] border border-amber-500/35 p-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-amber-300 inline-flex items-center gap-1">
+                        <Star className="w-3 h-3 text-amber-400" />
+                        <span>{tr('Gói Ưu Tiên Vị Trí', 'Priority Position Pass')}</span>
+                      </span>
+                    </div>
+                    <div className="flex items-baseline gap-1">
+                      <span className="font-heading font-black text-2xl text-amber-300 tabular-nums">150.000đ</span>
+                      <span className="text-xs text-slate-400">{tr('/ buổi', '/ session')}</span>
+                    </div>
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      {tr(
+                        'Dành cho bạn muốn được ưu tiên giữ cố định vị trí nhiều người muốn đánh (như Chủ công / OH) xuyên suốt cả buổi gồm 5–6 set đấu.',
+                        'Ideal if you want priority lock on high-demand positions (such as Outside Hitter / OH) across all 5–6 sets of the session.'
+                      )}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Training Packages Summary */}
+              <div className="rounded-3xl bg-[#0D111A] border border-white/10 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <Award className="w-4 h-4 text-sky-400 shrink-0" />
+                    <h3 className="font-heading font-black text-sm sm:text-base text-white">
+                      {tr('Các Gói Tập Luyện Kỹ Thuật (Tùy theo nhu cầu)', 'Skill Training Packages (Tailored to Your Needs)')}
+                    </h3>
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    {tr(
+                      '• Học theo lớp tập trung: khoảng ~100.000đ / buổi.  • Học kèm riêng 1 sân: 500.000đ / buổi (nhận tối thiểu từ 2 người — nhóm càng đông chia ra càng rẻ).',
+                      '• Group classes: ~100,000 VND / session.  • Private court coaching: 500,000 VND / session (minimum 2 learners — the larger your group, the lower the cost per person).'
+                    )}
+                  </p>
+                </div>
+                <Link
+                  to="/services/training-scrimmage"
+                  className="px-4 py-2.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-bold text-orange-300 hover:text-white inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors"
+                >
+                  <span>{tr('Xem các gói tập', 'View Training')}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 3B. SESSION FORMAT: MAX 21 PLAYERS · 3 TEAMS x 7 · ROTATION & TACTICAL RULES */}
+        <section className="rounded-3xl bg-[#0D111A] border border-orange-500/30 p-5 sm:p-8 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-orange-400">
+                <Users className="w-3.5 h-3.5" />
+                <span>{tr('Thể Thức Một Buổi Chơi Tiêu Chuẩn', 'Standard Session Format & Rotation')}</span>
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black font-heading text-white">
+                {tr('Giới Hạn Tối Đa 21 Người · Chia 3 Đội × 7 VĐV (Cầu 5-1 / 6-2)', 'Capped at 21 Players · 3 Teams × 7 Athletes (5-1 / 6-2 Systems)')}
+              </h2>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-orange-500/15 border border-orange-500/35 text-orange-300 font-mono text-xs font-black">
+              21 Max = 3 Teams × 7
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
+            {/* Roster Composition + Position Tactical Requirements (7 cols) */}
+            <div className="lg:col-span-7 rounded-2xl bg-[#080B12] border border-white/10 p-4 sm:p-5 space-y-4">
+              <div className="space-y-2">
+                <h3 className="font-heading font-black text-sm text-white">
+                  {tr('Cơ cấu chuẩn mỗi đội (7 người) & Hệ thống chiến thuật', '7-Player Team Lineup & Tactical Systems')}
+                </h3>
+                <p className="text-slate-300 leading-relaxed">
+                  {tr(
+                    'Mỗi buổi chơi chỉ nhận tối đa 21 người đăng ký để đảm bảo thời lượng đánh dày, chia đều thành 3 đội (7 người/đội), vận hành sơ đồ 5-1 hoặc 6-2 tùy theo độ đa dạng vị trí của người chơi:',
+                    'Each session caps at 21 players for maximum court time, split into 3 balanced 7-player teams running 5-1 or 6-2 rotations depending on player versatility:'
+                  )}
+                </p>
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {[
+                    tr('2 Chủ công (OH)', '2 Outside Hitters (OH)'),
+                    tr('2 Phụ công (MB)', '2 Middle Blockers (MB)'),
+                    tr('1 Đối chuyền (OP)', '1 Opposite (OP)'),
+                    tr('1 Chuyền hai (S)', '1 Setter (S)'),
+                    tr('1 Libero (L)', '1 Libero (L)'),
+                  ].map((pos) => (
+                    <span key={pos} className="px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/10 text-orange-200 font-bold text-[11px]">
+                      {pos}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-white/10">
+                <div className="rounded-xl bg-[#0D111A] border border-amber-500/25 p-3 space-y-1">
+                  <strong className="text-amber-300 block">{tr('Yêu cầu với Phụ công (MB):', 'Middle Blocker (MB) Requirement:')}</strong>
+                  <p className="text-slate-300 text-[11.5px] leading-relaxed">
+                    {tr(
+                      'Cần nắm rõ luật thay người tự do với Libero khi xoay xuống cầu dưới (sau khi kết thúc lượt phát bóng).',
+                      'Must clearly understand Libero substitution rules when rotating into the back row.'
+                    )}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-[#0D111A] border border-sky-500/25 p-3 space-y-1">
+                  <strong className="text-sky-300 block">{tr('Yêu cầu với Chuyền hai (S):', 'Setter (S) Requirement:')}</strong>
+                  <p className="text-slate-300 text-[11.5px] leading-relaxed">
+                    {tr(
+                      'Nắm vững luật xoay cầu 5-1 & cách chạy đổi vị trí, chủ động biết khi nào đội đang ở cầu 2 công hay cầu 3 công và phân phối bóng đều cho các mũi công.',
+                      'Master 5-1 rotational positioning & transitions, actively track 2-hitter vs 3-hitter front-row rotations, and distribute sets evenly across attackers.'
+                    )}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Session Warm-up & 3-Team Rotation Rules (5 cols) */}
+            <div className="lg:col-span-5 rounded-2xl bg-[#080B12] border border-emerald-500/25 p-4 sm:p-5 space-y-3 flex flex-col justify-between">
+              <div className="space-y-3">
+                <h3 className="font-heading font-black text-sm text-emerald-300">
+                  {tr('Nhịp Độ Khởi Động & Luật Xoay Vòng 3 Đội', 'Warm-Up & 3-Team Court Rotation Flow')}
+                </h3>
+                <ol className="space-y-2.5 text-slate-200">
+                  <li className="flex items-start gap-2.5">
+                    <span className="w-5 h-5 rounded-full bg-orange-500/20 border border-orange-500/40 text-orange-300 font-mono text-[10px] font-black flex items-center justify-center shrink-0 mt-0.5">1</span>
+                    <span className="leading-relaxed">
+                      <strong className="text-white">{tr('15 phút đầu giờ:', 'First 15 minutes:')}</strong>{' '}
+                      {tr('Khởi động làm nóng toàn thân (body warm-up) và khởi động đập/bắt bóng trên lưới (net warm-up).', 'Full-body dynamic warm-up followed by on-net hitting & passing warm-up.')}
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="w-5 h-5 rounded-full bg-orange-500/20 border border-orange-500/40 text-orange-300 font-mono text-[10px] font-black flex items-center justify-center shrink-0 mt-0.5">2</span>
+                    <span className="leading-relaxed">
+                      <strong className="text-white">{tr('Trận mở màn (Set 25 điểm):', 'Opening Set (to 25 pts):')}</strong>{' '}
+                      {tr('Team 1 và Team 2 vào đấu trước 1 set chạm 25. Đội thua ra nghỉ 1 set, Team 3 vào đấu cùng đội thắng.', 'Team 1 and Team 2 play a 25-point set first. The losing team rests 1 set while Team 3 enters to face the winner.')}
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="w-5 h-5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono text-[10px] font-black flex items-center justify-center shrink-0 mt-0.5">3</span>
+                    <span className="leading-relaxed">
+                      <strong className="text-emerald-300">{tr('Xoay vòng 2 set chơi – 1 set nghỉ:', 'Play 2 Sets Max – Rest 1 Set:')}</strong>{' '}
+                      {tr('Các đội cứ luân phiên chơi tối đa 2 set liên tiếp rồi ra nghỉ 1 set xoay vòng công bằng cho đến hết giờ.', 'Teams rotate continuously — playing at most 2 consecutive sets before resting 1 set — right until the end of the session.')}
+                    </span>
+                  </li>
+                </ol>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 4. 6-STEP REAL-WORLD ONBOARDING TIMELINE */}
+        <section className="space-y-6">
+          <div className="space-y-1.5">
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-orange-400">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{tr('Quy Trình Thực Tế 6 Bước', 'Real-World 6-Step Journey')}</span>
+            </span>
+            <h2 className="text-xl sm:text-2xl font-black font-heading text-white">
+              {tr('Từ Lúc Điền Đơn Đến Khi Sinh Hoạt Chính Thức Trong Đội', 'From Registration Form to Official Squad Membership')}
+            </h2>
+          </div>
+
+          {/* Quick Visual Countdown Strip: -48h -> -6h -> -3h -> Play */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+            {[
+              [tr('Trước 2 ngày', '2 Days Before'), tr('Đội trưởng mở đk & xếp đội hình', 'Captain opens sign-up & lineups'), 'text-sky-300 border-sky-500/25'],
+              [tr('Trước 6 tiếng', '6 Hours Before'), tr('Hoàn tất đóng phí buổi chơi', 'Complete session fee transfer'), 'text-amber-300 border-amber-500/25'],
+              [tr('Trước ≥ 3 tiếng', '≥ 3 Hours Before'), tr('Báo nghỉ được hoàn 100% phí', '100% refund if cancelling'), 'text-emerald-300 border-emerald-500/25'],
+              [tr('Sát giờ (< 3 tiếng)', '< 3 Hours Before'), tr('Báo nghỉ chỉ hoàn 50% phí', '50% refund on late cancel'), 'text-orange-300 border-orange-500/25'],
+            ].map(([time, note, cls]) => (
+              <div key={time} className={`rounded-2xl bg-[#0D111A] border ${cls} p-3 space-y-0.5`}>
+                <strong className="font-mono text-xs block">{time}</strong>
+                <span className="text-[11px] text-slate-300 block leading-snug">{note}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="relative space-y-5 before:hidden sm:before:block before:absolute before:left-6 before:top-8 before:bottom-8 before:w-px before:bg-gradient-to-b before:from-red-600/70 before:via-orange-500/50 before:to-emerald-500/50">
+            {timelineSteps.map((s) => (
+              <article key={s.num} className="relative sm:pl-16">
+                <div className={`hidden sm:flex absolute left-0 top-5 w-12 h-12 rounded-2xl bg-gradient-to-br font-heading font-black text-base items-center justify-center shadow-lg border ${s.nodeCls}`}>
+                  {s.num}
+                </div>
+                <div className={`rounded-3xl bg-[#0D111A] border ${s.cardBorder || 'border-white/10'} p-5 sm:p-6 space-y-3.5`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className={`px-2.5 py-1 rounded-full border text-[10px] font-black uppercase tracking-wider ${s.badgeCls}`}>{s.badge}</span>
+                    <span className="text-[11px] font-mono font-semibold text-slate-400">{s.tag}</span>
+                  </div>
+                  <div>
+                    <h3 className="font-heading font-black text-base sm:text-lg text-white">{s.title}</h3>
+                    <p className="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed">{s.desc}</p>
+                  </div>
+                  {s.extra}
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* 5. COMMUNITY CULTURE & CODE OF CONDUCT */}
+        <section className="rounded-3xl bg-[#0D111A] border border-amber-500/30 p-6 sm:p-8 space-y-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+              <ShieldAlert className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="font-heading font-black text-lg sm:text-xl text-white">
+                {tr('Văn Hóa Cộng Đồng & Quy Tắc Ứng Xử Trên Sân', 'Club Culture & Courtside Code of Conduct')}
+              </h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                {tr('Giữ môi trường bóng chuyền văn minh, an toàn và gắn kết cho mọi thành viên:', 'Keeping DVA welcoming, respectful, and drama-free for everyone:')}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs">
+            <div className="rounded-2xl bg-[#080B12] border border-emerald-500/25 p-4 space-y-1.5">
+              <strong className="text-emerald-300 font-bold flex items-center gap-1.5">
+                <HeartHandshake className="w-4 h-4 shrink-0" />
+                <span>{tr('Vui vẻ · Hòa đồng · Không kèo cọt', 'Friendly Play · Zero Gambling')}</span>
+              </strong>
+              <p className="text-slate-300 leading-relaxed">
+                {tr('Tuyệt đối không kèo độ tiền nong ăn thua. Mọi người ra sân rèn sức khỏe, nâng trình và kết nối bạn bè.', 'Strictly no money betting or gambling. We play for fitness, skill growth, and genuine camaraderie.')}
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-[#080B12] border border-sky-500/25 p-4 space-y-1.5">
+              <strong className="text-sky-300 font-bold flex items-center gap-1.5">
+                <HelpCircle className="w-4 h-4 shrink-0" />
+                <span>{tr('Có vấn đề → Gặp Đội trưởng đầu tiên', 'Speak to Your Team Captain First')}</span>
+              </strong>
+              <p className="text-slate-300 leading-relaxed">
+                {tr('Trên sân nếu có bất kỳ khúc mắc hay tình huống nào phát sinh, hãy bình tĩnh trao đổi với Đội trưởng đầu tiên để có câu trả lời và hướng xử lý ngay.', 'If any issue arises on court, always approach your Team Captain first for a clear, fair, and immediate resolution.')}
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-[#080B12] border border-rose-500/25 p-4 space-y-1.5">
+              <strong className="text-rose-300 font-bold flex items-center gap-1.5">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{tr('Loại khỏi đội nếu cư xử không đúng mực', 'Zero Tolerance for Toxic Behavior')}</span>
+              </strong>
+              <p className="text-slate-300 leading-relaxed">
+                {tr('Thành viên có lời lẽ, thái độ thiếu tôn trọng đồng đội/đối thủ hoặc cư xử không đúng mực sẽ bị loại khỏi đội ngay để bảo vệ tập thể.', 'Members displaying disrespectful, aggressive, or unsportsmanlike conduct will be removed from the squad to protect the community.')}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* 6. DUAL BOTTOM CTAs: /register & /services/court-booking */}
+        <section className="rounded-3xl bg-gradient-to-br from-[#16121E] via-[#0F131E] to-[#1A1115] border border-orange-500/35 p-6 sm:p-10 text-center space-y-6 shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
+          <div className="space-y-2.5 max-w-2xl mx-auto">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/15 border border-orange-500/35 text-orange-300 text-[11px] font-black uppercase tracking-wider">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{tr('Sẵn Sàng Gia Nhập Cùng DVA?', 'Ready to Hit the Court?')}</span>
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-black font-heading text-white">
+              {tr('Đăng Ký Vào Đội Hoặc Đặt Sân Ngay Hôm Nay', 'Apply for a Squad or Book a Court Today')}
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              {tr('Điền đơn gia nhập 1 trong 3 đội Youth / Junior / Senior hoặc đặt thuê riêng sân thảm Taraflex trực tuyến chỉ trong 60 giây.', 'Register to join our Youth / Junior / Senior squads or reserve an indoor Taraflex court online in under 60 seconds.')}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 max-w-2xl mx-auto">
+            <Link to="/register" className="group rounded-2xl px-6 py-4 bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_10px_28px_rgba(249,115,22,0.35)] active:scale-[0.98] transition-all flex items-center justify-between gap-3 text-left">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-black/20 flex items-center justify-center shrink-0"><UserPlus className="w-5 h-5 text-white" /></div>
+                <div className="min-w-0">
+                  <span className="font-heading font-black text-sm sm:text-base block leading-tight">{tr('Điền Form Gia Nhập DVA', 'Join DVA Squads (/register)')}</span>
+                  <span className="text-[11px] text-orange-100/90 block mt-0.5 truncate">{tr('Phí thành viên 100k (1 lần) · Youth / Junior / Senior', '100k One-Time Membership · Youth / Junior / Senior')}</span>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+            </Link>
+
+            <Link to="/services/court-booking" className="group rounded-2xl px-6 py-4 bg-white/[0.06] hover:bg-white/[0.11] border border-white/15 hover:border-orange-400/50 text-white active:scale-[0.98] transition-all flex items-center justify-between gap-3 text-left">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center shrink-0"><CalendarDays className="w-5 h-5 text-orange-400" /></div>
+                <div className="min-w-0">
+                  <span className="font-heading font-black text-sm sm:text-base block leading-tight">{tr('Đặt Thuê Sân Riêng', 'Book Private Court')}</span>
+                  <span className="text-[11px] text-slate-300 block mt-0.5 truncate">{tr('Miễn phí thuê 1 bóng Mikasa V200W khi đặt sân', 'Free rental of 1 Mikasa V200W ball per booking')}</span>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-orange-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+            </Link>
+          </div>
+        </section>
+
+        <ContactBanner />
+      </div>
+    </div>
+  );
+};
+
+export default HowToJoinPage;

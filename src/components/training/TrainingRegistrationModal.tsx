@@ -11,6 +11,7 @@ import { googleScriptSyncService, trainingService } from '../../services/api';
 import { ShareButton } from '../common/ShareButton';
 import { CommercePauseBanner } from '../common/CommercePauseBanner';
 import { TermsConsentCheckbox } from '../TermsConsentCheckbox';
+import { CheckoutStepper, CheckoutReconcileNote } from '../CheckoutStepper';
 import { useSystemStatus } from '../../context/SystemStatusContext';
 
 interface TrainingRegistrationModalProps {
@@ -320,6 +321,10 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
         </div>
 
         <div className="p-4 sm:p-6 overflow-y-auto no-scrollbar space-y-4 sm:space-y-5 text-xs pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+          <CheckoutStepper
+            currentStep={modalStep === 'FORM' ? 2 : 3}
+            completed={modalStep === 'RECEIPT'}
+          />
           {modalStep === 'FORM' && (
             <form ref={formRef} noValidate onSubmit={handleProceedToPayment} className="space-y-4">
               {isFullTeam && (
@@ -568,6 +573,7 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                     <span>{busy ? 'Creating Registration...' : 'Proceed to VietQR Payment'}</span>
                     <ChevronRight className="w-4 h-4" />
                   </button>
+                  <CheckoutReconcileNote />
                 </>
               )}
             </form>
@@ -612,6 +618,7 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                   <Check className="w-4 h-4" />
                   <span>{busy ? 'Confirming...' : 'I Have Completed Bank Transfer'}</span>
                 </button>
+                <CheckoutReconcileNote />
                 <button type="button" onClick={() => setModalStep('FORM')} className="w-full py-2 text-slate-400 hover:text-white cursor-pointer">Back to Registration Details</button>
               </div>
             </div>

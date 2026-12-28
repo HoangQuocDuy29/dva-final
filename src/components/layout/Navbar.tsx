@@ -14,6 +14,7 @@ import {
   Users,
   ShoppingBag,
   Info,
+  Compass,
   Target,
   Award
 } from 'lucide-react';
@@ -170,6 +171,13 @@ export const Navbar: React.FC<NavbarProps> = ({
       path: '/information',
       icon: Info,
       exact: true,
+    },
+    {
+      title: t('nav.howToJoin', 'How to Join'),
+      subtitle: t('nav.howToJoinDesc', '4-step newcomer guide from booking to court check-in'),
+      path: '/information/how-to-join',
+      icon: Compass,
+      exact: false,
     },
     {
       title: t('nav.tryout', 'Squad Try-Out Program'),

@@ -3,6 +3,7 @@ import { useNavigate, useParams, Link } from 'react-router-dom';
 import { ConnectionRetryCard, SlowServerPill } from '../components/common/GlassLoading';
 import { CommercePauseBanner } from '../components/common/CommercePauseBanner';
 import { TermsConsentCheckbox } from '../components/TermsConsentCheckbox';
+import { CheckoutStepper, CheckoutReconcileNote } from '../components/CheckoutStepper';
 import { useSystemStatus } from '../context/SystemStatusContext';
 import { onSpotlightMove, Reveal } from '../components/ui/Reveal';
 import { useSafariResumeRefresh } from '../utils/safariLifecycle';
@@ -2214,6 +2215,11 @@ export const ShopPage: React.FC = () => {
 
             {/* Modal Body */}
             <div className="p-4 sm:p-6 overflow-y-auto no-scrollbar space-y-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+              <CheckoutStepper
+                step1Label="Chọn sản phẩm / cấu hình"
+                currentStep={checkoutStep === 'FORM' ? 2 : 3}
+                completed={checkoutStep === 'CONFIRMED'}
+              />
               {checkoutStep === 'FORM' && (
                 <form onSubmit={handleCreateOrderSubmit} className="space-y-6">
                   {/* Product Summary Strip */}
@@ -2757,6 +2763,7 @@ export const ShopPage: React.FC = () => {
                             </>
                           )}
                         </button>
+                        <CheckoutReconcileNote />
                       </>
                     )}
                   </div>
@@ -2866,6 +2873,7 @@ export const ShopPage: React.FC = () => {
                     <p className="text-[11px] text-slate-400">
                       Clicking this records your transfer timestamp and dispatches confirmation email & Google Sheets sync.
                     </p>
+                    <CheckoutReconcileNote />
                   </div>
                 </div>
               )}

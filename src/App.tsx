@@ -28,6 +28,7 @@ import { ScrollProgressBar } from './components/ui/Reveal';
 // Code Splitting / Lazy Loading cho các trang thứ cấp và module quản trị
 const PlayersPage = lazy(() => import('./pages/PlayersPage').then((m) => ({ default: m.PlayersPage })));
 const InformationPage = lazy(() => import('./pages/InformationPage').then((m) => ({ default: m.InformationPage })));
+const HowToJoinPage = lazy(() => import('./pages/HowToJoinPage').then((m) => ({ default: m.HowToJoinPage })));
 const TryoutPage = lazy(() => import('./pages/TryoutPage').then((m) => ({ default: m.TryoutPage })));
 const SkillLevelsPage = lazy(() => import('./pages/SkillLevelsPage').then((m) => ({ default: m.SkillLevelsPage })));
 const NewsPage = lazy(() => import('./pages/NewsPage').then((m) => ({ default: m.NewsPage })));
@@ -279,8 +280,9 @@ export default function App() {
               <Route path="/youth" element={<Navigate to="/players/youth" replace />} />
               <Route path="/kid" element={<Navigate to="/players/youth" replace />} />
 
-              {/* Module 3: Information, Try-Out & USAV Skill Levels Subpages */}
+              {/* Module 3: Information, How-to-Join, Try-Out & USAV Skill Levels Subpages */}
               <Route path="/information" element={<InformationPage />} />
+              <Route path="/information/how-to-join" element={<HowToJoinPage />} />
               <Route path="/information/try-out" element={<TryoutPage />} />
               <Route path="/information/skill-levels" element={<SkillLevelsPage />} />
 

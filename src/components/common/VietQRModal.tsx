@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Copy, Check, Clock, CheckCircle2, QrCode, Phone, MessageSquare, AlertCircle } from 'lucide-react';
 import { Booking } from '../../types';
 import { bookingService, googleScriptSyncService } from '../../services/api';
+import { CheckoutStepper, CheckoutReconcileNote } from '../CheckoutStepper';
 
 interface VietQRModalProps {
   booking: Booking | null;
@@ -136,6 +137,7 @@ export const VietQRModal: React.FC<VietQRModalProps> = ({ booking, onClose, onPa
 
         {/* Modal Body */}
         <div className="p-4 sm:p-6 overflow-y-auto no-scrollbar space-y-4 sm:space-y-5 text-xs">
+          <CheckoutStepper currentStep={3} completed={isSubmitted} />
 
           {/* VIEW STATE 2: ONE-WAY CONFIRMATION SCREEN (NO TIMEOUT AUTO-CLOSE) */}
           {isSubmitted ? (
@@ -355,6 +357,7 @@ export const VietQRModal: React.FC<VietQRModalProps> = ({ booking, onClose, onPa
                 <p className="text-[11px] text-slate-400 text-center mt-2">
                   Click after completing your banking transfer. Our team will verify and contact you shortly.
                 </p>
+                <CheckoutReconcileNote className="mt-2" />
               </div>
             </>
           )}

@@ -20,6 +20,7 @@ import { Tournament, VolleyballPosition } from '../../types';
 import { tournamentService } from '../../services/api';
 import { TeamLogo } from './TeamLogoBadge';
 import { TermsConsentCheckbox } from '../TermsConsentCheckbox';
+import { CheckoutStepper, CheckoutReconcileNote } from '../CheckoutStepper';
 import {
   findDuplicateJerseyNumbers,
   getNextAvailableJerseyNumber,
@@ -319,6 +320,12 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
 
         {/* Body */}
         <div className="p-5 sm:p-6 overflow-y-auto no-scrollbar text-xs space-y-5">
+          <CheckoutStepper
+            step1Label="Chọn giải đấu / bảng"
+            step3Label={tournament.entryFeePerTeam > 0 ? 'Thanh toán VietQR & Xác nhận' : 'Gửi đăng ký & Xác nhận'}
+            currentStep={step === 'FORM' ? 2 : 3}
+            completed={step === 'CONFIRMED'}
+          />
           {errorMsg && (
             <div className="p-3.5 rounded-2xl bg-red-950/60 border border-red-700 text-red-200 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
@@ -738,6 +745,7 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
                   </span>
                 </button>
               </div>
+              {tournament.entryFeePerTeam > 0 && <CheckoutReconcileNote />}
             </form>
           )}
 
@@ -820,6 +828,7 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
                 {confirmingPayment ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />}
                 <span>I Have Completed Payment Transfer</span>
               </button>
+              <CheckoutReconcileNote />
             </div>
           )}
 

@@ -22,6 +22,7 @@ import { ApiError, memberService, googleScriptSyncService } from '../services/ap
 import { useSystemStatus } from '../context/SystemStatusContext';
 import { XmasButtonSnowRim, XmasCardSnowCap, XmasFrostCorners, XmasMerryTag, XmasSubmitAntlers } from '../components/common/SeasonalOverlay';
 import { TermsConsentCheckbox } from '../components/TermsConsentCheckbox';
+import { CheckoutStepper, CheckoutReconcileNote } from '../components/CheckoutStepper';
 
 type PageLang = 'vi' | 'en';
 
@@ -1405,6 +1406,15 @@ export const MemberRegisterPage: React.FC = () => {
           )}
 
           {/* Section 1: Basic Information */}
+          <CheckoutStepper
+            lang={lang}
+            step1Label={lang === 'vi' ? 'Chọn đội hình / vị trí' : 'Select Squad / Role'}
+            step2Label={lang === 'vi' ? 'Thông tin & Điều khoản' : 'Details & Terms'}
+            step3Label={lang === 'vi' ? 'Thẻ Tryout & Email xác nhận' : 'Tryout Pass & Email'}
+            currentStep={submittedApp ? 3 : formData.fullName.trim() ? 2 : 1}
+            completed={Boolean(submittedApp)}
+          />
+
           <div className="my-2 sm:my-4 space-y-3.5 sm:space-y-5">
             <h2 className={sectionHeaderClass}>
               <span className={sectionBadgeClass}>
@@ -2054,6 +2064,15 @@ export const MemberRegisterPage: React.FC = () => {
                 )}
               </button>
             </div>
+
+            <CheckoutReconcileNote
+              lang={lang}
+              text={
+                lang === 'vi'
+                  ? 'Hệ thống tự động cấp Thẻ Tryout điện tử và gửi email xác nhận kèm hướng dẫn chi tiết ngay sau khi bạn hoàn tất đăng ký.'
+                  : 'Our system automatically issues your digital Tryout Pass and sends a confirmation email with detailed instructions upon registration.'
+              }
+            />
 
             <p className="text-center text-[11px] sm:text-xs text-slate-400/90 leading-relaxed px-2">
               {copy.inAppBrowserHintPrefix}

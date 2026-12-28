@@ -39,6 +39,7 @@ import { VietQRModal } from '../components/common/VietQRModal';
 import { ContactBanner } from '../components/common/ContactBanner';
 import { CommercePauseBanner } from '../components/common/CommercePauseBanner';
 import { TermsConsentCheckbox } from '../components/TermsConsentCheckbox';
+import { CheckoutStepper, CheckoutReconcileNote } from '../components/CheckoutStepper';
 import { ConnectionRetryCard } from '../components/common/GlassLoading';
 import { useSystemStatus } from '../context/SystemStatusContext';
 import { useSafariResumeRefresh } from '../utils/safariLifecycle';
@@ -674,6 +675,12 @@ const CourtBookingContent: React.FC = () => {
             </div>
           </div>
         )}
+
+        {/* 3-STEP CHECKOUT PROGRESS BAR */}
+        <CheckoutStepper
+          currentStep={showQRModal || successReceipt ? 3 : selectedCourt && selectedSlotObj ? 2 : 1}
+          completed={Boolean(successReceipt)}
+        />
 
         {/* STEP 1: OFFICIAL COURTS (COMPACT MOBILE OVERLAY + FULL-WIDTH DESKTOP HERO WHEN 1 COURT) */}
         <div className="space-y-4">
@@ -1500,6 +1507,7 @@ const CourtBookingContent: React.FC = () => {
                   <p className="text-[11px] text-slate-500 text-center">
                     Your session time slot is immediately reserved and duplicate-protected upon checkout.
                   </p>
+                  <CheckoutReconcileNote />
                 </>
               )}
 
