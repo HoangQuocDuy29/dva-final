@@ -994,6 +994,16 @@ export const bookingService = {
     return request<{ success: boolean; booking: Booking }>(`/bookings/${id}/confirm-payment`, {
       method: 'POST',
     });
+  },
+
+  async sendConfirmationEmail(
+    id: string,
+    payload: { recipientEmail: string; customerName?: string; isPaid: boolean; customNote?: string }
+  ): Promise<{ success: boolean; emailId?: string; recipientEmail: string; booking: Booking }> {
+    return request(`/bookings/${id}/send-confirmation-email`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   }
 };
 

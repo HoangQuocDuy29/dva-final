@@ -47,6 +47,10 @@ interface CourtsideMatchesPanelProps {
 }
 
 const REF_COURT_STORAGE_KEY = 'dva_ref_selected_court';
+const SCORER_FOCUS_CLS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40';
+const SCORER_INPUT_CLS =
+  'bg-white/[0.04] border border-white/10 rounded-xl text-white placeholder:text-slate-500 [color-scheme:dark] focus:outline-none focus:border-orange-500/50 focus:ring-2 focus:ring-orange-500/20 transition-colors';
+const SCORER_GLASS_BTN_CLS = `rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 transition-colors cursor-pointer ${SCORER_FOCUS_CLS}`;
 
 export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
   tournament,
@@ -972,9 +976,9 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
 
       {/* Touch-Friendly Courtside Live Scorer Modal */}
       {!readOnly && scoringMatch && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-2.5 sm:p-4 bg-black/85 backdrop-blur-md">
-          <div className="w-full max-w-2xl bg-[#111827] border border-[#1E293B] rounded-3xl text-white max-h-[90dvh] flex flex-col overflow-hidden text-xs shadow-2xl">
-            <div className="shrink-0 flex items-center justify-between gap-3 border-b border-[#1E293B] px-4 pt-4 pb-3 sm:px-6 sm:pt-5">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-2.5 sm:p-4 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-2xl bg-[#0B0F17]/75 backdrop-blur-xl border border-white/10 shadow-[0_24px_80px_rgba(0,0,0,0.6)] rounded-2xl text-white max-h-[90dvh] flex flex-col overflow-hidden text-xs">
+            <div className="shrink-0 flex items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3.5 sm:px-6">
               <div className="min-w-0">
                 <h4 className="font-heading font-black text-sm sm:text-base">
                   Courtside Scorer · {editMatchCode.trim().toUpperCase() || scoringMatch.matchCode} ({scoringMatch.stage})
@@ -987,17 +991,17 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                 type="button"
                 onClick={() => setScoringMatch(null)}
                 aria-label="Close scorer modal"
-                className="w-8 h-8 shrink-0 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center cursor-pointer"
+                className={`w-8 h-8 shrink-0 flex items-center justify-center text-slate-300 hover:text-white ${SCORER_GLASS_BTN_CLS}`}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-4 py-4 sm:px-6 space-y-4">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-3.5 py-4 sm:px-6 space-y-4">
 
             {/* Meta controls */}
             {refMode ? (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-2xl bg-[#0B0F19] border border-[#1E293B]">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/[0.08]">
                 <div>
                   <div className="text-[10px] uppercase text-slate-400">Match</div>
                   <div className="font-mono font-bold text-white">{editMatchCode} · {editFormat}</div>
@@ -1011,7 +1015,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                   <select
                     value={editStatus}
                     onChange={(e) => setEditStatus(e.target.value as TournamentMatchStatus)}
-                    className="w-full px-2.5 py-1.5 rounded-xl bg-[#111827] border border-[#1E293B] font-bold text-white"
+                    className={`w-full px-2.5 py-1.5 font-bold ${SCORER_INPUT_CLS}`}
                   >
                     <option value="SCHEDULED">SCHEDULED</option>
                     <option value="LIVE">LIVE</option>
@@ -1021,7 +1025,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
               </div>
             ) : (
             <>
-            <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,0.75fr)_minmax(0,1.45fr)_minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,0.85fr)] gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
               <div>
                 <label className="block text-slate-400 mb-1">Match Code</label>
                 <input
@@ -1031,7 +1035,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                   onChange={(e) => setEditMatchCode(e.target.value.toUpperCase())}
                   onBlur={() => setEditMatchCode((prev) => prev.trim().toUpperCase())}
                   placeholder="PA-1"
-                  className="w-full px-2.5 py-2 rounded-xl bg-[#0B0F19] border border-[#1E293B] font-mono font-bold text-white"
+                  className={`w-full px-2.5 py-2 font-mono font-bold ${SCORER_INPUT_CLS}`}
                 />
               </div>
               <div>
@@ -1044,7 +1048,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                   value={editMatchOrder}
                   onChange={(e) => setEditMatchOrder(e.target.value)}
                   placeholder="1"
-                  className="w-full px-2 py-2 rounded-xl bg-[#0B0F19] border border-[#1E293B] font-mono text-center text-white"
+                  className={`w-full px-2 py-2 font-mono text-center ${SCORER_INPUT_CLS}`}
                 />
               </div>
               <div>
@@ -1052,7 +1056,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                 <select
                   value={editStatus}
                   onChange={(e) => setEditStatus(e.target.value as TournamentMatchStatus)}
-                  className="w-full px-2.5 py-2 rounded-xl bg-[#0B0F19] border border-[#1E293B] font-bold"
+                  className={`w-full px-2.5 py-2 font-bold ${SCORER_INPUT_CLS}`}
                 >
                   <option value="SCHEDULED">SCHEDULED</option>
                   <option value="LIVE">LIVE</option>
@@ -1065,7 +1069,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                 <select
                   value={editCourt}
                   onChange={(e) => setEditCourt(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-xl bg-[#0B0F19] border border-[#1E293B]"
+                  className={`w-full px-2.5 py-2 ${SCORER_INPUT_CLS}`}
                 >
                   <option value="Court A">Court A</option>
                   <option value="Court B">Court B</option>
@@ -1078,7 +1082,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                   value={editTime}
                   onChange={(e) => setEditTime(e.target.value)}
                   placeholder="08:00"
-                  className="w-full px-2.5 py-2 rounded-xl bg-[#0B0F19] border border-[#1E293B]"
+                  className={`w-full px-2.5 py-2 ${SCORER_INPUT_CLS}`}
                 />
               </div>
               <div>
@@ -1086,7 +1090,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                 <select
                   value={editFormat}
                   onChange={(e) => handleEditFormatChange(e.target.value as TournamentSetFormat)}
-                  className="w-full px-2.5 py-2 rounded-xl bg-[#0B0F19] border border-[#1E293B]"
+                  className={`w-full px-2.5 py-2 ${SCORER_INPUT_CLS}`}
                 >
                   <option value="BO3">BO3</option>
                   <option value="BO2">BO2</option>
@@ -1096,9 +1100,9 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
             </div>
 
             {/* Team Pairings Override */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-2xl bg-[#0B0F19] border border-[#1E293B]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.08]">
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold uppercase text-slate-400">Home Team</label>
+                <label className="text-[10px] font-bold uppercase text-slate-400 block">Home Team</label>
                 <select
                   value={editHomeId}
                   onChange={(e) => {
@@ -1106,7 +1110,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                     const found = teamById.get(e.target.value);
                     if (found) setEditHomeLabel(found.name);
                   }}
-                  className="w-full px-2.5 py-2 rounded-lg bg-[#111827] border border-[#1E293B]"
+                  className={`w-full px-2.5 py-2 ${SCORER_INPUT_CLS}`}
                 >
                   <option value="">-- Custom / TBD Label --</option>
                   {tournament.teams.map((t) => (
@@ -1120,11 +1124,11 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                   value={editHomeLabel}
                   onChange={(e) => setEditHomeLabel(e.target.value)}
                   placeholder="Home display label"
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#111827] border border-[#1E293B]"
+                  className={`w-full px-2.5 py-2 ${SCORER_INPUT_CLS}`}
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold uppercase text-slate-400">Away Team</label>
+                <label className="text-[10px] font-bold uppercase text-slate-400 block">Away Team</label>
                 <select
                   value={editAwayId}
                   onChange={(e) => {
@@ -1132,7 +1136,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                     const found = teamById.get(e.target.value);
                     if (found) setEditAwayLabel(found.name);
                   }}
-                  className="w-full px-2.5 py-2 rounded-lg bg-[#111827] border border-[#1E293B]"
+                  className={`w-full px-2.5 py-2 ${SCORER_INPUT_CLS}`}
                 >
                   <option value="">-- Custom / TBD Label --</option>
                   {tournament.teams.map((t) => (
@@ -1146,7 +1150,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                   value={editAwayLabel}
                   onChange={(e) => setEditAwayLabel(e.target.value)}
                   placeholder="Away display label"
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#111827] border border-[#1E293B]"
+                  className={`w-full px-2.5 py-2 ${SCORER_INPUT_CLS}`}
                 />
               </div>
             </div>
@@ -1186,7 +1190,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                             { set: prev.length + 1, home: 0, away: 0, isCompleted: false },
                           ])
                         }
-                        className="px-2.5 py-1 rounded-lg bg-[#1E293B] hover:bg-slate-700 text-sky-300 font-bold cursor-pointer"
+                        className={`px-3 py-1.5 text-sky-300 font-bold shrink-0 ${SCORER_GLASS_BTN_CLS}`}
                       >
                         + Add Set {visibleSets.length + 1}
                       </button>
@@ -1201,13 +1205,13 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                     return (
                       <div
                         key={s.set}
-                        className="p-3 rounded-2xl bg-[#0B0F19] border border-[#1E293B] flex flex-wrap items-center justify-between gap-3"
+                        className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.08] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5"
                       >
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="px-2.5 py-1 rounded-lg bg-[#111827] font-mono font-black text-[#F97316]">
+                          <span className="px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/10 font-mono font-black text-[#F97316]">
                             SET {s.set}
                           </span>
-                          <label className="flex items-center gap-1.5 cursor-pointer text-[11px] text-slate-300">
+                          <label className="flex items-center gap-1.5 cursor-pointer text-[11px] text-slate-300 select-none">
                             <input
                               type="checkbox"
                               checked={s.isCompleted}
@@ -1230,24 +1234,24 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                             <span>Set Final</span>
                           </label>
                           {isDeuce && (
-                            <span className="px-2 py-0.5 rounded bg-amber-950/80 border border-amber-700/60 text-amber-300 text-[10px] font-bold">
+                            <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[10px] font-bold">
                               Deuce · Cách biệt ≥ 2
                             </span>
                           )}
                           {setWon && !s.isCompleted && (
-                            <span className="px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-[10px] font-bold">
+                            <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[10px] font-bold">
                               Đủ điểm thắng ({s.home}–{s.away})
                             </span>
                           )}
                         </div>
 
-                        <div className="flex items-center gap-2 sm:gap-4">
+                        <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-1.5 sm:gap-3">
                           {/* Home stepper */}
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => stepPoint(idx, 'home', -1)}
-                              className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center cursor-pointer"
+                              className={`min-w-[40px] min-h-[40px] w-10 h-10 flex items-center justify-center text-slate-200 ${SCORER_GLASS_BTN_CLS}`}
                             >
                               <Minus className="w-4 h-4" />
                             </button>
@@ -1259,12 +1263,12 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                               onFocus={(e) => e.currentTarget.select()}
                               onChange={(e) => handleScoreInputChange(idx, s.set, 'home', e.target.value)}
                               onBlur={() => setActiveScoreInput((prev) => (prev?.key === `${s.set}-home` ? null : prev))}
-                              className="w-12 sm:w-14 h-9 text-center font-mono font-black text-base rounded-xl bg-[#111827] border border-[#1E293B]"
+                              className={`w-12 sm:w-14 min-h-[40px] h-10 text-center font-mono font-black text-base ${SCORER_INPUT_CLS}`}
                             />
                             <button
                               type="button"
                               onClick={() => stepPoint(idx, 'home', 1)}
-                              className="w-9 h-9 rounded-xl bg-[#F97316] hover:bg-orange-500 text-white flex items-center justify-center cursor-pointer"
+                              className={`min-w-[40px] min-h-[40px] w-10 h-10 rounded-xl bg-gradient-to-r from-[#EA580C] to-[#DC2626] hover:brightness-110 text-white flex items-center justify-center cursor-pointer ${SCORER_FOCUS_CLS}`}
                             >
                               <Plus className="w-4 h-4" />
                             </button>
@@ -1277,7 +1281,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                             <button
                               type="button"
                               onClick={() => stepPoint(idx, 'away', -1)}
-                              className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center cursor-pointer"
+                              className={`min-w-[40px] min-h-[40px] w-10 h-10 flex items-center justify-center text-slate-200 ${SCORER_GLASS_BTN_CLS}`}
                             >
                               <Minus className="w-4 h-4" />
                             </button>
@@ -1289,12 +1293,12 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                               onFocus={(e) => e.currentTarget.select()}
                               onChange={(e) => handleScoreInputChange(idx, s.set, 'away', e.target.value)}
                               onBlur={() => setActiveScoreInput((prev) => (prev?.key === `${s.set}-away` ? null : prev))}
-                              className="w-12 sm:w-14 h-9 text-center font-mono font-black text-base rounded-xl bg-[#111827] border border-[#1E293B]"
+                              className={`w-12 sm:w-14 min-h-[40px] h-10 text-center font-mono font-black text-base ${SCORER_INPUT_CLS}`}
                             />
                             <button
                               type="button"
                               onClick={() => stepPoint(idx, 'away', 1)}
-                              className="w-9 h-9 rounded-xl bg-[#38BDF8] hover:bg-sky-400 text-slate-950 flex items-center justify-center cursor-pointer"
+                              className={`min-w-[40px] min-h-[40px] w-10 h-10 rounded-xl bg-[#38BDF8] hover:bg-sky-400 text-slate-950 flex items-center justify-center cursor-pointer ${SCORER_FOCUS_CLS}`}
                             >
                               <Plus className="w-4 h-4" />
                             </button>
@@ -1305,7 +1309,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                   })}
 
                   {bo1Won && bo1Set && (
-                    <div className="p-3 rounded-2xl bg-emerald-950/35 border border-emerald-600/50 flex flex-wrap items-center justify-between gap-2.5 text-[11px]">
+                    <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex flex-wrap items-center justify-between gap-2.5 text-[11px]">
                       <div className="flex items-center gap-2 text-emerald-200">
                         <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                         <span>
@@ -1325,7 +1329,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                           setEditStatus('COMPLETED');
                           void saveScore('COMPLETED', finalized);
                         }}
-                        className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                        className={`px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${SCORER_FOCUS_CLS}`}
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         <span>Hoàn tất Set 1 &amp; Chốt trận ({bo1Scoreline})</span>
@@ -1338,20 +1342,20 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
 
             {/* Courtside Matchday Check-in Roster (Verified Eligible Athletes Only) */}
             {(editHomeId || editAwayId) && (
-              <div className="rounded-2xl bg-[#0B0F19] border border-[#1E293B] p-3.5 space-y-3">
+              <div className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-3.5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => setShowCheckinRoster((v) => !v)}
-                    className="flex items-center gap-2 text-left font-bold text-white cursor-pointer"
+                    className={`flex items-center gap-2 text-left font-bold text-white cursor-pointer ${SCORER_FOCUS_CLS}`}
                   >
-                    <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                    <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
                     <span>Courtside Check-in Roster (VERIFIED Eligible Athletes Only)</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowCheckinRoster((v) => !v)}
-                    className="text-[11px] font-bold text-sky-300 hover:underline cursor-pointer"
+                    className={`text-[11px] font-bold text-sky-300 hover:underline cursor-pointer shrink-0 ${SCORER_FOCUS_CLS}`}
                   >
                     {showCheckinRoster ? 'Hide Check-in List' : 'Show Check-in List'}
                   </button>
@@ -1375,8 +1379,8 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                       ).length;
 
                       return (
-                        <div key={side} className="rounded-xl bg-[#111827] border border-[#1E293B] p-3 space-y-2">
-                          <div className="flex items-center justify-between gap-2 border-b border-[#1E293B] pb-1.5">
+                        <div key={side} className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-3 space-y-2">
+                          <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] pb-1.5">
                             <span className={`font-bold text-xs truncate ${accent}`}>
                               {tm?.name || fallback}
                             </span>
@@ -1396,7 +1400,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                               {verified.map((pl) => (
                                 <span
                                   key={pl.id}
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0B0F19] border border-[#1E293B] text-[11px]"
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-[11px]"
                                 >
                                   <span className={`font-mono font-black ${accent}`}>#{pl.jerseyNumber}</span>
                                   <span className="text-slate-100 font-semibold">{pl.fullName}</span>
@@ -1424,8 +1428,8 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
             )}
 
             {/* Match MVP & Officials Combobox (Datalist) */}
-            <div className="p-3.5 rounded-2xl bg-[#0B0F19] border border-[#1E293B] space-y-3">
-              <div className="flex items-center justify-between gap-2">
+            <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.08] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
                   Match MVP &amp; Court Officials
                 </span>
@@ -1448,7 +1452,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                   <select
                     value={editMvpPlayerId}
                     onChange={(e) => setEditMvpPlayerId(e.target.value)}
-                    className="w-full px-2.5 py-2 rounded-xl bg-[#111827] border border-[#1E293B] text-white"
+                    className={`w-full px-2.5 py-2 ${SCORER_INPUT_CLS}`}
                   >
                     <option value="">-- Select Match MVP --</option>
                     {[editHomeId, editAwayId].filter(Boolean).map((tid) => {
@@ -1486,7 +1490,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                       setEditOfficialId(matched ? matched.id : '');
                     }}
                     placeholder="Select from list or type name..."
-                    className="w-full px-2.5 py-2 rounded-xl bg-[#111827] border border-[#1E293B] text-white"
+                    className={`w-full px-2.5 py-2 ${SCORER_INPUT_CLS}`}
                   />
                 </div>
                 <div>
@@ -1499,7 +1503,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                     value={editLineJudge1}
                     onChange={(e) => setEditLineJudge1(e.target.value)}
                     placeholder="Line Judge 1..."
-                    className="w-full px-2.5 py-2 rounded-xl bg-[#111827] border border-[#1E293B] text-white"
+                    className={`w-full px-2.5 py-2 ${SCORER_INPUT_CLS}`}
                   />
                 </div>
                 <div>
@@ -1512,13 +1516,13 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                     value={editLineJudge2}
                     onChange={(e) => setEditLineJudge2(e.target.value)}
                     placeholder="Line Judge 2..."
-                    className="w-full px-2.5 py-2 rounded-xl bg-[#111827] border border-[#1E293B] text-white"
+                    className={`w-full px-2.5 py-2 ${SCORER_INPUT_CLS}`}
                   />
                 </div>
               </div>
             </div>
 
-            <div className="p-2.5 rounded-xl bg-amber-950/20 border border-amber-800/30 flex items-center gap-2 text-[11px] text-amber-200">
+            <div className="p-3 rounded-xl bg-amber-500/[0.08] border border-amber-500/20 flex items-center gap-2 text-[11px] text-amber-200">
               <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
               <span>
                 Only sets checked as <strong>Set Final</strong> count toward sets won while LIVE. Clicking{' '}
@@ -1527,11 +1531,12 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
             </div>
             </div>
 
-            <div className="shrink-0 border-t border-[#1E293B] bg-[#111827] px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-5 flex flex-wrap items-center justify-end gap-2">
+            {/* Sticky Footer: Mobile grid-cols-2 with Complete Match col-span-2 at bottom; Desktop 1 horizontal row */}
+            <div className="shrink-0 border-t border-white/[0.06] bg-white/[0.02] px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setScoringMatch(null)}
-                className="flex-1 sm:flex-none px-3.5 sm:px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold cursor-pointer"
+                className={`col-span-1 px-4 py-2.5 text-slate-200 font-bold ${SCORER_GLASS_BTN_CLS}`}
               >
                 Cancel
               </button>
@@ -1539,7 +1544,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                 type="button"
                 disabled={busyAction}
                 onClick={() => saveScore()}
-                className="flex-1 sm:flex-none px-3.5 sm:px-4 py-2.5 rounded-xl bg-[#F97316] hover:bg-orange-500 text-white font-bold cursor-pointer disabled:opacity-50"
+                className={`col-span-1 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#EA580C] to-[#DC2626] hover:brightness-110 shadow-lg shadow-orange-600/20 text-white font-bold cursor-pointer disabled:opacity-50 ${SCORER_FOCUS_CLS}`}
               >
                 Save
               </button>
@@ -1547,7 +1552,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                 type="button"
                 disabled={busyAction}
                 onClick={() => saveScore('LIVE')}
-                className="flex-1 sm:flex-none px-3.5 sm:px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold cursor-pointer disabled:opacity-50"
+                className={`col-span-2 sm:w-auto px-4 py-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 font-bold cursor-pointer disabled:opacity-50 ${SCORER_FOCUS_CLS}`}
               >
                 Save as LIVE
               </button>
@@ -1555,7 +1560,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                 type="button"
                 disabled={busyAction}
                 onClick={() => saveScore('COMPLETED')}
-                className="w-full sm:w-auto justify-center px-4 sm:px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className={`col-span-2 sm:w-auto justify-center px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-600/20 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${SCORER_FOCUS_CLS}`}
               >
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>Complete Match &amp; Advance</span>

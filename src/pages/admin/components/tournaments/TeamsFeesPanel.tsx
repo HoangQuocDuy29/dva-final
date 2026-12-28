@@ -5,6 +5,7 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  ChevronDown,
   Edit3,
   Flag,
   Lock,
@@ -52,6 +53,10 @@ import {
 
 /** Official DVA Volleyball Club crest served from `/public/logo.webp` (1-click default for DVA squads). */
 const DVA_DEFAULT_LOGO_URL = '/logo.webp';
+const MODAL_FOCUS_CLS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40';
+const MODAL_INPUT_CLS =
+  'bg-white/[0.04] border border-white/10 rounded-xl text-white placeholder:text-slate-500 [color-scheme:dark] focus:outline-none focus:border-orange-500/50 focus:ring-2 focus:ring-orange-500/20 transition-colors';
+const MODAL_GLASS_BTN_CLS = `rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 transition-colors cursor-pointer ${MODAL_FOCUS_CLS}`;
 
 const parseJerseyNumber = (raw: string): number | null => {
   const trimmed = raw.trim();
@@ -143,6 +148,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
   const [moderationStatus, setModerationStatus] = useState<'FLAGGED' | 'REJECTED'>('REJECTED');
   const [moderationReason, setModerationReason] = useState('');
   const [uploadingPlayerId, setUploadingPlayerId] = useState<string | null>(null);
+  const [openAwardsPlayerId, setOpenAwardsPlayerId] = useState<string | null>(null);
   const [savingPlayerId, setSavingPlayerId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [posterBusyKey, setPosterBusyKey] = useState<string | null>(null);
@@ -1265,15 +1271,15 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
 
       {/* Team Roster & Individual Awards Modal */}
       {rosterTeam && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 bg-black/85 backdrop-blur-sm">
-          <div className="w-full max-w-5xl bg-[#111827] border border-[#1E293B] rounded-3xl p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-white space-y-4 max-h-[90dvh] overflow-y-auto no-scrollbar text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E293B] pb-3">
-              <div>
-                <h4 className="font-heading font-black text-base flex items-center gap-2">
-                  <Award className="w-4 h-4 text-[#FACC15]" />
-                  <span>{rosterTeam.name} — Roster Verification, Photos &amp; Awards</span>
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-2.5 sm:p-4 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-5xl bg-[#0B0F17]/75 backdrop-blur-xl border border-white/10 shadow-[0_24px_80px_rgba(0,0,0,0.6)] rounded-2xl text-white max-h-[90dvh] flex flex-col overflow-hidden text-xs">
+            <div className="shrink-0 flex flex-wrap items-start justify-between gap-2.5 border-b border-white/[0.06] px-4 py-3.5 sm:px-6">
+              <div className="min-w-0 flex-1">
+                <h4 className="font-heading font-black text-sm sm:text-base flex items-center gap-2">
+                  <Award className="w-4 h-4 text-[#FACC15] shrink-0" />
+                  <span className="truncate">{rosterTeam.name} — Roster Verification, Photos &amp; Awards</span>
                 </h4>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-slate-400 mt-0.5">
                   Review athlete birth years &amp; eligibility (Approve / Flag / Reject), upload photos, edit details, and assign awards.
                 </p>
               </div>
@@ -1283,7 +1289,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                     type="button"
                     disabled={busyId === 'verify-all'}
                     onClick={handleVerifyAllRoster}
-                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className={`px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${MODAL_FOCUS_CLS}`}
                   >
                     <ShieldCheck className="w-3.5 h-3.5" />
                     <span>Approve All Pending ({pendingRosterCount})</span>
@@ -1299,7 +1305,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                         banner: `Xem trước email Kết quả duyệt cho ${verifiedRosterCount} VĐV VERIFIED của đội "${rosterTeam.name}" trước khi gửi qua Resend Batch:`,
                       })
                     }
-                    className="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    className={`px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-200 font-bold inline-flex items-center gap-1.5 cursor-pointer ${MODAL_FOCUS_CLS}`}
                   >
                     <Mail className="w-3.5 h-3.5" />
                     <span>Mail duyệt VĐV ({verifiedRosterCount})</span>
@@ -1310,7 +1316,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                     type="button"
                     disabled={busyId === 'import-squad'}
                     onClick={() => handleImportDvaSquad(rosterTeam.dvaSquadLevel || 'SENIOR')}
-                    className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    className={`px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer ${MODAL_FOCUS_CLS}`}
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Import DVA {rosterTeam.dvaSquadLevel || 'SENIOR'}</span>
@@ -1318,33 +1324,37 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                 )}
                 <button
                   type="button"
+                  aria-label="Close roster modal"
                   onClick={() => {
                     setRosterTeamId(null);
                     setEditingPlayerId(null);
                     setModeratingPlayerId(null);
+                    setOpenAwardsPlayerId(null);
                   }}
-                  className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center cursor-pointer"
+                  className={`w-8 h-8 flex items-center justify-center text-slate-300 hover:text-white shrink-0 ${MODAL_GLASS_BTN_CLS}`}
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 space-y-3.5">
+
             {/* Roster Lock & Eligibility Status Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-[#0B0F19] border border-[#1E293B]">
+            <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-white/[0.03] border border-white/[0.08]">
               <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                <span className="px-2.5 py-1 rounded-lg bg-emerald-950/60 border border-emerald-700/60 text-emerald-300 font-bold">
+                <span className="px-2.5 py-1 rounded-lg bg-emerald-500/12 border border-emerald-500/30 text-emerald-300 font-bold">
                   Verified: {verifiedRosterCount}
                 </span>
-                <span className="px-2.5 py-1 rounded-lg bg-[#111827] border border-[#1E293B] text-slate-200 font-semibold">
+                <span className="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-slate-200 font-semibold">
                   Eligible (Non-Rejected): {eligibleRosterCount} / 7 min
                 </span>
                 {requiredFemales > 0 && (
                   <span
                     className={`px-2.5 py-1 rounded-lg border font-bold ${
                       rosterFemaleCount >= requiredFemales
-                        ? 'bg-emerald-950/60 border-emerald-700/60 text-emerald-300'
-                        : 'bg-amber-950/60 border-amber-500/60 text-amber-300'
+                        ? 'bg-emerald-500/12 border-emerald-500/30 text-emerald-300'
+                        : 'bg-amber-500/12 border-amber-500/30 text-amber-300'
                     }`}
                   >
                     {rosterFemaleCount >= requiredFemales
@@ -1353,18 +1363,18 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                   </span>
                 )}
                 {pendingRosterCount > 0 && (
-                  <span className="px-2.5 py-1 rounded-lg bg-sky-950/60 border border-sky-700/60 text-sky-300 font-semibold">
+                  <span className="px-2.5 py-1 rounded-lg bg-sky-500/12 border border-sky-500/30 text-sky-300 font-semibold">
                     Pending Review: {pendingRosterCount}
                   </span>
                 )}
                 {rejectedRosterCount > 0 && (
-                  <span className="px-2.5 py-1 rounded-lg bg-red-950/60 border border-red-700/60 text-red-300 font-semibold">
+                  <span className="px-2.5 py-1 rounded-lg bg-rose-500/12 border border-rose-500/30 text-rose-300 font-semibold">
                     Rejected (Hidden Publicly): {rejectedRosterCount}
                   </span>
                 )}
               </div>
               {tournament.isRosterLocked && (
-                <span className="px-2.5 py-1 rounded-lg bg-red-950/70 border border-red-700/60 text-red-200 text-[10px] font-black uppercase inline-flex items-center gap-1">
+                <span className="px-2.5 py-1 rounded-lg bg-rose-500/15 border border-rose-500/35 text-rose-200 text-[10px] font-black uppercase inline-flex items-center gap-1">
                   <Lock className="w-3 h-3" />
                   <span>Rosters Locked · Admin Emergency Override Only</span>
                 </span>
@@ -1372,7 +1382,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
             </div>
 
             {rosterPlayers.length > 0 && eligibleRosterCount < 7 && (
-              <div className="p-3 rounded-2xl bg-amber-950/30 border border-amber-600/50 text-amber-200 text-[11px] flex items-center gap-2">
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-[11px] flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
                 <span>
                   Team currently has <strong>{eligibleRosterCount}</strong> eligible non-rejected athletes (below the standard 7-athlete threshold).
@@ -1382,35 +1392,105 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
             )}
 
             {rosterTeam.isAutoSynced && (
-              <div className="p-3 rounded-2xl bg-sky-500/10 border border-sky-400/30 text-sky-200 text-[11px] flex items-center gap-2">
+              <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-400/25 text-sky-200 text-[11px] flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-sky-300 shrink-0" />
                 <span>Tự động đồng bộ từ các VĐV đã chọn trong mục đăng ký giải (<strong>Điểm danh &amp; Đội hình</strong>).</span>
               </div>
             )}
 
-            {/* Add Athlete Form */}
+            {/* Add Athlete Form: Mobile clean 2-col stacked rows; Desktop single horizontal row */}
             {!readOnly && !rosterTeam.isAutoSynced && (
-            <form onSubmit={handleAddPlayer} className="p-3.5 rounded-2xl bg-[#0B0F19] border border-[#1E293B] space-y-2.5">
-              <div className="grid grid-cols-2 sm:grid-cols-12 gap-2 items-center">
-                <div className="col-span-2 sm:col-span-2 flex items-center gap-2">
+            <form onSubmit={handleAddPlayer} className="p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.08] space-y-2.5">
+              <div className="grid grid-cols-2 md:grid-cols-12 gap-2 items-center">
+                <input
+                  type="text"
+                  required
+                  value={newPlayerName}
+                  onChange={(e) => setNewPlayerName(e.target.value)}
+                  placeholder="Player Full Name *"
+                  className={`col-span-2 order-1 md:order-3 md:col-span-3 px-3 py-2 ${MODAL_INPUT_CLS}`}
+                />
+                <input
+                  type="number"
+                  min={0}
+                  max={99}
+                  required
+                  value={newPlayerJersey}
+                  onChange={(e) => setNewPlayerJersey(e.target.value)}
+                  placeholder="Jersey #"
+                  title="Jersey Number (0–99)"
+                  className={`col-span-1 order-2 md:order-2 md:col-span-1 px-2 py-2 font-mono text-center rounded-xl border ${
+                    newJerseyInvalid || newJerseyConflict
+                      ? 'bg-rose-500/15 border-rose-500/60 text-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-500/30'
+                      : MODAL_INPUT_CLS
+                  }`}
+                />
+                <select
+                  value={newPlayerPos}
+                  onChange={(e) => setNewPlayerPos(e.target.value as VolleyballPosition)}
+                  className={`col-span-1 order-3 md:order-4 md:col-span-1 px-2 py-2 ${MODAL_INPUT_CLS}`}
+                >
+                  {POSITIONS.map((pos) => (
+                    <option key={pos} value={pos}>
+                      {pos}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={newPlayerGender}
+                  onChange={(e) => setNewPlayerGender(e.target.value as PlayerGender | '')}
+                  title="Giới tính VĐV"
+                  className={`col-span-1 order-4 md:order-5 md:col-span-1 px-2 py-2 ${MODAL_INPUT_CLS}`}
+                >
+                  <option value="">GT</option>
+                  <option value="MALE">Nam</option>
+                  <option value="FEMALE">Nữ</option>
+                </select>
+                <input
+                  type="number"
+                  min={1960}
+                  max={2015}
+                  value={newPlayerBirthYear}
+                  onChange={(e) => setNewPlayerBirthYear(e.target.value)}
+                  placeholder="Born Yr"
+                  title="Birth Year (1960–2015)"
+                  className={`col-span-1 order-5 md:order-6 md:col-span-1 px-2 py-2 font-mono !text-amber-200 ${MODAL_INPUT_CLS}`}
+                />
+                <input
+                  type="number"
+                  value={newPlayerHeight}
+                  onChange={(e) => setNewPlayerHeight(e.target.value)}
+                  placeholder="Ht(cm)"
+                  className={`col-span-1 order-6 md:order-7 md:col-span-1 px-2 py-2 ${MODAL_INPUT_CLS}`}
+                />
+                <label className="col-span-1 order-7 md:order-8 md:col-span-1 min-h-[38px] px-2.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 md:bg-transparent md:border-0 flex items-center justify-center gap-1.5 text-[11px] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={newPlayerCaptain}
+                    onChange={(e) => setNewPlayerCaptain(e.target.checked)}
+                    className="accent-amber-400"
+                  />
+                  <span>Capt.</span>
+                </label>
+                <div className="col-span-1 order-8 md:order-1 md:col-span-2 flex items-center gap-2">
                   {newPlayerAvatarUrl ? (
                     <div className="relative w-9 h-9 shrink-0">
                       <img
                         src={optimizeCloudinaryUrl(newPlayerAvatarUrl, 'thumb')}
                         alt="New player preview"
-                        className="w-9 h-9 rounded-lg object-cover border border-slate-700"
+                        className="w-9 h-9 rounded-xl object-cover border border-white/15"
                       />
                       <button
                         type="button"
                         onClick={() => setNewPlayerAvatarUrl('')}
-                        className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-600 text-white flex items-center justify-center cursor-pointer"
+                        className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-600 text-white flex items-center justify-center cursor-pointer"
                         title="Clear photo"
                       >
                         <X className="w-2.5 h-2.5" />
                       </button>
                     </div>
                   ) : null}
-                  <label className="flex-1 px-2 py-2 rounded-lg bg-[#111827] hover:bg-[#1E293B] border border-[#1E293B] text-sky-300 font-bold flex items-center justify-center gap-1 cursor-pointer truncate">
+                  <label className={`flex-1 min-h-[38px] px-2.5 py-2 text-sky-300 font-bold flex items-center justify-center gap-1.5 truncate ${MODAL_GLASS_BTN_CLS}`}>
                     {uploadingNewAvatar ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                     ) : (
@@ -1428,87 +1508,17 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                     />
                   </label>
                 </div>
-                <input
-                  type="number"
-                  min={0}
-                  max={99}
-                  required
-                  value={newPlayerJersey}
-                  onChange={(e) => setNewPlayerJersey(e.target.value)}
-                  placeholder="#"
-                  title="Jersey Number (0–99)"
-                  className={`col-span-1 sm:col-span-1 px-2 py-2 rounded-lg border font-mono text-center ${
-                    newJerseyInvalid || newJerseyConflict
-                      ? 'bg-red-950/50 border-red-500 text-red-200 focus:outline-none focus:ring-1 focus:ring-red-400'
-                      : 'bg-[#111827] border-[#1E293B]'
-                  }`}
-                />
-                <input
-                  type="text"
-                  required
-                  value={newPlayerName}
-                  onChange={(e) => setNewPlayerName(e.target.value)}
-                  placeholder="Player Full Name *"
-                  className="col-span-1 sm:col-span-3 px-3 py-2 rounded-lg bg-[#111827] border border-[#1E293B]"
-                />
-                <select
-                  value={newPlayerPos}
-                  onChange={(e) => setNewPlayerPos(e.target.value as VolleyballPosition)}
-                  className="col-span-1 sm:col-span-1 px-2 py-2 rounded-lg bg-[#111827] border border-[#1E293B]"
-                >
-                  {POSITIONS.map((pos) => (
-                    <option key={pos} value={pos}>
-                      {pos}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={newPlayerGender}
-                  onChange={(e) => setNewPlayerGender(e.target.value as PlayerGender | '')}
-                  title="Giới tính VĐV"
-                  className="col-span-1 sm:col-span-1 px-1.5 py-2 rounded-lg bg-[#111827] border border-[#1E293B] text-slate-200"
-                >
-                  <option value="">GT</option>
-                  <option value="MALE">Nam</option>
-                  <option value="FEMALE">Nữ</option>
-                </select>
-                <input
-                  type="number"
-                  min={1960}
-                  max={2015}
-                  value={newPlayerBirthYear}
-                  onChange={(e) => setNewPlayerBirthYear(e.target.value)}
-                  placeholder="Born Yr"
-                  title="Birth Year (1960–2015)"
-                  className="col-span-1 sm:col-span-1 px-2 py-2 rounded-lg bg-[#111827] border border-[#1E293B] font-mono text-amber-200"
-                />
-                <input
-                  type="number"
-                  value={newPlayerHeight}
-                  onChange={(e) => setNewPlayerHeight(e.target.value)}
-                  placeholder="Ht(cm)"
-                  className="col-span-1 sm:col-span-1 px-2 py-2 rounded-lg bg-[#111827] border border-[#1E293B]"
-                />
-                <label className="col-span-1 sm:col-span-1 flex items-center justify-center gap-1 text-[11px] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={newPlayerCaptain}
-                    onChange={(e) => setNewPlayerCaptain(e.target.checked)}
-                    className="accent-amber-400"
-                  />
-                  <span>Capt.</span>
-                </label>
                 <button
                   type="submit"
                   disabled={busyId === 'add-player' || uploadingNewAvatar || newJerseyInvalid || Boolean(newJerseyConflict)}
-                  className="col-span-2 sm:col-span-1 px-2 py-2 rounded-lg bg-[#F97316] hover:bg-orange-500 text-white font-bold cursor-pointer disabled:opacity-50"
+                  className={`col-span-1 order-9 md:order-9 md:col-span-1 min-h-[38px] px-3 py-2 rounded-xl bg-gradient-to-r from-[#EA580C] to-[#DC2626] hover:brightness-110 shadow-lg shadow-orange-600/20 text-white font-bold cursor-pointer disabled:opacity-50 ${MODAL_FOCUS_CLS}`}
                 >
                   + Add
                 </button>
               </div>
               {(newJerseyConflict || newJerseyInvalid) && (
-                <p className="text-[11px] font-semibold text-red-300 flex items-center gap-1.5">
-                  <AlertTriangle className="w-3.5 h-3.5 text-red-400 shrink-0" />
+                <p className="text-[11px] font-semibold text-rose-300 flex items-center gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
                   <span>
                     {newJerseyConflict
                       ? `Jersey #${parsedNewJersey} is already assigned to ${newJerseyConflict.fullName} on this team.`
@@ -1523,22 +1533,31 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
             {rosterPlayers.length === 0 ? (
               <p className="text-center py-6 text-slate-500">No players added to this team yet.</p>
             ) : (
-              <div className="divide-y divide-[#1E293B] rounded-2xl border border-[#1E293B] bg-[#0B0F19]">
+              <div className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.08] bg-white/[0.03] overflow-hidden">
                 {rosterPlayers.map((pl) => {
                   const isEditingThis = editingPlayerId === pl.id;
                   const isModeratingThis = moderatingPlayerId === pl.id;
                   const isUploadingThis = uploadingPlayerId === pl.id;
                   const isSavingThis = savingPlayerId === pl.id;
                   const status = pl.eligibilityStatus || 'VERIFIED';
+                  const isAwardsExpanded = openAwardsPlayerId === pl.id || pl.awards.length > 0;
 
                   if (isEditingThis) {
                     return (
                       <form
                         key={pl.id}
                         onSubmit={(e) => handleSavePlayerEdit(e, pl.id)}
-                        className="p-3.5 bg-[#111827]/70 space-y-2.5"
+                        className="p-3.5 bg-white/[0.03] space-y-2.5"
                       >
-                        <div className="grid grid-cols-2 sm:grid-cols-12 gap-2 items-center">
+                        <div className="grid grid-cols-2 md:grid-cols-12 gap-2 items-center">
+                          <input
+                            type="text"
+                            required
+                            value={editPlayerName}
+                            onChange={(e) => setEditPlayerName(e.target.value)}
+                            placeholder="Full Name *"
+                            className={`col-span-2 md:col-span-3 px-3 py-2 font-semibold ${MODAL_INPUT_CLS}`}
+                          />
                           <input
                             type="number"
                             min={0}
@@ -1548,24 +1567,16 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                             onChange={(e) => setEditPlayerJersey(e.target.value)}
                             placeholder="#"
                             title="Jersey # (0–99)"
-                            className={`col-span-1 sm:col-span-1 px-2 py-2 rounded-lg border font-mono text-center font-bold ${
+                            className={`col-span-1 md:col-span-1 px-2 py-2 rounded-xl border font-mono text-center font-bold ${
                               editJerseyInvalid || editJerseyConflict
-                                ? 'bg-red-950/50 border-red-500 text-red-200 focus:outline-none focus:ring-1 focus:ring-red-400'
-                                : 'bg-[#0B0F19] border-[#1E293B] text-amber-300'
+                                ? 'bg-rose-500/15 border-rose-500/60 text-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-500/30'
+                                : `!text-amber-300 ${MODAL_INPUT_CLS}`
                             }`}
-                          />
-                          <input
-                            type="text"
-                            required
-                            value={editPlayerName}
-                            onChange={(e) => setEditPlayerName(e.target.value)}
-                            placeholder="Full Name *"
-                            className="col-span-1 sm:col-span-3 px-3 py-2 rounded-lg bg-[#0B0F19] border border-[#1E293B] text-white font-semibold"
                           />
                           <select
                             value={editPlayerPos}
                             onChange={(e) => setEditPlayerPos(e.target.value as VolleyballPosition)}
-                            className="col-span-1 sm:col-span-1 px-2 py-2 rounded-lg bg-[#0B0F19] border border-[#1E293B] text-white"
+                            className={`col-span-1 md:col-span-1 px-2 py-2 ${MODAL_INPUT_CLS}`}
                           >
                             {POSITIONS.map((pos) => (
                               <option key={pos} value={pos}>
@@ -1577,7 +1588,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                             value={editPlayerGender}
                             onChange={(e) => setEditPlayerGender(e.target.value as PlayerGender | '')}
                             title="Giới tính VĐV"
-                            className="col-span-1 sm:col-span-1 px-1.5 py-2 rounded-lg bg-[#0B0F19] border border-[#1E293B] text-white"
+                            className={`col-span-1 md:col-span-1 px-2 py-2 ${MODAL_INPUT_CLS}`}
                           >
                             <option value="">GT</option>
                             <option value="MALE">Nam</option>
@@ -1590,23 +1601,23 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                             value={editPlayerBirthYear}
                             onChange={(e) => setEditPlayerBirthYear(e.target.value)}
                             placeholder="Birth Yr"
-                            className="col-span-1 sm:col-span-2 px-2.5 py-2 rounded-lg bg-[#0B0F19] border border-[#1E293B] font-mono text-amber-200"
+                            className={`col-span-1 md:col-span-2 px-2.5 py-2 font-mono !text-amber-200 ${MODAL_INPUT_CLS}`}
                           />
                           <input
                             type="number"
                             value={editPlayerHeight}
                             onChange={(e) => setEditPlayerHeight(e.target.value)}
                             placeholder="Ht (cm)"
-                            className="col-span-1 sm:col-span-1 px-2 py-2 rounded-lg bg-[#0B0F19] border border-[#1E293B]"
+                            className={`col-span-1 md:col-span-1 px-2 py-2 ${MODAL_INPUT_CLS}`}
                           />
                           <input
                             type="number"
                             value={editPlayerReach}
                             onChange={(e) => setEditPlayerReach(e.target.value)}
                             placeholder="Spk"
-                            className="col-span-1 sm:col-span-1 px-2 py-2 rounded-lg bg-[#0B0F19] border border-[#1E293B]"
+                            className={`col-span-1 md:col-span-1 px-2 py-2 ${MODAL_INPUT_CLS}`}
                           />
-                          <label className="col-span-2 sm:col-span-2 flex items-center justify-center gap-1 text-[11px] cursor-pointer">
+                          <label className="col-span-2 md:col-span-2 min-h-[38px] px-2.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 md:bg-transparent md:border-0 flex items-center justify-center gap-1.5 text-[11px] cursor-pointer">
                             <input
                               type="checkbox"
                               checked={editPlayerCaptain}
@@ -1621,7 +1632,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                           <select
                             value={editPlayerStatus}
                             onChange={(e) => setEditPlayerStatus(e.target.value as PlayerEligibilityStatus)}
-                            className="sm:col-span-3 px-2.5 py-1.5 rounded-lg bg-[#0B0F19] border border-[#1E293B] font-bold text-white"
+                            className={`sm:col-span-3 px-2.5 py-2 font-bold ${MODAL_INPUT_CLS}`}
                           >
                             <option value="VERIFIED">VERIFIED (Eligible)</option>
                             <option value="PENDING_CHECK">PENDING_CHECK</option>
@@ -1639,12 +1650,12 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                                 ? 'No rejection/flag note needed when VERIFIED'
                                 : 'Reason (e.g. Vi phạm điều lệ: VĐV chuyên nghiệp tuyến 1)'
                             }
-                            className="sm:col-span-9 px-3 py-1.5 rounded-lg bg-[#0B0F19] border border-[#1E293B] text-slate-300 disabled:opacity-50"
+                            className={`sm:col-span-9 px-3 py-2 disabled:opacity-50 ${MODAL_INPUT_CLS}`}
                           />
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
-                          <div className="w-9 h-9 rounded-lg bg-[#0B0F19] border border-[#1E293B] overflow-hidden shrink-0 flex items-center justify-center font-mono font-black text-orange-400">
+                          <div className="w-9 h-9 rounded-xl bg-white/[0.04] border border-white/10 overflow-hidden shrink-0 flex items-center justify-center font-mono font-black text-orange-400">
                             {editPlayerAvatarUrl ? (
                               <img
                                 src={optimizeCloudinaryUrl(editPlayerAvatarUrl, 'thumb')}
@@ -1660,9 +1671,9 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                             value={editPlayerAvatarUrl}
                             onChange={(e) => setEditPlayerAvatarUrl(e.target.value)}
                             placeholder="Athlete photo URL (or click Upload Photo ->)"
-                            className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg bg-[#0B0F19] border border-[#1E293B] text-slate-300"
+                            className={`flex-1 min-w-[180px] px-3 py-2 ${MODAL_INPUT_CLS}`}
                           />
-                          <label className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-bold inline-flex items-center gap-1.5 cursor-pointer">
+                          <label className={`px-3 py-2 text-sky-300 font-bold inline-flex items-center gap-1.5 ${MODAL_GLASS_BTN_CLS}`}>
                             {isUploadingThis ? (
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />
                             ) : (
@@ -1683,23 +1694,23 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                             <button
                               type="button"
                               onClick={() => setEditPlayerAvatarUrl('')}
-                              className="px-2.5 py-1.5 rounded-lg bg-red-950/60 hover:bg-red-900/60 border border-red-800/50 text-red-300 font-semibold cursor-pointer"
+                              className={`px-2.5 py-2 rounded-xl bg-rose-500/12 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 font-semibold cursor-pointer ${MODAL_FOCUS_CLS}`}
                             >
                               Remove Photo
                             </button>
                           )}
-                          <div className="ml-auto flex items-center gap-1.5">
+                          <div className="ml-auto flex items-center gap-2">
                             <button
                               type="button"
                               onClick={() => setEditingPlayerId(null)}
-                              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold cursor-pointer"
+                              className={`px-3.5 py-2 text-slate-200 font-bold ${MODAL_GLASS_BTN_CLS}`}
                             >
                               Cancel
                             </button>
                             <button
                               type="submit"
                               disabled={isSavingThis || isUploadingThis || editJerseyInvalid || Boolean(editJerseyConflict)}
-                              className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                              className={`px-4 py-2 rounded-xl bg-gradient-to-r from-[#EA580C] to-[#DC2626] hover:brightness-110 shadow-lg shadow-orange-600/20 text-white font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 ${MODAL_FOCUS_CLS}`}
                             >
                               {isSavingThis ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                               <span>Save</span>
@@ -1707,8 +1718,8 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                           </div>
                         </div>
                         {(editJerseyConflict || editJerseyInvalid) && (
-                          <p className="text-[11px] font-semibold text-red-300 flex items-center gap-1.5">
-                            <AlertTriangle className="w-3.5 h-3.5 text-red-400 shrink-0" />
+                          <p className="text-[11px] font-semibold text-rose-300 flex items-center gap-1.5">
+                            <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
                             <span>
                               {editJerseyConflict
                                 ? `Jersey #${parsedEditJersey} is already assigned to ${editJerseyConflict.fullName} on this team.`
@@ -1722,38 +1733,39 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
 
                   const statusBadgeClass =
                     status === 'VERIFIED'
-                      ? 'bg-emerald-950/70 text-emerald-300 border-emerald-700/60'
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
                       : status === 'RESERVE'
-                      ? 'bg-purple-950/70 text-purple-300 border-purple-700/60'
+                      ? 'bg-purple-500/15 text-purple-300 border-purple-500/35'
                       : status === 'FLAGGED'
-                      ? 'bg-amber-950/70 text-amber-300 border-amber-700/60'
+                      ? 'bg-amber-500/15 text-amber-300 border-amber-500/35'
                       : status === 'REJECTED'
-                      ? 'bg-red-950/80 text-red-300 border-red-700/70'
-                      : 'bg-sky-950/70 text-sky-300 border-sky-700/60';
+                      ? 'bg-rose-500/15 text-rose-300 border-rose-500/35'
+                      : 'bg-sky-500/15 text-sky-300 border-sky-500/35';
 
                   return (
                     <div
                       key={pl.id}
-                      className={`p-3 space-y-2 ${status === 'REJECTED' ? 'bg-red-950/15' : ''}`}
+                      className={`p-3.5 space-y-2.5 ${status === 'REJECTED' ? 'bg-rose-500/[0.04]' : ''}`}
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-3 min-w-0">
+                      {/* Hàng 1: Avatar / Số áo + Tên + Năm sinh + VERIFIED + Edit/Delete ở góc phải */}
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex items-start gap-3 min-w-0 flex-1">
                           <div className="relative group shrink-0">
                             {pl.avatarUrl ? (
                               <img
                                 src={optimizeCloudinaryUrl(pl.avatarUrl, 'thumb')}
                                 alt={pl.fullName}
-                                className="w-11 h-11 rounded-xl object-cover border border-slate-700"
+                                className="w-11 h-11 rounded-xl object-cover border border-white/15"
                               />
                             ) : (
-                              <span className="w-11 h-11 rounded-xl bg-[#111827] border border-[#1E293B] font-mono font-black text-orange-400 flex items-center justify-center">
+                              <span className="w-11 h-11 rounded-xl bg-white/[0.04] border border-white/10 font-mono font-black text-orange-400 flex items-center justify-center">
                                 #{pl.jerseyNumber}
                               </span>
                             )}
                             {!readOnly && !rosterTeam.isAutoSynced && (
                               <label
                                 title="Upload / Replace player photo"
-                                className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#0B0F19] hover:bg-sky-600 border border-slate-600 text-sky-300 hover:text-white flex items-center justify-center cursor-pointer shadow"
+                                className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#0B0F17] hover:bg-sky-600 border border-white/20 text-sky-300 hover:text-white flex items-center justify-center cursor-pointer shadow"
                               >
                                 {isUploadingThis ? (
                                   <Loader2 className="w-2.5 h-2.5 animate-spin" />
@@ -1773,14 +1785,14 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                             )}
                           </div>
 
-                          <div className="min-w-0 space-y-0.5">
+                          <div className="min-w-0 space-y-0.5 flex-1">
                             <div className="font-bold text-white flex flex-wrap items-center gap-1.5">
                               <span className={status === 'REJECTED' ? 'line-through text-slate-400' : ''}>
                                 {pl.fullName}
                               </span>
                               {pl.gender && (
                                 <span
-                                  className={`px-1.5 py-0.5 rounded text-[9px] font-black border ${
+                                  className={`px-1.5 py-0.5 rounded-md text-[9px] font-black border ${
                                     pl.gender === 'FEMALE'
                                       ? 'bg-pink-500/20 text-pink-300 border-pink-500/40'
                                       : 'bg-sky-500/15 text-sky-300 border-sky-500/35'
@@ -1790,21 +1802,21 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                                 </span>
                               )}
                               {(pl.dateOfBirth || pl.birthYear) && (
-                                <span className="px-1.5 py-0.5 rounded bg-[#111827] border border-[#1E293B] font-mono text-[10px] font-black text-[#38BDF8]">
+                                <span className="px-1.5 py-0.5 rounded-md bg-white/[0.05] border border-white/10 font-mono text-[10px] font-black text-[#38BDF8]">
                                   {pl.dateOfBirth || pl.birthYear}
                                 </span>
                               )}
                               {pl.level && (
-                                <span className="px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/35 text-[9px] font-black uppercase">
+                                <span className="px-1.5 py-0.5 rounded-md bg-purple-500/15 text-purple-300 border border-purple-500/35 text-[9px] font-black uppercase">
                                   {pl.level}
                                 </span>
                               )}
                               {pl.isCaptain && (
-                                <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[9px] font-black">
+                                <span className="px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[9px] font-black">
                                   CAPTAIN
                                 </span>
                               )}
-                              <span className={`px-1.5 py-0.5 rounded text-[9px] font-black border ${statusBadgeClass}`}>
+                              <span className={`px-1.5 py-0.5 rounded-md text-[9px] font-black border ${statusBadgeClass}`}>
                                 {status}
                               </span>
                             </div>
@@ -1816,15 +1828,12 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                               {pl.spikeTouch ? <span>· Spike {pl.spikeTouch}cm</span> : null}
                               {pl.blockTouch ? <span>· Block {pl.blockTouch}cm</span> : null}
                               {pl.instagram && <span className="text-pink-300">· IG: {pl.instagram}</span>}
-                              {canManageFinance && pl.phone && <span className="font-mono text-slate-300">· {pl.phone}</span>}
-                              {canManageFinance && pl.email && <span className="text-slate-300">· {pl.email}</span>}
-                              {canManageFinance && pl.guardianPhone && <span className="font-mono text-amber-300/90">· SOS: {pl.guardianPhone}</span>}
                               {!readOnly && !rosterTeam.isAutoSynced && pl.avatarUrl && (
                                 <button
                                   type="button"
                                   disabled={isUploadingThis}
                                   onClick={() => handleClearPlayerAvatar(pl)}
-                                  className="text-[10px] text-slate-500 hover:text-red-300 underline cursor-pointer ml-1"
+                                  className="text-[10px] text-slate-500 hover:text-rose-300 underline cursor-pointer ml-1"
                                 >
                                   remove photo
                                 </button>
@@ -1842,7 +1851,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                               </div>
                             )}
                             {pl.rejectionReason && status !== 'VERIFIED' && (
-                              <p className="text-[11px] text-red-300 italic">
+                              <p className="text-[11px] text-rose-300 italic">
                                 Reason: {pl.rejectionReason}
                               </p>
                             )}
@@ -1850,133 +1859,179 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                         </div>
 
                         {!readOnly && !rosterTeam.isAutoSynced && (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {status !== 'VERIFIED' && (
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {canManageFinance && onOpenApprovalEmailPreview && status === 'VERIFIED' && pl.email && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onOpenApprovalEmailPreview({
+                                    teamId: pl.teamId,
+                                    playerId: pl.id,
+                                    banner: `Xem trước email Kết quả duyệt gửi tới ${pl.fullName} (${pl.email}):`,
+                                  })
+                                }
+                                className={`h-8 px-2.5 rounded-xl bg-sky-500/12 hover:bg-sky-500/20 border border-sky-400/30 text-sky-200 font-bold text-[10px] inline-flex items-center gap-1 cursor-pointer ${MODAL_FOCUS_CLS}`}
+                                title="Xem trước & gửi email kết quả duyệt cho VĐV này"
+                              >
+                                <Mail className="w-3.5 h-3.5" />
+                                <span className="hidden sm:inline">Mail duyệt</span>
+                              </button>
+                            )}
                             <button
                               type="button"
-                              disabled={busyId === pl.id}
-                              onClick={() => handleApprovePlayer(pl)}
-                              className="px-2 py-1 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white font-bold text-[10px] inline-flex items-center gap-1 cursor-pointer"
-                              title="Approve athlete as VERIFIED"
+                              onClick={() => startEditPlayer(pl)}
+                              className={`w-8 h-8 flex items-center justify-center text-sky-300 hover:text-white ${MODAL_GLASS_BTN_CLS}`}
+                              title="Edit athlete info & photo"
                             >
-                              <UserCheck className="w-3 h-3" />
-                              <span>Approve</span>
+                              <Edit3 className="w-3.5 h-3.5" />
                             </button>
-                          )}
-                          {canManageFinance && onOpenApprovalEmailPreview && status === 'VERIFIED' && pl.email && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeletePlayer(pl.id)}
+                              className={`w-8 h-8 flex items-center justify-center text-slate-400 hover:text-rose-300 hover:border-rose-500/30 hover:bg-rose-500/15 ${MODAL_GLASS_BTN_CLS}`}
+                              title="Delete athlete"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Hàng 2 (Moderation) & Hàng 3 (Awards): tách tầng trên mobile, gọn 1 hàng trên desktop */}
+                      {!readOnly && !rosterTeam.isAutoSynced && (
+                        <div className="space-y-2 md:space-y-0 md:flex md:items-center md:justify-between md:gap-3">
+                          {/* Hàng 2: Nút duyệt Reserve | Flag | Reject (+ Approve nếu chưa VERIFIED) */}
+                          <div
+                            className={`grid ${
+                              status === 'VERIFIED' || status === 'RESERVE'
+                                ? 'grid-cols-3'
+                                : 'grid-cols-2 sm:grid-cols-4'
+                            } gap-2 md:flex md:items-center md:gap-1.5`}
+                          >
+                            {status !== 'VERIFIED' && (
+                              <button
+                                type="button"
+                                disabled={busyId === pl.id}
+                                onClick={() => handleApprovePlayer(pl)}
+                                className={`min-h-[34px] md:min-h-0 px-2.5 py-1.5 md:py-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 font-bold text-[11px] md:text-[10px] inline-flex items-center justify-center gap-1 cursor-pointer ${MODAL_FOCUS_CLS}`}
+                                title="Approve athlete as VERIFIED"
+                              >
+                                <UserCheck className="w-3.5 h-3.5" />
+                                <span>Approve</span>
+                              </button>
+                            )}
+                            {status !== 'RESERVE' && (
+                              <button
+                                type="button"
+                                disabled={busyId === pl.id}
+                                onClick={async () => {
+                                  setBusyId(pl.id);
+                                  try {
+                                    await tournamentService.updatePlayer(tournament.id, pl.id, {
+                                      eligibilityStatus: 'RESERVE',
+                                    });
+                                    await onRefresh();
+                                    notify(`Marked ${pl.fullName} as RESERVE.`);
+                                  } catch (err: any) {
+                                    notify(err?.message || 'Unable to set RESERVE status.');
+                                  } finally {
+                                    setBusyId(null);
+                                  }
+                                }}
+                                className={`min-h-[34px] md:min-h-0 px-2.5 py-1.5 md:py-1 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/35 text-purple-200 font-bold text-[11px] md:text-[10px] inline-flex items-center justify-center gap-1 cursor-pointer ${MODAL_FOCUS_CLS}`}
+                                title="Set athlete as Reserve / Substitute"
+                              >
+                                <span>Reserve</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingPlayerId(null);
+                                setModeratingPlayerId(isModeratingThis && moderationStatus === 'FLAGGED' ? null : pl.id);
+                                setModerationStatus('FLAGGED');
+                                setModerationReason(pl.rejectionReason || '');
+                              }}
+                              className={`min-h-[34px] md:min-h-0 px-2.5 py-1.5 md:py-1 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 font-bold text-[11px] md:text-[10px] inline-flex items-center justify-center gap-1 cursor-pointer ${MODAL_FOCUS_CLS}`}
+                              title="Flag athlete for review"
+                            >
+                              <Flag className="w-3 h-3" />
+                              <span>Flag</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingPlayerId(null);
+                                setModeratingPlayerId(isModeratingThis && moderationStatus === 'REJECTED' ? null : pl.id);
+                                setModerationStatus('REJECTED');
+                                setModerationReason(pl.rejectionReason || '');
+                              }}
+                              className={`min-h-[34px] md:min-h-0 px-2.5 py-1.5 md:py-1 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 font-bold text-[11px] md:text-[10px] inline-flex items-center justify-center gap-1 cursor-pointer ${MODAL_FOCUS_CLS}`}
+                              title="Reject athlete (hides from public roster)"
+                            >
+                              <XCircle className="w-3 h-3" />
+                              <span>Reject</span>
+                            </button>
+                          </div>
+
+                          {/* Hàng 3: Giải thưởng MVP / OH / MB / OP / S / L (ẩn/mở gọn trên mobile + cuộn ngang mượt) */}
+                          <div className="space-y-1.5 md:space-y-0">
                             <button
                               type="button"
                               onClick={() =>
-                                onOpenApprovalEmailPreview({
-                                  teamId: pl.teamId,
-                                  playerId: pl.id,
-                                  banner: `Xem trước email Kết quả duyệt gửi tới ${pl.fullName} (${pl.email}):`,
-                                })
+                                setOpenAwardsPlayerId((prev) => (prev === pl.id ? null : pl.id))
                               }
-                              className="px-2 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 font-bold text-[10px] inline-flex items-center gap-1 cursor-pointer"
-                              title="Xem trước & gửi email kết quả duyệt cho VĐV này"
+                              className={`md:hidden inline-flex items-center gap-1.5 px-2.5 py-1 text-[10.5px] font-bold ${
+                                pl.awards.length > 0
+                                  ? 'rounded-xl bg-[#FACC15]/15 border border-[#FACC15]/40 text-[#FACC15]'
+                                  : `text-slate-300 ${MODAL_GLASS_BTN_CLS}`
+                              }`}
                             >
-                              <Mail className="w-3 h-3" />
-                              <span>Mail duyệt</span>
-                            </button>
-                          )}
-                          {status !== 'RESERVE' && (
-                            <button
-                              type="button"
-                              disabled={busyId === pl.id}
-                              onClick={async () => {
-                                setBusyId(pl.id);
-                                try {
-                                  await tournamentService.updatePlayer(tournament.id, pl.id, {
-                                    eligibilityStatus: 'RESERVE',
-                                  });
-                                  await onRefresh();
-                                  notify(`Marked ${pl.fullName} as RESERVE.`);
-                                } catch (err: any) {
-                                  notify(err?.message || 'Unable to set RESERVE status.');
-                                } finally {
-                                  setBusyId(null);
-                                }
-                              }}
-                              className="px-2 py-1 rounded-lg bg-purple-950/70 hover:bg-purple-900/70 border border-purple-700/60 text-purple-200 font-bold text-[10px] inline-flex items-center gap-1 cursor-pointer"
-                              title="Set athlete as Reserve / Substitute"
-                            >
-                              <span>Reserve</span>
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingPlayerId(null);
-                              setModeratingPlayerId(isModeratingThis && moderationStatus === 'FLAGGED' ? null : pl.id);
-                              setModerationStatus('FLAGGED');
-                              setModerationReason(pl.rejectionReason || '');
-                            }}
-                            className="px-2 py-1 rounded-lg bg-amber-950/60 hover:bg-amber-900/70 border border-amber-700/50 text-amber-300 font-bold text-[10px] inline-flex items-center gap-1 cursor-pointer"
-                            title="Flag athlete for review"
-                          >
-                            <Flag className="w-3 h-3" />
-                            <span>Flag</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingPlayerId(null);
-                              setModeratingPlayerId(isModeratingThis && moderationStatus === 'REJECTED' ? null : pl.id);
-                              setModerationStatus('REJECTED');
-                              setModerationReason(pl.rejectionReason || '');
-                            }}
-                            className="px-2 py-1 rounded-lg bg-red-950/70 hover:bg-red-900/70 border border-red-700/60 text-red-300 font-bold text-[10px] inline-flex items-center gap-1 cursor-pointer"
-                            title="Reject athlete (hides from public roster)"
-                          >
-                            <XCircle className="w-3 h-3" />
-                            <span>Reject</span>
-                          </button>
-
-                          {AWARDS.map(({ code, short }) => {
-                            const active = pl.awards.includes(code);
-                            return (
-                              <button
-                                key={code}
-                                type="button"
-                                onClick={() => handleToggleAward(pl, code)}
-                                className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer ${
-                                  active
-                                    ? 'bg-[#FACC15]/20 text-[#FACC15] border-[#FACC15]/50'
-                                    : 'bg-[#111827] text-slate-500 border-[#1E293B] hover:text-slate-300'
+                              <Award className="w-3 h-3 text-[#FACC15]" />
+                              <span>
+                                Awards{pl.awards.length > 0 ? ` (${pl.awards.length})` : ''}
+                              </span>
+                              <ChevronDown
+                                className={`w-3 h-3 transition-transform ${
+                                  openAwardsPlayerId === pl.id ? 'rotate-180' : ''
                                 }`}
-                                title={TOURNAMENT_AWARD_LABELS[code]}
-                              >
-                                {short}
-                              </button>
-                            );
-                          })}
-                          <button
-                            type="button"
-                            onClick={() => startEditPlayer(pl)}
-                            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 hover:text-white cursor-pointer ml-1"
-                            title="Edit athlete info & photo"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeletePlayer(pl.id)}
-                            className="p-1.5 rounded-lg bg-slate-800 hover:bg-red-950 text-slate-400 hover:text-red-300 cursor-pointer"
-                            title="Delete athlete"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                              />
+                            </button>
+
+                            <div
+                              className={`${
+                                isAwardsExpanded ? 'flex' : 'hidden'
+                              } md:flex items-center gap-1.5 overflow-x-auto no-scrollbar`}
+                            >
+                              {AWARDS.map(({ code, short }) => {
+                                const active = pl.awards.includes(code);
+                                return (
+                                  <button
+                                    key={code}
+                                    type="button"
+                                    onClick={() => handleToggleAward(pl, code)}
+                                    className={`shrink-0 px-2.5 py-1.5 md:px-2 md:py-1 rounded-xl text-[10.5px] md:text-[10px] font-bold border transition-colors cursor-pointer ${MODAL_FOCUS_CLS} ${
+                                      active
+                                        ? 'bg-[#FACC15]/20 text-[#FACC15] border-[#FACC15]/50'
+                                        : 'bg-white/[0.04] text-slate-400 border-white/10 hover:text-white hover:bg-white/[0.08]'
+                                    }`}
+                                    title={TOURNAMENT_AWARD_LABELS[code]}
+                                  >
+                                    {short}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
                         </div>
-                        )}
-                      </div>
+                      )}
 
                       {isModeratingThis && (
                         <form
                           onSubmit={(e) => handleSubmitModeration(e, pl)}
-                          className="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-[#111827] border border-red-800/50"
+                          className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-white/[0.04] border border-rose-500/35"
                         >
-                          <span className="text-[10px] font-black uppercase text-amber-300 px-1.5">
+                          <span className="text-[10px] font-black uppercase text-amber-300 px-1">
                             {moderationStatus === 'REJECTED' ? 'Reject Athlete:' : 'Flag for Review:'}
                           </span>
                           <input
@@ -1985,19 +2040,19 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                             value={moderationReason}
                             onChange={(e) => setModerationReason(e.target.value)}
                             placeholder="Reason (e.g. Vi phạm điều lệ: VĐV chuyên nghiệp tuyến 1)"
-                            className="flex-1 min-w-[220px] px-3 py-1.5 rounded-lg bg-[#0B0F19] border border-[#1E293B] text-white"
+                            className={`flex-1 min-w-[200px] px-3 py-1.5 ${MODAL_INPUT_CLS}`}
                           />
                           <button
                             type="button"
                             onClick={() => setModeratingPlayerId(null)}
-                            className="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold cursor-pointer"
+                            className={`px-3 py-1.5 text-slate-200 font-bold ${MODAL_GLASS_BTN_CLS}`}
                           >
                             Cancel
                           </button>
                           <button
                             type="submit"
                             disabled={busyId === pl.id}
-                            className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold cursor-pointer"
+                            className={`px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#EA580C] to-[#DC2626] hover:brightness-110 text-white font-bold cursor-pointer ${MODAL_FOCUS_CLS}`}
                           >
                             Confirm {moderationStatus}
                           </button>
@@ -2008,6 +2063,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                 })}
               </div>
             )}
+            </div>
           </div>
         </div>
       )}

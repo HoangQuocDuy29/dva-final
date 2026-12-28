@@ -27,6 +27,10 @@ import {
   COURT_DEFAULT_MAPS_URL,
   COURT_GATE_IMAGE,
   generateGuestSessionTransferDescription,
+  getAdminEmail,
+  getResendApiKey,
+  getResendClient,
+  getSenderEmail,
   GuestSessionEmailPayload,
   sendAdminNotification,
   sendBookingConfirmationEmail,
@@ -36,6 +40,7 @@ import {
   sendTrainingFullSlotRejectionEmail,
   sendTrainingRegistrationEmail,
 } from '../../utils/email.service';
+import { buildBookingApprovedEmail } from '../../../src/shared/bookingConfirmEmail';
 import {
   buildShopOrderSheetPayload,
   dispatchGoogleSheetsWebhookAsync,
@@ -746,6 +751,52 @@ export async function deleteBooking(id: string) {
     invalidateCache('bookings');
   }
   return { success: true, message: 'Booking deleted' };
+}
+
+export async function sendApprovedBookingEmail(
+  id: string,
+  payload: { recipientEmail: string; customerName?: string; isPaid: boolean; customNote?: string }
+) {
+  let booking = await prisma.booking.findUnique({ where: { id }, include: { court: true } });
+  if (!booking) throw new HttpError(404, 'Booking not found');
+
+  const cleanEmail = payload.recipientEmail.trim().toLowerCase();
+  if (cleanEmail && cleanEmail !== (booking.customerEmail || '').trim().toLowerCase()) {
+    booking = await prisma.booking.update({ where: { id }, data: { customerEmail: cleanEmail }, include: { court: true } });
+    invalidateCache('bookings');
+  }
+
+  const dto = toBookingDto(booking);
+  const { subject, html } = buildBookingApprovedEmail({
+    bookingCode: dto.bookingCode,
+    customerName: payload.customerName?.trim() || dto.customerName,
+    customerPhone: dto.customerPhone,
+    recipientEmail: cleanEmail,
+    courtName: dto.courtName || booking.court?.name || 'BTL Thong Tin court',
+    subCourt: dto.subCourt,
+    bookingDate: dto.bookingDate,
+    startTime: dto.startTime,
+    endTime: dto.endTime,
+    totalHours: dto.totalHours,
+    addons: dto.addons,
+    totalPrice: dto.totalPrice,
+    isPaid: Boolean(payload.isPaid),
+    customNote: payload.customNote,
+    courtAddress: booking.court?.address || COURT_DEFAULT_ADDRESS,
+    mapsUrl: COURT_DEFAULT_MAPS_URL,
+  });
+
+  if (!getResendApiKey()) throw new HttpError(503, 'RESEND_API_KEY chưa được cấu hình trên máy chủ.');
+  const { data, error } = await getResendClient().emails.send({
+    from: getSenderEmail(),
+    to: cleanEmail,
+    subject,
+    html,
+    replyTo: getAdminEmail(),
+  });
+  if (error) throw new HttpError(502, error.message || 'Không thể gửi email qua Resend.');
+
+  return { success: true, emailId: data?.id, recipientEmail: cleanEmail, booking: dto };
 }
 
 // ============================================================================

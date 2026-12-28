@@ -249,6 +249,13 @@ export const BOOKING_STATUS_SCHEMA: Schema = {
   paymentStatus: E(PAYMENT_STATUSES),
 };
 
+export const BOOKING_CONFIRM_EMAIL_SCHEMA: Schema = {
+  recipientEmail: EM,
+  customerName: S(100, 1),
+  isPaid: B,
+  customNote: S(600),
+};
+
 export const BOOKING_UPDATE_SCHEMA: Schema = {
   courtId: S(50, 1),
   subCourt: S(50),

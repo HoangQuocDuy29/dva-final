@@ -16,6 +16,7 @@ import {
 import { applyPublicCacheHeaders } from '../../utils/cache';
 import { sanitize } from '../../utils/validation';
 import {
+  BOOKING_CONFIRM_EMAIL_SCHEMA,
   BOOKING_CREATE_SCHEMA,
   BOOKING_STATUS_SCHEMA,
   BOOKING_UPDATE_SCHEMA,
@@ -61,6 +62,7 @@ import {
   registerTraining,
   getPublicRefundRequestInfo,
   markTrainingRegistrationRefundCompleted,
+  sendApprovedBookingEmail,
   sendTrainingRegistrationCourtGuide,
   sendTrainingRegistrationFullSlotRejection,
   submitPublicRefundRequest,
@@ -237,6 +239,25 @@ bookingsRouter.delete(
   requireSuperAdmin,
   ah(async (req, res) => {
     const result = await deleteBooking(req.params.id);
+    res.json(result);
+  })
+);
+
+bookingsRouter.post(
+  '/bookings/:id/send-confirmation-email',
+  requireSuperAdmin,
+  ah(async (req, res) => {
+    const { recipientEmail, customerName, isPaid, customNote } = sanitize(
+      req.body ?? {},
+      BOOKING_CONFIRM_EMAIL_SCHEMA,
+      { required: ['recipientEmail', 'isPaid'] }
+    );
+    const result = await sendApprovedBookingEmail(req.params.id, {
+      recipientEmail,
+      customerName,
+      isPaid,
+      customNote,
+    });
     res.json(result);
   })
 );

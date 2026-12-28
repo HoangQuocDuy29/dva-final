@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
-import { Calendar, Plus, Edit3, Trash2 } from 'lucide-react';
+import { Calendar, Plus, Edit3, Trash2, Mail } from 'lucide-react';
 import { Booking } from '../../../types';
 import { bookingService } from '../../../services/api';
 import { Pagination } from '../../../components/common/Pagination';
 import { useAdminDashboard } from '../context/AdminDashboardContext';
 import { BookingFormModal } from '../components/bookings/BookingFormModal';
+import { BookingConfirmEmailModal } from '../components/bookings/BookingConfirmEmailModal';
 import { SlowServerPill } from '../../../components/common/GlassLoading';
 
 const BOOKINGS_PAGE_SIZE = 10;
 
 export const BookingsTab: React.FC = () => {
   const {
+    isSuperAdmin,
     setActiveModule,
     setFeedback,
     data: { bookings, courtsList, loadedScopes },
@@ -24,6 +26,7 @@ export const BookingsTab: React.FC = () => {
 
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
+  const [emailModalBooking, setEmailModalBooking] = useState<Booking | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [bookingForm, setBookingForm] = useState<Partial<Booking>>({
     customerName: '',
@@ -318,6 +321,16 @@ export const BookingsTab: React.FC = () => {
                           </button>
                         </>
                       )}
+                      {isSuperAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => setEmailModalBooking(b)}
+                          className="w-8 h-8 rounded-full bg-white/[0.05] border border-white/12 flex items-center justify-center text-slate-300 hover:bg-sky-500/15 hover:border-sky-500/35 hover:text-sky-300 cursor-pointer transition-colors duration-150 shrink-0"
+                          title="Gửi email xác nhận đặt sân"
+                        >
+                          <Mail className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
@@ -369,6 +382,25 @@ export const BookingsTab: React.FC = () => {
           setEditingBooking(null);
         }}
       />
+
+      {isSuperAdmin && (
+        <BookingConfirmEmailModal
+          booking={emailModalBooking}
+          courtsList={courtsList}
+          onClose={() => setEmailModalBooking(null)}
+          onSent={(updatedBooking, recipientEmail) => {
+            setBookings((prev) =>
+              prev.map((item) =>
+                item.id === updatedBooking.id ? { ...item, ...updatedBooking } : item
+              )
+            );
+            setFeedback(
+              `Đã gửi email xác nhận đặt sân (${updatedBooking.bookingCode}) tới ${recipientEmail}!`
+            );
+            setTimeout(() => setFeedback(null), 4000);
+          }}
+        />
+      )}
     </>
   );
 };

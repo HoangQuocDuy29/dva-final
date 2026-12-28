@@ -1,6 +1,8 @@
-import React, { useId } from 'react';
+import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle } from 'lucide-react';
+import { PolicyModal } from './PolicyModal';
+import { PolicyKey } from './policies/PolicyContent';
 
 interface TermsConsentCheckboxProps {
   checked: boolean;
@@ -10,8 +12,8 @@ interface TermsConsentCheckboxProps {
   className?: string;
 }
 
-const LINK_CLS =
-  'text-orange-400 hover:text-orange-300 font-semibold underline decoration-orange-400/50 underline-offset-2 transition-colors';
+const LINK_BTN_CLS =
+  'inline p-0 m-0 bg-transparent border-0 text-left font-semibold text-orange-400 hover:text-orange-300 underline decoration-orange-400/50 underline-offset-2 transition-colors cursor-pointer';
 
 export const TermsConsentCheckbox: React.FC<TermsConsentCheckboxProps> = ({
   checked,
@@ -21,6 +23,7 @@ export const TermsConsentCheckbox: React.FC<TermsConsentCheckboxProps> = ({
   className = '',
 }) => {
   const id = useId();
+  const [activePolicy, setActivePolicy] = useState<PolicyKey | null>(null);
   const { i18n } = useTranslation('common');
   const resolvedLang: 'en' | 'vi' =
     lang ?? (i18n.language?.toLowerCase().startsWith('vi') ? 'vi' : 'en');
@@ -28,7 +31,11 @@ export const TermsConsentCheckbox: React.FC<TermsConsentCheckboxProps> = ({
   const hasError = Boolean(error) && !checked;
   const errorText = typeof error === 'string' && error.trim() ? error : t('termsConsent.required');
 
-  const stop = (e: React.MouseEvent) => e.stopPropagation();
+  const openPolicy = (policy: PolicyKey) => (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setActivePolicy(policy);
+  };
 
   return (
     <div className={`space-y-1.5 ${className}`}>
@@ -46,28 +53,44 @@ export const TermsConsentCheckbox: React.FC<TermsConsentCheckboxProps> = ({
           onChange={(e) => onChange(e.target.checked)}
           className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#F97316] cursor-pointer"
         />
-        <label htmlFor={id} className="text-[11px] sm:text-xs text-slate-300 leading-relaxed cursor-pointer select-none">
-          {t('termsConsent.prefix')}
-          <a href="/policies/terms" target="_blank" rel="noopener noreferrer" onClick={stop} className={LINK_CLS}>
+        <div className="text-[11px] sm:text-xs text-slate-300 leading-relaxed select-none">
+          <label htmlFor={id} className="cursor-pointer">
+            {t('termsConsent.prefix')}
+          </label>
+          <button type="button" onClick={openPolicy('terms')} className={LINK_BTN_CLS}>
             {t('termsConsent.terms')}
-          </a>
-          {t('termsConsent.comma')}
-          <a href="/policies/privacy" target="_blank" rel="noopener noreferrer" onClick={stop} className={LINK_CLS}>
+          </button>
+          <label htmlFor={id} className="cursor-pointer">
+            {t('termsConsent.comma')}
+          </label>
+          <button type="button" onClick={openPolicy('privacy')} className={LINK_BTN_CLS}>
             {t('termsConsent.privacy')}
-          </a>
-          {t('termsConsent.and')}
-          <a href="/policies/refund" target="_blank" rel="noopener noreferrer" onClick={stop} className={LINK_CLS}>
+          </button>
+          <label htmlFor={id} className="cursor-pointer">
+            {t('termsConsent.and')}
+          </label>
+          <button type="button" onClick={openPolicy('refund')} className={LINK_BTN_CLS}>
             {t('termsConsent.refund')}
-          </a>
-          {t('termsConsent.suffix')}
-        </label>
+          </button>
+          <label htmlFor={id} className="cursor-pointer">
+            {t('termsConsent.suffix')}
+          </label>
+        </div>
       </div>
+
       {hasError && (
         <p role="alert" className="text-[11px] font-semibold text-orange-400 flex items-center gap-1.5 px-1">
           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
           <span>{errorText}</span>
         </p>
       )}
+
+      <PolicyModal
+        activePolicy={activePolicy}
+        onClose={() => setActivePolicy(null)}
+        onSelectPolicy={setActivePolicy}
+        initialLang={resolvedLang}
+      />
     </div>
   );
 };
