@@ -105,7 +105,7 @@ export const StaffProfileModal: React.FC<StaffProfileModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-in fade-in"
+      className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-in fade-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="staff-profile-modal-title"

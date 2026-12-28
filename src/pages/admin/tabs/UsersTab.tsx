@@ -332,6 +332,7 @@ export const UsersTab: React.FC = () => {
   const isInitialUsersLoading = isLoadingUsers && !hasLoadedUsers;
 
   return (
+    <>
     <div className="dva-glass-panel rounded-3xl p-4 sm:p-6 shadow-xl space-y-6 dva-content-reveal">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
         <div>
@@ -687,6 +688,7 @@ export const UsersTab: React.FC = () => {
         onPageChange={setCurrentPage}
         itemLabel="accounts"
       />
+    </div>
 
       <CreateUserModal
         isOpen={isUserModalOpen}
@@ -715,6 +717,6 @@ export const UsersTab: React.FC = () => {
         error={resetPasswordError}
         setError={setResetPasswordError}
       />
-    </div>
+    </>
   );
 };

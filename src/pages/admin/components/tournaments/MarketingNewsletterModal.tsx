@@ -62,7 +62,7 @@ export const MarketingNewsletterModal: React.FC<MarketingNewsletterModalProps> =
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#07090E]/85 backdrop-blur-xl"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[#07090E]/85 backdrop-blur-xl"
       onClick={() => !sending && onClose()}
     >
       <div

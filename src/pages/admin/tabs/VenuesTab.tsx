@@ -1231,7 +1231,7 @@ export const VenuesTab: React.FC = () => {
 
       {/* SINGLE SHARED DRY MODAL (VENUE / CLUB / SESSION / CAPTAIN) */}
       {modal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm" role="dialog" aria-modal="true">
           <div className="dva-glass-modal w-full max-w-full sm:max-w-xl max-h-[90dvh] overflow-y-auto no-scrollbar">
             <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-3.5 bg-[#0B0D12]/80 backdrop-blur-2xl border-b border-white/10">
               <h3 className="font-heading font-black text-base text-white truncate pr-2">

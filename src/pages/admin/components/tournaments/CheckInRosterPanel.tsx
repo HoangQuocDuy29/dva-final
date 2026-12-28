@@ -951,7 +951,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
 
       {/* Manual Resend Email Confirmation Modal (ZERO auto-send; Spatial Glassmorphism + Live Preview) */}
       {mailModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#05070B]/80 backdrop-blur-md" onClick={() => !sendingMail && setMailModal(null)}>
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-[#05070B]/80 backdrop-blur-md" onClick={() => !sendingMail && setMailModal(null)}>
           <div className="dva-glass-modal w-full max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden text-white" onClick={(e) => e.stopPropagation()}>
             <div className="px-5 py-3.5 border-b border-white/10 bg-white/[0.03] flex items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
@@ -1092,7 +1092,7 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
       {/* Inline VietQR Collection Modal */}
       {qrTarget && qrPayload && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80"
           onClick={() => setQrTarget(null)}
         >
           <div
@@ -1180,8 +1180,8 @@ export const CheckInRosterPanel: React.FC<CheckInRosterPanelProps> = ({
         </div>
       )}
       {editTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75" onClick={() => !savingEdit && setEditTarget(null)}>
-          <form onSubmit={handleSaveEdit} onClick={(e) => e.stopPropagation()} className="w-[92vw] max-w-lg max-h-[90vh] overflow-y-auto bg-[#0B0E14]/90 backdrop-blur-md border border-white/[0.12] rounded-2xl shadow-2xl text-white">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/75" onClick={() => !savingEdit && setEditTarget(null)}>
+          <form onSubmit={handleSaveEdit} onClick={(e) => e.stopPropagation()} className="w-[92vw] max-w-lg max-h-[90dvh] overflow-y-auto bg-[#0B0E14]/90 backdrop-blur-md border border-white/[0.12] rounded-2xl shadow-2xl text-white pb-[env(safe-area-inset-bottom)]">
             <div className="px-5 py-3.5 border-b border-white/10 flex items-center justify-between gap-2">
               <h4 className="font-heading font-black text-sm flex items-center gap-2">
                 <Pencil className="w-4 h-4 text-[#F97316]" />

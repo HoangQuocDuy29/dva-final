@@ -39,7 +39,7 @@ export const PlayerFormModal: React.FC<PlayerFormModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in">
       <div className="dva-glass-modal w-full max-w-full sm:max-w-lg md:max-w-2xl p-4 sm:p-6 shadow-[0_24px_64px_rgba(0,0,0,0.8)] text-white space-y-4 max-h-[90dvh] overflow-y-auto no-scrollbar">
         <div className="flex justify-between items-center border-b border-white/10 pb-3">
           <h3 className="font-heading font-black text-base">

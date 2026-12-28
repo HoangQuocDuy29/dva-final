@@ -993,7 +993,7 @@ export const ApplicationsTab: React.FC = () => {
       {levelToast && (
         <div
           role="status"
-          className={`fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-2xl border shadow-xl text-xs font-bold flex items-center gap-2 animate-in fade-in ${
+          className={`fixed bottom-20 lg:bottom-5 right-3 sm:right-5 z-[70] px-4 py-2.5 rounded-2xl border shadow-xl text-xs font-bold flex items-center gap-2 animate-in fade-in ${
             levelToast.type === 'success'
               ? 'bg-emerald-950/95 border-emerald-500/70 text-emerald-200'
               : 'bg-red-950/95 border-red-500/70 text-red-200'

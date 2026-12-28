@@ -393,7 +393,7 @@ export const OfficialsPanel: React.FC<OfficialsPanelProps> = ({
       {/* Edit Official Modal */}
       {!readOnly && editingOfficial && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={closeEditModal}
         >
           <div

@@ -384,7 +384,7 @@ export const AdminHeader: React.FC = () => {
       {/* Quick Search Modal Overlay (Desktop ⌘K & Mobile) */}
       {isSearchOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#0B0D12]/80 backdrop-blur-xl p-4 sm:pt-24 flex items-start justify-center"
+          className="fixed inset-0 z-[60] bg-[#0B0D12]/80 backdrop-blur-xl p-4 sm:pt-24 flex items-start justify-center"
           role="dialog"
           aria-modal="true"
           aria-label="Quick search"

@@ -458,7 +458,7 @@ export const RegistrationDetailModal: React.FC<RegistrationDetailModalProps> = (
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 animate-in fade-in"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/75 animate-in fade-in"
       onClick={() => {
         if (!saving) onClose();
       }}

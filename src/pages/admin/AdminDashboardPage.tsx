@@ -100,7 +100,7 @@ const AdminDashboardShell: React.FC = () => {
   const hasVisitedVenues = visitedModules.has('VENUES') || visitedModules.has('CAPTAIN_PROFILE');
 
   return (
-    <div className="dva-dashboard-shell relative h-[100dvh] bg-[#0B0D12] text-white flex overflow-hidden">
+    <div className="dva-dashboard-shell relative isolate h-[100dvh] bg-[#0B0D12] text-white flex overflow-hidden">
       {/* Warm Dark Ambient Mesh Lighting Layer (Zero-blur radial-gradient equivalent for mobile GPU smoothness) */}
       <div
         className="pointer-events-none fixed inset-0 z-0 bg-[#0B0D12]"
@@ -119,13 +119,13 @@ const AdminDashboardShell: React.FC = () => {
 
       <div
         ref={mainScrollRef}
-        className="relative z-10 flex-1 min-w-0 h-[100dvh] overflow-y-auto overflow-x-hidden no-scrollbar flex flex-col"
+        className="relative flex-1 min-w-0 h-[100dvh] overflow-y-auto overflow-x-hidden no-scrollbar flex flex-col"
       >
         {/* Top Floating Glass Bar */}
         <AdminHeader />
 
         {/* Main Workspace Body */}
-        <main className="flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 pt-4 pb-28 md:pb-10 space-y-6">
+        <main className="flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-10 space-y-6">
           {/* Notification feedback */}
           <FeedbackBanner />
 

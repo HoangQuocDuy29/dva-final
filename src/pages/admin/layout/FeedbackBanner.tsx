@@ -11,7 +11,7 @@ export const FeedbackBanner: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-5 right-5 z-[60] max-w-md bg-emerald-950/95 backdrop-blur-md border border-emerald-500/80 text-emerald-100 px-4 py-3 rounded-2xl text-xs font-semibold flex items-center gap-2.5 shadow-2xl shadow-black/70 animate-in fade-in slide-in-from-bottom-2"
+      className="fixed bottom-20 lg:bottom-5 right-3 sm:right-5 z-[70] max-w-[calc(100vw-1.5rem)] sm:max-w-md bg-emerald-950/95 backdrop-blur-md border border-emerald-500/80 text-emerald-100 px-4 py-3 rounded-2xl text-xs font-semibold flex items-center gap-2.5 shadow-2xl shadow-black/70 animate-in fade-in slide-in-from-bottom-2"
     >
       <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
       <span className="leading-snug">{feedback}</span>

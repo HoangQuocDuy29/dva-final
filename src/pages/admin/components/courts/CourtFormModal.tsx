@@ -71,7 +71,7 @@ export const CourtFormModal: React.FC<CourtFormModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-in fade-in">
+    <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-in fade-in">
       <div className="dva-glass-modal w-full max-w-2xl md:max-w-3xl p-4 sm:p-6 space-y-5 max-h-[90dvh] overflow-y-auto no-scrollbar shadow-[0_24px_64px_rgba(0,0,0,0.8)]">
         <div className="flex items-start sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
           <div className="min-w-0">

@@ -104,6 +104,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
   const [editSets, setEditSets] = useState<TournamentSetScore[]>([
     { set: 1, home: 0, away: 0, isCompleted: false },
   ]);
+  const [activeScoreInput, setActiveScoreInput] = useState<{ key: string; value: string } | null>(null);
   const [showCheckinRoster, setShowCheckinRoster] = useState(true);
 
   // Quick Add Match (DVA_FOCUS / custom)
@@ -301,6 +302,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
     );
     setEditLineJudge1(match.lineJudgeNames?.[0] || '');
     setEditLineJudge2(match.lineJudgeNames?.[1] || '');
+    setActiveScoreInput(null);
     setEditSets(resolvedFormat === 'BO1_25' ? [initialSets[0]] : initialSets);
   };
 
@@ -331,7 +333,14 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
     );
   };
 
+  const handleScoreInputChange = (setIdx: number, setNum: number, side: 'home' | 'away', raw: string) => {
+    const cleaned = raw.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 3);
+    setActiveScoreInput({ key: `${setNum}-${side}`, value: cleaned });
+    updateSetPointValue(setIdx, side, cleaned === '' ? 0 : Number(cleaned));
+  };
+
   const stepPoint = (setIdx: number, side: 'home' | 'away', delta: number) => {
+    setActiveScoreInput(null);
     setEditSets((prev) =>
       prev.map((s, idx) => {
         if (idx !== setIdx) return s;
@@ -354,6 +363,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
     overrideSets?: TournamentSetScore[]
   ) => {
     if (!scoringMatch) return;
+    setActiveScoreInput(null);
     const normalizedCode = editMatchCode.trim().toUpperCase();
     if (!normalizedCode) {
       notify('Match Code cannot be empty.');
@@ -962,11 +972,11 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
 
       {/* Touch-Friendly Courtside Live Scorer Modal */}
       {!readOnly && scoringMatch && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/85 backdrop-blur-md">
-          <div className="w-full max-w-2xl bg-[#111827] border border-[#1E293B] rounded-3xl p-5 sm:p-6 text-white space-y-4 max-h-[92vh] overflow-y-auto no-scrollbar text-xs">
-            <div className="flex items-center justify-between border-b border-[#1E293B] pb-3">
-              <div>
-                <h4 className="font-heading font-black text-base">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-2.5 sm:p-4 bg-black/85 backdrop-blur-md">
+          <div className="w-full max-w-2xl bg-[#111827] border border-[#1E293B] rounded-3xl text-white max-h-[90dvh] flex flex-col overflow-hidden text-xs shadow-2xl">
+            <div className="shrink-0 flex items-center justify-between gap-3 border-b border-[#1E293B] px-4 pt-4 pb-3 sm:px-6 sm:pt-5">
+              <div className="min-w-0">
+                <h4 className="font-heading font-black text-sm sm:text-base">
                   Courtside Scorer · {editMatchCode.trim().toUpperCase() || scoringMatch.matchCode} ({scoringMatch.stage})
                 </h4>
                 <p className="text-[11px] text-slate-400">
@@ -976,11 +986,14 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setScoringMatch(null)}
-                className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center cursor-pointer"
+                aria-label="Close scorer modal"
+                className="w-8 h-8 shrink-0 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-4 py-4 sm:px-6 space-y-4">
 
             {/* Meta controls */}
             {refMode ? (
@@ -1228,7 +1241,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                           )}
                         </div>
 
-                        <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-2 sm:gap-4">
                           {/* Home stepper */}
                           <div className="flex items-center gap-1.5">
                             <button
@@ -1239,13 +1252,14 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                               <Minus className="w-4 h-4" />
                             </button>
                             <input
-                              type="number"
-                              min={0}
-                              value={s.home}
-                              onChange={(e) =>
-                                updateSetPointValue(idx, 'home', Number(e.target.value) || 0)
-                              }
-                              className="w-14 h-9 text-center font-mono font-black text-base rounded-xl bg-[#111827] border border-[#1E293B]"
+                              type="text"
+                              inputMode="numeric"
+                              pattern="[0-9]*"
+                              value={activeScoreInput?.key === `${s.set}-home` ? activeScoreInput.value : String(s.home)}
+                              onFocus={(e) => e.currentTarget.select()}
+                              onChange={(e) => handleScoreInputChange(idx, s.set, 'home', e.target.value)}
+                              onBlur={() => setActiveScoreInput((prev) => (prev?.key === `${s.set}-home` ? null : prev))}
+                              className="w-12 sm:w-14 h-9 text-center font-mono font-black text-base rounded-xl bg-[#111827] border border-[#1E293B]"
                             />
                             <button
                               type="button"
@@ -1268,13 +1282,14 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                               <Minus className="w-4 h-4" />
                             </button>
                             <input
-                              type="number"
-                              min={0}
-                              value={s.away}
-                              onChange={(e) =>
-                                updateSetPointValue(idx, 'away', Number(e.target.value) || 0)
-                              }
-                              className="w-14 h-9 text-center font-mono font-black text-base rounded-xl bg-[#111827] border border-[#1E293B]"
+                              type="text"
+                              inputMode="numeric"
+                              pattern="[0-9]*"
+                              value={activeScoreInput?.key === `${s.set}-away` ? activeScoreInput.value : String(s.away)}
+                              onFocus={(e) => e.currentTarget.select()}
+                              onChange={(e) => handleScoreInputChange(idx, s.set, 'away', e.target.value)}
+                              onBlur={() => setActiveScoreInput((prev) => (prev?.key === `${s.set}-away` ? null : prev))}
+                              className="w-12 sm:w-14 h-9 text-center font-mono font-black text-base rounded-xl bg-[#111827] border border-[#1E293B]"
                             />
                             <button
                               type="button"
@@ -1510,12 +1525,13 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                 <strong>Complete Match</strong> locks all sets and updates standings/knockout brackets.
               </span>
             </div>
+            </div>
 
-            <div className="pt-2 border-t border-[#1E293B] flex flex-wrap justify-end gap-2">
+            <div className="shrink-0 border-t border-[#1E293B] bg-[#111827] px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-5 flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setScoringMatch(null)}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-bold cursor-pointer"
+                className="flex-1 sm:flex-none px-3.5 sm:px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold cursor-pointer"
               >
                 Cancel
               </button>
@@ -1523,7 +1539,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                 type="button"
                 disabled={busyAction}
                 onClick={() => saveScore()}
-                className="px-4 py-2.5 rounded-xl bg-[#F97316] hover:bg-orange-500 text-white font-bold cursor-pointer"
+                className="flex-1 sm:flex-none px-3.5 sm:px-4 py-2.5 rounded-xl bg-[#F97316] hover:bg-orange-500 text-white font-bold cursor-pointer disabled:opacity-50"
               >
                 Save
               </button>
@@ -1531,7 +1547,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                 type="button"
                 disabled={busyAction}
                 onClick={() => saveScore('LIVE')}
-                className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold cursor-pointer"
+                className="flex-1 sm:flex-none px-3.5 sm:px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold cursor-pointer disabled:opacity-50"
               >
                 Save as LIVE
               </button>
@@ -1539,9 +1555,9 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                 type="button"
                 disabled={busyAction}
                 onClick={() => saveScore('COMPLETED')}
-                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                className="w-full sm:w-auto justify-center px-4 sm:px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
-                <CheckCircle2 className="w-4 h-4" />
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>Complete Match &amp; Advance</span>
               </button>
             </div>
@@ -1551,8 +1567,8 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
 
       {/* Quick Add Match Modal (DVA_FOCUS / Custom) */}
       {addMatchOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/85 backdrop-blur-sm">
-          <div className="w-full max-w-md bg-[#111827] border border-[#1E293B] rounded-3xl p-6 text-white space-y-4 text-xs">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 bg-black/85 backdrop-blur-sm">
+          <div className="w-full max-w-md bg-[#111827] border border-[#1E293B] rounded-3xl p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-white space-y-4 max-h-[90dvh] overflow-y-auto no-scrollbar text-xs">
             <div className="flex items-center justify-between border-b border-[#1E293B] pb-3">
               <h4 className="font-heading font-black text-base">Add Match</h4>
               <button

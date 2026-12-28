@@ -880,7 +880,7 @@ export const TournamentsTab: React.FC = () => {
       {/* Spatial Glassmorphism Hard Delete & Asset Purge Confirmation Modal */}
       {!readOnly && deleteTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#07090E]/85 backdrop-blur-xl"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[#07090E]/85 backdrop-blur-xl"
           onClick={() => !deleting && setDeleteTarget(null)}
         >
           <div

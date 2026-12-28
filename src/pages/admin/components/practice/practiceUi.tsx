@@ -172,8 +172,8 @@ export const ModalShell: React.FC<{
 }> = ({ open, ariaLabel, title, subtitle, maxWidthClass = 'max-w-xl', onClose, children }) => {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 overflow-y-auto" role="dialog" aria-modal="true" aria-label={ariaLabel}>
-      <div className={`dva-glass-modal w-full ${maxWidthClass} my-auto max-h-[92dvh] overflow-y-auto p-5 sm:p-6 space-y-4`}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/75 overflow-y-auto" role="dialog" aria-modal="true" aria-label={ariaLabel}>
+      <div className={`dva-glass-modal w-full ${maxWidthClass} my-auto max-h-[90dvh] overflow-y-auto p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4`}>
         <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3.5">
           <div className="min-w-0">
             <h3 className="text-base font-bold text-white flex items-center gap-2">{title}</h3>

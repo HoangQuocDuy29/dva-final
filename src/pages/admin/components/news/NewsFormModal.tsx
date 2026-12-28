@@ -85,7 +85,7 @@ export const NewsFormModal: React.FC<NewsFormModalProps> = ({
     NEWS_CATEGORIES.find((cat) => cat.id === newsCategory) || NEWS_CATEGORIES[0];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md animate-in fade-in">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md animate-in fade-in">
       <div className="w-[95%] sm:w-full max-w-xl md:max-w-2xl dva-glass-modal shadow-[0_24px_64px_rgba(0,0,0,0.8)] p-4 sm:p-6 text-white space-y-4 max-h-[90dvh] overflow-y-auto no-scrollbar">
         <div className="flex justify-between items-center border-b border-white/10 pb-3 gap-3">
           <div className="min-w-0">

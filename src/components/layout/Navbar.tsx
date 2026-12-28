@@ -76,6 +76,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   // Close menus on route change & auto-expand mobile accordion on service/info pages
   useEffect(() => {
     setMobileMenuOpen(false);
+    setUserDropdownOpen(false);
     setServicesDropdownOpen(false);
     setInfoDropdownOpen(false);
     if (location.pathname.startsWith('/services')) {
@@ -547,12 +548,16 @@ export const Navbar: React.FC<NavbarProps> = ({
             ) : (
               <button
                 type="button"
-                onClick={() => setUserDropdownOpen(!userDropdownOpen)}
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setUserDropdownOpen((prev) => !prev);
+                }}
                 aria-expanded={userDropdownOpen}
                 aria-haspopup="menu"
-                className="bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.12] rounded-full px-2 py-1 flex items-center gap-2 text-xs font-semibold transition-colors duration-200 cursor-pointer shrink-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-orange-500/50"
+                aria-label="Account menu"
+                className="bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.12] rounded-full p-1 pr-2 md:px-2 md:py-1 flex items-center gap-1.5 md:gap-2 text-xs font-semibold transition-colors duration-200 cursor-pointer shrink-0 focus:outline-none focus-visible:ring-1 focus-visible:ring-orange-500/50"
               >
-                <span className="w-6 h-6 rounded-full overflow-hidden shrink-0 border border-white/15 bg-white/[0.08] flex items-center justify-center text-[10px] font-bold text-slate-100">
+                <span className="w-7 h-7 md:w-6 md:h-6 rounded-full overflow-hidden shrink-0 border border-white/15 bg-white/[0.08] flex items-center justify-center text-[10px] font-bold text-slate-100">
                   {currentUser.avatarUrl?.trim() && !avatarError ? (
                     <img
                       src={optimizeCloudinaryUrl(currentUser.avatarUrl.trim(), 'thumb')}
@@ -566,7 +571,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     (currentUser.fullName || currentUser.email || 'U').trim().split(/\s+/).slice(-1)[0]?.[0]?.toUpperCase() || 'U'
                   )}
                 </span>
-                <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full uppercase border shrink-0 ${
+                <span className={`hidden md:inline-flex text-[10px] font-semibold px-1.5 py-0.5 rounded-full uppercase border shrink-0 ${
                   currentUser.role === 'SUPERADMIN'
                     ? 'bg-red-500/15 border-red-500/25 text-red-300'
                     : currentUser.role === 'ADMIN'
@@ -577,7 +582,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }`}>
                   {currentUser.role}
                 </span>
-                <span className={`${isScrolled ? 'max-w-[60px] sm:max-w-[80px]' : 'max-w-[70px] sm:max-w-[100px]'} truncate text-slate-100`}>
+                <span className={`hidden md:inline ${isScrolled ? 'max-w-[60px] sm:max-w-[80px]' : 'max-w-[70px] sm:max-w-[100px]'} truncate text-slate-100`}>
                   {currentUser.fullName.split(' ').slice(-1)[0]}
                 </span>
                 <ChevronDown
@@ -650,8 +655,13 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Mobile hamburger button (< 768px: md:hidden) */}
           <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            type="button"
+            onClick={() => {
+              setUserDropdownOpen(false);
+              setMobileMenuOpen((prev) => !prev);
+            }}
             aria-label="Toggle Navigation Menu"
+            aria-expanded={mobileMenuOpen}
             className="md:hidden w-10 h-10 rounded-full bg-white/[0.08] border border-white/15 text-white hover:bg-white/15 flex items-center justify-center cursor-pointer transition-all duration-300 shrink-0 focus:outline-none"
           >
             {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-5 h-5" />}

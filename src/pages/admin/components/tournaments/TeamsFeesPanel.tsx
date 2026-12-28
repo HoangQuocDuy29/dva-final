@@ -1032,8 +1032,8 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
 
       {/* Add / Edit Team Modal */}
       {!readOnly && teamModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/85 backdrop-blur-sm">
-          <div className="w-full max-w-xl bg-[#111827] border border-[#1E293B] rounded-3xl p-6 text-white space-y-4 max-h-[90vh] overflow-y-auto no-scrollbar text-xs">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 bg-black/85 backdrop-blur-sm">
+          <div className="w-full max-w-xl bg-[#111827] border border-[#1E293B] rounded-3xl p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-white space-y-4 max-h-[90dvh] overflow-y-auto no-scrollbar text-xs">
             <div className="flex items-center justify-between border-b border-[#1E293B] pb-3">
               <h4 className="font-heading font-black text-base flex items-center gap-2">
                 <Shield className="w-4 h-4 text-[#F97316]" />
@@ -1265,8 +1265,8 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
 
       {/* Team Roster & Individual Awards Modal */}
       {rosterTeam && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/85 backdrop-blur-sm">
-          <div className="w-full max-w-5xl bg-[#111827] border border-[#1E293B] rounded-3xl p-6 text-white space-y-4 max-h-[92vh] overflow-y-auto no-scrollbar text-xs">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 bg-black/85 backdrop-blur-sm">
+          <div className="w-full max-w-5xl bg-[#111827] border border-[#1E293B] rounded-3xl p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-white space-y-4 max-h-[90dvh] overflow-y-auto no-scrollbar text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E293B] pb-3">
               <div>
                 <h4 className="font-heading font-black text-base flex items-center gap-2">

@@ -233,7 +233,7 @@ export const AdminSidebar: React.FC = () => {
 
       {/* Mobile Bottom Glass Sheet Drawer (User Card + Home Link + All Modules + Sign Out) */}
       {isMobileNavOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end" role="dialog" aria-modal="true" aria-label="Workspace navigation">
+        <div className="lg:hidden fixed inset-0 z-[60] flex flex-col justify-end" role="dialog" aria-modal="true" aria-label="Workspace navigation">
           <button
             type="button"
             aria-label="Close navigation"
