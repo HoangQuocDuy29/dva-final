@@ -104,10 +104,27 @@ export const isJuniorOpenScrimmageCourse = (course?: CourseLike | null): boolean
   /junior|intermediate|co ban/i.test(normalizePracticeName(`${course?.title || ''} ${course?.level || ''} ${course?.tag || ''}`));
 
 const DAY_LABELS = ['Chủ Nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'] as const;
-const WEEKDAY_RULES: ReadonlyArray<[RegExp, number]> = [
-  [/\b(sun|sunday|cn|chu nhat)\b/, 0], [/\b(mon|monday|t2|thu 2)\b/, 1], [/\b(tue|tuesday|t3|thu 3)\b/, 2], [/\b(wed|wednesday|t4|thu 4)\b/, 3],
-  [/\b(thu(?!\s*[23467])|thursday|t5|thu 5)\b/, 4], [/\b(fri|friday|t6|thu 6)\b/, 5], [/\b(sat|saturday|t7|thu 7)\b/, 6],
+const VI_THU_DAY: Record<string, number> = { '2': 1, hai: 1, '3': 2, ba: 2, '4': 3, tu: 3, '5': 4, nam: 4, '6': 5, sau: 5, '7': 6, bay: 6 };
+const EN_DAY_RULES: ReadonlyArray<[RegExp, number]> = [
+  [/\b(sun|sunday)\b/, 0], [/\b(mon|monday)\b/, 1], [/\b(tue|tues|tuesday)\b/, 2], [/\b(wed|wednesday)\b/, 3],
+  [/\b(thurs?|thursday)\b/, 4], [/\b(fri|friday)\b/, 5], [/\b(sat|saturday)\b/, 6],
 ];
+
+/** Chuẩn hóa thứ trong tuần (0 = CN … 6 = T7). Ưu tiên tiếng Việt ("Thứ Bảy", "thu bay", "T7", "CN") trước,
+ * chỉ nhận "thu" = Thursday khi chuỗi gốc không chứa chữ "thứ" có dấu → tránh "Thứ Bảy" bị hiểu nhầm thành Thứ 5. */
+export function resolveWeekdayIndex(raw?: string | null): number | undefined {
+  const text = String(raw || '');
+  const norm = normalizePracticeName(text);
+  if (!norm) return undefined;
+  const vi = norm.match(/\bthu\s*(2|3|4|5|6|7|hai|ba|tu|nam|sau|bay)\b/);
+  if (vi) return VI_THU_DAY[vi[1]];
+  if (/\b(chu nhat|cn)\b/.test(norm)) return 0;
+  const short = norm.match(/\bt([2-7])\b/);
+  if (short) return Number(short[1]) - 1;
+  const en = EN_DAY_RULES.find(([re]) => re.test(norm))?.[1];
+  if (en !== undefined) return en;
+  return /\bthu\b/.test(norm) && !/th[ứư]/i.test(text) ? 4 : undefined;
+}
 
 export function parseScheduleString(rawSchedule?: string | null): string[] {
   const out: string[] = [];
@@ -127,7 +144,7 @@ export function parseScheduleString(rawSchedule?: string | null): string[] {
         .filter(Boolean);
       const days = dayTokens.map((tok) => {
         const norm = normalizePracticeName(tok);
-        const ruleMatch = WEEKDAY_RULES.find(([re]) => re.test(norm))?.[1];
+        const ruleMatch = resolveWeekdayIndex(tok);
         if (ruleMatch !== undefined) return ruleMatch;
         if (hasViPrefix && /^[2-8]$/.test(norm)) return norm === '8' ? 0 : Number(norm) - 1;
         return undefined;
@@ -187,7 +204,6 @@ export function getScrimmageSchedulesForLevel(
   currentCourse?: CourseLike | null
 ): string[] {
   const target = mapTeamLevelToTargetLevel(level);
-  const defaultSig = DEFAULT_SCRIMMAGE_SLOTS_BY_LEVEL[target].join('|');
 
   const exactClub = (clubSlots || []).filter(
     (s) => s.isActive !== false && String(s.targetLevel || '').toUpperCase() === target
@@ -195,11 +211,9 @@ export function getScrimmageSchedulesForLevel(
   const clubParsed = Array.from(
     new Set(exactClub.flatMap((s) => parseScheduleString(s.sessionDayVi?.trim() || s.sessionDayEn?.trim() || '')))
   );
+  // Weekly Arena Schedule (Prisma ClubScheduleSlot) là nguồn chuẩn duy nhất khi đã tải được dữ liệu live
   const isLiveClub = exactClub.some((s) => !String(s.id || '').startsWith('fallback-'));
-  const clubCustomized =
-    isLiveClub &&
-    (clubParsed.join('|') !== defaultSig ||
-      exactClub.some((s) => Boolean(s.createdAt && s.updatedAt && s.createdAt !== s.updatedAt)));
+  if (isLiveClub && clubParsed.length > 0) return clubParsed;
 
   const matchesSingleCourse = (c?: CourseLike | null): boolean =>
     target === 'SENIOR'
@@ -213,10 +227,6 @@ export function getScrimmageSchedulesForLevel(
     (isLockedCurrent ? currentCourse : null) || (allCourses || []).find((c) => matchesSingleCourse(c));
   const courseParsed = dedicatedCourse?.schedule ? parseScheduleString(dedicatedCourse.schedule) : [];
 
-  if (isLockedCurrent && courseParsed.length > 0 && (!clubCustomized || courseParsed.join('|') !== defaultSig)) {
-    return courseParsed;
-  }
-  if (clubCustomized && clubParsed.length > 0) return clubParsed;
   if (courseParsed.length > 0) return courseParsed;
   if (clubParsed.length > 0) return clubParsed;
   return [...DEFAULT_SCRIMMAGE_SLOTS_BY_LEVEL[target]];
@@ -239,7 +249,7 @@ export const FULL_TEAM_LEVEL_CONFIG: Record<FullTeamLevel, { label: string; week
 
 export function getFullTeamSchedulesByLevel(course: CourseLike | null | undefined, level: FullTeamLevel): string[] {
   const cfg = FULL_TEAM_LEVEL_CONFIG[level];
-  const matched = parseCourseSchedules(course).filter((s) => cfg.weekdays.includes(WEEKDAY_RULES.find(([re]) => re.test(normalizePracticeName(s)))?.[1] ?? -1));
+  const matched = parseCourseSchedules(course).filter((s) => cfg.weekdays.includes(resolveWeekdayIndex(s) ?? -1));
   return matched.length ? matched : [...cfg.fallback];
 }
 
@@ -259,7 +269,7 @@ export function resolveDatedScheduleOptions(rawSchedules: readonly string[], now
     .map((raw) => raw.trim())
     .filter(Boolean)
     .map((slot, idx) => {
-      const wd = WEEKDAY_RULES.find(([re]) => re.test(normalizePracticeName(slot)))?.[1];
+      const wd = resolveWeekdayIndex(slot);
       if (wd === undefined) return { value: slot, label: slot, sortMs: Number.MAX_SAFE_INTEGER - 1000 + idx };
       const tm = slot.match(/\b(\d{1,2}):(\d{2})\b/);
       const startMins = tm ? Number(tm[1]) * 60 + Number(tm[2]) : 19 * 60;
