@@ -1063,14 +1063,9 @@ export function toTournamentDto(
     timelinePosterUrl: t.timelinePosterUrl ?? undefined,
     groupSetFormat: (t.groupSetFormat || 'BO3') as TournamentSetFormat,
     knockoutSetFormat: (t.knockoutSetFormat || 'BO3') as TournamentSetFormat,
-    // HOSTED: hide financial entryFeePerTeam from non-SUPERADMIN.
-    // PARTICIPATING: expose external BTC entryFeePerTeam so athletes see the auto-split per-player cost (zero club revenue impact).
-    entryFeePerTeam:
-      mode === 'PARTICIPATING'
-        ? Math.max(0, Number(t.entryFeePerTeam) || 0)
-        : includeSensitive
-          ? Number(t.entryFeePerTeam) || 0
-          : 0,
+    // Public entry fee per team (displayed to all visitors & registering captains on /tournaments;
+    // actual collected team revenue, transfer memos, and captain/athlete PII remain strictly restricted to SUPERADMIN).
+    entryFeePerTeam: Math.max(0, Number(t.entryFeePerTeam) || 0),
     ...(includeSensitive && t.internalExpenseNote ? { internalExpenseNote: t.internalExpenseNote } : {}),
     rulesContent: t.rulesContent ?? undefined,
     rulesExtraConfig,

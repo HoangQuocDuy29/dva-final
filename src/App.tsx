@@ -110,15 +110,18 @@ const PageLoadingFallback: React.FC = () => {
 };
 
 function ScrollToTop() {
-  const { pathname, search } = useLocation();
+  const { pathname } = useLocation();
   const prevPathRef = useRef<string | null>(null);
   useEffect(() => {
-    const sameCourtMap = pathname === '/services/court-map' && prevPathRef.current === '/services/court-map';
-    const sameTourSchedule = Boolean(prevPathRef.current) && /^\/tournaments\/[^/]+\/schedule(\/|$)/.test(pathname) && prevPathRef.current!.startsWith(`${pathname.split('/schedule')[0]}/schedule`);
+    const samePathname = prevPathRef.current === pathname;
+    const sameTourSchedule =
+      Boolean(prevPathRef.current) &&
+      /^\/tournaments\/[^/]+\/schedule(\/|$)/.test(pathname) &&
+      prevPathRef.current!.startsWith(`${pathname.split('/schedule')[0]}/schedule`);
     prevPathRef.current = pathname;
-    if (sameCourtMap || sameTourSchedule) return;
+    if (samePathname || sameTourSchedule) return;
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-  }, [pathname, search]);
+  }, [pathname]);
   return null;
 }
 

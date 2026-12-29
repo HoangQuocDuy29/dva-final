@@ -145,14 +145,14 @@ const storeProductsCache = createSwrCache<StoreProduct[]>({
 });
 
 const tournamentsCache = createSwrCache<Tournament[]>({
-  storagePrefix: 'dva_tournaments_public_v1:',
+  storagePrefix: 'dva_tournaments_public_v2:',
   freshMs: 30_000,
   staleMs: 180_000,
   validate: Array.isArray,
 });
 
 const tournamentDetailCache = createSwrCache<Tournament>({
-  storagePrefix: 'dva_tournament_detail_v1:',
+  storagePrefix: 'dva_tournament_detail_v2:',
   freshMs: 15_000,
   staleMs: 120_000,
 });

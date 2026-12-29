@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   X,
   Calendar,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { TrainingCourse } from '../../types';
 import { formatFullTeamLevelLine, getFullTeamSchedulesByLevel, isScrimmagePackageType, parseCourseSchedules, resolveTrainingPackageType } from '../../shared/trainingPackages';
+import { localizeCourseForDisplay, localizeScheduleText, TrainingLang } from '../../shared/trainingI18n';
 import { optimizeCloudinaryUrl } from '../../utils/cloudinary';
 import { useSystemStatus } from '../../context/SystemStatusContext';
 import { ShareButton } from '../common/ShareButton';
@@ -29,6 +30,7 @@ const CoachAvatar: React.FC<{ name: string; url?: string; size: 'md' | 'lg' }> =
 interface CourseDetailModalProps {
   course: TrainingCourse | null;
   isOpen: boolean;
+  lang?: TrainingLang;
   onClose: () => void;
   onEnroll: (course: TrainingCourse) => void;
   getPriceUnitLabel: (course: TrainingCourse) => string;
@@ -37,29 +39,36 @@ interface CourseDetailModalProps {
 export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
   course,
   isOpen,
+  lang = 'en',
   onClose,
   onEnroll,
   getPriceUnitLabel,
 }) => {
   const { commercePaused } = useSystemStatus();
+  const isVi = lang === 'vi';
+  const tr = (vi: string, en: string) => (isVi ? vi : en);
+  const modalBodyRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (!isOpen) return;
+    modalBodyRef.current?.scrollTo({ top: 0, behavior: 'auto' });
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, course?.id, onClose]);
 
   if (!isOpen || !course) return null;
 
-  const shareUrl = `${window.location.origin}/training?courseId=${course.id}`;
+  const displayCourse = localizeCourseForDisplay(course, lang);
+  const shareUrl = `${window.location.origin}/services/training-scrimmage?courseId=${encodeURIComponent(course.id)}&lang=${lang}`;
 
   // Tách danh sách quyền lợi theo từng dòng (newline), loại bỏ dòng trống
-  const rawBenefits = Array.isArray(course.benefits)
-    ? course.benefits
-    : typeof course.benefits === 'string'
-      ? [course.benefits]
+  const rawBenefits = Array.isArray(displayCourse.benefits)
+    ? displayCourse.benefits
+    : typeof displayCourse.benefits === 'string'
+      ? [displayCourse.benefits]
       : [];
   const inclusionItems = rawBenefits
     .flatMap((item) => String(item || '').split('\n'))
@@ -78,20 +87,34 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
     .map((raw) => {
       const clean = raw.replace(/^[•·,\s]+|[•·,\s]+$/g, '');
       const m = clean.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
-      return m ? { day: m[1].trim(), time: m[2].replace(/\s*[-–—]\s*/g, ' – ').trim() } : { day: clean, time: '' };
+      return m
+        ? { day: localizeScheduleText(m[1].trim(), lang), time: m[2].replace(/\s*[-–—]\s*/g, ' – ').trim() }
+        : { day: localizeScheduleText(clean, lang), time: '' };
     })
     .filter((r) => r.day);
   const hasTimedSchedule = scheduleRows.some((r) => r.time);
-  const rawDur = (course.duration || '').trim();
-  const durM = rawDur.match(/^(\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?)\s*(hours?|hrs?|h|tiếng|giờ|mins?|minutes?|phút|tuần|weeks?|tháng|months?)\b(.*)$/i);
+  const rawDur = (displayCourse.duration || '').trim();
+  const durM = rawDur.match(/^(\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?)\s*(hours?|hrs?|h|tiếng|giờ|mins?|minutes?|phút|tuần|weeks?|tháng|months?|năm|years?)\b(.*)$/i);
   const durIsTime = Boolean(durM && /^(hours?|hrs?|h|tiếng|giờ|mins?|minutes?|phút)$/i.test(durM[2]));
-  const durHero = durM ? `${durM[1].replace(/\s*[-–]\s*/, '–')}${/^(hours?|hrs?|h|tiếng|giờ)$/i.test(durM[2]) ? 'h' : /^(mins?|minutes?|phút)$/i.test(durM[2]) ? 'm' : ` ${durM[2]}`}` : rawDur;
+  const durHero = durM
+    ? `${durM[1].replace(/\s*[-–]\s*/, '–')}${
+        /^(hours?|hrs?|h|tiếng|giờ)$/i.test(durM[2])
+          ? 'h'
+          : /^(mins?|minutes?|phút)$/i.test(durM[2])
+            ? 'm'
+            : ` ${durM[2]}`
+      }`
+    : displayCourse.duration;
   const durTail = (durM?.[3] || '').replace(/^[\s\-–—•·,(]+/, '').replace(/^of\s+/i, '').replace(/[)\s]+$/, '').trim();
-  const durNote = durTail ? `${durTail[0].toUpperCase()}${durTail.slice(1)}` : 'Standard Indoor Court';
+  const durNote = isVi
+    ? 'Sân thảm tiêu chuẩn trong nhà'
+    : durTail
+      ? `${durTail[0].toUpperCase()}${durTail.slice(1)}`
+      : 'Standard Indoor Court';
   const lowSpots = remainingSlots <= 3;
-  const assignedCoaches = course.coaches?.length
-    ? course.coaches.slice(0, 3)
-    : course.coachName ? [{ id: 'legacy', name: course.coachName, role: course.coachTitle || '', avatarUrl: undefined }] : [];
+  const assignedCoaches = displayCourse.coaches?.length
+    ? displayCourse.coaches.slice(0, 3)
+    : displayCourse.coachName ? [{ id: 'legacy', name: displayCourse.coachName, role: displayCourse.coachTitle || '', avatarUrl: undefined }] : [];
 
   return (
     <div
@@ -104,20 +127,20 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Scrollable Top + Body */}
-        <div className="flex-1 overflow-y-auto overscroll-contain no-scrollbar">
+        <div ref={modalBodyRef} className="flex-1 overflow-y-auto overscroll-contain no-scrollbar">
           {/* 1. HERO HEADER */}
           <div className="relative bg-white/[0.03] p-5 sm:p-7 border-b border-white/10">
             {/* Top Row: Badges (Left) + Actions (Right) */}
             <div className="flex items-start justify-between gap-3 mb-4">
               <div className="flex flex-wrap items-center gap-2">
-                {course.level && (
+                {displayCourse.level && (
                   <span className="px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider bg-orange-500/15 text-orange-300 border border-orange-500/35 shadow-sm">
-                    {course.level}
+                    {displayCourse.level}
                   </span>
                 )}
-                {course.tag && (
+                {displayCourse.tag && (
                   <span className="px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider bg-amber-500/15 text-amber-200 border border-amber-500/35 shadow-sm">
-                    {course.tag}
+                    {displayCourse.tag}
                   </span>
                 )}
               </div>
@@ -125,14 +148,14 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
               <div className="flex items-center gap-2 shrink-0">
                 <ShareButton
                   url={shareUrl}
-                  title={course.title}
-                  text={course.description}
+                  title={displayCourse.title}
+                  text={displayCourse.description}
                   className="bg-white/[0.05] hover:bg-white/[0.12] border-white/15 text-slate-200 hover:text-white"
                 />
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label="Close course details"
+                  aria-label={tr('Đóng chi tiết gói tập', 'Close course details')}
                   className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -142,15 +165,15 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
 
             {/* Course Title */}
             <h2 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-white leading-snug">
-              {course.title}
+              {displayCourse.title}
             </h2>
 
             {/* Target Audience */}
-            {course.targetAudience && (
+            {displayCourse.targetAudience && (
               <div className="mt-2.5 flex items-start sm:items-center gap-2 text-xs sm:text-sm text-slate-300">
                 <Target className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5 sm:mt-0" />
                 <span className="leading-relaxed">
-                  <strong className="text-slate-200 font-semibold">Target Audience:</strong> {course.targetAudience}
+                  <strong className="text-slate-200 font-semibold">{tr('Đối tượng phù hợp:', 'Target Audience:')}</strong> {displayCourse.targetAudience}
                 </span>
               </div>
             )}
@@ -165,14 +188,14 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
                 <div className="col-span-2 md:col-span-1 bg-white/[0.035] rounded-2xl border border-white/10 p-3.5 flex flex-col gap-2.5">
                   <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
                     <Calendar className="w-4 h-4 text-cyan-400 shrink-0" />
-                    <span>Schedule</span>
+                    <span>{tr('Lịch sinh hoạt', 'Schedule')}</span>
                   </div>
                   {resolveTrainingPackageType(course) === 'FULL_TEAM_SCRIMMAGE' ? (
                     <div className="space-y-1.5">
                       {(['Senior', 'Junior'] as const).map((lvl) => (
                         <div key={lvl} className="rounded-lg bg-white/[0.03] border border-white/[0.06] px-2.5 py-1.5 text-[11px] leading-snug">
                           <span className={`font-bold mr-1.5 ${lvl === 'Senior' ? 'text-amber-300' : 'text-sky-300'}`}>{lvl}:</span>
-                          <span className="text-slate-200 tabular-nums">{formatFullTeamLevelLine(getFullTeamSchedulesByLevel(course, lvl))}</span>
+                          <span className="text-slate-200 tabular-nums">{localizeScheduleText(formatFullTeamLevelLine(getFullTeamSchedulesByLevel(course, lvl)), lang)}</span>
                         </div>
                       ))}
                     </div>
@@ -187,7 +210,7 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
                     </div>
                   ) : (
                     <p className="text-xs sm:text-sm font-bold text-white leading-snug">
-                      {scheduleRows.map((r) => r.day).join(' • ') || course.schedule.replace(/[•·,\s]+$/, '')}
+                      {scheduleRows.map((r) => r.day).join(' • ') || displayCourse.schedule.replace(/[•·,\s]+$/, '')}
                     </p>
                   )}
                 </div>
@@ -198,11 +221,11 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
                 <div className="bg-white/[0.035] rounded-2xl border border-white/10 p-3.5 flex flex-col justify-between gap-3">
                   <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
                     <Clock className="w-4 h-4 text-orange-400 shrink-0" />
-                    <span>Duration</span>
+                    <span>{tr('Thời lượng', 'Duration')}</span>
                   </div>
                   <div className="flex items-baseline gap-1.5 flex-wrap">
                     <span className="text-2xl font-bold text-white tabular-nums tracking-tight leading-none">{durHero}</span>
-                    {durIsTime && <span className="text-xs text-slate-400 whitespace-nowrap">/ session</span>}
+                    {durIsTime && <span className="text-xs text-slate-400 whitespace-nowrap">{tr('/ buổi', '/ session')}</span>}
                   </div>
                   <div className="rounded-lg bg-white/[0.03] border border-white/[0.06] px-2.5 py-1.5 text-xs text-slate-300 truncate" title={durNote}>
                     {durNote}
@@ -216,21 +239,21 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
                   <div className="flex items-center justify-between gap-1.5">
                     <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
                       <UserCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span>Slots</span>
+                      <span>{tr('Số chỗ', 'Slots')}</span>
                     </div>
                     <span className={`whitespace-nowrap shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${lowSpots ? 'bg-amber-500/15 text-amber-300 border-amber-500/35' : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'}`}>
-                      {remainingSlots} spots left
+                      {isVi ? `Còn ${remainingSlots} chỗ` : `${remainingSlots} spots left`}
                     </span>
                   </div>
                   <div className="flex items-baseline gap-1.5">
                     <span className="text-2xl font-bold text-white tabular-nums tracking-tight leading-none">{enrolledCount}</span>
-                    <span className="text-sm font-normal text-slate-400 tabular-nums whitespace-nowrap">/ {maxSlots} players</span>
+                    <span className="text-sm font-normal text-slate-400 tabular-nums whitespace-nowrap">/ {maxSlots} {tr('người', 'players')}</span>
                   </div>
                   <div className="space-y-1.5">
                     <div className="w-full h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
                       <div className={`h-full rounded-full transition-all duration-500 ${lowSpots ? 'bg-gradient-to-r from-amber-400 to-orange-500' : 'bg-gradient-to-r from-cyan-400 to-emerald-400'}`} style={{ width: `${fillPercent}%` }} />
                     </div>
-                    <div className="text-[11px] font-medium text-slate-400 tabular-nums">{fillPercent}% filled</div>
+                    <div className="text-[11px] font-medium text-slate-400 tabular-nums">{isVi ? `Đã đăng ký ${fillPercent}%` : `${fillPercent}% filled`}</div>
                   </div>
                 </div>
               )}
@@ -241,10 +264,10 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
               <div className="bg-white/[0.035] rounded-2xl border border-white/10 p-4 flex items-center gap-3.5">
                 <CoachAvatar name={assignedCoaches[0].name} url={assignedCoaches[0].avatarUrl} size="lg" />
                 <div className="min-w-0 flex-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Coach In Charge</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">{tr('HLV / Điều phối phụ trách', 'Coach In Charge')}</span>
                   <div className="flex flex-wrap items-center gap-2 mt-0.5">
                     <span className="font-heading font-extrabold text-sm sm:text-base text-white">{assignedCoaches[0].name}</span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">VERIFIED COACH</span>
+                    <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">{tr('HLV CHÍNH THỨC', 'VERIFIED COACH')}</span>
                   </div>
                   {assignedCoaches[0].role && <p className="text-xs text-slate-400 font-medium mt-0.5">{assignedCoaches[0].role}</p>}
                 </div>
@@ -253,8 +276,8 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
             {assignedCoaches.length >= 2 && (
               <div className="bg-white/[0.035] rounded-2xl border border-white/10 p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5"><Award className="w-3.5 h-3.5 text-orange-400" />Coaching Staff In Charge</span>
-                  <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">{assignedCoaches.length} VERIFIED COACHES</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5"><Award className="w-3.5 h-3.5 text-orange-400" />{tr('Ban huấn luyện phụ trách', 'Coaching Staff In Charge')}</span>
+                  <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">{assignedCoaches.length} {tr('HLV CHÍNH THỨC', 'VERIFIED COACHES')}</span>
                 </div>
                 <div className={`grid grid-cols-1 ${assignedCoaches.length >= 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-2.5`}>
                   {assignedCoaches.map((c) => (
@@ -271,14 +294,14 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
             )}
 
             {/* 4. PROGRAM OVERVIEW */}
-            {course.description && (
+            {displayCourse.description && (
               <div className="space-y-2">
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                   <Compass className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Program Overview</span>
+                  <span>{tr('Tổng quan gói tập', 'Program Overview')}</span>
                 </h3>
                 <p className="text-sm text-slate-300 leading-relaxed whitespace-pre-line bg-white/[0.035] p-4 rounded-2xl border border-white/10">
-                  {course.description}
+                  {displayCourse.description}
                 </p>
               </div>
             )}
@@ -288,7 +311,7 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
               <div className="space-y-2.5">
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-orange-400" />
-                  <span>Package Inclusions</span>
+                  <span>{tr('Quyền lợi bao gồm', 'Package Inclusions')}</span>
                 </h4>
                 <ul className="space-y-2">
                   {inclusionItems.map((item, idx) => (
@@ -310,7 +333,7 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
         <div className="shrink-0 bg-[#0B0D12]/95 px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-5 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
-              {isScrimmage ? 'Session Fee' : 'Tuition Fee'}
+              {isScrimmage ? tr('Phí Tham Gia Buổi Đấu', 'Session Fee') : tr('Học Phí Khóa Tập', 'Tuition Fee')}
             </span>
             <div className="flex items-baseline gap-1.5">
               <span className="font-heading text-2xl sm:text-3xl font-black text-amber-400 font-sans tabular-nums tracking-tight">
@@ -319,14 +342,14 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
               <span className="text-base font-bold text-amber-400">VND</span>
             </div>
             <span className="text-xs text-slate-400 font-medium block mt-0.5">
-              Billing Unit: {getPriceUnitLabel(course)}
+              {tr('Đơn vị tính:', 'Billing Unit:')} {getPriceUnitLabel(course)}
             </span>
           </div>
 
           {commercePaused && Number(course.price || 0) > 0 ? (
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-3.5 py-2 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-xs font-bold">
-                Đang bảo trì · Tạm dừng đăng ký
+                {tr('Đang bảo trì · Tạm dừng đăng ký', 'Maintenance · Registration Paused')}
               </span>
               <a
                 href="https://zalo.me/0768299329"
@@ -343,7 +366,7 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
               onClick={() => onEnroll(course)}
               className="w-full sm:w-auto px-7 py-3.5 rounded-full font-black text-xs sm:text-sm text-white bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_28px_rgba(249,115,22,0.35)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>{isScrimmage ? 'Book Now' : 'Enroll Now'}</span>
+              <span>{isScrimmage ? tr('Đặt Chỗ Ngay', 'Book Now') : tr('Đăng Ký Ngay', 'Enroll Now')}</span>
               <ArrowRight className="w-4 h-4 stroke-[2.5]" />
             </button>
           )}

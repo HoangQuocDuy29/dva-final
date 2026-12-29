@@ -380,18 +380,16 @@ export const INITIAL_TRAINING_COURSES: TrainingCourse[] = [
     schedule: 'Thứ 2 (19:00 - 21:30) • Thứ 4 (19:00 - 21:30) • Thứ 7 (19:00 - 21:30)',
     duration: '2 - 3 hours of competitive matchplay',
     coachName: 'DVA Match Coordinator',
-    coachTitle: 'Certified Referee & Floor Director',
-    description: 'Join randomized, balanced scrimmage teams on FIVB-grade Taraflex flooring with official refereeing and video replay.',
+    coachTitle: 'Team Captain & Match Coordinator',
+    description: 'Join randomized, balanced scrimmage teams on FIVB-grade Taraflex flooring with official Mikasa V200W match balls.',
     benefits: [
       '2 to 3 hours of continuous structured scrimmage',
       'Balanced team lottery draw supervised by coaches',
-      'Match highlight video recorded for replay review'
     ],
     curriculum: [
       'Warm-up & dynamic stretching on Taraflex',
       'Draft lottery & team balance setup',
-      'Full regulation match sets with refereeing',
-      'Post-match cooldown & video replay archive'
+      'Balanced multi-set 6v6 matchplay',
     ],
     maxSlots: 24,
     enrolledSlots: 18,

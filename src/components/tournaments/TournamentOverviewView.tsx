@@ -450,8 +450,8 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
             <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 flex flex-col justify-center">
               <span className="text-[11px] text-slate-400 font-semibold">{t('registration.entryFee')}</span>
               <span className="font-mono font-black text-xl text-[#FACC15] mt-0.5 whitespace-nowrap">
-                {tournament.entryFeePerTeam > 0
-                  ? `${tournament.entryFeePerTeam.toLocaleString('en-US')} VND`
+                {Math.max(0, Number(tournament.entryFeePerTeam) || 0) > 0
+                  ? `${Math.max(0, Number(tournament.entryFeePerTeam) || 0).toLocaleString('en-US')} VND`
                   : t('registration.freeEntry')}
               </span>
               {tournament.registrationDeadline && (

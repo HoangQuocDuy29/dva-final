@@ -302,8 +302,8 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
                   : 'Registration Submitted'}
               </h3>
               <p className="text-[11px] text-slate-400 truncate">
-                {tournament.entryFeePerTeam > 0
-                  ? `Entry Fee: ${tournament.entryFeePerTeam.toLocaleString('en-US')} VND / team · Official slot locks upon payment verification`
+                {Math.max(0, Number(tournament.entryFeePerTeam) || 0) > 0
+                  ? `Entry Fee: ${Math.max(0, Number(tournament.entryFeePerTeam) || 0).toLocaleString('en-US')} VND / team · Official slot locks upon payment verification`
                   : 'Free Entry Tournament'}
               </p>
             </div>
@@ -324,8 +324,8 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
           <CheckoutStepper
             step1Label="Chọn giải đấu / bảng"
             step1SubtitleEn="Select tournament"
-            step3Label={tournament.entryFeePerTeam > 0 ? 'Thanh toán VietQR & Xác nhận' : 'Gửi đăng ký & Xác nhận'}
-            step3SubtitleEn={tournament.entryFeePerTeam > 0 ? 'Payment & Confirm' : 'Submit & Confirm'}
+            step3Label={Math.max(0, Number(tournament.entryFeePerTeam) || 0) > 0 ? 'Thanh toán VietQR & Xác nhận' : 'Gửi đăng ký & Xác nhận'}
+            step3SubtitleEn={Math.max(0, Number(tournament.entryFeePerTeam) || 0) > 0 ? 'Payment & Confirm' : 'Submit & Confirm'}
             currentStep={step === 'FORM' ? 2 : 3}
             completed={step === 'CONFIRMED'}
           />

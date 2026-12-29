@@ -8,6 +8,12 @@ import {
   PRIVATE_LEARNER_COUNT_OPTIONS, resolveDatedScheduleOptions, resolveTrainingPackageCode, resolveTrainingPackageType,
   sanitizePackageDetails, SCRIMMAGE_POSITION_OPTIONS, TeamRosterMember, TrainingPackageDetails,
 } from '../../shared/trainingPackages';
+import {
+  getLocalizedPackageTypeLabel,
+  localizeCourseForDisplay,
+  localizeScheduleText,
+  TrainingLang,
+} from '../../shared/trainingI18n';
 import { clubScheduleService, googleScriptSyncService, trainingService } from '../../services/api';
 import { DEFAULT_CLUB_SCHEDULE_FALLBACK } from '../../utils/clubSchedule';
 import { CustomDropdown } from '../common/CustomDropdown';
@@ -21,6 +27,7 @@ interface TrainingRegistrationModalProps {
   course: TrainingCourse | null;
   allCourses?: ReadonlyArray<TrainingCourse>;
   isOpen: boolean;
+  lang?: TrainingLang;
   initialNotes?: string;
   initialTargetSkill?: string;
   initialLevel?: 'Senior' | 'Junior' | 'Intermediate' | 'Youth';
@@ -66,23 +73,36 @@ const Field: React.FC<{ label: string; labelClass?: string; children: React.Reac
 );
 
 const PositionSelect: React.FC<{
-  value: string; onChange: (v: string) => void; emptyLabel?: string; ariaLabel?: string; dataField?: string; error?: boolean; className?: string;
-}> = ({ value, onChange, emptyLabel, ariaLabel, dataField, error, className = '' }) => (
-  <CustomDropdown
-    value={value}
-    options={SCRIMMAGE_POSITION_OPTIONS}
-    placeholder={emptyLabel || 'Chọn vị trí...'}
-    ariaLabel={ariaLabel}
-    dataField={dataField}
-    error={error}
-    onChange={onChange}
-    className={className}
-  />
-);
+  value: string; onChange: (v: string) => void; lang?: TrainingLang; emptyLabel?: string; ariaLabel?: string; dataField?: string; error?: boolean; className?: string;
+}> = ({ value, onChange, lang = 'vi', emptyLabel, ariaLabel, dataField, error, className = '' }) => {
+  const opts = useMemo(
+    () =>
+      SCRIMMAGE_POSITION_OPTIONS.map((o) =>
+        o.value === 'Tự do'
+          ? { value: o.value, label: lang === 'vi' ? 'Tự do (All-round)' : 'All-round / Flexible' }
+          : o
+      ),
+    [lang]
+  );
+  return (
+    <CustomDropdown
+      value={value}
+      options={opts}
+      placeholder={emptyLabel || (lang === 'vi' ? 'Chọn vị trí...' : 'Select position...')}
+      ariaLabel={ariaLabel}
+      dataField={dataField}
+      error={error}
+      onChange={onChange}
+      className={className}
+    />
+  );
+};
 
 export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps> = ({
-  course, allCourses, isOpen, initialNotes = '', initialTargetSkill = '', initialLevel, getPriceUnitLabel, onClose,
+  course, allCourses, isOpen, lang = 'vi', initialNotes = '', initialTargetSkill = '', initialLevel, getPriceUnitLabel, onClose,
 }) => {
+  const isVi = lang === 'vi';
+  const tr = (vi: string, en: string) => (isVi ? vi : en);
   const { commercePaused } = useSystemStatus();
   const isPaidPaused = commercePaused && Number(course?.price || 0) > 0;
   const [clubSlots, setClubSlots] = useState<ClubScheduleSlot[]>(
@@ -106,7 +126,27 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
   const [tx, setTx] = useState<{ code: string; memo: string; details: TrainingPackageDetails } | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const modalBodyRef = useRef<HTMLDivElement>(null);
   const toastTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setModalStep('FORM');
+      setTx(null);
+      setToastOpen(false);
+      return;
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    modalBodyRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+  }, [isOpen, modalStep, course?.id]);
 
   const inpCls = (key: string, extra = '') => `${INP}${extra ? ` ${extra}` : ''}${fieldErrors[key] ? ` ${ERR_INP}` : ''}`;
   const patch = (next: Partial<FormState>) => {
@@ -151,8 +191,24 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
   );
 
   const scheduleOptions = useMemo(
-    () => resolveDatedScheduleOptions(activeRawSchedules.length ? activeRawSchedules : SCHEDULE_OPTIONS),
-    [activeRawSchedules]
+    () =>
+      resolveDatedScheduleOptions(activeRawSchedules.length ? activeRawSchedules : SCHEDULE_OPTIONS).map((opt) => ({
+        ...opt,
+        label: localizeScheduleText(opt.label, lang),
+      })),
+    [activeRawSchedules, lang]
+  );
+
+  const levelOptions = useMemo(
+    () =>
+      isVi
+        ? LEVEL_OPTIONS
+        : ([
+            { value: 'Intermediate', label: 'Intermediate (Junior / Club Level)' },
+            { value: 'Senior', label: 'Senior (Advanced / 5-1 System)' },
+            { value: 'Youth', label: 'Youth / Beginner (Fundamentals)' },
+          ] as const),
+    [isVi]
   );
 
   const activeScheduleSummary = useMemo(
@@ -196,8 +252,11 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
   const liveMemo = useMemo(() => formatTrainingTransferContent(pkgCode, form.phone), [pkgCode, form.phone]);
   if (!isOpen || !course) return null;
 
-  const feeLabel = isScrimmage ? 'Session Fee' : 'Tuition Fee';
-  const receiptTitle = isScrimmage ? 'Scrimmage Booking Confirmed!' : 'Official Enrollment Confirmed!';
+  const displayCourse = localizeCourseForDisplay(course, lang);
+  const feeLabel = isScrimmage ? tr('Phí tham gia', 'Session Fee') : tr('Học phí', 'Tuition Fee');
+  const receiptTitle = isScrimmage
+    ? tr('Đã Ghi Nhận Đặt Chỗ Đấu Tập!', 'Scrimmage Booking Confirmed!')
+    : tr('Đã Ghi Nhận Đăng Ký Khóa Tập!', 'Official Enrollment Confirmed!');
   const filledRosterCount = form.roster.filter((m) => m.fullName.trim()).length;
 
   const copyText = (text: string, key: string) => {
@@ -329,25 +388,25 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
   const transferMemo = tx?.memo || liveMemo;
   const qrUrl = `https://img.vietqr.io/image/MB-${BANK_NO}-compact2.png?amount=${course.price}&addInfo=${encodeURIComponent(transferMemo)}&accountName=${encodeURIComponent(BANK_HOLDER)}`;
   const paymentRows = [
-    { key: 'bank', label: 'Bank Name', value: 'MB Bank (Military Bank)', cls: 'font-bold text-white' },
-    { key: 'acc', label: 'Account Number', value: BANK_NO, copy: BANK_NO, cls: 'font-mono font-black text-amber-400 text-sm' },
-    { key: 'holder', label: 'Account Holder', value: BANK_HOLDER, cls: 'font-bold text-white uppercase' },
+    { key: 'bank', label: tr('Ngân hàng', 'Bank Name'), value: 'MB Bank (Military Bank)', cls: 'font-bold text-white' },
+    { key: 'acc', label: tr('Số tài khoản', 'Account Number'), value: BANK_NO, copy: BANK_NO, cls: 'font-mono font-black text-amber-400 text-sm' },
+    { key: 'holder', label: tr('Chủ tài khoản', 'Account Holder'), value: BANK_HOLDER, cls: 'font-bold text-white uppercase' },
     { key: 'amt', label: feeLabel, value: `${course.price.toLocaleString('vi-VN')} VND`, copy: String(course.price), cls: 'font-mono font-black text-emerald-400 text-sm' },
-    { key: 'memo', label: 'Transfer Reference', value: transferMemo, copy: transferMemo, cls: 'font-mono font-black text-amber-400 text-xs break-all' },
+    { key: 'memo', label: tr('Nội dung chuyển khoản', 'Transfer Reference'), value: transferMemo, copy: transferMemo, cls: 'font-mono font-black text-amber-400 text-xs break-all' },
   ];
   const receiptRows: Array<{ label: string; value: string; cls?: string }> = [
-    { label: 'Registration Code:', value: tx?.code || '', cls: 'font-mono font-bold text-amber-400' },
-    { label: isScrimmage ? 'Package Booked:' : 'Package Enrolled:', value: course.title, cls: 'font-bold text-white' },
+    { label: tr('Mã đăng ký:', 'Registration Code:'), value: tx?.code || '', cls: 'font-mono font-bold text-amber-400' },
+    { label: isScrimmage ? tr('Gói đấu tập:', 'Package Booked:') : tr('Khóa đăng ký:', 'Package Enrolled:'), value: displayCourse.title, cls: 'font-bold text-white' },
     ...(isFullTeam
       ? [
-          { label: 'Tinh thần buổi tập:', value: 'Giao lưu vui vẻ, rèn sức khỏe & ra mồ hôi (Không kèo)', cls: 'font-semibold text-emerald-300' },
-          ...(tx?.details.teamName ? [{ label: 'Team / Club:', value: tx.details.teamName, cls: 'font-bold text-amber-300' }] : []),
+          { label: tr('Tinh thần buổi tập:', 'Session Spirit:'), value: tr('Giao lưu vui vẻ, rèn sức khỏe & ra mồ hôi (Không kèo)', 'Friendly matchplay & fitness (Zero gambling)'), cls: 'font-semibold text-emerald-300' },
+          ...(tx?.details.teamName ? [{ label: tr('Tên đội / CLB:', 'Team / Club:'), value: tx.details.teamName, cls: 'font-bold text-amber-300' }] : []),
         ]
-      : getPackageSpecificFields(tx?.details).map((f) => ({ label: `${f.receiptLabel}:`, value: f.value, cls: 'font-semibold text-white' }))),
-    { label: 'Squad Level:', value: form.teamLevel, cls: 'font-semibold text-amber-400' },
-    { label: 'Preferred Schedule:', value: form.preferredTime, cls: 'font-semibold text-white' },
-    { label: isFullTeam ? 'Captain Contact:' : 'Athlete Contact:', value: form.email.trim() ? `${form.phone} · ${form.email.trim()}` : form.phone, cls: 'font-mono text-white break-all' },
-    { label: 'Transfer Reference:', value: transferMemo, cls: 'font-mono font-bold text-amber-400' },
+      : getPackageSpecificFields(tx?.details).map((f) => ({ label: `${isVi ? f.label : f.receiptLabel}:`, value: f.value, cls: 'font-semibold text-white' }))),
+    { label: tr('Cấp độ:', 'Squad Level:'), value: form.teamLevel, cls: 'font-semibold text-amber-400' },
+    { label: tr('Khung giờ đã chọn:', 'Preferred Schedule:'), value: localizeScheduleText(form.preferredTime, lang), cls: 'font-semibold text-white' },
+    { label: isFullTeam ? tr('Liên hệ Đội trưởng:', 'Captain Contact:') : tr('Thông tin liên hệ:', 'Athlete Contact:'), value: form.email.trim() ? `${form.phone} · ${form.email.trim()}` : form.phone, cls: 'font-mono text-white break-all' },
+    { label: tr('Nội dung chuyển khoản:', 'Transfer Reference:'), value: transferMemo, cls: 'font-mono font-bold text-amber-400' },
     { label: `${feeLabel}:`, value: `${course.price.toLocaleString('vi-VN')} VND`, cls: 'font-mono font-bold text-emerald-400' },
   ];
 
@@ -356,7 +415,7 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
       {toastOpen && missingFields.length > 0 && (
         <div role="status" className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] max-w-[92vw] px-4 py-2.5 rounded-2xl bg-slate-950/95 border border-rose-500/50 text-xs font-semibold text-rose-200 shadow-2xl flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
           <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-          <span>Vui lòng điền đầy đủ: {missingFields.join(', ')}</span>
+          <span>{tr('Vui lòng điền đầy đủ:', 'Please complete required fields:')} {missingFields.join(', ')}</span>
         </div>
       )}
       <div className="w-full max-w-xl md:max-w-2xl dva-glass-modal text-white overflow-hidden max-h-[90dvh] flex flex-col" onClick={(e) => e.stopPropagation()}>
@@ -365,8 +424,8 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
             <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-red-600 to-orange-500 flex items-center justify-center font-black text-white text-sm shadow-md shrink-0">DVA</div>
             <div className="truncate">
               <h3 className="font-heading font-black text-sm sm:text-base text-white truncate">
-                {modalStep === 'FORM' ? `${isScrimmage ? 'Book' : 'Enroll'}: ${course.title}`
-                  : modalStep === 'PAYMENT_QR' ? (isScrimmage ? 'Scan VietQR to Confirm Scrimmage Slot' : 'Scan VietQR to Complete Enrollment')
+                {modalStep === 'FORM' ? `${isScrimmage ? tr('Đặt chỗ', 'Book') : tr('Đăng ký', 'Enroll')}: ${displayCourse.title}`
+                  : modalStep === 'PAYMENT_QR' ? (isScrimmage ? tr('Quét mã VietQR xác nhận suất đấu tập', 'Scan VietQR to Confirm Scrimmage Slot') : tr('Quét mã VietQR hoàn tất đăng ký', 'Scan VietQR to Complete Enrollment'))
                   : receiptTitle}
               </h3>
               <p className="text-[11px] sm:text-xs text-amber-400 font-sans tabular-nums truncate">
@@ -376,19 +435,20 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
           </div>
           <div className="flex items-center gap-2 shrink-0 ml-2">
             <ShareButton
-              url={`${window.location.origin}/services/training-scrimmage?book=${encodeURIComponent(course.id)}`}
-              title={course.title}
-              text={course.description}
+              url={`${window.location.origin}/services/training-scrimmage?book=${encodeURIComponent(course.id)}&lang=${lang}`}
+              title={displayCourse.title}
+              text={displayCourse.description}
               className="bg-white/[0.05] hover:bg-white/[0.12] border-white/15 text-slate-200 hover:text-white"
             />
-            <button type="button" onClick={onClose} aria-label="Close registration modal" className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer shrink-0">
+            <button type="button" onClick={onClose} aria-label={tr('Đóng biểu mẫu đăng ký', 'Close registration modal')} className="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer shrink-0">
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        <div className="p-4 sm:p-6 overflow-y-auto no-scrollbar space-y-4 sm:space-y-5 text-xs pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+        <div ref={modalBodyRef} className="p-4 sm:p-6 overflow-y-auto overscroll-contain no-scrollbar space-y-4 sm:space-y-5 text-xs pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
           <CheckoutStepper
+            lang={lang}
             step1Label="Chọn gói tập / lịch"
             step1SubtitleEn="Select course & slot"
             currentStep={modalStep === 'FORM' ? 2 : 3}
@@ -398,33 +458,45 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
             <form ref={formRef} noValidate onSubmit={handleProceedToPayment} className="space-y-4">
               {isFullTeam && (
                 <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2.5 text-[11px] sm:text-xs text-emerald-100 leading-relaxed">
-                  🤝 <strong className="text-emerald-200">Lưu ý buổi giao lưu:</strong> Chia đội đánh giao lưu vui vẻ, rèn luyện sức khỏe &amp; ra mồ hôi — hoàn toàn không kèo độ / không ăn thua.
+                  {isVi ? (
+                    <>🤝 <strong className="text-emerald-200">Lưu ý buổi giao lưu:</strong> Chia đội đánh giao lưu vui vẻ, rèn luyện sức khỏe &amp; ra mồ hôi — hoàn toàn không kèo độ / không ăn thua.</>
+                  ) : (
+                    <>🤝 <strong className="text-emerald-200">Friendly Matchplay Note:</strong> Balanced team games focused on fitness, sportsmanship &amp; great rallies — strictly zero gambling or betting.</>
+                  )}
                 </div>
               )}
-              {isSeniorOpen && (
+              {isSeniorOpen && Number(course.price) <= 150000 && (
                 <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-[11px] sm:text-xs text-amber-100 leading-relaxed">
-                  🏐 <strong className="text-amber-200">Tiêu chuẩn tham gia Open Scrimmage (Senior):</strong> Trận đấu giao lưu vui vẻ nhưng <strong className="text-white">level tốt &amp; nhịp độ cao</strong> — yêu cầu người chơi <strong className="text-white">nắm vững luật xoay cầu 5-1</strong>, <strong className="text-white">kỹ năng đạt từ 7/10 trở lên</strong> và <strong className="text-white">tối thiểu bắt bước 1 ổn định</strong> để đảm bảo chất lượng chuyên môn cho cả sân.
+                  {isVi ? (
+                    <>🏐 <strong className="text-amber-200">Tiêu chuẩn tham gia Open Scrimmage (Senior):</strong> Trận đấu giao lưu vui vẻ nhưng <strong className="text-white">level tốt &amp; nhịp độ cao</strong> — yêu cầu người chơi <strong className="text-white">nắm vững luật xoay cầu 5-1</strong>, <strong className="text-white">kỹ năng đạt từ 7/10 trở lên</strong> và <strong className="text-white">tối thiểu bắt bước 1 ổn định</strong> để đảm bảo chất lượng chuyên môn cho cả sân.</>
+                  ) : (
+                    <>🏐 <strong className="text-amber-200">Open Scrimmage (Senior) Standard:</strong> Friendly yet <strong className="text-white">high-tempo matchplay</strong> — players must <strong className="text-white">master 5-1 rotations</strong>, hold <strong className="text-white">7/10+ individual skills</strong>, and deliver <strong className="text-white">consistent first-ball passing</strong> to keep rallies competitive for everyone.</>
+                  )}
                 </div>
               )}
-              {isJuniorCard && (
+              {isJuniorCard && Number(course.price) <= 150000 && (
                 <div className="rounded-2xl border border-sky-400/35 bg-sky-500/10 px-3.5 py-2.5 text-[11px] sm:text-xs text-sky-100 leading-relaxed">
-                  🏐 <strong className="text-sky-200">Tiêu chuẩn tham gia Open Scrimmage (Junior):</strong> Buổi giao lưu cọ xát vui vẻ dành cho trình độ <strong className="text-white">cơ bản – trung bình khá</strong>; người chơi nắm được luật thi đấu cơ bản, biết di chuyển theo vị trí và giữ bóng qua lưới ổn định.
+                  {isVi ? (
+                    <>🏐 <strong className="text-sky-200">Tiêu chuẩn tham gia Open Scrimmage (Junior):</strong> Buổi giao lưu cọ xát vui vẻ dành cho trình độ <strong className="text-white">cơ bản – trung bình khá</strong>; người chơi nắm được luật thi đấu cơ bản, biết di chuyển theo vị trí và giữ bóng qua lưới ổn định.</>
+                  ) : (
+                    <>🏐 <strong className="text-sky-200">Open Scrimmage (Junior) Standard:</strong> Welcoming matchplay for <strong className="text-white">fundamental to intermediate players</strong> who know basic 6v6 rules, court positioning, and steady ball control.</>
+                  )}
                 </div>
               )}
 
               <div className="bg-white/[0.035] p-4 rounded-2xl border border-white/10 space-y-1.5">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">
-                    {isScrimmage ? 'Selected Scrimmage Package' : 'Selected Training Program'}
+                    {isScrimmage ? tr('Gói đấu tập đã chọn', 'Selected Scrimmage Package') : tr('Chương trình huấn luyện đã chọn', 'Selected Training Program')}
                   </span>
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-orange-500/15 text-orange-300 border border-orange-500/35">
-                    {getPackageTypeLabel(packageType)}
+                    {getLocalizedPackageTypeLabel(packageType, lang)}
                   </span>
                 </div>
-                <h4 className="font-heading font-black text-base text-amber-400">{course.title}</h4>
-                <p className="text-[11px] text-slate-300">{course.description}</p>
+                <h4 className="font-heading font-black text-base text-amber-400">{displayCourse.title}</h4>
+                <p className="text-[11px] text-slate-300">{displayCourse.description}</p>
                 <div className="pt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 tabular-nums">
-                  <span>Schedule: {activeScheduleSummary}</span>
+                  <span>{tr('Lịch:', 'Schedule:')} {localizeScheduleText(activeScheduleSummary, lang)}</span>
                   <strong className="text-white">{course.price.toLocaleString('en-US')} VND</strong>
                 </div>
               </div>
@@ -438,30 +510,30 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
 
               {isFullTeam ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <Field label="Tên Đội Trưởng / Người đại diện *">
-                    <input data-field="fullName" type="text" required value={form.fullName} onChange={(e) => patch({ fullName: e.target.value })} placeholder="VD: Nguyễn Văn A" className={inpCls('fullName')} />
+                  <Field label={tr('Tên Đội Trưởng / Người đại diện *', 'Team Captain / Representative Name *')}>
+                    <input data-field="fullName" type="text" required value={form.fullName} onChange={(e) => patch({ fullName: e.target.value })} placeholder={tr('VD: Nguyễn Văn A', 'e.g. Alex Nguyen')} className={inpCls('fullName')} />
                   </Field>
-                  <Field label="Tên Team / CLB *">
-                    <input data-field="teamName" type="text" required value={form.teamName} onChange={(e) => patch({ teamName: e.target.value })} placeholder="VD: CLB Bóng chuyền Bách Khoa" className={inpCls('teamName')} />
+                  <Field label={tr('Tên Team / CLB *', 'Team / Club Name *')}>
+                    <input data-field="teamName" type="text" required value={form.teamName} onChange={(e) => patch({ teamName: e.target.value })} placeholder={tr('VD: CLB Bóng chuyền Bách Khoa', 'e.g. Hanoi Spikers')} className={inpCls('teamName')} />
                   </Field>
                 </div>
               ) : (
-                <Field label="Họ và tên (Full Name) *">
-                  <input data-field="fullName" type="text" required value={form.fullName} onChange={(e) => patch({ fullName: e.target.value })} placeholder="VD: Nguyễn Minh Quân / Alex Nguyen" className={inpCls('fullName')} />
+                <Field label={tr('Họ và tên *', 'Full Name *')}>
+                  <input data-field="fullName" type="text" required value={form.fullName} onChange={(e) => patch({ fullName: e.target.value })} placeholder={tr('VD: Nguyễn Minh Quân', 'e.g. Alex Nguyen')} className={inpCls('fullName')} />
                 </Field>
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Field label="SĐT / Zalo *">
+                <Field label={tr('SĐT / Zalo *', 'Phone / Zalo *')}>
                   <input data-field="phone" type="tel" required value={form.phone} onChange={(e) => patch({ phone: e.target.value })} placeholder="0869 134 285" className={inpCls('phone', 'font-sans tabular-nums')} />
                 </Field>
                 <Field label="Email *">
-                  <input data-field="email" type="email" required value={form.email} onChange={(e) => patch({ email: e.target.value })} placeholder={isFullTeam ? 'captain@gmail.com' : 'VD: athlete@gmail.com'} className={inpCls('email')} />
+                  <input data-field="email" type="email" required value={form.email} onChange={(e) => patch({ email: e.target.value })} placeholder={isFullTeam ? 'captain@gmail.com' : 'athlete@gmail.com'} className={inpCls('email')} />
                 </Field>
               </div>
 
               <div className={`grid grid-cols-1 ${isFullTeam ? 'gap-3' : 'sm:grid-cols-2 gap-3'}`}>
-                <Field label={isFullTeam ? '1. Chọn Trình Độ Đội (Squad Level) *' : packageType === 'PRIVATE_COACHING' ? 'Trình độ hiện tại *' : 'Trình độ / Cấp độ *'} labelClass={isFullTeam ? 'text-amber-300' : 'text-slate-300'}>
+                <Field label={isFullTeam ? tr('1. Chọn Trình Độ Đội (Squad Level) *', '1. Select Team Skill Level *') : packageType === 'PRIVATE_COACHING' ? tr('Trình độ hiện tại *', 'Current Skill Level *') : tr('Trình độ / Cấp độ *', 'Skill Level *')} labelClass={isFullTeam ? 'text-amber-300' : 'text-slate-300'}>
                   {isFullTeam ? (
                     <div className="space-y-2.5">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -482,21 +554,27 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                     </div>
                   ) : lockedLevel ? (
                     <div className={`w-full min-h-[40px] px-3.5 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-between ${lockedLevel === 'Senior' ? 'bg-amber-500/12 border-amber-400/40 text-amber-200' : lockedLevel === 'Youth' ? 'bg-emerald-500/12 border-emerald-400/40 text-emerald-200' : 'bg-sky-500/12 border-sky-400/40 text-sky-200'}`}>
-                      <span>{lockedLevel === 'Senior' ? 'Senior (Nâng cao / Chiến thuật 5-1)' : lockedLevel === 'Youth' ? 'Youth / Beginner (Cơ bản / Mới tập)' : 'Junior (Cơ bản – Trung bình khá)'}</span>
-                      <span className="text-[10px] uppercase tracking-wider opacity-80">Theo gói</span>
+                      <span>
+                        {lockedLevel === 'Senior'
+                          ? tr('Senior (Nâng cao / Chiến thuật 5-1)', 'Senior (Advanced / 5-1 System)')
+                          : lockedLevel === 'Youth'
+                            ? tr('Youth / Beginner (Cơ bản / Mới tập)', 'Youth / Beginner (Fundamentals)')
+                            : tr('Junior (Cơ bản – Trung bình khá)', 'Junior (Fundamental – Intermediate)')}
+                      </span>
+                      <span className="text-[10px] uppercase tracking-wider opacity-80">{tr('Theo gói', 'Locked')}</span>
                     </div>
                   ) : (
                     <CustomDropdown
                       dataField="teamLevel"
-                      ariaLabel="Trình độ / Cấp độ"
+                      ariaLabel={tr('Trình độ / Cấp độ', 'Skill Level')}
                       value={form.teamLevel}
-                      options={LEVEL_OPTIONS}
+                      options={levelOptions}
                       error={Boolean(fieldErrors.teamLevel)}
                       onChange={(val) => handleTeamLevelChange(val as FormState['teamLevel'])}
                     />
                   )}
                 </Field>
-                <Field label={isFullTeam ? `2. Khung giờ / Lịch đấu Level ${fullTeamLevel} *` : 'Khung giờ / Lịch tập mong muốn *'}>
+                <Field label={isFullTeam ? tr(`2. Khung giờ / Lịch đấu Level ${fullTeamLevel} *`, `2. Preferred ${fullTeamLevel} Session Slot *`) : tr('Khung giờ / Lịch tập mong muốn *', 'Preferred Session Schedule *')}>
                   <CustomDropdown
                     dataField="preferredTime"
                     ariaLabel="Khung giờ / Lịch tập mong muốn"
@@ -567,78 +645,85 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                 {packageType === 'OPEN_SCRIMMAGE' && (
                   <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <Field label="Vị trí sở trường (Primary Position) *" labelClass="text-amber-300">
-                        <PositionSelect dataField="primaryPosition" value={form.primaryPosition} error={Boolean(fieldErrors.primaryPosition)} onChange={(primaryPosition) => patch({ primaryPosition })} />
+                      <Field label={tr('Vị trí sở trường *', 'Primary Position *')} labelClass="text-amber-300">
+                        <PositionSelect lang={lang} dataField="primaryPosition" value={form.primaryPosition} error={Boolean(fieldErrors.primaryPosition)} onChange={(primaryPosition) => patch({ primaryPosition })} />
                       </Field>
-                      <Field label="Vị trí dự phòng *">
-                        <PositionSelect dataField="secondaryPosition" value={form.secondaryPosition} emptyLabel="— Chọn vị trí dự phòng" error={Boolean(fieldErrors.secondaryPosition)} onChange={(secondaryPosition) => patch({ secondaryPosition })} />
+                      <Field label={tr('Vị trí dự phòng *', 'Secondary Position *')}>
+                        <PositionSelect lang={lang} dataField="secondaryPosition" value={form.secondaryPosition} emptyLabel={tr('— Chọn vị trí dự phòng', '— Select secondary position')} error={Boolean(fieldErrors.secondaryPosition)} onChange={(secondaryPosition) => patch({ secondaryPosition })} />
                       </Field>
                     </div>
                     <div className="grid grid-cols-2 gap-2.5">
                       {([
-                        ['heightCm', 'Chiều cao (cm) *', 140, 220, 'VD: 178'],
-                        ['weightKg', 'Cân nặng (kg) *', 35, 150, 'VD: 70'],
-                        ['spikeReachCm', 'Sức bật đà / Spike Reach (cm) *', 20, 400, 'VD: 315 cm (tầm với) hoặc 75 cm'],
-                        ['blockReachCm', 'Sức bật chắn / Block Reach (cm) *', 20, 380, 'VD: 300 cm (tầm với) hoặc 60 cm'],
+                        ['heightCm', tr('Chiều cao (cm) *', 'Height (cm) *'), 140, 220, tr('VD: 178', 'e.g. 178')],
+                        ['weightKg', tr('Cân nặng (kg) *', 'Weight (kg) *'), 35, 150, tr('VD: 70', 'e.g. 70')],
+                        ['spikeReachCm', tr('Sức bật đà / Spike Reach (cm) *', 'Spike Reach (cm) *'), 20, 400, tr('VD: 315 cm hoặc 75 cm', 'e.g. 315 cm or 75 cm')],
+                        ['blockReachCm', tr('Sức bật chắn / Block Reach (cm) *', 'Block Reach (cm) *'), 20, 380, tr('VD: 300 cm hoặc 60 cm', 'e.g. 300 cm or 60 cm')],
                       ] as const).map(([key, label, min, max, ph]) => (
                         <Field key={key} label={label} labelClass="text-amber-300">
                           <input data-field={key} type="number" inputMode="numeric" required min={min} max={max} value={form[key]} onChange={(e) => patch({ [key]: e.target.value })} placeholder={ph} className={inpCls(key, 'tabular-nums')} />
                         </Field>
                       ))}
                     </div>
-                    <Field label="Kinh nghiệm thi đấu / Kỹ năng *">
-                      <input data-field="heightExperience" type="text" required value={form.heightExperience} onChange={(e) => patch({ heightExperience: e.target.value })} placeholder="VD: Chơi phong trào 3 năm, đánh 5-1 tốt" className={inpCls('heightExperience')} />
+                    <Field label={tr('Kinh nghiệm thi đấu / Kỹ năng *', 'Playing Experience & Skills *')}>
+                      <input data-field="heightExperience" type="text" required value={form.heightExperience} onChange={(e) => patch({ heightExperience: e.target.value })} placeholder={tr('VD: Chơi phong trào 3 năm, đánh 5-1 tốt', 'e.g. 3 years club play, fluent in 5-1 rotation')} className={inpCls('heightExperience')} />
                     </Field>
                   </>
                 )}
 
                 {packageType === 'PRIVATE_COACHING' && (
                   <>
-                    <Field label="Số lượng người học cùng *" labelClass="text-amber-300">
+                    <Field label={tr('Số lượng người học cùng *', 'Number of Learners *')} labelClass="text-amber-300">
                       <div className="grid grid-cols-2 gap-2">
-                        {PRIVATE_LEARNER_COUNT_OPTIONS.map((opt) => (
-                          <button key={opt} type="button" onClick={() => patch({ learnerCount: opt })} className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${form.learnerCount === opt ? 'bg-orange-500/20 border-orange-400 text-amber-200' : 'bg-black/25 border-white/10 text-slate-300 hover:bg-white/[0.06]'}`}>{opt}</button>
-                        ))}
+                        {PRIVATE_LEARNER_COUNT_OPTIONS.map((opt) => {
+                          const optLabel = !isVi
+                            ? opt.includes('1-on-1')
+                              ? '1 Learner (1-on-1)'
+                              : 'Small Group (2–4 Learners)'
+                            : opt;
+                          return (
+                            <button key={opt} type="button" onClick={() => patch({ learnerCount: opt })} className={`py-2.5 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${form.learnerCount === opt ? 'bg-orange-500/20 border-orange-400 text-amber-200' : 'bg-black/25 border-white/10 text-slate-300 hover:bg-white/[0.06]'}`}>{optLabel}</button>
+                          );
+                        })}
                       </div>
                     </Field>
-                    <Field label="Kỹ năng trọng tâm muốn cải thiện *" labelClass="text-amber-300">
+                    <Field label={tr('Kỹ năng trọng tâm muốn cải thiện *', 'Target Skill Focus *')} labelClass="text-amber-300">
                       <CustomDropdown
-                        ariaLabel="Kỹ năng trọng tâm muốn cải thiện"
+                        ariaLabel={tr('Kỹ năng trọng tâm muốn cải thiện', 'Target Skill Focus')}
                         value={(PRIVATE_COACHING_SKILLS as readonly string[]).includes(form.targetSkill) ? form.targetSkill : '__CUSTOM__'}
                         options={[
                           ...PRIVATE_COACHING_SKILLS.map((s) => ({ value: s, label: s })),
                           ...(!(PRIVATE_COACHING_SKILLS as readonly string[]).includes(form.targetSkill)
-                            ? [{ value: '__CUSTOM__', label: form.targetSkill || 'Kỹ năng tùy chỉnh' }]
+                            ? [{ value: '__CUSTOM__', label: form.targetSkill || tr('Kỹ năng tùy chỉnh', 'Custom Skill') }]
                             : []),
                         ]}
                         onChange={(val) => val !== '__CUSTOM__' && patch({ targetSkill: val })}
                         className="mb-2"
                       />
-                      <input data-field="targetSkill" type="text" required value={form.targetSkill} onChange={(e) => patch({ targetSkill: e.target.value })} placeholder="Hoặc ghi rõ kỹ năng cụ thể (VD: Đệm bước 1, Đà đập 3 bước, Phát bóng bay)" className={inpCls('targetSkill', '!py-2')} />
+                      <input data-field="targetSkill" type="text" required value={form.targetSkill} onChange={(e) => patch({ targetSkill: e.target.value })} placeholder={tr('Hoặc ghi rõ kỹ năng cụ thể (VD: Đệm bước 1, Đà đập 3 bước, Phát bóng bay)', 'Or type a specific skill focus (e.g. Serve-receive, 3-step spike approach, float serve)')} className={inpCls('targetSkill', '!py-2')} />
                     </Field>
                   </>
                 )}
 
                 {packageType === 'GROUP_TRAINING' && (
                   <>
-                    <Field label="Vị trí muốn định hướng *" labelClass="text-amber-300">
-                      <PositionSelect dataField="orientationPosition" value={form.orientationPosition} error={Boolean(fieldErrors.orientationPosition)} onChange={(orientationPosition) => patch({ orientationPosition })} />
+                    <Field label={tr('Vị trí muốn định hướng *', 'Target Position *')} labelClass="text-amber-300">
+                      <PositionSelect lang={lang} dataField="orientationPosition" value={form.orientationPosition} error={Boolean(fieldErrors.orientationPosition)} onChange={(orientationPosition) => patch({ orientationPosition })} />
                     </Field>
-                    <Field label="Chiều cao / Thể trạng / Tiền sử chấn thương *">
-                      <input data-field="physicalNotes" type="text" required value={form.physicalNotes} onChange={(e) => patch({ physicalNotes: e.target.value })} placeholder="VD: 1m72, 65kg, từng lật cổ chân phải nên cần khởi động kỹ" className={inpCls('physicalNotes')} />
+                    <Field label={tr('Chiều cao / Thể trạng / Tiền sử chấn thương *', 'Height / Fitness / Injury Precautions *')}>
+                      <input data-field="physicalNotes" type="text" required value={form.physicalNotes} onChange={(e) => patch({ physicalNotes: e.target.value })} placeholder={tr('VD: 1m72, 65kg, từng lật cổ chân phải nên cần khởi động kỹ', 'e.g. 172cm, 65kg, prior right ankle sprain — needs extra ankle warm-up')} className={inpCls('physicalNotes')} />
                     </Field>
                   </>
                 )}
               </div>
 
-              <Field label={isFullTeam ? 'Ghi chú đối thủ / Yêu cầu kèo đấu *' : 'Ghi chú cho HLV / BTC *'}>
-                <textarea data-field="notes" rows={2} required value={form.notes} onChange={(e) => patch({ notes: e.target.value })} placeholder={isFullTeam ? 'VD: Muốn giao lưu với đội trình độ tương đương, lưới 2m43, đánh 3-5 set...' : 'VD: Yêu cầu thêm về lịch tập, mục tiêu cá nhân...'} className={inpCls('notes')} />
+              <Field label={isFullTeam ? tr('Ghi chú đối thủ / Yêu cầu kèo đấu *', 'Opponent Matchup & Notes *') : tr('Ghi chú cho HLV / BTC *', 'Notes for Coach / Coordinator *')}>
+                <textarea data-field="notes" rows={2} required value={form.notes} onChange={(e) => patch({ notes: e.target.value })} placeholder={isFullTeam ? tr('VD: Muốn giao lưu với đội trình độ tương đương, lưới 2m43, đánh 3-5 set...', 'e.g. Looking for equal-level friendly match, 2.43m net, 3–5 sets...') : tr('VD: Yêu cầu thêm về lịch tập, mục tiêu cá nhân...', 'e.g. Schedule notes, personal goals, or injury precautions...')} className={inpCls('notes')} />
               </Field>
 
               <div className="bg-white/[0.035] p-3.5 rounded-2xl border border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                 <div className="space-y-0.5">
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Transfer Reference (Nội dung chuyển khoản):</span>
-                  <span className="font-mono font-bold text-amber-400">{form.phone.replace(/\D/g, '') ? liveMemo : `DVA ${pkgCode} [PHONE_NUMBER]`}</span>
+                  <span className="text-[10px] text-slate-400 font-bold uppercase block">{tr('Nội dung chuyển khoản:', 'Transfer Reference:')}</span>
+                  <span className="font-mono font-bold text-amber-400">{form.phone.replace(/\D/g, '') ? liveMemo : `DVA ${pkgCode} [${tr('SỐ_ĐIỆN_THOẠI', 'PHONE_NUMBER')}]`}</span>
                 </div>
                 <span className="px-2.5 py-0.5 bg-amber-500/15 text-amber-300 border border-amber-500/35 rounded-full font-mono text-[10px]">Code: {pkgCode}</span>
               </div>
@@ -646,7 +731,10 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
               {missingFields.length > 0 && (
                 <div role="alert" className="p-3.5 rounded-2xl border border-rose-500/40 bg-rose-500/10 text-rose-200 flex items-start gap-2.5 text-xs leading-relaxed">
                   <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                  <span>⚠️ <strong className="text-rose-100">Vui lòng điền đầy đủ thông tin trước khi thanh toán:</strong> Còn thiếu hoặc chưa hợp lệ tại mục: <strong className="text-white">{missingFields.join(', ')}</strong>.</span>
+                  <span>
+                    ⚠️ <strong className="text-rose-100">{tr('Vui lòng điền đầy đủ thông tin trước khi thanh toán:', 'Please complete all required fields before payment:')}</strong>{' '}
+                    {tr('Còn thiếu hoặc chưa hợp lệ tại mục:', 'Missing or invalid:')} <strong className="text-white">{missingFields.join(', ')}</strong>.
+                  </span>
                 </div>
               )}
 
@@ -655,15 +743,16 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
               ) : (
                 <>
                   <TermsConsentCheckbox
+                    lang={lang}
                     checked={termsAgreed}
                     onChange={(v) => { setTermsAgreed(v); if (v) setTermsError(false); }}
                     error={termsError}
                   />
                   <button type="submit" disabled={busy || !termsAgreed} className="w-full py-3.5 px-6 bg-gradient-to-r from-[#B91C1C] via-red-600 to-orange-500 hover:brightness-110 text-white font-bold rounded-full shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_28px_rgba(249,115,22,0.35)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
-                    <span>{busy ? 'Creating Registration...' : 'Proceed to VietQR Payment'}</span>
+                    <span>{busy ? tr('Đang tạo đơn đăng ký...', 'Creating Registration...') : tr('Tiếp Tục Thanh Toán VietQR', 'Proceed to VietQR Payment')}</span>
                     <ChevronRight className="w-4 h-4" />
                   </button>
-                  <CheckoutReconcileNote />
+                  <CheckoutReconcileNote lang={lang} />
                 </>
               )}
             </form>
@@ -674,15 +763,22 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
               <div className="bg-amber-950/40 border border-amber-800/80 rounded-2xl p-4 flex items-center gap-3">
                 <QrCode className="w-5 h-5 text-amber-400 shrink-0" />
                 <div>
-                  <strong className="text-white block">Official DVA VietQR Payment Gateway</strong>
-                  <span className="text-slate-300">Please scan the dynamic VietQR code below using your banking app to confirm your {isScrimmage ? 'scrimmage slot' : 'enrollment slot'}.</span>
+                  <strong className="text-white block">{tr('Cổng Thanh Toán VietQR Chính Thức CLB DVA', 'Official DVA VietQR Payment Gateway')}</strong>
+                  <span className="text-slate-300">
+                    {tr(
+                      `Vui lòng mở ứng dụng ngân hàng quét mã VietQR bên dưới để xác nhận ${isScrimmage ? 'suất đấu tập' : 'đơn đăng ký khóa tập'} của bạn.`,
+                      `Please scan the dynamic VietQR code below using your banking app to confirm your ${isScrimmage ? 'scrimmage slot' : 'enrollment slot'}.`
+                    )}
+                  </span>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 items-center">
                 <div className="flex flex-col items-center justify-center bg-white p-3.5 rounded-2xl shadow-lg border border-slate-300">
                   <img src={qrUrl} alt="DVA VietQR Payment" className="w-48 h-48 sm:w-56 sm:h-56 object-contain" />
-                  <span className="text-[10px] text-slate-700 font-mono font-bold mt-1 text-center">Auto-detects MB Bank · {course.price.toLocaleString('vi-VN')} VND</span>
+                  <span className="text-[10px] text-slate-700 font-mono font-bold mt-1 text-center">
+                    {tr('Tự động điền MB Bank', 'Auto-detects MB Bank')} · {course.price.toLocaleString('vi-VN')} VND
+                  </span>
                 </div>
 
                 <div className="space-y-3 bg-[#0B0F19] p-4 rounded-2xl border border-slate-800">
@@ -695,7 +791,7 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                       {row.copy && (
                         <button type="button" onClick={() => copyText(row.copy!, row.key)} className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 rounded-lg text-[10px] font-bold text-slate-200 flex items-center gap-1 shrink-0 cursor-pointer">
                           {copiedField === row.key ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                          <span>{copiedField === row.key ? 'Copied' : 'Copy'}</span>
+                          <span>{copiedField === row.key ? tr('Đã chép', 'Copied') : tr('Sao chép', 'Copy')}</span>
                         </button>
                       )}
                     </div>
@@ -706,10 +802,10 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
               <div className="space-y-3 pt-2">
                 <button type="button" disabled={busy} onClick={handleConfirmPaid} className="w-full py-3.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-500 hover:brightness-110 text-white font-bold rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60">
                   <Check className="w-4 h-4" />
-                  <span>{busy ? 'Confirming...' : 'I Have Completed Bank Transfer'}</span>
+                  <span>{busy ? tr('Đang xác nhận...', 'Confirming...') : tr('Tôi Đã Hoàn Tất Chuyển Khoản', 'I Have Completed Bank Transfer')}</span>
                 </button>
-                <CheckoutReconcileNote />
-                <button type="button" onClick={() => setModalStep('FORM')} className="w-full py-2 text-slate-400 hover:text-white cursor-pointer">Back to Registration Details</button>
+                <CheckoutReconcileNote lang={lang} />
+                <button type="button" onClick={() => setModalStep('FORM')} className="w-full py-2 text-slate-400 hover:text-white cursor-pointer">{tr('Quay lại chỉnh sửa thông tin', 'Back to Registration Details')}</button>
               </div>
             </div>
           )}
@@ -756,7 +852,7 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                 </p>
               </div>
               <button type="button" onClick={onClose} className="w-full py-3 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl transition-colors cursor-pointer">
-                {isScrimmage ? 'Done & Return to Scrimmage Packages' : 'Done & Return to Training Programs'}
+                {isScrimmage ? tr('Hoàn tất & Quay lại danh sách gói', 'Done & Return to Scrimmage Packages') : tr('Hoàn tất & Quay lại chương trình tập', 'Done & Return to Training Programs')}
               </button>
             </div>
           )}
