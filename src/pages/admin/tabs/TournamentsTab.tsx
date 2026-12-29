@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Award,
   Check,
+  ChevronDown,
   ClipboardCheck,
   Copy,
   Edit3,
@@ -15,6 +16,7 @@ import {
   Mail,
   Megaphone,
   Plus,
+  Search,
   ShieldCheck,
   Trash2,
   Trophy,
@@ -44,6 +46,156 @@ import { TournamentOpsEmailModal } from '../components/tournaments/TournamentOps
 import { MarketingNewsletterModal } from '../components/tournaments/MarketingNewsletterModal';
 
 type AdminTourSubTab = 'TEAMS' | 'CHECKIN' | 'MATCHES' | 'OFFICIALS' | 'AWARDS';
+
+const statusDotClass = (status: Tournament['status']) =>
+  status === 'ONGOING'
+    ? 'bg-red-500 animate-pulse'
+    : status === 'UPCOMING'
+      ? 'bg-sky-400'
+      : 'bg-emerald-400';
+
+const TournamentSelectorDropdown: React.FC<{
+  tournaments: Tournament[];
+  selected: Tournament | null;
+  onSelect: (id: string) => void;
+  showModeBadge?: boolean;
+}> = ({ tournaments, selected, onSelect, showModeBadge = true }) => {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const { activeGroup, completedGroup } = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const filtered = q ? tournaments.filter((t) => t.name.toLowerCase().includes(q)) : tournaments;
+    return {
+      activeGroup: filtered.filter((t) => t.status === 'ONGOING' || t.status === 'UPCOMING'),
+      completedGroup: filtered.filter((t) => t.status !== 'ONGOING' && t.status !== 'UPCOMING'),
+    };
+  }, [tournaments, query]);
+
+  if (!selected) return null;
+
+  const renderGroup = (title: string, items: Tournament[]) =>
+    items.length === 0 ? null : (
+      <div className="space-y-1">
+        <div className="px-2.5 pt-1.5 pb-0.5 text-[10px] font-black uppercase tracking-wider text-slate-400">
+          {title} ({items.length})
+        </div>
+        {items.map((t) => {
+          const isCurrent = t.id === selected.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => {
+                onSelect(t.id);
+                setOpen(false);
+                setQuery('');
+              }}
+              className={`w-full px-3 py-2.5 rounded-xl text-left text-xs flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
+                isCurrent
+                  ? 'bg-orange-500/15 border border-orange-500/40 text-white font-bold'
+                  : 'hover:bg-white/[0.06] text-slate-200 border border-transparent'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className={`w-2 h-2 rounded-full shrink-0 ${statusDotClass(t.status)}`} />
+                <span className="truncate">{t.name}</span>
+                {showModeBadge && (
+                  <span className="text-[10px] font-mono text-slate-400 shrink-0">
+                    ({t.mode === 'HOSTED' ? 'Hosted' : 'Away'})
+                  </span>
+                )}
+                {!t.isActive && (
+                  <span className="px-1.5 py-0.5 rounded bg-white/[0.08] text-slate-300 text-[9px] font-bold shrink-0">
+                    DRAFT
+                  </span>
+                )}
+              </div>
+              {isCurrent && <Check className="w-3.5 h-3.5 text-orange-400 shrink-0" />}
+            </button>
+          );
+        })}
+      </div>
+    );
+
+  return (
+    <div ref={wrapRef} className="relative w-full sm:w-auto sm:max-w-lg">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        className="w-full sm:min-w-[340px] px-4 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs font-bold text-white flex items-center justify-between gap-3 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40"
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${statusDotClass(selected.status)}`} />
+          <span className="truncate">{selected.name}</span>
+          {showModeBadge && (
+            <span className="px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/10 text-[10px] font-mono text-slate-300 shrink-0">
+              ({selected.mode === 'HOSTED' ? 'Hosted' : 'Away'})
+            </span>
+          )}
+          {!selected.isActive && (
+            <span className="px-1.5 py-0.5 rounded bg-white/[0.08] text-slate-300 text-[9px] shrink-0">
+              DRAFT
+            </span>
+          )}
+        </div>
+        <ChevronDown
+          className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
+            open ? 'rotate-180 text-orange-400' : ''
+          }`}
+        />
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          className="absolute left-0 right-0 sm:right-auto sm:w-[430px] mt-2 z-50 bg-[#0B0F17]/95 backdrop-blur-xl border border-white/10 rounded-xl shadow-2xl p-2 space-y-2 max-h-80 overflow-y-auto no-scrollbar"
+        >
+          {tournaments.length > 4 && (
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Tìm nhanh theo tên giải đấu..."
+                className="w-full pl-8 pr-3 py-2 rounded-lg bg-white/[0.04] border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-orange-500/50"
+              />
+            </div>
+          )}
+
+          {activeGroup.length === 0 && completedGroup.length === 0 ? (
+            <p className="py-4 text-center text-xs text-slate-500">Không tìm thấy giải đấu phù hợp.</p>
+          ) : (
+            <>
+              {renderGroup('Upcoming / Active', activeGroup)}
+              {renderGroup('Completed', completedGroup)}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
 
 function toFinanceSummary(t: Tournament): TournamentFinanceSummary {
   return {
@@ -300,34 +452,12 @@ export const TournamentsTab: React.FC = () => {
           </div>
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-2">
-              {tournamentsList.map((t) => {
-                const active = selectedTournament?.id === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setSelectedId(t.id)}
-                    className={`px-3.5 py-2 rounded-2xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-2 ${
-                      active
-                        ? 'bg-orange-500/[0.12] border-orange-500/60 text-white shadow'
-                        : 'bg-white/[0.03] border-white/[0.08] text-slate-400 hover:text-white hover:bg-white/[0.06]'
-                    }`}
-                  >
-                    <span
-                      className={`w-2 h-2 rounded-full ${
-                        t.status === 'ONGOING'
-                          ? 'bg-red-500 animate-pulse'
-                          : t.status === 'UPCOMING'
-                          ? 'bg-sky-400'
-                          : 'bg-emerald-400'
-                      }`}
-                    />
-                    <span>{t.name}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <TournamentSelectorDropdown
+              tournaments={tournamentsList}
+              selected={selectedTournament}
+              onSelect={setSelectedId}
+              showModeBadge={false}
+            />
 
             {selectedTournament && (
               <CourtsideMatchesPanel
@@ -411,7 +541,7 @@ export const TournamentsTab: React.FC = () => {
         ))}
       </div>
 
-      {/* Tournament Selector Pills */}
+      {/* Tournament Dropdown Selector */}
       {tournamentsList.length === 0 ? (
         <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md p-12 text-center space-y-3">
           <Trophy className="w-10 h-10 text-slate-600 mx-auto" />
@@ -422,115 +552,11 @@ export const TournamentsTab: React.FC = () => {
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            {tournamentsList.map((t) => {
-              const active = selectedTournament?.id === t.id;
-              if (isRef) {
-    return (
-      <div className="space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-400/35 flex items-center justify-center">
-              <Trophy className="w-5 h-5 text-amber-300" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-heading font-black text-xl text-white">Live Matches / Scoring</h2>
-                <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wide bg-amber-950/80 text-amber-300 border border-amber-600/60">
-                  REF Desk
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Select your assigned court (Court A / Court B) to update live set scores, match status, MVP &amp; referees.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {tournamentsList.length === 0 ? (
-          <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md p-10 text-center text-xs text-slate-400">
-            No active tournaments found.
-          </div>
-        ) : (
-          <>
-            <div className="flex flex-wrap items-center gap-2">
-              {tournamentsList.map((t) => {
-                const active = selectedTournament?.id === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setSelectedId(t.id)}
-                    className={`px-3.5 py-2 rounded-2xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-2 ${
-                      active
-                        ? 'bg-orange-500/[0.12] border-orange-500/60 text-white shadow'
-                        : 'bg-white/[0.03] border-white/[0.08] text-slate-400 hover:text-white hover:bg-white/[0.06]'
-                    }`}
-                  >
-                    <span
-                      className={`w-2 h-2 rounded-full ${
-                        t.status === 'ONGOING'
-                          ? 'bg-red-500 animate-pulse'
-                          : t.status === 'UPCOMING'
-                          ? 'bg-sky-400'
-                          : 'bg-emerald-400'
-                      }`}
-                    />
-                    <span>{t.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {selectedTournament && (
-              <CourtsideMatchesPanel
-                tournament={selectedTournament}
-                onRefresh={refreshTournaments}
-                notify={notify}
-                readOnly={false}
-                refMode={true}
-                canDeleteMatch={false}
-              />
-            )}
-          </>
-        )}
-      </div>
-    );
-  }
-
-  return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setSelectedId(t.id)}
-                  className={`px-3.5 py-2 rounded-2xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-2 ${
-                    active
-                      ? 'bg-orange-500/[0.12] border-orange-500/60 text-white shadow'
-                      : 'bg-white/[0.03] border-white/[0.08] text-slate-400 hover:text-white hover:bg-white/[0.06]'
-                  }`}
-                >
-                  <span
-                    className={`w-2 h-2 rounded-full ${
-                      t.status === 'ONGOING'
-                        ? 'bg-red-500 animate-pulse'
-                        : t.status === 'UPCOMING'
-                        ? 'bg-sky-400'
-                        : 'bg-emerald-400'
-                    }`}
-                  />
-                  <span>{t.name}</span>
-                  <span className="text-[10px] font-mono opacity-75">
-                    ({t.mode === 'HOSTED' ? 'Hosted' : 'Away'})
-                  </span>
-                  {!t.isActive && (
-                    <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-slate-300 text-[9px]">
-                      DRAFT
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          <TournamentSelectorDropdown
+            tournaments={tournamentsList}
+            selected={selectedTournament}
+            onSelect={setSelectedId}
+          />
 
           {selectedTournament && (
             <div className="space-y-5">

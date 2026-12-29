@@ -323,7 +323,9 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
         <div className="p-5 sm:p-6 overflow-y-auto no-scrollbar text-xs space-y-5">
           <CheckoutStepper
             step1Label="Chọn giải đấu / bảng"
+            step1SubtitleEn="Select tournament"
             step3Label={tournament.entryFeePerTeam > 0 ? 'Thanh toán VietQR & Xác nhận' : 'Gửi đăng ký & Xác nhận'}
+            step3SubtitleEn={tournament.entryFeePerTeam > 0 ? 'Payment & Confirm' : 'Submit & Confirm'}
             currentStep={step === 'FORM' ? 2 : 3}
             completed={step === 'CONFIRMED'}
           />

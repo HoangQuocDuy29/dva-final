@@ -1,13 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Check, ChevronRight, ClipboardPaste, Copy, Phone, Plus, QrCode, Trash2, Users, X } from 'lucide-react';
-import { TrainingCourse } from '../../types';
+import { ClubScheduleSlot, TrainingCourse } from '../../types';
 import {
-  buildDangKyKhoaHocSheetRow, formatTrainingTransferContent, FULL_TEAM_LEVEL_CONFIG, FullTeamLevel, getFullTeamSchedulesByLevel,
-  getPackageSpecificFields, getPackageTypeLabel, isJuniorOpenScrimmageCourse, isScrimmagePackageType, isSeniorOpenScrimmageCourse,
-  parseCourseSchedules, parseZaloRosterText, PRIVATE_COACHING_SKILLS, PRIVATE_LEARNER_COUNT_OPTIONS, resolveDatedScheduleOptions,
-  resolveTrainingPackageCode, resolveTrainingPackageType, sanitizePackageDetails, SCRIMMAGE_POSITION_OPTIONS, TeamRosterMember, TrainingPackageDetails,
+  buildDangKyKhoaHocSheetRow, formatFullTeamLevelLine, formatTrainingTransferContent, FULL_TEAM_LEVEL_CONFIG, FullTeamLevel,
+  getPackageSpecificFields, getPackageTypeLabel, getScrimmageSchedulesForLevel, isJuniorOpenScrimmageCourse, isScrimmagePackageType,
+  isSeniorOpenScrimmageCourse, isYouthOpenScrimmageCourse, parseCourseSchedules, parseZaloRosterText, PRIVATE_COACHING_SKILLS,
+  PRIVATE_LEARNER_COUNT_OPTIONS, resolveDatedScheduleOptions, resolveTrainingPackageCode, resolveTrainingPackageType,
+  sanitizePackageDetails, SCRIMMAGE_POSITION_OPTIONS, TeamRosterMember, TrainingPackageDetails,
 } from '../../shared/trainingPackages';
-import { googleScriptSyncService, trainingService } from '../../services/api';
+import { clubScheduleService, googleScriptSyncService, trainingService } from '../../services/api';
+import { DEFAULT_CLUB_SCHEDULE_FALLBACK } from '../../utils/clubSchedule';
+import { CustomDropdown } from '../common/CustomDropdown';
 import { ShareButton } from '../common/ShareButton';
 import { CommercePauseBanner } from '../common/CommercePauseBanner';
 import { TermsConsentCheckbox } from '../TermsConsentCheckbox';
@@ -16,9 +19,11 @@ import { useSystemStatus } from '../../context/SystemStatusContext';
 
 interface TrainingRegistrationModalProps {
   course: TrainingCourse | null;
+  allCourses?: ReadonlyArray<TrainingCourse>;
   isOpen: boolean;
   initialNotes?: string;
   initialTargetSkill?: string;
+  initialLevel?: 'Senior' | 'Junior' | 'Intermediate' | 'Youth';
   getPriceUnitLabel: (course: TrainingCourse) => string;
   onClose: () => void;
 }
@@ -38,7 +43,6 @@ const BANK_NO = '0002090671521';
 const BANK_HOLDER = 'HOANG QUOC DUY';
 const INP = 'dva-glass-input w-full px-3.5 py-2.5 text-[16px] sm:text-xs';
 const ERR_INP = '!border-rose-500 border-rose-500 ring-2 ring-rose-500/20';
-const OPT = 'bg-[#0B0D12] text-white';
 
 const createInitialForm = (
   notes = '', skill = '', teamLevel: 'Senior' | 'Junior' | 'Intermediate' | 'Youth' = 'Intermediate', preferredTime: string = SCHEDULE_OPTIONS[0]
@@ -62,19 +66,32 @@ const Field: React.FC<{ label: string; labelClass?: string; children: React.Reac
 );
 
 const PositionSelect: React.FC<{
-  value: string; onChange: (v: string) => void; emptyLabel?: string; ariaLabel?: string; dataField?: string; className?: string;
-}> = ({ value, onChange, emptyLabel, ariaLabel, dataField, className = `${INP} cursor-pointer` }) => (
-  <select value={value} data-field={dataField} aria-label={ariaLabel} onChange={(e) => onChange(e.target.value)} className={className}>
-    {emptyLabel && <option value="" className={OPT}>{emptyLabel}</option>}
-    {SCRIMMAGE_POSITION_OPTIONS.map((p) => <option key={p.value} value={p.value} className={OPT}>{p.label}</option>)}
-  </select>
+  value: string; onChange: (v: string) => void; emptyLabel?: string; ariaLabel?: string; dataField?: string; error?: boolean; className?: string;
+}> = ({ value, onChange, emptyLabel, ariaLabel, dataField, error, className = '' }) => (
+  <CustomDropdown
+    value={value}
+    options={SCRIMMAGE_POSITION_OPTIONS}
+    placeholder={emptyLabel || 'Chọn vị trí...'}
+    ariaLabel={ariaLabel}
+    dataField={dataField}
+    error={error}
+    onChange={onChange}
+    className={className}
+  />
 );
 
 export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps> = ({
-  course, isOpen, initialNotes = '', initialTargetSkill = '', getPriceUnitLabel, onClose,
+  course, allCourses, isOpen, initialNotes = '', initialTargetSkill = '', initialLevel, getPriceUnitLabel, onClose,
 }) => {
   const { commercePaused } = useSystemStatus();
   const isPaidPaused = commercePaused && Number(course?.price || 0) > 0;
+  const [clubSlots, setClubSlots] = useState<ClubScheduleSlot[]>(
+    () => clubScheduleService.getCachedPublic() ?? DEFAULT_CLUB_SCHEDULE_FALLBACK
+  );
+  const catalogCourses = useMemo(
+    () => (allCourses && allCourses.length ? allCourses : trainingService.getCachedCourses()?.data ?? []),
+    [allCourses]
+  );
   const [modalStep, setModalStep] = useState<'FORM' | 'PAYMENT_QR' | 'RECEIPT'>('FORM');
   const [form, setForm] = useState<FormState>(() => createInitialForm(initialNotes, initialTargetSkill));
   const [pasteOpen, setPasteOpen] = useState(false);
@@ -105,24 +122,74 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
   const packageType = useMemo(() => resolveTrainingPackageType(course), [course]);
   const isScrimmage = isScrimmagePackageType(packageType);
   const isFullTeam = packageType === 'FULL_TEAM_SCRIMMAGE';
-  const isSeniorCard = isSeniorOpenScrimmageCourse(course), isJuniorCard = isJuniorOpenScrimmageCourse(course);
-  const lockedLevel = isSeniorCard ? 'Senior' : isJuniorCard ? 'Junior' : null;
-  const fullTeamLevel: FullTeamLevel = form.teamLevel === 'Junior' ? 'Junior' : 'Senior';
-  const isSeniorOpen = packageType === 'OPEN_SCRIMMAGE' && (isSeniorCard || (!isJuniorCard && form.teamLevel === 'Senior'));
-  const scheduleOptions = useMemo(() => {
-    const raw = isFullTeam ? getFullTeamSchedulesByLevel(course, fullTeamLevel) : parseCourseSchedules(course);
-    return resolveDatedScheduleOptions(raw.length ? raw : SCHEDULE_OPTIONS);
-  }, [course, isFullTeam, fullTeamLevel]);
+  const isSeniorCard = isSeniorOpenScrimmageCourse(course);
+  const isJuniorCard = isJuniorOpenScrimmageCourse(course);
+  const isYouthCard = isYouthOpenScrimmageCourse(course);
+  const lockedLevel: 'Senior' | 'Junior' | 'Youth' | null = isSeniorCard ? 'Senior' : isJuniorCard ? 'Junior' : isYouthCard ? 'Youth' : null;
+  const fullTeamLevel: FullTeamLevel = form.teamLevel === 'Junior' || form.teamLevel === 'Intermediate' ? 'Junior' : 'Senior';
+  const effectiveLevel = lockedLevel || (isFullTeam ? fullTeamLevel : form.teamLevel);
+  const isSeniorOpen = packageType === 'OPEN_SCRIMMAGE' && (isSeniorCard || (!isJuniorCard && !isYouthCard && form.teamLevel === 'Senior'));
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    clubScheduleService
+      .getPublic()
+      .then((rows) => {
+        if (active && Array.isArray(rows) && rows.length > 0) setClubSlots(rows);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [isOpen]);
+
+  const activeRawSchedules = useMemo(
+    () =>
+      isScrimmage
+        ? getScrimmageSchedulesForLevel(effectiveLevel, clubSlots, catalogCourses, course)
+        : parseCourseSchedules(course),
+    [isScrimmage, effectiveLevel, clubSlots, catalogCourses, course]
+  );
+
+  const scheduleOptions = useMemo(
+    () => resolveDatedScheduleOptions(activeRawSchedules.length ? activeRawSchedules : SCHEDULE_OPTIONS),
+    [activeRawSchedules]
+  );
+
+  const activeScheduleSummary = useMemo(
+    () => (isScrimmage && activeRawSchedules.length ? formatFullTeamLevelLine(activeRawSchedules) : course?.schedule || ''),
+    [isScrimmage, activeRawSchedules, course?.schedule]
+  );
+
+  const handleTeamLevelChange = (nextLevel: FormState['teamLevel']) => {
+    const nextRaw = isScrimmage
+      ? getScrimmageSchedulesForLevel(nextLevel, clubSlots, catalogCourses, course)
+      : parseCourseSchedules(course);
+    const nextOpts = resolveDatedScheduleOptions(nextRaw.length ? nextRaw : SCHEDULE_OPTIONS);
+    const keepCurrent = !isScrimmage && nextOpts.some((o) => o.value === form.preferredTime);
+    patch({
+      teamLevel: nextLevel,
+      preferredTime: keepCurrent ? form.preferredTime : (nextOpts[0]?.value || ''),
+    });
+  };
 
   useEffect(() => {
     if (!isOpen || !course) return;
     setModalStep('FORM');
-    const defaultLevel = lockedLevel || (isFullTeam ? 'Senior' : /youth|beginner/i.test(course.level || '') ? 'Youth' : 'Intermediate');
-    const rawInit = isFullTeam ? getFullTeamSchedulesByLevel(course, 'Senior') : parseCourseSchedules(course);
+    const defaultLevel = lockedLevel || initialLevel || (isFullTeam ? 'Senior' : /youth|beginner/i.test(course.level || '') ? 'Youth' : 'Intermediate');
+    const rawInit = isScrimmage
+      ? getScrimmageSchedulesForLevel(defaultLevel, clubSlots, catalogCourses, course)
+      : parseCourseSchedules(course);
     const firstSlot = resolveDatedScheduleOptions(rawInit.length ? rawInit : SCHEDULE_OPTIONS)[0]?.value || SCHEDULE_OPTIONS[0];
     setForm((p) => ({ ...createInitialForm(initialNotes, initialTargetSkill, defaultLevel, firstSlot), fullName: p.fullName, phone: p.phone, email: p.email }));
     setPasteOpen(false); setPasteText(''); setFormError(null); setFieldErrors({}); setMissingFields([]); setToastOpen(false); setTx(null); setTermsAgreed(false); setTermsError(false);
-  }, [isOpen, course?.id, course?.title, course?.schedule, initialNotes, initialTargetSkill, lockedLevel, isFullTeam]);
+  }, [isOpen, course?.id, course?.title, course?.schedule, initialNotes, initialTargetSkill, initialLevel, lockedLevel, isFullTeam, isScrimmage]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!isOpen || !scheduleOptions.length) return;
+    if (!scheduleOptions.some((o) => o.value === form.preferredTime)) {
+      setForm((prev) => ({ ...prev, preferredTime: scheduleOptions[0].value }));
+    }
+  }, [isOpen, scheduleOptions, form.preferredTime]);
   useEffect(() => () => { if (toastTimer.current) window.clearTimeout(toastTimer.current); }, []);
 
   const pkgCode = useMemo(() => resolveTrainingPackageCode(course, form.teamLevel), [course, form.teamLevel]);
@@ -322,6 +389,8 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
 
         <div className="p-4 sm:p-6 overflow-y-auto no-scrollbar space-y-4 sm:space-y-5 text-xs pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
           <CheckoutStepper
+            step1Label="Chọn gói tập / lịch"
+            step1SubtitleEn="Select course & slot"
             currentStep={modalStep === 'FORM' ? 2 : 3}
             completed={modalStep === 'RECEIPT'}
           />
@@ -355,7 +424,7 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                 <h4 className="font-heading font-black text-base text-amber-400">{course.title}</h4>
                 <p className="text-[11px] text-slate-300">{course.description}</p>
                 <div className="pt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 tabular-nums">
-                  <span>Schedule: {course.schedule}</span>
+                  <span>Schedule: {activeScheduleSummary}</span>
                   <strong className="text-white">{course.price.toLocaleString('en-US')} VND</strong>
                 </div>
               </div>
@@ -396,12 +465,15 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                   {isFullTeam ? (
                     <div className="space-y-2.5">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        {(['Senior', 'Junior'] as const).map((lvl) => (
-                          <button key={lvl} type="button" onClick={() => patch({ teamLevel: lvl, preferredTime: resolveDatedScheduleOptions(getFullTeamSchedulesByLevel(course, lvl))[0]?.value || '' })} className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${fullTeamLevel === lvl ? (lvl === 'Senior' ? 'bg-amber-500/18 border-amber-400 text-white' : 'bg-sky-500/18 border-sky-400 text-white') : 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.06]'}`}>
-                            <div className={`font-bold text-xs ${fullTeamLevel === lvl ? (lvl === 'Senior' ? 'text-amber-300' : 'text-sky-300') : 'text-white'}`}>{FULL_TEAM_LEVEL_CONFIG[lvl].label}</div>
-                            <div className="text-[10px] text-slate-400 mt-0.5">{lvl === 'Senior' ? 'Lịch: Thứ 2 • Thứ 4 • Thứ 7' : 'Lịch: Thứ 6 • Chủ Nhật'}</div>
-                          </button>
-                        ))}
+                        {(['Senior', 'Junior'] as const).map((lvl) => {
+                          const lvlLine = formatFullTeamLevelLine(getScrimmageSchedulesForLevel(lvl, clubSlots, catalogCourses, null));
+                          return (
+                            <button key={lvl} type="button" onClick={() => handleTeamLevelChange(lvl)} className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${fullTeamLevel === lvl ? (lvl === 'Senior' ? 'bg-amber-500/18 border-amber-400 text-white' : 'bg-sky-500/18 border-sky-400 text-white') : 'bg-white/[0.03] border-white/10 text-slate-300 hover:bg-white/[0.06]'}`}>
+                              <div className={`font-bold text-xs ${fullTeamLevel === lvl ? (lvl === 'Senior' ? 'text-amber-300' : 'text-sky-300') : 'text-white'}`}>{FULL_TEAM_LEVEL_CONFIG[lvl].label}</div>
+                              <div className="text-[10px] text-slate-400 mt-0.5">Lịch: {lvlLine}</div>
+                            </button>
+                          );
+                        })}
                       </div>
                       <div className={`rounded-2xl border px-3.5 py-2.5 text-[11px] sm:text-xs leading-relaxed ${fullTeamLevel === 'Senior' ? 'border-amber-500/35 bg-amber-500/10 text-amber-100' : 'border-sky-400/35 bg-sky-500/10 text-sky-100'}`}>
                         🏐 <strong className={fullTeamLevel === 'Senior' ? 'text-amber-200' : 'text-sky-200'}>Tiêu chuẩn tối thiểu Level {fullTeamLevel}:</strong> {FULL_TEAM_LEVEL_CONFIG[fullTeamLevel].notice}{' '}
@@ -409,20 +481,30 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                       </div>
                     </div>
                   ) : lockedLevel ? (
-                    <div className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-between ${lockedLevel === 'Senior' ? 'bg-amber-500/12 border-amber-400/40 text-amber-200' : 'bg-sky-500/12 border-sky-400/40 text-sky-200'}`}>
-                      <span>{lockedLevel === 'Senior' ? 'Senior (Nâng cao / Chiến thuật 5-1)' : 'Junior (Cơ bản – Trung bình khá)'}</span>
+                    <div className={`w-full min-h-[40px] px-3.5 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-between ${lockedLevel === 'Senior' ? 'bg-amber-500/12 border-amber-400/40 text-amber-200' : lockedLevel === 'Youth' ? 'bg-emerald-500/12 border-emerald-400/40 text-emerald-200' : 'bg-sky-500/12 border-sky-400/40 text-sky-200'}`}>
+                      <span>{lockedLevel === 'Senior' ? 'Senior (Nâng cao / Chiến thuật 5-1)' : lockedLevel === 'Youth' ? 'Youth / Beginner (Cơ bản / Mới tập)' : 'Junior (Cơ bản – Trung bình khá)'}</span>
                       <span className="text-[10px] uppercase tracking-wider opacity-80">Theo gói</span>
                     </div>
                   ) : (
-                    <select data-field="teamLevel" value={form.teamLevel} onChange={(e) => patch({ teamLevel: e.target.value as FormState['teamLevel'] })} className={inpCls('teamLevel', 'cursor-pointer')}>
-                      {LEVEL_OPTIONS.map((o) => <option key={o.value} value={o.value} className={OPT}>{o.label}</option>)}
-                    </select>
+                    <CustomDropdown
+                      dataField="teamLevel"
+                      ariaLabel="Trình độ / Cấp độ"
+                      value={form.teamLevel}
+                      options={LEVEL_OPTIONS}
+                      error={Boolean(fieldErrors.teamLevel)}
+                      onChange={(val) => handleTeamLevelChange(val as FormState['teamLevel'])}
+                    />
                   )}
                 </Field>
                 <Field label={isFullTeam ? `2. Khung giờ / Lịch đấu Level ${fullTeamLevel} *` : 'Khung giờ / Lịch tập mong muốn *'}>
-                  <select data-field="preferredTime" value={form.preferredTime} onChange={(e) => patch({ preferredTime: e.target.value })} className={inpCls('preferredTime', 'cursor-pointer')}>
-                    {scheduleOptions.map((opt) => <option key={opt.value} value={opt.value} className={OPT}>{opt.label}</option>)}
-                  </select>
+                  <CustomDropdown
+                    dataField="preferredTime"
+                    ariaLabel="Khung giờ / Lịch tập mong muốn"
+                    value={form.preferredTime}
+                    options={scheduleOptions}
+                    error={Boolean(fieldErrors.preferredTime)}
+                    onChange={(preferredTime) => patch({ preferredTime })}
+                  />
                 </Field>
               </div>
 
@@ -463,7 +545,7 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                         <div key={idx} className="grid grid-cols-12 gap-2 items-center">
                           <span className="col-span-1 text-[11px] font-mono font-bold text-slate-400 text-center">#{idx + 1}</span>
                           <input data-field={`roster_${idx}`} type="text" required={idx < 6} value={m.fullName} onChange={(e) => patch({ roster: form.roster.map((r, i) => (i === idx ? { ...r, fullName: e.target.value } : r)) })} placeholder={`Họ và tên thành viên ${idx + 1}${idx < 6 ? ' *' : ''}`} className={`col-span-7 sm:col-span-6 dva-glass-input px-3 py-2 text-[16px] sm:text-xs${fieldErrors[`roster_${idx}`] ? ` ${ERR_INP}` : ''}`} />
-                          <PositionSelect value={m.position} ariaLabel={`Vị trí thành viên ${idx + 1}`} onChange={(position) => patch({ roster: form.roster.map((r, i) => (i === idx ? { ...r, position } : r)) })} className={`${idx >= 6 ? 'col-span-3 sm:col-span-4' : 'col-span-4 sm:col-span-5'} dva-glass-input px-2.5 py-2 text-[16px] sm:text-xs cursor-pointer`} />
+                          <PositionSelect value={m.position} ariaLabel={`Vị trí thành viên ${idx + 1}`} onChange={(position) => patch({ roster: form.roster.map((r, i) => (i === idx ? { ...r, position } : r)) })} className={`${idx >= 6 ? 'col-span-3 sm:col-span-4' : 'col-span-4 sm:col-span-5'} !px-2.5 !py-2 !min-h-[36px]`} />
                           {idx >= 6 && (
                             <button type="button" onClick={() => patch({ roster: form.roster.filter((_, i) => i !== idx) })} aria-label={`Xóa thành viên ${idx + 1}`} className="col-span-1 h-8 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 flex items-center justify-center cursor-pointer">
                               <Trash2 className="w-3.5 h-3.5" />
@@ -486,10 +568,10 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                   <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <Field label="Vị trí sở trường (Primary Position) *" labelClass="text-amber-300">
-                        <PositionSelect dataField="primaryPosition" value={form.primaryPosition} onChange={(primaryPosition) => patch({ primaryPosition })} className={inpCls('primaryPosition', 'cursor-pointer')} />
+                        <PositionSelect dataField="primaryPosition" value={form.primaryPosition} error={Boolean(fieldErrors.primaryPosition)} onChange={(primaryPosition) => patch({ primaryPosition })} />
                       </Field>
                       <Field label="Vị trí dự phòng *">
-                        <PositionSelect dataField="secondaryPosition" value={form.secondaryPosition} emptyLabel="— Chọn vị trí dự phòng" onChange={(secondaryPosition) => patch({ secondaryPosition })} className={inpCls('secondaryPosition', 'cursor-pointer')} />
+                        <PositionSelect dataField="secondaryPosition" value={form.secondaryPosition} emptyLabel="— Chọn vị trí dự phòng" error={Boolean(fieldErrors.secondaryPosition)} onChange={(secondaryPosition) => patch({ secondaryPosition })} />
                       </Field>
                     </div>
                     <div className="grid grid-cols-2 gap-2.5">
@@ -520,10 +602,18 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                       </div>
                     </Field>
                     <Field label="Kỹ năng trọng tâm muốn cải thiện *" labelClass="text-amber-300">
-                      <select value={(PRIVATE_COACHING_SKILLS as readonly string[]).includes(form.targetSkill) ? form.targetSkill : '__CUSTOM__'} onChange={(e) => e.target.value !== '__CUSTOM__' && patch({ targetSkill: e.target.value })} className={`${INP} cursor-pointer mb-2`}>
-                        {PRIVATE_COACHING_SKILLS.map((s) => <option key={s} value={s} className={OPT}>{s}</option>)}
-                        {!(PRIVATE_COACHING_SKILLS as readonly string[]).includes(form.targetSkill) && <option value="__CUSTOM__" className={OPT}>{form.targetSkill}</option>}
-                      </select>
+                      <CustomDropdown
+                        ariaLabel="Kỹ năng trọng tâm muốn cải thiện"
+                        value={(PRIVATE_COACHING_SKILLS as readonly string[]).includes(form.targetSkill) ? form.targetSkill : '__CUSTOM__'}
+                        options={[
+                          ...PRIVATE_COACHING_SKILLS.map((s) => ({ value: s, label: s })),
+                          ...(!(PRIVATE_COACHING_SKILLS as readonly string[]).includes(form.targetSkill)
+                            ? [{ value: '__CUSTOM__', label: form.targetSkill || 'Kỹ năng tùy chỉnh' }]
+                            : []),
+                        ]}
+                        onChange={(val) => val !== '__CUSTOM__' && patch({ targetSkill: val })}
+                        className="mb-2"
+                      />
                       <input data-field="targetSkill" type="text" required value={form.targetSkill} onChange={(e) => patch({ targetSkill: e.target.value })} placeholder="Hoặc ghi rõ kỹ năng cụ thể (VD: Đệm bước 1, Đà đập 3 bước, Phát bóng bay)" className={inpCls('targetSkill', '!py-2')} />
                     </Field>
                   </>
@@ -532,7 +622,7 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                 {packageType === 'GROUP_TRAINING' && (
                   <>
                     <Field label="Vị trí muốn định hướng *" labelClass="text-amber-300">
-                      <PositionSelect dataField="orientationPosition" value={form.orientationPosition} onChange={(orientationPosition) => patch({ orientationPosition })} className={inpCls('orientationPosition', 'cursor-pointer')} />
+                      <PositionSelect dataField="orientationPosition" value={form.orientationPosition} error={Boolean(fieldErrors.orientationPosition)} onChange={(orientationPosition) => patch({ orientationPosition })} />
                     </Field>
                     <Field label="Chiều cao / Thể trạng / Tiền sử chấn thương *">
                       <input data-field="physicalNotes" type="text" required value={form.physicalNotes} onChange={(e) => patch({ physicalNotes: e.target.value })} placeholder="VD: 1m72, 65kg, từng lật cổ chân phải nên cần khởi động kỹ" className={inpCls('physicalNotes')} />

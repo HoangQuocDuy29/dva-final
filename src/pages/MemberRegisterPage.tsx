@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
 import {
   User,
   UserPlus,
@@ -23,7 +22,7 @@ import { useSystemStatus } from '../context/SystemStatusContext';
 import { XmasButtonSnowRim, XmasCardSnowCap, XmasFrostCorners, XmasMerryTag, XmasSubmitAntlers } from '../components/common/SeasonalOverlay';
 import { TermsConsentCheckbox } from '../components/TermsConsentCheckbox';
 import { CheckoutStepper, CheckoutReconcileNote } from '../components/CheckoutStepper';
-import { getInitialLang, setAppLanguage } from '../lib/i18n';
+import { getInitialLang, parseSupportedLang, setAppLanguage } from '../lib/i18n';
 
 type PageLang = 'vi' | 'en';
 
@@ -588,7 +587,6 @@ const createInitialFormData = (level: PlayerLevel) => ({
 });
 
 export const MemberRegisterPage: React.FC = () => {
-  const { i18n } = useTranslation('common');
   const { seasonalTheme } = useSystemStatus();
   const isXmas = seasonalTheme === 'WINTER_XMAS';
   const [searchParams] = useSearchParams();
@@ -601,10 +599,9 @@ export const MemberRegisterPage: React.FC = () => {
   const [lang, setLang] = useState<PageLang>(() => getInitialLang('vi'));
 
   useEffect(() => {
-    const handleGlobalLangChange = (lng: string) => setLang(lng.startsWith('vi') ? 'vi' : 'en');
-    i18n.on('languageChanged', handleGlobalLangChange);
-    return () => { i18n.off('languageChanged', handleGlobalLangChange); };
-  }, [i18n]);
+    const urlLang = parseSupportedLang(searchParams.get('lang'));
+    if (urlLang && urlLang !== lang) setLang(urlLang);
+  }, [searchParams]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSelectLang = (next: PageLang) => { setLang(next); setAppLanguage(next); };
 
@@ -1397,9 +1394,12 @@ export const MemberRegisterPage: React.FC = () => {
           {/* Section 1: Basic Information */}
           <CheckoutStepper
             lang={lang}
-            step1Label={lang === 'vi' ? 'Chọn đội hình / vị trí' : 'Select Squad / Role'}
-            step2Label={lang === 'vi' ? 'Thông tin & Điều khoản' : 'Details & Terms'}
-            step3Label={lang === 'vi' ? 'Thẻ Tryout & Email xác nhận' : 'Tryout Pass & Email'}
+            step1Label="Chọn đội hình / vị trí"
+            step1SubtitleEn="Select Squad & Role"
+            step2Label="Thông tin & Điều khoản"
+            step2SubtitleEn="Details & Terms"
+            step3Label="Thẻ Tryout & Email xác nhận"
+            step3SubtitleEn="Tryout Pass & Email"
             currentStep={submittedApp ? 3 : formData.fullName.trim() ? 2 : 1}
             completed={Boolean(submittedApp)}
           />

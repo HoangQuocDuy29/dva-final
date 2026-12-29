@@ -27,6 +27,7 @@ import { useSafariResumeRefresh } from '../utils/safariLifecycle';
 import { matchAndScorePlayer, normalizeSearchText } from '../utils/vietnameseSearch';
 import { Reveal } from '../components/ui/Reveal';
 import { PlayerCard } from '../components/players/PlayerCard';
+import { buildSmartPageItems } from '../components/common/Pagination';
 
 interface PlayersPageProps {
   currentUser: UserType;
@@ -750,44 +751,54 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
               </div>
             )}
 
-            {/* PAGINATION CONTROLS */}
+            {/* SMART PAGINATION CONTROLS */}
             {totalPages > 1 && (
-              <div className="flex justify-center items-center gap-2 mt-8 mb-4">
+              <nav aria-label="Players pagination" className="flex justify-center items-center gap-1 sm:gap-2 mt-8 mb-4">
                 <button
                   type="button"
                   disabled={currentPage === 1}
                   onClick={() => handlePageChange(currentPage - 1)}
-                  className="p-2.5 rounded-xl border border-slate-800 bg-[#121826] text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  className="min-w-[40px] h-10 px-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-300 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center shrink-0 cursor-pointer transition-colors"
                   aria-label="Previous page"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
 
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((pg) => (
-                  <button
-                    key={pg}
-                    type="button"
-                    onClick={() => handlePageChange(pg)}
-                    className={`w-10 h-10 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center ${
-                      currentPage === pg
-                        ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow-lg shadow-red-950/50 font-extrabold ring-1 ring-red-400/50'
-                        : 'bg-[#121826] border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800'
-                    }`}
-                  >
-                    {pg}
-                  </button>
-                ))}
+                {buildSmartPageItems(currentPage, totalPages).map((item, idx) =>
+                  item === 'ellipsis' ? (
+                    <span
+                      key={`ellipsis-${idx}`}
+                      className="w-4 sm:w-7 h-10 flex items-center justify-center text-xs font-bold text-slate-500 select-none shrink-0"
+                    >
+                      …
+                    </span>
+                  ) : (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => handlePageChange(item)}
+                      aria-current={currentPage === item ? 'page' : undefined}
+                      className={`min-w-[40px] h-10 px-2.5 rounded-xl text-xs font-bold tabular-nums transition-all cursor-pointer flex items-center justify-center shrink-0 border ${
+                        currentPage === item
+                          ? 'bg-gradient-to-r from-[#EA580C] to-[#DC2626] text-white shadow-lg shadow-orange-600/25 border-transparent font-extrabold'
+                          : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/10 text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {item}
+                    </button>
+                  )
+                )}
 
                 <button
                   type="button"
                   disabled={currentPage === totalPages}
                   onClick={() => handlePageChange(currentPage + 1)}
-                  className="p-2.5 rounded-xl border border-slate-800 bg-[#121826] text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  className="min-w-[40px] h-10 px-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-300 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center shrink-0 cursor-pointer transition-colors"
                   aria-label="Next page"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
-              </div>
+              </nav>
             )}
 
           </div>

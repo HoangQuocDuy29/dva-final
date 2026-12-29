@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { AlertCircle } from 'lucide-react';
 import { PolicyModal } from './PolicyModal';
 import { PolicyKey } from './policies/PolicyContent';
+import { parseSupportedLang } from '../lib/i18n';
 
 interface TermsConsentCheckboxProps {
   checked: boolean;
@@ -25,8 +26,12 @@ export const TermsConsentCheckbox: React.FC<TermsConsentCheckboxProps> = ({
   const id = useId();
   const [activePolicy, setActivePolicy] = useState<PolicyKey | null>(null);
   const { i18n } = useTranslation('common');
+  const urlLang =
+    typeof window !== 'undefined'
+      ? parseSupportedLang(new URLSearchParams(window.location.search).get('lang'))
+      : null;
   const resolvedLang: 'en' | 'vi' =
-    lang ?? (i18n.language?.toLowerCase().startsWith('vi') ? 'vi' : 'en');
+    lang ?? urlLang ?? (i18n.language?.toLowerCase().startsWith('vi') ? 'vi' : 'en');
   const t = i18n.getFixedT(resolvedLang, 'common');
   const hasError = Boolean(error) && !checked;
   const errorText = typeof error === 'string' && error.trim() ? error : t('termsConsent.required');

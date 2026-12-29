@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
 import { 
   User, 
   Menu, 
@@ -43,7 +42,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   onUserChange, 
   onOpenAuth 
 }) => {
-  const { t, i18n } = useTranslation('common');
   const { seasonalTheme } = useSystemStatus();
   const isXmas = seasonalTheme === 'WINTER_XMAS';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -155,40 +153,40 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, [userDropdownOpen, servicesDropdownOpen, infoDropdownOpen]);
 
   const primaryNavLinks = [
-    { label: t('nav.home'), path: '/' },
-    { label: t('nav.players'), path: '/players' },
+    { label: 'Home', path: '/' },
+    { label: 'Players', path: '/players' },
   ];
 
   const secondaryNavLinks = [
-    { label: t('nav.tournaments', 'Tournaments'), path: '/tournaments' },
-    { label: t('nav.shop', 'Shop'), path: '/shop' },
+    { label: 'Tournaments', path: '/tournaments' },
+    { label: 'Shop', path: '/shop' },
   ];
 
   const infoItems = [
     {
-      title: t('nav.clubInfoOverview', 'Club Fees & Guidelines'),
-      subtitle: t('nav.clubInfoDesc', 'Official rate cards, weekly matrix & rules'),
+      title: 'Club Fees & Guidelines',
+      subtitle: 'Official rate cards, weekly matrix & rules',
       path: '/information',
       icon: Info,
       exact: true,
     },
     {
-      title: t('nav.howToJoin', 'How to Join'),
-      subtitle: t('nav.howToJoinDesc', '4-step newcomer guide from booking to court check-in'),
+      title: 'How to Join',
+      subtitle: 'Step-by-step newcomer guide from booking to court check-in',
       path: '/information/how-to-join',
       icon: Compass,
       exact: false,
     },
     {
-      title: t('nav.tryout', 'Squad Try-Out Program'),
-      subtitle: t('nav.tryoutDesc', 'Weekly test schedule, criteria & apply'),
+      title: 'Squad Try-Out Program',
+      subtitle: 'Weekly test schedule, criteria & apply',
       path: '/information/try-out',
       icon: Target,
       exact: false,
     },
     {
-      title: t('nav.skillLevels', '🇺🇸 Bảng Phân Cấp Trình Độ (USAV)'),
-      subtitle: t('nav.skillLevelsDesc', 'Hệ thống phân hạng C → Open chuẩn USA Volleyball'),
+      title: '🇺🇸 USAV Skill Levels Guide',
+      subtitle: 'Official C → Open USA Volleyball rating system',
       path: '/information/skill-levels',
       icon: Award,
       exact: false,
@@ -199,25 +197,25 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const serviceItems = [
     {
-      title: t('nav.courtBooking', 'Court Booking'),
+      title: 'Court Booking',
       subtitle: 'Reserve indoor courts & practice slots',
       path: '/services/court-booking',
       icon: CalendarDays,
     },
     {
-      title: t('nav.courtMap', 'Hanoi Court Map'),
-      subtitle: t('nav.courtMapDesc', 'Interactive live map, teams & play styles'),
+      title: 'Hanoi Court Map',
+      subtitle: 'Interactive live map, teams & play styles',
       path: '/services/court-map',
       icon: MapPin,
     },
     {
-      title: t('nav.training', 'Training & Scrimmage'),
+      title: 'Training & Scrimmage',
       subtitle: 'Coaching clinics & weekly open games',
       path: '/services/training-scrimmage',
       icon: Users,
     },
     {
-      title: t('nav.shop', 'Shop'),
+      title: 'Shop',
       subtitle: 'Official jerseys, custom printing & gear',
       path: '/shop',
       icon: ShoppingBag,
@@ -246,12 +244,12 @@ export const Navbar: React.FC<NavbarProps> = ({
   const compactNav = isScrolled && !isAdminRoute;
   const dashboardButtonLabel =
     currentUser.role === 'CAPTAIN'
-      ? 'Quản lý Đội của tôi'
+      ? 'My Team Workspace'
       : currentUser.role === 'COACH'
         ? 'Coach Workspace'
         : currentUser.role === 'PLAYER' || currentUser.role === 'STAFF'
           ? 'Athlete Dashboard'
-          : t('nav.openAdminDashboard');
+          : 'Open Admin Dashboard';
 
   return (
     <>
@@ -324,7 +322,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 compactNav ? 'text-[8px] leading-tight' : 'text-[9px] sm:text-[10px] leading-normal'
               }`}
             >
-              {t('nav.sportsArena')}
+              SPORTS ARENA
             </span>
           </div>
         </Link>
@@ -372,7 +370,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               aria-expanded={servicesDropdownOpen}
               aria-haspopup="true"
             >
-              <span>{t('nav.services', i18n.language?.startsWith('vi') ? 'Dịch vụ' : 'Services')}</span>
+              <span>Services</span>
               <ChevronDown
                 className={`w-3.5 h-3.5 transition-transform duration-200 ${
                   servicesDropdownOpen ? 'rotate-180 text-orange-400' : 'text-slate-400'
@@ -460,7 +458,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
-                {t('nav.clubInfo', 'Information')}
+                Information
                 {isInfoActive && (
                   <span className="absolute bottom-0 left-0 w-full h-0.5 bg-gradient-to-r from-red-500 to-orange-500 rounded-full" />
                 )}
@@ -533,7 +531,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 : 'text-slate-300 hover:text-white'
             }`}
           >
-            {t('nav.news')}
+            News
             {isActive('/news') && (
               <span className="absolute bottom-0 left-0 w-full h-0.5 bg-gradient-to-r from-red-500 to-orange-500 rounded-full" />
             )}
@@ -551,7 +549,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className={`hidden sm:inline-flex h-9 px-4 shrink-0 ${SIGN_IN_GLASS_PILL}`}
               >
                 <User className="w-3.5 h-3.5 text-slate-400 group-hover:text-orange-400 transition-colors shrink-0" />
-                <span>{t('nav.signIn')}</span>
+                <span>Sign In</span>
               </button>
             ) : (
               <button
@@ -607,7 +605,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className="absolute right-0 mt-2.5 w-64 sm:w-72 bg-[#0B0E14]/92 backdrop-blur-md border border-white/[0.12] rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.55)] overflow-hidden z-50 text-xs animate-in fade-in zoom-in-95 duration-150"
               >
                 <div className="px-4 py-3 border-b border-white/[0.08]">
-                  <div className="text-[11px] text-slate-400 font-medium">{t('nav.loggedInAs')}</div>
+                  <div className="text-[11px] text-slate-400 font-medium">Signed in as</div>
                   <div className="font-bold text-white text-sm truncate">{currentUser.fullName}</div>
                   <div className="text-slate-400 text-[11px] truncate">{currentUser.email}</div>
                 </div>
@@ -643,7 +641,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     className="w-full text-left px-3 py-2.5 rounded-xl text-red-400 hover:bg-red-500/10 hover:text-red-300 font-semibold flex items-center gap-2 transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-red-500/50"
                   >
                     <LogOut className="w-4 h-4 shrink-0" />
-                    <span>{t('nav.signOut')}</span>
+                    <span>Sign Out</span>
                   </button>
                 </div>
               </div>
@@ -658,7 +656,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             <span aria-hidden="true" className={GLASS_SHIMMER_SWEEP} />
             <UserPlus className="relative z-10 w-3.5 h-3.5 shrink-0" />
-            <span className="relative z-10">{t('nav.joinDva')}</span>
+            <span className="relative z-10">Join DVA</span>
           </Link>
 
           {/* Mobile hamburger button (< 768px: md:hidden) */}
@@ -687,7 +685,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {!isAdminRoute && (currentUser.role !== 'GUEST' ? (
             <div className="p-3.5 rounded-2xl bg-white/[0.06] border border-white/15 flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="text-[10px] text-slate-400 font-medium">{t('nav.loggedInAs')}</div>
+                <div className="text-[10px] text-slate-400 font-medium">Signed in as</div>
                 <div className="font-bold text-white text-xs truncate">{currentUser.fullName}</div>
                 <div className="text-[10px] text-slate-400 truncate">{currentUser.email}</div>
               </div>
@@ -711,7 +709,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className={`inline-flex w-full h-10 px-4 ${SIGN_IN_GLASS_PILL}`}
               >
                 <User className="w-3.5 h-3.5 text-slate-400 group-hover:text-orange-400 transition-colors shrink-0" />
-                <span>{t('nav.signInPortal')}</span>
+                <span>Sign In to Portal</span>
               </button>
             </div>
           ))}
@@ -745,7 +743,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }`}
                 aria-expanded={mobileServicesOpen}
               >
-                <span>{t('nav.services', i18n.language?.startsWith('vi') ? 'Dịch vụ' : 'Services')}</span>
+                <span>Services</span>
                 <ChevronDown
                   className={`w-4 h-4 transition-transform duration-200 ${
                     mobileServicesOpen ? 'rotate-180 text-orange-400' : 'text-slate-400'
@@ -820,7 +818,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }`}
                 aria-expanded={mobileInfoOpen}
               >
-                <span>{t('nav.clubInfo', 'Information')}</span>
+                <span>Information</span>
                 <ChevronDown
                   className={`w-4 h-4 transition-transform duration-200 ${
                     mobileInfoOpen ? 'rotate-180 text-orange-400' : 'text-slate-400'
@@ -879,7 +877,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   : 'text-slate-200 hover:bg-white/[0.06] hover:text-white'
               }`}
             >
-              {t('nav.news')}
+              News
             </Link>
           </div>
 
@@ -892,7 +890,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className="w-full py-2.5 px-4 text-xs font-bold text-center text-white bg-white/[0.06] hover:bg-white/10 border border-white/15 rounded-full flex items-center justify-center gap-2 transition-colors"
               >
                 <LayoutDashboard className="w-4 h-4 text-orange-400" />
-                <span>{t('nav.goToAdminDashboard')}</span>
+                <span>Admin Dashboard</span>
               </Link>
             </div>
           )}
@@ -910,7 +908,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className="w-full py-2.5 px-4 text-xs font-semibold text-rose-400 hover:bg-rose-500/15 rounded-full flex items-center justify-center gap-2 cursor-pointer transition-colors"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                <span>{t('nav.signOut')}</span>
+                <span>Sign Out</span>
               </button>
             </div>
           )}
@@ -924,7 +922,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <span aria-hidden="true" className={GLASS_SHIMMER_SWEEP} />
               <UserPlus className="relative z-10 w-3.5 h-3.5 shrink-0" />
-              <span className="relative z-10">{t('nav.applyTryouts')}</span>
+              <span className="relative z-10">Join DVA</span>
             </Link>
           </div>
         </div>

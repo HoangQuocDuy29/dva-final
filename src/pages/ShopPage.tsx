@@ -424,11 +424,11 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
         </div>
       </div>
 
-      {/* CARD FOOTER: Compact Price & Buy Now */}
-      <div className="px-2.5 pb-2.5 sm:px-3.5 sm:pb-3.5 pt-2.5 border-t border-white/10 flex items-center justify-between gap-1 sm:gap-1.5 shrink-0">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-baseline gap-1 sm:gap-1.5 flex-wrap">
-            <span className="font-heading font-bold text-[11px] sm:text-sm md:text-base text-emerald-400 whitespace-nowrap">
+      {/* CARD FOOTER: Stacked on mobile (< sm) so COMING SOON / BUY never overlaps price; single row on >= sm */}
+      <div className="px-2.5 pb-2.5 sm:px-3.5 sm:pb-3.5 pt-2.5 border-t border-white/10 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between shrink-0">
+        <div className="min-w-0">
+          <div className="flex items-baseline gap-1.5 flex-wrap">
+            <span className="font-heading font-bold text-xs sm:text-sm md:text-base text-emerald-400 whitespace-nowrap">
               {Number(product.price || 0).toLocaleString('vi-VN')} đ
             </span>
             {product.originalPrice && product.originalPrice > product.price && (
@@ -440,7 +440,7 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
         </div>
 
         {commercePaused ? (
-          <span className="h-7 sm:h-8 px-2.5 sm:px-3 rounded-full text-[10px] sm:text-xs font-bold inline-flex items-center bg-amber-500/15 text-amber-300 border border-amber-500/35 whitespace-nowrap shrink-0">
+          <span className="w-full sm:w-auto justify-center h-8 px-3 rounded-full text-[10.5px] sm:text-xs font-bold inline-flex items-center bg-amber-500/15 text-amber-300 border border-amber-500/35 whitespace-nowrap shrink-0">
             Đang bảo trì
           </span>
         ) : (
@@ -448,15 +448,15 @@ const ShopProductCard: React.FC<ShopProductCardProps> = ({
             type="button"
             disabled={isComingSoon || Boolean(product.isPaused)}
             onClick={() => onBuyNow(product)}
-            className={`rounded-full font-semibold inline-flex items-center transition-all whitespace-nowrap shrink-0 ${
+            className={`w-full sm:w-auto justify-center rounded-full font-semibold inline-flex items-center transition-all whitespace-nowrap shrink-0 ${
               isComingSoon
-                ? 'h-7 sm:h-8 px-2 sm:px-3 text-[10px] sm:text-xs gap-1 bg-violet-500/12 text-violet-200 border border-violet-400/35 cursor-not-allowed'
+                ? 'h-8 px-3 text-[10.5px] sm:text-xs gap-1.5 bg-violet-500/12 text-violet-200 border border-violet-400/35 cursor-not-allowed'
                 : product.isPaused
                   ? 'h-8 px-3.5 text-xs gap-1.5 bg-white/[0.05] text-slate-500 cursor-not-allowed border border-white/10'
                   : 'h-8 px-3.5 text-xs gap-1.5 cursor-pointer bg-gradient-to-r from-rose-600 to-orange-500 hover:brightness-110 text-white shadow-[0_0_16px_rgba(249,115,22,0.3)]'
             }`}
           >
-            {isComingSoon ? <Clock className="w-3 h-3 text-violet-300" /> : <ShoppingBag className="w-3.5 h-3.5" />}
+            {isComingSoon ? <Clock className="w-3 h-3 text-violet-300 shrink-0" /> : <ShoppingBag className="w-3.5 h-3.5 shrink-0" />}
             <span>{isComingSoon ? 'COMING SOON' : product.isPaused ? 'Paused' : 'BUY'}</span>
           </button>
         )}
@@ -2217,6 +2217,7 @@ export const ShopPage: React.FC = () => {
             <div className="p-4 sm:p-6 overflow-y-auto no-scrollbar space-y-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
               <CheckoutStepper
                 step1Label="Chọn sản phẩm / cấu hình"
+                step1SubtitleEn="Select item & specs"
                 currentStep={checkoutStep === 'FORM' ? 2 : 3}
                 completed={checkoutStep === 'CONFIRMED'}
               />

@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
   Award,
@@ -14,7 +13,7 @@ import {
   Users,
 } from 'lucide-react';
 import { ContactBanner } from '../components/common/ContactBanner';
-import { getInitialLang, setAppLanguage } from '../lib/i18n';
+import { getInitialLang, parseSupportedLang, setAppLanguage } from '../lib/i18n';
 import {
   DVA_SQUAD_USAV_MAPPING,
   SKILL_RANK_DVA_HINT,
@@ -271,14 +270,13 @@ const CONTENT: Record<PageLang, PageContent> = {
 };
 
 export const SkillLevelsPage: React.FC = () => {
-  const { i18n } = useTranslation('common');
+  const [searchParams] = useSearchParams();
   const [lang, setLang] = useState<PageLang>(() => getInitialLang('vi'));
 
   useEffect(() => {
-    const handleGlobalLangChange = (lng: string) => setLang(lng.startsWith('vi') ? 'vi' : 'en');
-    i18n.on('languageChanged', handleGlobalLangChange);
-    return () => { i18n.off('languageChanged', handleGlobalLangChange); };
-  }, [i18n]);
+    const urlLang = parseSupportedLang(searchParams.get('lang'));
+    if (urlLang && urlLang !== lang) setLang(urlLang);
+  }, [searchParams]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSelectLang = (next: PageLang) => { setLang(next); setAppLanguage(next); };
 

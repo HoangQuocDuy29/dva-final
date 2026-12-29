@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle, ArrowRight, Award, Calendar, CalendarDays, CheckCircle2, ChevronRight,
   Clock, Compass, ExternalLink, Footprints, HeartHandshake, HelpCircle, MapPin,
@@ -8,9 +7,14 @@ import {
   UserPlus, Users, Utensils,
 } from 'lucide-react';
 import { ContactBanner } from '../components/common/ContactBanner';
-import { getInitialLang, setAppLanguage } from '../lib/i18n';
-import type { ClubScheduleSlot, ClubScheduleTargetLevel } from '../types';
-import { clubScheduleService } from '../services/api';
+import { getInitialLang, parseSupportedLang, setAppLanguage } from '../lib/i18n';
+import type { ClubScheduleSlot, ClubScheduleTargetLevel, TrainingCourse } from '../types';
+import { clubScheduleService, trainingService } from '../services/api';
+import {
+  isJuniorOpenScrimmageCourse,
+  isSeniorOpenScrimmageCourse,
+  resolveTrainingPackageType,
+} from '../shared/trainingPackages';
 import {
   DEFAULT_CLUB_SCHEDULE_FALLBACK,
   getClubScheduleLevelTheme,
@@ -21,22 +25,24 @@ import {
 const SQUAD_ORDER: ClubScheduleTargetLevel[] = ['YOUTH', 'JUNIOR', 'SENIOR'];
 
 export const HowToJoinPage: React.FC = () => {
-  const { i18n } = useTranslation('common');
+  const [searchParams] = useSearchParams();
   const [lang, setLang] = useState<'vi' | 'en'>(() => getInitialLang('vi'));
   const isVi = lang === 'vi';
   const tr = (vi: string, en: string) => (isVi ? vi : en);
 
   useEffect(() => {
-    const sync = (lng: string) => setLang(lng.startsWith('vi') ? 'vi' : 'en');
-    i18n.on('languageChanged', sync);
-    return () => { i18n.off('languageChanged', sync); };
-  }, [i18n]);
+    const urlLang = parseSupportedLang(searchParams.get('lang'));
+    if (urlLang && urlLang !== lang) setLang(urlLang);
+  }, [searchParams]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selectLang = (next: 'vi' | 'en') => { setLang(next); setAppLanguage(next); };
 
   // Live schedule slots managed by SUPERADMIN in Admin Dashboard
   const [scheduleSlots, setScheduleSlots] = useState<ClubScheduleSlot[]>(
     () => clubScheduleService.getCachedPublic() ?? DEFAULT_CLUB_SCHEDULE_FALLBACK
+  );
+  const [scrimmageCourses, setScrimmageCourses] = useState<TrainingCourse[]>(
+    () => (trainingService.getCachedCourses()?.data ?? []).filter((c) => c.isActive !== false)
   );
 
   useEffect(() => {
@@ -47,8 +53,47 @@ export const HowToJoinPage: React.FC = () => {
         if (active && Array.isArray(rows) && rows.length > 0) setScheduleSlots(rows);
       })
       .catch(() => {});
+    trainingService
+      .getCourses()
+      .then((rows) => {
+        if (active && Array.isArray(rows)) {
+          setScrimmageCourses(rows.filter((c) => c.isActive !== false));
+        }
+      })
+      .catch(() => {});
     return () => { active = false; };
   }, []);
+
+  const buildDropInLink = (level: 'YOUTH' | 'JUNIOR' | 'SENIOR', tier: 70000 | 150000 | 300000): string => {
+    const openList = scrimmageCourses.filter((c) => resolveTrainingPackageType(c) === 'OPEN_SCRIMMAGE');
+    let matched: TrainingCourse | undefined;
+    if (tier === 70000) {
+      matched =
+        (level === 'SENIOR'
+          ? openList.find((c) => isSeniorOpenScrimmageCourse(c))
+          : openList.find((c) => isJuniorOpenScrimmageCourse(c))) ||
+        openList.find((c) => c.id === (level === 'SENIOR' ? 'tc-scrimmage-basic' : 'tc-scrimmage-junior')) ||
+        openList.find((c) => Number(c.price) <= 100000);
+    } else if (tier === 150000) {
+      matched =
+        openList.find((c) => c.id === 'tc-scrimmage-pos') ||
+        openList.find((c) => Math.abs(Number(c.price) - 150000) <= 35000);
+    } else {
+      matched =
+        openList.find((c) => Math.abs(Number(c.price) - 300000) <= 60000) ||
+        openList.find((c) => c.id === 'tc-scrimmage-care');
+    }
+    const fallbackBookId =
+      tier === 70000
+        ? level === 'SENIOR'
+          ? 'tc-scrimmage-basic'
+          : 'tc-scrimmage-junior'
+        : tier === 150000
+          ? 'tc-scrimmage-pos'
+          : 'tc-scrimmage-care';
+    const bookId = matched?.id || fallbackBookId;
+    return `/services/training-scrimmage?book=${encodeURIComponent(bookId)}&tier=${tier}&level=${level}`;
+  };
 
   const groupedSchedules = useMemo(() => {
     return SQUAD_ORDER.map((lvl) => ({
@@ -551,6 +596,240 @@ export const HowToJoinPage: React.FC = () => {
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 3A-DROPIN. CHƠI VÃNG LAI / DROP-IN OPEN SCRIMMAGE EXPERIENCE */}
+        <section
+          id="drop-in-scrimmage"
+          className="rounded-3xl bg-white/[0.03] border border-white/[0.08] p-5 sm:p-8 space-y-6 shadow-[0_18px_48px_rgba(0,0,0,0.4)]"
+        >
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-300 text-[11px] font-black uppercase tracking-wider">
+                <Sparkles className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                <span>{tr('Không Cần Gia Nhập CLB Chính Thức', 'No Official Membership Required')}</span>
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-white/[0.05] border border-white/10 font-mono text-[11px] font-bold text-orange-300">
+                70k · 150k · 300k / {tr('buổi', 'session')}
+              </span>
+            </div>
+
+            <h2 className="text-xl sm:text-2xl font-black font-heading text-white">
+              {tr('Chơi Vãng Lai Trải Nghiệm (Drop-in Open Scrimmage)', 'Drop-in Scrimmage Experience (Single-Session Pass)')}
+            </h2>
+
+            <p className="text-xs sm:text-sm text-slate-200 leading-relaxed max-w-4xl">
+              {isVi ? (
+                <>
+                  Nếu bạn chỉ muốn <strong className="text-white">chơi vãng lai trải nghiệm</strong> mà chưa muốn gia nhập CLB chính thức, bạn chỉ cần đăng ký <strong className="text-white">gói theo buổi</strong> với mức tối thiểu{' '}
+                  <strong className="text-emerald-300 font-mono">70.000đ / buổi</strong>. Nếu muốn nhiều quyền ưu tiên và tiện ích hơn, bạn có thể chọn gói{' '}
+                  <strong className="text-amber-300 font-mono">150.000đ</strong> hoặc{' '}
+                  <strong className="text-orange-300 font-mono">300.000đ</strong> tùy nhu cầu.
+                </>
+              ) : (
+                <>
+                  If you just want to <strong className="text-white">drop in and experience a session</strong> without officially joining the club, simply book a <strong className="text-white">single-session pass</strong> starting at{' '}
+                  <strong className="text-emerald-300 font-mono">70,000 VND / session</strong>. For extra priority and perks, you can upgrade to the{' '}
+                  <strong className="text-amber-300 font-mono">150,000 VND</strong> or{' '}
+                  <strong className="text-orange-300 font-mono">300,000 VND</strong> tier.
+                </>
+              )}
+            </p>
+          </div>
+
+          {/* Callout Lưu ý Slot (Max 21) & Hoàn tiền tự động/nhanh + Liên hệ Quốc Duy */}
+          <div className="rounded-2xl bg-amber-500/[0.07] border border-amber-500/30 p-4 sm:p-5 space-y-3 text-xs">
+            <div className="flex items-center gap-2 font-bold text-amber-300 text-xs sm:text-sm">
+              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>
+                {tr(
+                  'Lưu Ý Quan Trọng Về Slot Vãng Lai (Tối Đa 21 Người / Buổi) & Hoàn Tiền',
+                  'Important Waitlist Cap (Max 21 Players / Session) & Full Refund Policy'
+                )}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-slate-200 leading-relaxed">
+              <div className="rounded-xl bg-black/25 border border-white/[0.07] p-3.5 space-y-1.5">
+                <div className="flex items-start gap-2">
+                  <Users className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
+                  <span>
+                    <strong className="text-white">{tr('Tối đa 21 người / buổi:', 'Max 21 players / session:')}</strong>{' '}
+                    {tr(
+                      'Thành viên nội bộ luôn được ưu tiên trước, nên khách vãng lai sẽ nằm trong danh sách chờ (waitlist).',
+                      'Official club members always get priority slots, so drop-in guests are placed on the waitlist.'
+                    )}
+                  </span>
+                </div>
+                <div className="flex items-start gap-2">
+                  <RefreshCcw className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                  <span>
+                    <strong className="text-emerald-300">{tr('Hoàn tiền đầy đủ khi hết slot:', '100% full refund if full:')}</strong>{' '}
+                    {tr(
+                      'Nếu bạn đăng ký rơi vào vị trí thứ 22 trở đi (hết slot), bạn sẽ không tham gia được buổi đó và Đội trưởng sẽ hoàn tiền lại đầy đủ.',
+                      'If your registration lands at spot #22 or later (session full), you will not join that session and the Team Captain will refund 100% of your payment.'
+                    )}
+                  </span>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-black/25 border border-white/[0.07] p-3.5 space-y-2">
+                <p className="text-slate-200">
+                  <strong className="text-orange-300">{tr('Liên hệ sớm tránh hết chỗ sát giờ:', 'Message early before slots fill up:')}</strong>{' '}
+                  {tr(
+                    'Sát giờ chơi thường đã kín slot, hãy nhắn sớm cho Đội trưởng để kiểm tra chỗ trống và thanh toán nhanh:',
+                    'Sessions usually fill up close to game time — message the Team Captain early to check open spots and confirm payment:'
+                  )}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href="https://zalo.me/0768299329"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 font-bold text-[11px] transition-colors"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5 text-sky-300" />
+                    <span>Zalo: 0768 299 329 (Quốc Duy)</span>
+                  </a>
+                  <a
+                    href="https://instagram.com/_nathan.hq_"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-pink-500/15 hover:bg-pink-500/25 border border-pink-400/35 text-pink-200 font-bold text-[11px] transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 text-pink-300" />
+                    <span>IG: @_nathan.hq_ (Nathan Hoang)</span>
+                  </a>
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  {tr(
+                    '✓ Khi còn trống slot và xác nhận thanh toán xong, Đội trưởng sẽ gửi thông tin chi tiết buổi tập và hướng dẫn đường vào sân (155 Trường Chinh).',
+                    '✓ Once an open slot and payment are confirmed, the Team Captain sends full session details and entrance directions to 155 Truong Chinh.'
+                  )}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Lưới 3 Card Level (Youth/Beginner · Junior · Senior) kèm Lịch thực tế & 3 gói 70k / 150k / 300k */}
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-heading font-black text-sm sm:text-base text-white">
+                {tr(
+                  'Chọn Nhanh Gói Open Scrimmage Theo Trình Độ & Lịch Đội',
+                  'Quick-Book Open Scrimmage By Squad Level & Schedule'
+                )}
+              </h3>
+              <Link
+                to="/services/training-scrimmage"
+                className="text-xs font-bold text-orange-300 hover:text-white inline-flex items-center gap-1 transition-colors"
+              >
+                <span>{tr('Xem tất cả gói Scrimmage & Coaching', 'View All Scrimmage & Coaching')}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {groupedSchedules.map(({ level, theme, slots }) => {
+                const lvlKey = level as 'YOUTH' | 'JUNIOR' | 'SENIOR';
+                const levelSubtitle =
+                  lvlKey === 'YOUTH'
+                    ? tr('Beginner / Cơ bản', 'Beginner / Fundamentals')
+                    : lvlKey === 'JUNIOR'
+                      ? tr('Intermediate / Trung cấp', 'Intermediate (USAV B–BB)')
+                      : tr('Advanced / Nâng cao 5-1', 'Advanced 5-1 (USAV A–Open)');
+
+                const tiers: Array<{
+                  price: 70000 | 150000 | 300000;
+                  priceTag: string;
+                  title: string;
+                  cls: string;
+                }> = [
+                  {
+                    price: 70000,
+                    priceTag: tr('70k / buổi', '70k / session'),
+                    title: tr('Gói cơ bản (Drop-in)', 'Basic Drop-in Pass'),
+                    cls: 'bg-emerald-500/[0.08] hover:bg-emerald-500/[0.16] border-emerald-500/30 text-emerald-200',
+                  },
+                  {
+                    price: 150000,
+                    priceTag: tr('150k / buổi', '150k / session'),
+                    title: tr('Gói ưu tiên & tiện ích', 'Priority Position & Perks'),
+                    cls: 'bg-amber-500/[0.08] hover:bg-amber-500/[0.16] border-amber-500/35 text-amber-200',
+                  },
+                  {
+                    price: 300000,
+                    priceTag: tr('300k / buổi', '300k / session'),
+                    title: tr('Gói trải nghiệm đầy đủ', 'Full Experience & Coach Care'),
+                    cls: 'bg-orange-500/[0.10] hover:bg-orange-500/[0.20] border-orange-500/40 text-orange-200',
+                  },
+                ];
+
+                return (
+                  <div
+                    key={`dropin-${level}`}
+                    className="rounded-2xl bg-white/[0.03] border border-white/[0.08] p-4 sm:p-5 flex flex-col justify-between gap-4"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className={`px-2.5 py-1 rounded-full text-[10.5px] font-black uppercase tracking-wider ${theme.badgeClass}`}>
+                          {isVi ? theme.labelVi : theme.labelEn}
+                        </span>
+                        <span className="text-[11px] font-semibold text-slate-400">{levelSubtitle}</span>
+                      </div>
+
+                      {/* Lịch tập thực tế của đội */}
+                      <div className="space-y-1.5">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                          {tr('Lịch sinh hoạt thực tế:', 'Live Squad Schedule:')}
+                        </span>
+                        {slots.length === 0 ? (
+                          <div className="rounded-xl bg-black/25 border border-white/[0.06] px-3 py-2 text-[11px] text-slate-400">
+                            {tr('Cập nhật hàng tuần qua Đội trưởng', 'Updated weekly by Team Captain')}
+                          </div>
+                        ) : (
+                          slots.map((slot) => {
+                            const { sessionDay } = getLocalizedClubScheduleSlot(slot, isVi);
+                            const { dayLabel, timeLabel } = splitSessionDayTime(sessionDay);
+                            return (
+                              <div
+                                key={`dropin-slot-${slot.id}`}
+                                className="rounded-xl bg-black/25 border border-white/[0.07] px-3 py-2 flex items-center justify-between gap-2 text-[11.5px]"
+                              >
+                                <span className={`font-bold ${theme.dayTextClass}`}>{dayLabel}</span>
+                                {timeLabel && (
+                                  <span className="font-mono font-semibold text-slate-200 shrink-0">{timeLabel}</span>
+                                )}
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+
+                    {/* 3 Nút gói: 70k / 150k / 300k */}
+                    <div className="space-y-2 pt-2 border-t border-white/[0.08]">
+                      {tiers.map((tier) => (
+                        <Link
+                          key={tier.price}
+                          to={buildDropInLink(lvlKey, tier.price)}
+                          className={`w-full px-3 py-2.5 rounded-xl border flex items-center justify-between gap-2 text-xs transition-colors ${tier.cls}`}
+                        >
+                          <div className="min-w-0">
+                            <strong className="font-mono font-black text-white block leading-tight">
+                              {tier.priceTag}
+                            </strong>
+                            <span className="text-[11px] opacity-90 block truncate">{tier.title}</span>
+                          </div>
+                          <ChevronRight className="w-4 h-4 shrink-0" />
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </section>

@@ -1,9 +1,10 @@
-import React, { useId } from 'react';
-import { useTranslation } from 'react-i18next';
-import { setAppLanguage, SupportedLanguage } from '../../lib/i18n';
+import React, { useId, useState } from 'react';
+import { getInitialLang, setAppLanguage, SupportedLanguage } from '../../lib/i18n';
 
 interface LanguageSwitcherProps {
   className?: string;
+  value?: SupportedLanguage;
+  onChange?: (lang: SupportedLanguage) => void;
 }
 
 /** Crisp inline SVG of the United Kingdom (Union Jack) Flag */
@@ -66,18 +67,22 @@ const VnFlagIcon: React.FC<{ className?: string }> = ({
   </svg>
 );
 
-export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ className = '' }) => {
-  const { i18n } = useTranslation();
-
-  const rawLang = (i18n.resolvedLanguage || i18n.language || 'en').toLowerCase();
-  const currentLang: SupportedLanguage = rawLang.startsWith('vi') ? 'vi' : 'en';
+export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({
+  className = '',
+  value,
+  onChange,
+}) => {
+  const [localLang, setLocalLang] = useState<SupportedLanguage>(() => getInitialLang('en'));
+  const currentLang: SupportedLanguage = value ?? localLang;
 
   const handleLanguageChange = (
     e: React.MouseEvent<HTMLButtonElement>,
     lang: SupportedLanguage
   ) => {
     e.stopPropagation();
+    setLocalLang(lang);
     setAppLanguage(lang);
+    onChange?.(lang);
   };
 
   return (

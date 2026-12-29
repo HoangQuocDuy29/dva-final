@@ -92,8 +92,15 @@ export const isSeniorOpenScrimmageCourse = (course?: CourseLike | null): boolean
   resolveTrainingPackageType(course) === 'OPEN_SCRIMMAGE' &&
   /senior|advanced/i.test(`${course?.title || ''} ${course?.level || ''} ${course?.tag || ''}`);
 
+export const isYouthOpenScrimmageCourse = (course?: CourseLike | null): boolean =>
+  resolveTrainingPackageType(course) === 'OPEN_SCRIMMAGE' &&
+  !isSeniorOpenScrimmageCourse(course) &&
+  /\b(youth|beginner)\b/i.test(normalizePracticeName(`${course?.title || ''} ${course?.level || ''} ${course?.tag || ''}`));
+
 export const isJuniorOpenScrimmageCourse = (course?: CourseLike | null): boolean =>
-  resolveTrainingPackageType(course) === 'OPEN_SCRIMMAGE' && !isSeniorOpenScrimmageCourse(course) &&
+  resolveTrainingPackageType(course) === 'OPEN_SCRIMMAGE' &&
+  !isSeniorOpenScrimmageCourse(course) &&
+  !isYouthOpenScrimmageCourse(course) &&
   /junior|intermediate|co ban/i.test(normalizePracticeName(`${course?.title || ''} ${course?.level || ''} ${course?.tag || ''}`));
 
 const DAY_LABELS = ['Chủ Nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'] as const;
@@ -102,19 +109,117 @@ const WEEKDAY_RULES: ReadonlyArray<[RegExp, number]> = [
   [/\b(thu(?!\s*[23467])|thursday|t5|thu 5)\b/, 4], [/\b(fri|friday|t6|thu 6)\b/, 5], [/\b(sat|saturday|t7|thu 7)\b/, 6],
 ];
 
-export function parseCourseSchedules(course?: CourseLike | null): string[] {
+export function parseScheduleString(rawSchedule?: string | null): string[] {
   const out: string[] = [];
-  for (const part of String(course?.schedule || '').split(/\r?\n|\s*[•;|]\s*|\s*&\s*/).map((s) => s.trim()).filter(Boolean)) {
-    const m = part.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
-    const days = m ? m[1].replace(/\b(evenings?|afternoons?|mornings?)\b/gi, '').split(/\s*[-–—,·/]\s*/).map((s) => WEEKDAY_RULES.find(([re]) => re.test(normalizePracticeName(s)))?.[1]) : [];
-    if (m && days.length >= 1 && days.every((d): d is number => d !== undefined)) days.forEach((d) => out.push(`${DAY_LABELS[d]} (${m[2].replace(/\s*[–—]\s*/, ' - ')})`));
-    else out.push(part);
+  const normalizedClauses = String(rawSchedule || '')
+    .replace(/\)\s*(?:&|,|\bvà\b|\band\b)\s*/gi, ') • ')
+    .split(/\r?\n|\s*[•;|]\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  for (const part of normalizedClauses) {
+    const m = part.match(/^(.+?)\s*\(([^()]+)\)\s*$/);
+    if (m) {
+      const hasViPrefix = /\b(thu|t[2-7])\b/.test(normalizePracticeName(m[1]));
+      const dayTokens = m[1]
+        .replace(/\b(evenings?|afternoons?|mornings?|nights?)\b/gi, ' ')
+        .split(/\s*(?:[-–—,·/&+]|\bvà\b|\band\b)\s*/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const days = dayTokens.map((tok) => {
+        const norm = normalizePracticeName(tok);
+        const ruleMatch = WEEKDAY_RULES.find(([re]) => re.test(norm))?.[1];
+        if (ruleMatch !== undefined) return ruleMatch;
+        if (hasViPrefix && /^[2-8]$/.test(norm)) return norm === '8' ? 0 : Number(norm) - 1;
+        return undefined;
+      });
+      if (days.length >= 1 && days.every((d): d is number => d !== undefined)) {
+        const cleanTime = m[2]
+          .replace(/(\d{1,2})h(\d{2})\b/gi, '$1:$2')
+          .replace(/(\d{1,2})h\b/gi, '$1:00')
+          .replace(/\s*[-–—]\s*/g, ' - ')
+          .trim();
+        days.forEach((d) => out.push(`${DAY_LABELS[d]} (${cleanTime})`));
+        continue;
+      }
+    }
+    out.push(part);
   }
-  const unique = Array.from(new Set(out));
+  return Array.from(new Set(out));
+}
+
+export function parseCourseSchedules(course?: CourseLike | null): string[] {
+  const unique = parseScheduleString(course?.schedule);
   if (unique.length) return unique;
   if (isSeniorOpenScrimmageCourse(course)) return ['Thứ 2 (19:00 - 21:30)', 'Thứ 4 (19:00 - 21:30)', 'Thứ 7 (19:00 - 21:30)'];
   if (isJuniorOpenScrimmageCourse(course)) return ['Thứ 6 (19:00 - 21:30)', 'Chủ Nhật (14:30 - 17:00)'];
+  if (isYouthOpenScrimmageCourse(course)) return ['Chủ Nhật (17:00 - 19:00)'];
   return [];
+}
+
+export type ScrimmageTargetLevel = 'YOUTH' | 'JUNIOR' | 'SENIOR';
+export interface ClubScheduleSlotLike {
+  id?: string;
+  sessionDayVi?: string | null;
+  sessionDayEn?: string | null;
+  targetLevel: string;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+const DEFAULT_SCRIMMAGE_SLOTS_BY_LEVEL: Record<ScrimmageTargetLevel, readonly string[]> = {
+  SENIOR: ['Thứ 2 (19:00 - 21:30)', 'Thứ 4 (19:00 - 21:30)', 'Thứ 7 (19:00 - 21:30)'],
+  JUNIOR: ['Thứ 6 (19:00 - 21:30)', 'Chủ Nhật (14:00 - 16:30)'],
+  YOUTH: ['Chủ Nhật (17:00 - 19:00)'],
+};
+
+export function mapTeamLevelToTargetLevel(level?: string | null): ScrimmageTargetLevel {
+  const norm = String(level || '').trim().toUpperCase();
+  if (/YOUTH|BEGINNER/.test(norm)) return 'YOUTH';
+  if (/SENIOR|ADVANCED/.test(norm)) return 'SENIOR';
+  return 'JUNIOR';
+}
+
+export function getScrimmageSchedulesForLevel(
+  level: string | null | undefined,
+  clubSlots?: ReadonlyArray<ClubScheduleSlotLike> | null,
+  allCourses?: ReadonlyArray<CourseLike> | null,
+  currentCourse?: CourseLike | null
+): string[] {
+  const target = mapTeamLevelToTargetLevel(level);
+  const defaultSig = DEFAULT_SCRIMMAGE_SLOTS_BY_LEVEL[target].join('|');
+
+  const exactClub = (clubSlots || []).filter(
+    (s) => s.isActive !== false && String(s.targetLevel || '').toUpperCase() === target
+  );
+  const clubParsed = Array.from(
+    new Set(exactClub.flatMap((s) => parseScheduleString(s.sessionDayVi?.trim() || s.sessionDayEn?.trim() || '')))
+  );
+  const isLiveClub = exactClub.some((s) => !String(s.id || '').startsWith('fallback-'));
+  const clubCustomized =
+    isLiveClub &&
+    (clubParsed.join('|') !== defaultSig ||
+      exactClub.some((s) => Boolean(s.createdAt && s.updatedAt && s.createdAt !== s.updatedAt)));
+
+  const matchesSingleCourse = (c?: CourseLike | null): boolean =>
+    target === 'SENIOR'
+      ? isSeniorOpenScrimmageCourse(c)
+      : target === 'JUNIOR'
+        ? isJuniorOpenScrimmageCourse(c)
+        : isYouthOpenScrimmageCourse(c);
+
+  const isLockedCurrent = matchesSingleCourse(currentCourse);
+  const dedicatedCourse =
+    (isLockedCurrent ? currentCourse : null) || (allCourses || []).find((c) => matchesSingleCourse(c));
+  const courseParsed = dedicatedCourse?.schedule ? parseScheduleString(dedicatedCourse.schedule) : [];
+
+  if (isLockedCurrent && courseParsed.length > 0 && (!clubCustomized || courseParsed.join('|') !== defaultSig)) {
+    return courseParsed;
+  }
+  if (clubCustomized && clubParsed.length > 0) return clubParsed;
+  if (courseParsed.length > 0) return courseParsed;
+  if (clubParsed.length > 0) return clubParsed;
+  return [...DEFAULT_SCRIMMAGE_SLOTS_BY_LEVEL[target]];
 }
 
 export const formatCourseSchedules = (slots: string[]): string =>

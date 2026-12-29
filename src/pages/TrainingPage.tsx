@@ -145,6 +145,7 @@ export const TrainingPage: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [initialRegNotes, setInitialRegNotes] = useState('');
   const [initialRegSkill, setInitialRegSkill] = useState('');
+  const [initialRegLevel, setInitialRegLevel] = useState<'Senior' | 'Junior' | 'Intermediate' | 'Youth' | undefined>(undefined);
 
   useEffect(() => {
     const previousTitle = document.title;
@@ -198,17 +199,54 @@ export const TrainingPage: React.FC = () => {
     return l === 'vi' || l === 'en' ? { ...extra, lang: l } : (extra ?? {});
   };
 
-  // Deep Link: ?book=<id|slug> (hoặc ?course=<id>&action=book) mở thẳng Form đăng ký; ?courseId=<id> mở CourseDetailModal
+  // Deep Link: ?book=<id|slug>&tier=<70000|150000|300000>&level=<YOUTH|JUNIOR|SENIOR> mở thẳng Form đăng ký; ?courseId=<id> mở CourseDetailModal
   useEffect(() => {
     if (isLoading) return;
+    const rawLevelParam = (searchParams.get('level') || '').trim().toUpperCase();
+    if (rawLevelParam === 'YOUTH' || rawLevelParam === 'BEGINNER') {
+      setLevelFilter('BEGINNER');
+      setInitialRegLevel('Youth');
+    } else if (rawLevelParam === 'JUNIOR' || rawLevelParam === 'INTERMEDIATE') {
+      setLevelFilter('INTERMEDIATE');
+      setInitialRegLevel('Intermediate');
+    } else if (rawLevelParam === 'SENIOR') {
+      setLevelFilter('SENIOR');
+      setInitialRegLevel('Senior');
+    } else {
+      setInitialRegLevel(undefined);
+    }
+
     const matchCourse = (raw: string) => {
       const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       const key = raw.trim().toLowerCase();
       return courses.find((c) => c.isActive !== false && (c.id.toLowerCase() === key || slug(c.title) === key));
     };
+    const matchByTier = (tierRaw: string | null) => {
+      const tier = Number(tierRaw);
+      if (!Number.isFinite(tier) || tier <= 0) return undefined;
+      const openList = courses.filter((c) => c.isActive !== false && resolveTrainingPackageType(c) === 'OPEN_SCRIMMAGE');
+      if (tier <= 100000) {
+        return (
+          (rawLevelParam === 'SENIOR'
+            ? openList.find((c) => isSeniorOpenScrimmageCourse(c))
+            : openList.find((c) => isJuniorOpenScrimmageCourse(c))) ||
+          openList.find((c) => Number(c.price) <= 100000) ||
+          openList[0]
+        );
+      }
+      if (tier <= 200000) {
+        return openList.find((c) => Math.abs(Number(c.price) - 150000) <= 40000) || openList[0];
+      }
+      return (
+        openList.find((c) => Math.abs(Number(c.price) - 300000) <= 70000) ||
+        [...openList].sort((a, b) => Number(b.price) - Number(a.price))[0]
+      );
+    };
+
     const bookTarget = searchParams.get('book') || (searchParams.get('action') === 'book' ? searchParams.get('course') || searchParams.get('courseId') : null);
-    if (bookTarget) {
-      const matched = matchCourse(bookTarget);
+    const tierParam = searchParams.get('tier');
+    if (bookTarget || tierParam) {
+      const matched = (bookTarget ? matchCourse(bookTarget) : undefined) || matchByTier(tierParam);
       setDetailCourse(null);
       if (matched) {
         if (commercePaused && Number(matched.price || 0) > 0) {
@@ -220,7 +258,7 @@ export const TrainingPage: React.FC = () => {
           setIsModalOpen(true);
           setUnavailableNotice(null);
         }
-      } else {
+      } else if (!tierParam) {
         setIsModalOpen(false);
         setSearchParams(keepLangParams(), { replace: true });
         setUnavailableNotice('The requested training program or scrimmage session is currently unavailable or inactive.');
@@ -279,7 +317,7 @@ export const TrainingPage: React.FC = () => {
 
   const handleCloseModal = () => {
     setIsModalOpen(false);
-    if (searchParams.has('book') || searchParams.has('action') || searchParams.has('course')) {
+    if (searchParams.has('book') || searchParams.has('action') || searchParams.has('course') || searchParams.has('tier')) {
       setSearchParams(keepLangParams(), { replace: true });
     }
   };
@@ -741,9 +779,11 @@ export const TrainingPage: React.FC = () => {
       {/* REGISTRATION & VIETQR PAYMENT MODAL (Package-Specific Forms, No Login Required) */}
       <TrainingRegistrationModal
         course={selectedCourse}
+        allCourses={courses}
         isOpen={isModalOpen}
         initialNotes={initialRegNotes}
         initialTargetSkill={initialRegSkill}
+        initialLevel={initialRegLevel}
         getPriceUnitLabel={getPriceUnitLabel}
         onClose={handleCloseModal}
       />

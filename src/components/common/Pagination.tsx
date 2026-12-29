@@ -9,20 +9,18 @@ export interface PaginationProps {
   itemLabel?: string;
 }
 
-function buildPageNumbers(current: number, total: number): (number | 'ellipsis')[] {
-  if (total <= 7) {
-    return Array.from({ length: total }, (_, i) => i + 1);
-  }
-  const pages: (number | 'ellipsis')[] = [1];
-  if (current > 3) pages.push('ellipsis');
-  const start = Math.max(2, current - 1);
-  const end = Math.min(total - 1, current + 1);
-  for (let p = start; p <= end; p++) {
-    pages.push(p);
-  }
-  if (current < total - 2) pages.push('ellipsis');
-  pages.push(total);
-  return pages;
+/**
+ * Compact mobile-friendly pagination window:
+ * Page 1 of 10 -> [1, 2, 3, 'ellipsis', 10]
+ * Page 5 of 10 -> [1, 'ellipsis', 4, 5, 6, 'ellipsis', 10]
+ */
+export function buildSmartPageItems(current: number, total: number): (number | 'ellipsis')[] {
+  if (total <= 5) return Array.from({ length: total }, (_, i) => i + 1);
+  if (current <= 2) return [1, 2, 3, 'ellipsis', total];
+  if (current === 3) return [1, 2, 3, 4, 'ellipsis', total];
+  if (current >= total - 1) return [1, 'ellipsis', total - 2, total - 1, total];
+  if (current === total - 2) return [1, 'ellipsis', total - 3, total - 2, total - 1, total];
+  return [1, 'ellipsis', current - 1, current, current + 1, 'ellipsis', total];
 }
 
 export const Pagination: React.FC<PaginationProps> = ({
@@ -38,10 +36,10 @@ export const Pagination: React.FC<PaginationProps> = ({
   const safePage = Math.min(Math.max(1, currentPage), totalPages);
   const startItem = (safePage - 1) * pageSize + 1;
   const endItem = Math.min(safePage * pageSize, totalItems);
-  const pageNumbers = buildPageNumbers(safePage, totalPages);
+  const pageNumbers = buildSmartPageItems(safePage, totalPages);
 
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-[#1E293B]">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-white/10">
       <p className="text-xs text-slate-400">
         Showing{' '}
         <strong className="font-mono text-white tabular-nums">
@@ -51,23 +49,23 @@ export const Pagination: React.FC<PaginationProps> = ({
       </p>
 
       {totalPages > 1 && (
-        <nav aria-label="Pagination" className="flex items-center gap-1.5 flex-wrap">
+        <nav aria-label="Pagination" className="flex items-center gap-1 sm:gap-1.5 flex-wrap">
           <button
             type="button"
             disabled={safePage <= 1}
             onClick={() => onPageChange(safePage - 1)}
             aria-label="Previous page"
-            className="h-9 px-3 rounded-xl text-xs font-semibold bg-[#0E1524] border border-[#1E293B] text-slate-300 hover:text-white hover:bg-[#1E293B] disabled:opacity-40 disabled:pointer-events-none inline-flex items-center gap-1 transition-colors cursor-pointer"
+            className="min-w-[40px] h-10 px-2.5 rounded-xl text-xs font-semibold bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-300 hover:text-white disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center gap-1 shrink-0 transition-colors cursor-pointer"
           >
-            <ChevronLeft className="w-3.5 h-3.5" />
-            <span>Prev</span>
+            <ChevronLeft className="w-4 h-4" />
+            <span className="hidden sm:inline">Prev</span>
           </button>
 
           {pageNumbers.map((item, idx) =>
             item === 'ellipsis' ? (
               <span
                 key={`ellipsis-${idx}`}
-                className="w-8 h-9 flex items-center justify-center text-xs text-slate-500 select-none"
+                className="w-5 sm:w-7 h-10 flex items-center justify-center text-xs text-slate-500 select-none shrink-0"
               >
                 …
               </span>
@@ -77,10 +75,10 @@ export const Pagination: React.FC<PaginationProps> = ({
                 type="button"
                 onClick={() => onPageChange(item)}
                 aria-current={item === safePage ? 'page' : undefined}
-                className={`min-w-9 h-9 px-2.5 rounded-xl text-xs font-mono font-bold tabular-nums transition-all cursor-pointer ${
+                className={`min-w-[40px] h-10 px-2.5 rounded-xl text-xs font-mono font-bold tabular-nums flex items-center justify-center shrink-0 transition-all cursor-pointer border ${
                   item === safePage
-                    ? 'bg-gradient-to-r from-[#8B0000] to-[#F97316] text-white shadow'
-                    : 'bg-[#0E1524] border border-[#1E293B] text-slate-400 hover:text-white hover:bg-[#1E293B]'
+                    ? 'bg-gradient-to-r from-[#EA580C] to-[#DC2626] text-white shadow-lg shadow-orange-600/25 border-transparent'
+                    : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/10 text-slate-300 hover:text-white'
                 }`}
               >
                 {item}
@@ -93,10 +91,10 @@ export const Pagination: React.FC<PaginationProps> = ({
             disabled={safePage >= totalPages}
             onClick={() => onPageChange(safePage + 1)}
             aria-label="Next page"
-            className="h-9 px-3 rounded-xl text-xs font-semibold bg-[#0E1524] border border-[#1E293B] text-slate-300 hover:text-white hover:bg-[#1E293B] disabled:opacity-40 disabled:pointer-events-none inline-flex items-center gap-1 transition-colors cursor-pointer"
+            className="min-w-[40px] h-10 px-2.5 rounded-xl text-xs font-semibold bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-300 hover:text-white disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center gap-1 shrink-0 transition-colors cursor-pointer"
           >
-            <span>Next</span>
-            <ChevronRight className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Next</span>
+            <ChevronRight className="w-4 h-4" />
           </button>
         </nav>
       )}
