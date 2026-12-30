@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { 
   User, 
@@ -37,6 +37,46 @@ const JOIN_DVA_GLASS_PILL =
 const GLASS_SHIMMER_SWEEP =
   'pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-out bg-gradient-to-r from-transparent via-white/25 to-transparent';
 
+type DesktopNavKey =
+  | 'home'
+  | 'players'
+  | 'services'
+  | 'tournaments'
+  | 'shop'
+  | 'information'
+  | 'news';
+
+const getActiveDesktopNavKey = (pathname: string): DesktopNavKey | null => {
+  if (pathname === '/') return 'home';
+  if (pathname === '/players' || pathname.startsWith('/players/')) return 'players';
+  if (
+    pathname === '/shop' ||
+    pathname.startsWith('/shop/') ||
+    pathname === '/services/shop' ||
+    pathname.startsWith('/services/shop/')
+  ) {
+    return 'shop';
+  }
+  if (
+    pathname === '/services' ||
+    pathname.startsWith('/services/') ||
+    pathname === '/booking' ||
+    pathname.startsWith('/booking/') ||
+    pathname === '/court-booking' ||
+    pathname.startsWith('/court-booking/') ||
+    pathname === '/court-map' ||
+    pathname.startsWith('/court-map/') ||
+    pathname === '/training' ||
+    pathname.startsWith('/training/')
+  ) {
+    return 'services';
+  }
+  if (pathname === '/tournaments' || pathname.startsWith('/tournaments/')) return 'tournaments';
+  if (pathname === '/information' || pathname.startsWith('/information/')) return 'information';
+  if (pathname === '/news' || pathname.startsWith('/news/')) return 'news';
+  return null;
+};
+
 export const Navbar: React.FC<NavbarProps> = ({ 
   currentUser, 
   onUserChange, 
@@ -55,6 +95,13 @@ export const Navbar: React.FC<NavbarProps> = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const servicesRef = useRef<HTMLDivElement>(null);
   const infoRef = useRef<HTMLDivElement>(null);
+  const desktopNavRef = useRef<HTMLElement>(null);
+  const itemRefs = useRef<Record<string, HTMLElement | null>>({});
+  const [pill, setPill] = useState<{ left: number; width: number; visible: boolean }>({
+    left: 0,
+    width: 0,
+    visible: false,
+  });
   const closeTimeoutRef = useRef<number | null>(null);
   const infoCloseTimeoutRef = useRef<number | null>(null);
   const location = useLocation();
@@ -242,6 +289,45 @@ export const Navbar: React.FC<NavbarProps> = ({
     currentUser.role === 'STAFF';
   const isAdminRoute = location.pathname.startsWith('/admin');
   const compactNav = isScrolled && !isAdminRoute;
+  const activeNavKey = getActiveDesktopNavKey(location.pathname);
+
+  const setItemRef = (key: DesktopNavKey) => (el: HTMLElement | null) => {
+    itemRefs.current[key] = el;
+  };
+
+  const updatePill = useCallback(() => {
+    if (!activeNavKey) {
+      setPill((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+      return;
+    }
+    const el = itemRefs.current[activeNavKey];
+    if (!el || el.offsetWidth === 0) {
+      setPill((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+      return;
+    }
+    const nextLeft = el.offsetLeft;
+    const nextWidth = el.offsetWidth;
+    setPill((prev) =>
+      prev.left === nextLeft && prev.width === nextWidth && prev.visible
+        ? prev
+        : { left: nextLeft, width: nextWidth, visible: true }
+    );
+  }, [activeNavKey]);
+
+  useLayoutEffect(() => {
+    updatePill();
+    window.addEventListener('resize', updatePill);
+    const navEl = desktopNavRef.current;
+    let observer: ResizeObserver | null = null;
+    if (navEl && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => updatePill());
+      observer.observe(navEl);
+    }
+    return () => {
+      window.removeEventListener('resize', updatePill);
+      observer?.disconnect();
+    };
+  }, [updatePill, compactNav]);
   const dashboardButtonLabel =
     currentUser.role === 'CAPTAIN'
       ? 'My Team Workspace'
@@ -327,34 +413,51 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </Link>
 
-        {/* Public Nav Links (Tablet & Desktop: responsive gap & font size) */}
+        {/* Public Nav Links (Tablet & Desktop: Sliding Pill Indicator) */}
         <nav
-          className={`hidden md:flex items-center transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] font-semibold shrink-0 ${
+          ref={desktopNavRef}
+          className={`hidden md:flex relative items-center gap-1 p-1 rounded-full bg-white/[0.03] border border-white/[0.06] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] shrink-0 ${
             compactNav
-              ? 'gap-2 lg:gap-3 xl:gap-4 text-xs lg:text-[13px]'
-              : 'gap-2.5 lg:gap-5 xl:gap-6 text-xs lg:text-sm'
+              ? 'text-xs lg:text-[13px]'
+              : 'text-xs lg:text-sm'
           }`}
         >
-          {primaryNavLinks.map((link) => (
-            <Link
-              key={link.path}
-              to={link.path}
-              className={`whitespace-nowrap shrink-0 transition-colors py-1 relative ${
-                isActive(link.path)
-                  ? 'text-white font-bold'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              {link.label}
-              {isActive(link.path) && (
-                <span className="absolute bottom-0 left-0 w-full h-0.5 bg-gradient-to-r from-red-500 to-orange-500 rounded-full" />
-              )}
-            </Link>
-          ))}
+          {/* Single Sliding Pill Background */}
+          <span
+            aria-hidden="true"
+            className="absolute top-1 bottom-1 left-0 rounded-full pointer-events-none z-0 bg-white/[0.12] border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            style={{
+              transform: `translateX(${pill.left}px)`,
+              width: pill.width,
+              opacity: pill.visible ? 1 : 0,
+            }}
+          />
+
+          {primaryNavLinks.map((link) => {
+            const navKey: DesktopNavKey = link.path === '/' ? 'home' : 'players';
+            const active = activeNavKey === navKey;
+            return (
+              <Link
+                key={link.path}
+                ref={setItemRef(navKey)}
+                to={link.path}
+                className={`whitespace-nowrap shrink-0 transition-colors px-2.5 lg:px-3.5 py-1.5 rounded-full relative z-10 ${
+                  active
+                    ? 'text-white font-semibold'
+                    : 'text-slate-300 hover:text-white font-medium'
+                }`}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
 
           {/* Services Hover Dropdown */}
           <div
-            ref={servicesRef}
+            ref={(el) => {
+              servicesRef.current = el;
+              itemRefs.current['services'] = el;
+            }}
             className="relative"
             onMouseEnter={handleServicesMouseEnter}
             onMouseLeave={handleServicesMouseLeave}
@@ -362,10 +465,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={() => setServicesDropdownOpen((prev) => !prev)}
-              className={`inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors py-1 cursor-pointer relative ${
-                isServicesActive || servicesDropdownOpen
-                  ? 'text-white font-bold'
-                  : 'text-slate-300 hover:text-white'
+              className={`inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors px-2.5 lg:px-3.5 py-1.5 rounded-full cursor-pointer relative z-10 ${
+                activeNavKey === 'services' || servicesDropdownOpen
+                  ? 'text-white font-semibold'
+                  : 'text-slate-300 hover:text-white font-medium'
               }`}
               aria-expanded={servicesDropdownOpen}
               aria-haspopup="true"
@@ -376,9 +479,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                   servicesDropdownOpen ? 'rotate-180 text-orange-400' : 'text-slate-400'
                 }`}
               />
-              {isServicesActive && (
-                <span className="absolute bottom-0 left-0 w-full h-0.5 bg-gradient-to-r from-red-500 to-orange-500 rounded-full" />
-              )}
             </button>
 
             {/* Desktop Dropdown Flyout */}
@@ -424,44 +524,46 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </div>
 
-          {secondaryNavLinks.map((link) => (
-            <Link
-              key={link.path}
-              to={link.path}
-              className={`whitespace-nowrap shrink-0 transition-colors py-1 relative ${
-                isActive(link.path)
-                  ? 'text-white font-bold'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              {link.label}
-              {isActive(link.path) && (
-                <span className="absolute bottom-0 left-0 w-full h-0.5 bg-gradient-to-r from-red-500 to-orange-500 rounded-full" />
-              )}
-            </Link>
-          ))}
+          {secondaryNavLinks.map((link) => {
+            const navKey: DesktopNavKey = link.path === '/tournaments' ? 'tournaments' : 'shop';
+            const active = activeNavKey === navKey;
+            return (
+              <Link
+                key={link.path}
+                ref={setItemRef(navKey)}
+                to={link.path}
+                className={`whitespace-nowrap shrink-0 transition-colors px-2.5 lg:px-3.5 py-1.5 rounded-full relative z-10 ${
+                  active
+                    ? 'text-white font-semibold'
+                    : 'text-slate-300 hover:text-white font-medium'
+                }`}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
 
           {/* Information Hover Dropdown (Links to /information & /information/try-out) */}
           <div
-            ref={infoRef}
+            ref={(el) => {
+              infoRef.current = el;
+              itemRefs.current['information'] = el;
+            }}
             className="relative"
             onMouseEnter={handleInfoMouseEnter}
             onMouseLeave={handleInfoMouseLeave}
           >
-            <div className="inline-flex items-center gap-0.5 relative">
+            <div className="inline-flex items-center gap-0.5 px-2.5 lg:px-3.5 py-1.5 rounded-full relative z-10">
               <Link
                 to="/information"
                 onClick={() => setInfoDropdownOpen(false)}
-                className={`whitespace-nowrap shrink-0 transition-colors py-1 relative ${
-                  isInfoActive || infoDropdownOpen
-                    ? 'text-white font-bold'
-                    : 'text-slate-300 hover:text-white'
+                className={`whitespace-nowrap shrink-0 transition-colors ${
+                  activeNavKey === 'information' || infoDropdownOpen
+                    ? 'text-white font-semibold'
+                    : 'text-slate-300 hover:text-white font-medium'
                 }`}
               >
                 Information
-                {isInfoActive && (
-                  <span className="absolute bottom-0 left-0 w-full h-0.5 bg-gradient-to-r from-red-500 to-orange-500 rounded-full" />
-                )}
               </Link>
               <button
                 type="button"
@@ -524,17 +626,15 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           <Link
+            ref={setItemRef('news')}
             to="/news"
-            className={`whitespace-nowrap shrink-0 transition-colors py-1 relative ${
-              isActive('/news')
-                ? 'text-white font-bold'
-                : 'text-slate-300 hover:text-white'
+            className={`whitespace-nowrap shrink-0 transition-colors px-2.5 lg:px-3.5 py-1.5 rounded-full relative z-10 ${
+              activeNavKey === 'news'
+                ? 'text-white font-semibold'
+                : 'text-slate-300 hover:text-white font-medium'
             }`}
           >
             News
-            {isActive('/news') && (
-              <span className="absolute bottom-0 left-0 w-full h-0.5 bg-gradient-to-r from-red-500 to-orange-500 rounded-full" />
-            )}
           </Link>
         </nav>
 
