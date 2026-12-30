@@ -56,7 +56,7 @@ const matchesLevelFilter = (course: TrainingCourse, filter: TrainingLevelFilter)
 export const TrainingPage: React.FC = () => {
   const { commercePaused, message: commercePauseMessage } = useSystemStatus();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [lang, setLang] = useState<TrainingLang>(() => getInitialLang('vi'));
+  const [lang, setLang] = useState<TrainingLang>(() => getInitialLang('en'));
   const isVi = lang === 'vi';
   const tr = (vi: string, en: string) => (isVi ? vi : en);
 

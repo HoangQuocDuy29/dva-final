@@ -100,7 +100,7 @@ const PositionSelect: React.FC<{
 };
 
 export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps> = ({
-  course, allCourses, isOpen, lang = 'vi', initialNotes = '', initialTargetSkill = '', initialLevel, getPriceUnitLabel, onClose,
+  course, allCourses, isOpen, lang = 'en', initialNotes = '', initialTargetSkill = '', initialLevel, getPriceUnitLabel, onClose,
 }) => {
   const isVi = lang === 'vi';
   const tr = (vi: string, en: string) => (isVi ? vi : en);

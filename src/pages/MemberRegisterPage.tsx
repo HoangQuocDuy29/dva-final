@@ -596,7 +596,7 @@ export const MemberRegisterPage: React.FC = () => {
     return raw === 'SENIOR' || raw === 'JUNIOR' || raw === 'YOUTH' ? (raw as PlayerLevel) : 'JUNIOR';
   })();
 
-  const [lang, setLang] = useState<PageLang>(() => getInitialLang('vi'));
+  const [lang, setLang] = useState<PageLang>(() => getInitialLang('en'));
 
   useEffect(() => {
     const urlLang = parseSupportedLang(searchParams.get('lang'));

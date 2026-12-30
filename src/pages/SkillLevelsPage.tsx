@@ -271,7 +271,7 @@ const CONTENT: Record<PageLang, PageContent> = {
 
 export const SkillLevelsPage: React.FC = () => {
   const [searchParams] = useSearchParams();
-  const [lang, setLang] = useState<PageLang>(() => getInitialLang('vi'));
+  const [lang, setLang] = useState<PageLang>(() => getInitialLang('en'));
 
   useEffect(() => {
     const urlLang = parseSupportedLang(searchParams.get('lang'));
