@@ -22,6 +22,7 @@ import {
   TournamentMatchStatus,
   TournamentSetFormat,
   TournamentSetScore,
+  TournamentTeam,
 } from '../../../../types';
 import {
   MatchStageFilterKey,
@@ -51,6 +52,80 @@ const SCORER_FOCUS_CLS = 'focus:outline-none focus-visible:ring-2 focus-visible:
 const SCORER_INPUT_CLS =
   'bg-white/[0.04] border border-white/10 rounded-xl text-white placeholder:text-slate-500 [color-scheme:dark] focus:outline-none focus:border-orange-500/50 focus:ring-2 focus:ring-orange-500/20 transition-colors';
 const SCORER_GLASS_BTN_CLS = `rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 transition-colors cursor-pointer ${SCORER_FOCUS_CLS}`;
+
+function getScorerTeamShortName(
+  team: TournamentTeam | undefined,
+  customLabel: string,
+  fallback: string
+): string {
+  const explicitShort = team?.shortName?.trim();
+  if (explicitShort) return explicitShort.toUpperCase().slice(0, 8);
+  const raw = (customLabel.trim() || team?.name?.trim() || fallback).replace(/\s+/g, ' ');
+  if (!raw) return fallback;
+  if (raw.length <= 6) return raw.toUpperCase();
+  const words = raw.split(' ').filter(Boolean);
+  if (words.length > 1 && words[0].length >= 2 && words[0].length <= 5) {
+    return words[0].toUpperCase();
+  }
+  if (words.length > 1) {
+    return words
+      .map((w) => w[0])
+      .join('')
+      .slice(0, 4)
+      .toUpperCase();
+  }
+  return raw.slice(0, 4).toUpperCase();
+}
+
+const ScorerTeamBadge: React.FC<{
+  logoUrl?: string | null;
+  shortName: string;
+  fullName: string;
+  tone: 'home' | 'away';
+  reverse?: boolean;
+}> = ({ logoUrl, shortName, fullName, tone, reverse = false }) => {
+  const initials = shortName.replace(/\s+/g, '').slice(0, 2) || (tone === 'home' ? 'H' : 'A');
+  const toneText = tone === 'home' ? 'text-orange-300' : 'text-sky-300';
+  const fallbackCls =
+    tone === 'home'
+      ? 'bg-orange-500/15 text-orange-300 border-orange-500/30'
+      : 'bg-sky-500/15 text-sky-300 border-sky-500/30';
+
+  const logoEl = logoUrl ? (
+    <img
+      src={logoUrl}
+      alt={fullName}
+      className="w-6 h-6 rounded-md object-cover border border-white/15 bg-white/[0.05] shrink-0"
+    />
+  ) : (
+    <span
+      aria-hidden="true"
+      className={`w-6 h-6 rounded-md border flex items-center justify-center text-[9px] font-black tracking-tight shrink-0 ${fallbackCls}`}
+    >
+      {initials}
+    </span>
+  );
+
+  const labelEl = (
+    <span
+      className={`font-mono font-black text-[11px] tracking-wide truncate max-w-[64px] ${toneText}`}
+    >
+      {shortName}
+    </span>
+  );
+
+  return (
+    <div
+      title={fullName}
+      className={`inline-flex items-center gap-1.5 min-w-0 shrink-0 ${
+        reverse ? 'flex-row-reverse text-right' : 'flex-row text-left'
+      }`}
+    >
+      {logoEl}
+      {labelEl}
+    </div>
+  );
+};
 
 export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
   tournament,
@@ -987,7 +1062,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
       {/* Touch-Friendly Courtside Live Scorer Modal */}
       {!readOnly && scoringMatch && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-2.5 sm:p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-2xl bg-[#0B0F17]/75 backdrop-blur-xl border border-white/10 shadow-[0_24px_80px_rgba(0,0,0,0.6)] rounded-2xl text-white max-h-[90dvh] flex flex-col overflow-hidden text-xs">
+          <div className="w-full max-w-3xl bg-[#0B0F17]/75 backdrop-blur-xl border border-white/10 shadow-[0_24px_80px_rgba(0,0,0,0.6)] rounded-2xl text-white max-h-[90dvh] flex flex-col overflow-hidden text-xs">
             <div className="shrink-0 flex items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3.5 sm:px-6">
               <div className="min-w-0">
                 <h4 className="font-heading font-black text-sm sm:text-base">
@@ -1171,13 +1246,19 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
             {(() => {
               const visibleSets = editFormat === 'BO1_25' ? editSets.slice(0, 1) : editSets;
               const maxSetsForFormat = editFormat === 'BO1_25' ? 1 : editFormat === 'BO2' ? 2 : 5;
+              const selectedHomeTeam = editHomeId ? teamById.get(editHomeId) : undefined;
+              const selectedAwayTeam = editAwayId ? teamById.get(editAwayId) : undefined;
+              const homeDisplayName = editHomeLabel.trim() || selectedHomeTeam?.name || 'Home';
+              const awayDisplayName = editAwayLabel.trim() || selectedAwayTeam?.name || 'Away';
+              const homeShortName = getScorerTeamShortName(selectedHomeTeam, editHomeLabel, 'HOME');
+              const awayShortName = getScorerTeamShortName(selectedAwayTeam, editAwayLabel, 'AWAY');
+              const homeLogoUrl = selectedHomeTeam?.logoUrl || null;
+              const awayLogoUrl = selectedAwayTeam?.logoUrl || null;
               const bo1Set = visibleSets[0];
               const bo1Won =
                 editFormat === 'BO1_25' && bo1Set && isVolleyballSetWon(bo1Set.home, bo1Set.away, 25);
               const bo1HomeWon = Boolean(bo1Set && bo1Set.home > bo1Set.away);
-              const bo1WinnerName = bo1HomeWon
-                ? editHomeLabel.trim() || teamById.get(editHomeId)?.name || 'Home'
-                : editAwayLabel.trim() || teamById.get(editAwayId)?.name || 'Away';
+              const bo1WinnerName = bo1HomeWon ? homeDisplayName : awayDisplayName;
               const bo1Scoreline = bo1HomeWon ? '1 - 0' : '0 - 1';
 
               return (
@@ -1215,7 +1296,7 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                     return (
                       <div
                         key={s.set}
-                        className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.08] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5"
+                        className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.08] flex flex-col md:flex-row md:items-center md:justify-between gap-2.5"
                       >
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/10 font-mono font-black text-[#F97316]">
@@ -1255,7 +1336,35 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                           )}
                         </div>
 
-                        <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-1.5 sm:gap-3">
+                        {/* Mobile compact team strip above steppers */}
+                        <div className="flex sm:hidden items-center justify-between gap-2 px-1 pt-0.5">
+                          <ScorerTeamBadge
+                            logoUrl={homeLogoUrl}
+                            shortName={homeShortName}
+                            fullName={homeDisplayName}
+                            tone="home"
+                          />
+                          <span className="font-black text-slate-500">:</span>
+                          <ScorerTeamBadge
+                            logoUrl={awayLogoUrl}
+                            shortName={awayShortName}
+                            fullName={awayDisplayName}
+                            tone="away"
+                            reverse
+                          />
+                        </div>
+
+                        <div className="w-full md:w-auto flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2.5">
+                          {/* Home team badge (sm+) */}
+                          <div className="hidden sm:flex items-center">
+                            <ScorerTeamBadge
+                              logoUrl={homeLogoUrl}
+                              shortName={homeShortName}
+                              fullName={homeDisplayName}
+                              tone="home"
+                            />
+                          </div>
+
                           {/* Home stepper */}
                           <div className="flex items-center gap-1.5">
                             <button
@@ -1312,6 +1421,17 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                             >
                               <Plus className="w-4 h-4" />
                             </button>
+                          </div>
+
+                          {/* Away team badge (sm+) */}
+                          <div className="hidden sm:flex items-center">
+                            <ScorerTeamBadge
+                              logoUrl={awayLogoUrl}
+                              shortName={awayShortName}
+                              fullName={awayDisplayName}
+                              tone="away"
+                              reverse
+                            />
                           </div>
                         </div>
                       </div>
