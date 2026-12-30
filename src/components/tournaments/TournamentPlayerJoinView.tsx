@@ -22,6 +22,7 @@ import { playerService, tournamentService } from '../../services/api';
 import { optimizeCloudinaryLogoUrl } from '../../utils/cloudinary';
 import { matchAndScorePlayer, normalizeSearchText } from '../../utils/vietnameseSearch';
 import { CountrySelect } from '../common/CountrySelect';
+import { CustomDropdown } from '../common/CustomDropdown';
 import { getCountryByCode } from '../../data/countries';
 import { TermsConsentCheckbox } from '../TermsConsentCheckbox';
 import { useTournamentLang } from './TournamentLangContext';
@@ -29,6 +30,10 @@ import { useTournamentLang } from './TournamentLangContext';
 interface TournamentPlayerJoinViewProps {
   tournamentSlug: string;
 }
+
+const JOIN_LABEL_CLS = 'block text-slate-200 text-xs font-medium mb-1';
+const JOIN_FIELD_CLS =
+  'bg-white/[0.06] border border-white/15 rounded-xl text-white placeholder:text-slate-400 hover:bg-white/[0.08] hover:border-white/25 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-colors';
 
 const POSITIONS: Array<{ code: VolleyballPosition; label: string }> = [
   { code: 'OH', label: 'OH — Outside Hitter' },
@@ -38,12 +43,24 @@ const POSITIONS: Array<{ code: VolleyballPosition; label: string }> = [
   { code: 'L', label: 'L — Libero' },
 ];
 
-const LEVELS: Array<{ value: TournamentPlayerLevel; label: string }> = [
-  { value: 'BEGINNER', label: 'Beginner' },
-  { value: 'INTERMEDIATE', label: 'Intermediate' },
-  { value: 'ADVANCED', label: 'Advanced' },
-  { value: 'VARSITY', label: 'Varsity' },
+const USAV_LEVEL_OPTIONS: ReadonlyArray<{ value: TournamentPlayerLevel | ''; label: string }> = [
+  { value: '', label: '— Optional —' },
+  { value: 'C', label: 'C — Recreational / Beginner (Cơ bản / Mới chơi)' },
+  { value: 'B', label: 'B — Intermediate (Trung bình / Phong trào)' },
+  { value: 'BB', label: 'BB — Upper Intermediate (Khá / Phong trào cứng)' },
+  { value: 'A', label: 'A — Competitive / Advanced (Nâng cao / Bán chuyên)' },
+  { value: 'AA / OPEN', label: 'AA / Open — Elite / Varsity (Đỉnh cao / Chuyên nghiệp)' },
 ];
+
+const mapSquadRankToUsavLevel = (raw?: string | null): TournamentPlayerLevel | '' => {
+  const r = (raw || '').trim().toUpperCase();
+  if (r === 'C' || r === 'BEGINNER') return 'C';
+  if (r === 'B' || r === 'INTERMEDIATE') return 'B';
+  if (r === 'BB') return 'BB';
+  if (r === 'A' || r === 'ADVANCED') return 'A';
+  if (r === 'AA' || r === 'OPEN' || r === 'AA / OPEN' || r === 'VARSITY') return 'AA / OPEN';
+  return '';
+};
 
 export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> = ({
   tournamentSlug,
@@ -67,6 +84,7 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
   const [squadOpen, setSquadOpen] = useState(false);
   const [selectedSquadPlayer, setSelectedSquadPlayer] = useState<Player | null>(null);
   const squadPickerRef = useRef<HTMLDivElement | null>(null);
+  const successRef = useRef<HTMLDivElement>(null);
 
   const isDvaTeam = Boolean(
     joinInfo &&
@@ -90,6 +108,7 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
       setSelectedSquadPlayer(null);
       setSquadQuery('');
       setSquadOpen(false);
+      setAvatarUrl('');
       return;
     }
     let cancelled = false;
@@ -180,6 +199,7 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
   const [spikeReachCm, setSpikeReachCm] = useState('');
   const [blockReachCm, setBlockReachCm] = useState('');
   const [instagram, setInstagram] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState('');
 
   const [waiverAccepted, setWaiverAccepted] = useState(false);
   const [termsAgreed, setTermsAgreed] = useState(false);
@@ -263,6 +283,9 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
     if (Number.isFinite(p.blockTouch) && p.blockTouch >= 140 && p.blockTouch <= 400) {
       setBlockReachCm(String(p.blockTouch));
     }
+    const mappedLevel = mapSquadRankToUsavLevel(p.skillRank);
+    if (mappedLevel) setLevel(mappedLevel);
+    setAvatarUrl((p.avatarUrl || '').trim());
   };
 
   useEffect(() => {
@@ -346,14 +369,20 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
         phone: phone.trim(),
         email: email.trim().toLowerCase(),
         guardianName: guardianName.trim() || undefined,
-        guardianPhone: emergencyContactPhone.trim(),
-        emergencyContactPhone: emergencyContactPhone.trim(),
+        ...(emergencyContactPhone.trim()
+          ? {
+              guardianPhone: emergencyContactPhone.trim(),
+              emergencyContactPhone: emergencyContactPhone.trim(),
+            }
+          : {}),
         ...(level ? { level } : {}),
         ...(optHeight !== undefined ? { heightCm: optHeight } : {}),
         ...(optWeight !== undefined ? { weightKg: optWeight } : {}),
         ...(optSpike !== undefined ? { spikeReachCm: optSpike } : {}),
         ...(optBlock !== undefined ? { blockReachCm: optBlock } : {}),
         ...(instagram.trim() ? { instagram: instagram.trim() } : {}),
+        ...(selectedSquadPlayer?.id ? { linkedPlayerId: selectedSquadPlayer.id } : {}),
+        ...(avatarUrl ? { avatarUrl } : {}),
         waiverAccepted: true,
         marketingOptIn,
       });
@@ -385,6 +414,17 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
     }
   };
 
+  useEffect(() => {
+    if (!submittedResult) return;
+    requestAnimationFrame(() => {
+      if (successRef.current) {
+        successRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+  }, [submittedResult]);
+
   if (loading) {
     return (
       <div className="max-w-2xl mx-auto py-16 text-center space-y-3">
@@ -399,7 +439,10 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
       ? optimizeCloudinaryLogoUrl(submittedResult.teamLogoUrl, 128)
       : '';
     return (
-      <div className="max-w-xl mx-auto rounded-2xl sm:rounded-3xl bg-[#0F1420] border border-emerald-500/35 shadow-2xl overflow-hidden text-white">
+      <div
+        ref={successRef}
+        className="scroll-mt-24 max-w-xl mx-auto rounded-2xl sm:rounded-3xl bg-[#0F1420] border border-emerald-500/35 shadow-2xl overflow-hidden text-white"
+      >
         <div className="px-4 py-5 sm:px-6 sm:py-6 bg-emerald-950/35 border-b border-emerald-500/20 text-center space-y-2.5">
           <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-400/50 flex items-center justify-center mx-auto text-emerald-300">
             <CheckCircle2 className="w-8 h-8" />
@@ -559,7 +602,7 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
               value={teamCode}
               onChange={(e) => setTeamCode(e.target.value.toUpperCase())}
               placeholder={tr('Nhập Mã Đội (VD: DJ1)', 'Enter Team Code (e.g. BIS1)')}
-              className="flex-1 min-w-0 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#0B0F19] border border-white/15 text-white font-mono uppercase text-[16px] sm:text-sm"
+              className={`flex-1 min-w-0 min-h-[44px] px-4 py-2.5 font-mono uppercase text-[16px] sm:text-sm ${JOIN_FIELD_CLS}`}
             />
             <button
               type="button"
@@ -698,6 +741,7 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                         setSquadOpen(true);
                         if (selectedSquadPlayer && e.target.value !== selectedSquadPlayer.fullName) {
                           setSelectedSquadPlayer(null);
+                          setAvatarUrl('');
                         }
                       }}
                       placeholder={
@@ -705,7 +749,7 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                           ? tr('Đang tải danh sách DVA Squad...', 'Loading DVA Squad...')
                           : tr('Tìm tên hoặc số áo thành viên DVA...', 'Search DVA member name or jersey #...')
                       }
-                      className="w-full min-w-0 min-h-[42px] sm:min-h-[38px] pl-9 pr-14 py-2 rounded-xl bg-[#0B0F19] border border-white/15 text-white placeholder:text-slate-500 text-[16px] sm:text-xs focus:outline-none focus:border-orange-400/60"
+                      className={`w-full min-w-0 min-h-[42px] sm:min-h-[38px] pl-9 pr-14 py-2 text-[16px] sm:text-xs ${JOIN_FIELD_CLS}`}
                     />
                     <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
                       {squadQuery && (
@@ -714,6 +758,7 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                           onClick={() => {
                             setSquadQuery('');
                             setSelectedSquadPlayer(null);
+                            setAvatarUrl('');
                             setSquadOpen(true);
                           }}
                           aria-label={tr('Xóa tìm kiếm', 'Clear search')}
@@ -809,7 +854,7 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div className="sm:col-span-2 min-w-0">
-                    <label className="block text-slate-300 font-semibold mb-1">
+                    <label className={JOIN_LABEL_CLS}>
                       {tr('Họ và tên VĐV *', 'Full Name *')}
                     </label>
                     <input
@@ -818,11 +863,11 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder={tr('Nhập họ và tên đầy đủ', 'Athlete Full Name')}
-                      className="w-full min-w-0 min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/15 text-white text-[16px] sm:text-xs"
+                      className={`w-full min-w-0 min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 text-[16px] sm:text-xs ${JOIN_FIELD_CLS}`}
                     />
                   </div>
                   <div className="min-w-0">
-                    <label className="block text-slate-300 font-semibold mb-1">
+                    <label className={JOIN_LABEL_CLS}>
                       {tr('Giới tính *', 'Gender *')}
                     </label>
                     <div className="grid grid-cols-2 gap-2">
@@ -834,12 +879,12 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                           key={opt.value}
                           type="button"
                           onClick={() => { setGender(opt.value); if (submitError) setSubmitError(null); }}
-                          className={`min-h-[44px] px-2.5 sm:px-3 py-2.5 rounded-xl border font-bold text-xs inline-flex items-center justify-center text-center leading-tight whitespace-nowrap transition-colors cursor-pointer ${
+                          className={`min-h-[44px] px-2.5 sm:px-3 py-2.5 rounded-xl border font-bold text-xs inline-flex items-center justify-center text-center leading-tight whitespace-nowrap transition-colors cursor-pointer focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 ${
                             gender === opt.value
                               ? opt.value === 'FEMALE'
                                 ? 'bg-pink-500/20 border-pink-400 text-pink-200'
                                 : 'bg-sky-500/20 border-sky-400 text-sky-200'
-                              : 'bg-[#0B0F19] border-white/15 text-slate-300 hover:border-white/30'
+                              : 'bg-white/[0.06] border-white/15 text-white hover:bg-white/[0.08] hover:border-white/25'
                           }`}
                         >
                           {opt.label}
@@ -848,7 +893,7 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                     </div>
                   </div>
                   <div className="min-w-0">
-                    <label className="block text-slate-300 font-semibold mb-1">
+                    <label className={JOIN_LABEL_CLS}>
                       {tr('Ngày sinh *', 'Date of Birth *')}{' '}
                       {joinInfo.tournament.minBirthYear ? `(${joinInfo.tournament.minBirthYear}+)` : ''}
                     </label>
@@ -859,7 +904,7 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                       max="2018-12-31"
                       value={dateOfBirth}
                       onChange={(e) => setDateOfBirth(e.target.value)}
-                      className="block w-full min-w-0 max-w-full min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/15 text-white font-mono text-[16px] sm:text-xs [color-scheme:dark] appearance-none"
+                      className={`block w-full min-w-0 max-w-full min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 font-mono text-[16px] sm:text-xs [color-scheme:dark] appearance-none ${JOIN_FIELD_CLS}`}
                     />
                     <span className="text-[10px] text-slate-500 mt-0.5 block">
                       {tr('Bảo mật tuyệt đối — chỉ BTC đối soát.', 'Kept strictly private — SUPERADMIN audit only.')}
@@ -869,7 +914,7 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div className="min-w-0">
-                    <label className="block text-slate-300 font-semibold mb-1">
+                    <label className={JOIN_LABEL_CLS}>
                       {tr('Trường học / CLB', 'School / Club')}{' '}
                       <span className="text-slate-400 font-normal">({tr('Không bắt buộc', 'Optional')})</span>
                     </label>
@@ -878,36 +923,40 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                       value={schoolName}
                       onChange={(e) => setSchoolName(e.target.value)}
                       placeholder={tr('VD: BIS Hanoi / UNIS / Đội tự do', 'e.g. BIS Hanoi / UNIS / Open Club')}
-                      className="w-full min-w-0 min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/15 text-white text-[16px] sm:text-xs"
+                      className={`w-full min-w-0 min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 text-[16px] sm:text-xs ${JOIN_FIELD_CLS}`}
                     />
                   </div>
                   <div className="min-w-0">
-                    <label className="block text-slate-300 font-semibold mb-1">
+                    <label className={JOIN_LABEL_CLS}>
                       {tr('Quốc tịch *', 'Nationality *')}
                     </label>
-                    <CountrySelect value={countryCode} onChange={(c) => setCountryCode(c.code)} />
+                    <CountrySelect
+                      value={countryCode}
+                      onChange={(c) => setCountryCode(c.code)}
+                      triggerClassName="min-h-[44px] sm:min-h-[40px] bg-white/[0.06] border-white/15 hover:bg-white/[0.08] hover:border-white/25 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20"
+                    />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div className="min-w-0">
-                    <label className="block text-slate-300 font-semibold mb-1">
+                    <label className={JOIN_LABEL_CLS}>
                       {tr('Vị trí thi đấu *', 'Primary Position *')}
                     </label>
                     <select
                       value={position}
                       onChange={(e) => setPosition(e.target.value as VolleyballPosition)}
-                      className="w-full min-w-0 min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/15 text-white text-[16px] sm:text-xs"
+                      className={`w-full min-w-0 min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 text-[16px] sm:text-xs ${JOIN_FIELD_CLS}`}
                     >
                       {POSITIONS.map((p) => (
-                        <option key={p.code} value={p.code}>
+                        <option key={p.code} value={p.code} className="bg-[#0B0F17] text-white">
                           {p.label}
                         </option>
                       ))}
                     </select>
                   </div>
                   <div className="min-w-0">
-                    <label className="block text-slate-300 font-semibold mb-1">
+                    <label className={JOIN_LABEL_CLS}>
                       {tr('Số áo thi đấu (0–99) *', 'Jersey Number (0–99) *')}
                     </label>
                     <input
@@ -918,7 +967,7 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                       value={jerseyNumber}
                       onChange={(e) => setJerseyNumber(e.target.value)}
                       placeholder="e.g. 7"
-                      className="w-full min-w-0 min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/15 text-white font-mono text-[16px] sm:text-xs"
+                      className={`w-full min-w-0 min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 font-mono text-[16px] sm:text-xs ${JOIN_FIELD_CLS}`}
                     />
                     {joinInfo.team.takenJerseyNumbers.length > 0 && (
                       <span className="text-[10px] text-slate-500 mt-0.5 block break-words">
@@ -929,53 +978,52 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                 </div>
 
                 {/* Private Contact & Emergency Guardian */}
-                <div className="p-3.5 sm:p-4 rounded-2xl bg-[#0B0F19] border border-white/10 space-y-3.5">
+                <div className="bg-white/[0.03] border border-white/10 rounded-2xl p-4 sm:p-5 space-y-3.5">
                   <div className="flex items-start sm:items-center gap-1.5 text-[11px] font-bold text-sky-300 leading-snug">
                     <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0" />
                     <span>Private Contact &amp; Emergency Guardian (Hidden from Public, ADMIN &amp; REF)</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div className="min-w-0">
-                      <label className="block text-slate-300 font-semibold mb-1">Athlete Phone / Zalo *</label>
+                      <label className={JOIN_LABEL_CLS}>Athlete Phone / Zalo *</label>
                       <input
                         type="tel"
                         required
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="0912345678"
-                        className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-[#111827] border border-white/15 text-white font-mono text-[16px] sm:text-xs"
+                        className={`w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 font-mono text-[16px] sm:text-xs ${JOIN_FIELD_CLS}`}
                       />
                     </div>
                     <div className="min-w-0">
-                      <label className="block text-slate-300 font-semibold mb-1">Athlete Email *</label>
+                      <label className={JOIN_LABEL_CLS}>Athlete Email *</label>
                       <input
                         type="email"
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="athlete@school.edu.vn"
-                        className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-[#111827] border border-white/15 text-white text-[16px] sm:text-xs"
+                        className={`w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 text-[16px] sm:text-xs ${JOIN_FIELD_CLS}`}
                       />
                     </div>
                     <div className="min-w-0">
-                      <label className="block text-slate-300 font-semibold mb-1">Emergency Guardian Phone *</label>
+                      <label className={JOIN_LABEL_CLS}>Emergency Guardian Phone <span className="text-slate-400 font-normal">(Optional)</span></label>
                       <input
                         type="tel"
-                        required
                         value={emergencyContactPhone}
                         onChange={(e) => setEmergencyContactPhone(e.target.value)}
                         placeholder="Emergency Parent / Guardian Phone"
-                        className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-[#111827] border border-white/15 text-white font-mono text-[16px] sm:text-xs"
+                        className={`w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 font-mono text-[16px] sm:text-xs ${JOIN_FIELD_CLS}`}
                       />
                     </div>
                     <div className="min-w-0">
-                      <label className="block text-slate-300 font-semibold mb-1">Parent / Guardian Name <span className="text-slate-500 font-normal">(Optional)</span></label>
+                      <label className={JOIN_LABEL_CLS}>Parent / Guardian Name <span className="text-slate-400 font-normal">(Optional)</span></label>
                       <input
                         type="text"
                         value={guardianName}
                         onChange={(e) => setGuardianName(e.target.value)}
                         placeholder="Parent or Legal Guardian Name"
-                        className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-[#111827] border border-white/15 text-white text-[16px] sm:text-xs"
+                        className={`w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 text-[16px] sm:text-xs ${JOIN_FIELD_CLS}`}
                       />
                     </div>
                   </div>
@@ -994,64 +1042,62 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   <div className="col-span-2 sm:col-span-1 min-w-0">
-                    <label className="block text-slate-300 font-semibold mb-1">Level (Trình độ)</label>
-                    <select
+                    <label className={JOIN_LABEL_CLS}>Level (Trình độ)</label>
+                    <CustomDropdown
                       value={level}
-                      onChange={(e) => setLevel(e.target.value as TournamentPlayerLevel | '')}
-                      className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/15 text-white text-[16px] sm:text-xs"
-                    >
-                      <option value="">— Optional —</option>
-                      {LEVELS.map((lv) => (
-                        <option key={lv.value} value={lv.value}>{lv.label}</option>
-                      ))}
-                    </select>
+                      options={USAV_LEVEL_OPTIONS}
+                      onChange={(val) => setLevel(val as TournamentPlayerLevel | '')}
+                      placeholder="— Optional —"
+                      ariaLabel="Level (Trình độ)"
+                      className="min-h-[44px] sm:min-h-[38px] !bg-white/[0.06] border-white/15 hover:!bg-white/[0.08] hover:border-white/25 focus-visible:border-orange-500"
+                    />
                   </div>
                   <div className="min-w-0">
-                    <label className="block text-slate-300 font-semibold mb-1">Height (cm)</label>
+                    <label className={JOIN_LABEL_CLS}>Height (cm)</label>
                     <input
                       type="number"
                       inputMode="numeric"
                       value={heightCm}
                       onChange={(e) => setHeightCm(e.target.value)}
                       placeholder="e.g. 178"
-                      className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/15 text-white font-mono text-[16px] sm:text-xs"
+                      className={`w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 font-mono text-[16px] sm:text-xs ${JOIN_FIELD_CLS}`}
                     />
                   </div>
                   <div className="min-w-0">
-                    <label className="block text-slate-300 font-semibold mb-1">Weight (kg)</label>
+                    <label className={JOIN_LABEL_CLS}>Weight (kg)</label>
                     <input
                       type="number"
                       inputMode="numeric"
                       value={weightKg}
                       onChange={(e) => setWeightKg(e.target.value)}
                       placeholder="e.g. 68"
-                      className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/15 text-white font-mono text-[16px] sm:text-xs"
+                      className={`w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 font-mono text-[16px] sm:text-xs ${JOIN_FIELD_CLS}`}
                     />
                   </div>
                   <div className="min-w-0">
-                    <label className="block text-slate-300 font-semibold mb-1">Spike Reach (cm)</label>
+                    <label className={JOIN_LABEL_CLS}>Spike Reach (cm)</label>
                     <input
                       type="number"
                       inputMode="numeric"
                       value={spikeReachCm}
                       onChange={(e) => setSpikeReachCm(e.target.value)}
                       placeholder="e.g. 315"
-                      className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/15 text-white font-mono text-[16px] sm:text-xs"
+                      className={`w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 font-mono text-[16px] sm:text-xs ${JOIN_FIELD_CLS}`}
                     />
                   </div>
                   <div className="min-w-0">
-                    <label className="block text-slate-300 font-semibold mb-1">Block Reach (cm)</label>
+                    <label className={JOIN_LABEL_CLS}>Block Reach (cm)</label>
                     <input
                       type="number"
                       inputMode="numeric"
                       value={blockReachCm}
                       onChange={(e) => setBlockReachCm(e.target.value)}
                       placeholder="e.g. 300"
-                      className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/15 text-white font-mono text-[16px] sm:text-xs"
+                      className={`w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 font-mono text-[16px] sm:text-xs ${JOIN_FIELD_CLS}`}
                     />
                   </div>
                   <div className="col-span-2 sm:col-span-1 min-w-0">
-                    <label className="block text-slate-300 font-semibold mb-1 flex items-center gap-1">
+                    <label className="text-slate-200 text-xs font-medium mb-1 flex items-center gap-1">
                       <Instagram className="w-3 h-3 text-pink-400 shrink-0" />
                       <span>Instagram</span>
                     </label>
@@ -1061,7 +1107,7 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                       value={instagram}
                       onChange={(e) => setInstagram(e.target.value)}
                       placeholder="@username (tag highlight)"
-                      className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/15 text-white text-[16px] sm:text-xs"
+                      className={`w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 text-[16px] sm:text-xs ${JOIN_FIELD_CLS}`}
                     />
                   </div>
                 </div>

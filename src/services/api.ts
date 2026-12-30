@@ -2229,13 +2229,16 @@ export const tournamentService = {
       email: string;
       guardianName?: string;
       guardianPhone?: string;
-      emergencyContactPhone: string;
+      emergencyContactPhone?: string;
       level?: string;
       heightCm?: number;
       weightKg?: number;
       spikeReachCm?: number;
       blockReachCm?: number;
       instagram?: string;
+      linkedPlayerId?: string;
+      avatarUrl?: string;
+      photoUrl?: string;
       waiverAccepted: boolean;
       marketingOptIn?: boolean;
     }

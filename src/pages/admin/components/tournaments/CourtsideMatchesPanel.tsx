@@ -1061,8 +1061,8 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
 
       {/* Touch-Friendly Courtside Live Scorer Modal */}
       {!readOnly && scoringMatch && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-2.5 sm:p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-3xl bg-[#0B0F17]/75 backdrop-blur-xl border border-white/10 shadow-[0_24px_80px_rgba(0,0,0,0.6)] rounded-2xl text-white max-h-[90dvh] flex flex-col overflow-hidden text-xs">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-2.5 sm:p-4 bg-black/75 backdrop-blur-md">
+          <div className="w-full max-w-3xl bg-[#0D0F14]/95 backdrop-blur-2xl border border-white/10 shadow-[0_24px_80px_rgba(0,0,0,0.85)] rounded-2xl text-white max-h-[90dvh] flex flex-col overflow-hidden text-xs">
             <div className="shrink-0 flex items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3.5 sm:px-6">
               <div className="min-w-0">
                 <h4 className="font-heading font-black text-sm sm:text-base">

@@ -1100,7 +1100,19 @@ const REGISTRATION_PLAYERS_RULE: Rule = (v, k) => {
   });
 };
 
-const TOURNAMENT_PLAYER_LEVELS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED', 'VARSITY'] as const;
+const TOURNAMENT_PLAYER_LEVELS = [
+  'C',
+  'B',
+  'BB',
+  'A',
+  'AA',
+  'OPEN',
+  'AA / OPEN',
+  'BEGINNER',
+  'INTERMEDIATE',
+  'ADVANCED',
+  'VARSITY',
+] as const;
 const OPTIONAL_TOURNAMENT_PLAYER_LEVEL: Rule = (v, k) => {
   if (v === undefined || v === null) return undefined;
   if (typeof v !== 'string') throw new HttpError(400, `${k} must be a string`);
@@ -1117,6 +1129,14 @@ const OPTIONAL_STAT = (min: number, max: number): Rule => (v, k) => {
   return N(min, max)(v, k);
 };
 
+const OPTIONAL_PHONE: Rule = (v, k) => {
+  if (v === undefined || v === null || v === '') return null;
+  if (typeof v !== 'string') throw new HttpError(400, `${k} must be a string`);
+  const clean = v.trim();
+  if (!clean) return null;
+  return PH(clean, k);
+};
+
 export const TOURNAMENT_PLAYER_JOIN_SCHEMA: Schema = {
   teamCode: S(20, 2),
   fullName: S(100, 2),
@@ -1131,8 +1151,9 @@ export const TOURNAMENT_PLAYER_JOIN_SCHEMA: Schema = {
   phone: PH,
   email: EM,
   guardianName: S(100),
-  guardianPhone: PH,
-  emergencyContactPhone: PH,
+  guardianPhone: OPTIONAL_PHONE,
+  emergencyContactPhone: OPTIONAL_PHONE,
+  emergencyGuardianPhone: OPTIONAL_PHONE,
   level: OPTIONAL_TOURNAMENT_PLAYER_LEVEL,
   height: OPTIONAL_STAT(100, 250),
   heightCm: OPTIONAL_STAT(100, 250),
@@ -1143,6 +1164,9 @@ export const TOURNAMENT_PLAYER_JOIN_SCHEMA: Schema = {
   blockTouch: OPTIONAL_STAT(140, 400),
   blockReachCm: OPTIONAL_STAT(140, 400),
   instagram: S(100),
+  linkedPlayerId: S(80),
+  avatarUrl: U,
+  photoUrl: U,
   waiverAccepted: B,
   marketingOptIn: B,
 };
@@ -1328,13 +1352,6 @@ const GALLERY_URLS_RULE: Rule = (v, k) => {
   return v
     .map((item) => U(item, k))
     .filter((url): url is string => typeof url === 'string' && url.length > 0);
-};
-
-const OPTIONAL_PHONE: Rule = (v, k) => {
-  if (typeof v !== 'string') throw new HttpError(400, `${k} must be a string`);
-  const clean = v.trim();
-  if (!clean) return null;
-  return PH(clean, k);
 };
 
 export const VENUE_SCHEMA: Schema = {

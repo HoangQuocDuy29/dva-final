@@ -56,6 +56,8 @@ const DVA_DEFAULT_LOGO_URL = '/logo.webp';
 const MODAL_FOCUS_CLS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40';
 const MODAL_INPUT_CLS =
   'bg-white/[0.04] border border-white/10 rounded-xl text-white placeholder:text-slate-500 [color-scheme:dark] focus:outline-none focus:border-orange-500/50 focus:ring-2 focus:ring-orange-500/20 transition-colors';
+const COMPACT_ADD_FIELD_CLS =
+  'h-9 !min-h-0 px-2.5 !text-xs bg-white/[0.06] border border-white/15 rounded-lg text-white placeholder:text-slate-400 [color-scheme:dark] focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 transition-colors';
 const MODAL_GLASS_BTN_CLS = `rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 transition-colors cursor-pointer ${MODAL_FOCUS_CLS}`;
 
 const parseJerseyNumber = (raw: string): number | null => {
@@ -1271,8 +1273,8 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
 
       {/* Team Roster & Individual Awards Modal */}
       {rosterTeam && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-2.5 sm:p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-5xl bg-[#0B0F17]/75 backdrop-blur-xl border border-white/10 shadow-[0_24px_80px_rgba(0,0,0,0.6)] rounded-2xl text-white max-h-[90dvh] flex flex-col overflow-hidden text-xs">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-2.5 sm:p-4 bg-black/75 backdrop-blur-md">
+          <div className="w-full max-w-5xl bg-[#0D0F14]/95 backdrop-blur-2xl border border-white/10 shadow-[0_24px_80px_rgba(0,0,0,0.85)] rounded-2xl text-white max-h-[90dvh] flex flex-col overflow-hidden text-xs">
             <div className="shrink-0 flex flex-wrap items-start justify-between gap-2.5 border-b border-white/[0.06] px-4 py-3.5 sm:px-6">
               <div className="min-w-0 flex-1">
                 <h4 className="font-heading font-black text-sm sm:text-base flex items-center gap-2">
@@ -1341,7 +1343,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-4 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 space-y-3.5">
 
             {/* Roster Lock & Eligibility Status Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-white/[0.03] border border-white/[0.08]">
+            <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-white/[0.04] border border-white/10">
               <div className="flex flex-wrap items-center gap-2 text-[11px]">
                 <span className="px-2.5 py-1 rounded-lg bg-emerald-500/12 border border-emerald-500/30 text-emerald-300 font-bold">
                   Verified: {verifiedRosterCount}
@@ -1398,18 +1400,21 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
               </div>
             )}
 
-            {/* Add Athlete Form: Mobile clean 2-col stacked rows; Desktop single horizontal row */}
+            {/* Add Athlete Form: Compact 3-row layout across Mobile & Desktop */}
             {!readOnly && !rosterTeam.isAutoSynced && (
-            <form onSubmit={handleAddPlayer} className="p-3.5 rounded-xl bg-white/[0.03] border border-white/[0.08] space-y-2.5">
-              <div className="grid grid-cols-2 md:grid-cols-12 gap-2 items-center">
-                <input
-                  type="text"
-                  required
-                  value={newPlayerName}
-                  onChange={(e) => setNewPlayerName(e.target.value)}
-                  placeholder="Player Full Name *"
-                  className={`col-span-2 order-1 md:order-3 md:col-span-3 px-3 py-2 ${MODAL_INPUT_CLS}`}
-                />
+            <form onSubmit={handleAddPlayer} className="p-3 rounded-xl bg-white/[0.04] border border-white/10 flex flex-col gap-2">
+              {/* Row 1: Player Full Name */}
+              <input
+                type="text"
+                required
+                value={newPlayerName}
+                onChange={(e) => setNewPlayerName(e.target.value)}
+                placeholder="Player Full Name *"
+                className={`w-full ${COMPACT_ADD_FIELD_CLS}`}
+              />
+
+              {/* Row 2: Jersey # | Position | Gender | Born Yr */}
+              <div className="grid grid-cols-4 gap-2">
                 <input
                   type="number"
                   min={0}
@@ -1417,35 +1422,41 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                   required
                   value={newPlayerJersey}
                   onChange={(e) => setNewPlayerJersey(e.target.value)}
-                  placeholder="Jersey #"
+                  placeholder="#"
                   title="Jersey Number (0–99)"
-                  className={`col-span-1 order-2 md:order-2 md:col-span-1 px-2 py-2 font-mono text-center rounded-xl border ${
+                  className={`w-full min-w-0 font-mono text-center ${
                     newJerseyInvalid || newJerseyConflict
-                      ? 'bg-rose-500/15 border-rose-500/60 text-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-500/30'
-                      : MODAL_INPUT_CLS
+                      ? 'h-9 !min-h-0 px-2 !text-xs rounded-lg bg-rose-500/15 border border-rose-500/60 text-rose-200 focus:outline-none focus:ring-1 focus:ring-rose-500/30'
+                      : COMPACT_ADD_FIELD_CLS
                   }`}
                 />
-                <select
-                  value={newPlayerPos}
-                  onChange={(e) => setNewPlayerPos(e.target.value as VolleyballPosition)}
-                  className={`col-span-1 order-3 md:order-4 md:col-span-1 px-2 py-2 ${MODAL_INPUT_CLS}`}
-                >
-                  {POSITIONS.map((pos) => (
-                    <option key={pos} value={pos}>
-                      {pos}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={newPlayerGender}
-                  onChange={(e) => setNewPlayerGender(e.target.value as PlayerGender | '')}
-                  title="Giới tính VĐV"
-                  className={`col-span-1 order-4 md:order-5 md:col-span-1 px-2 py-2 ${MODAL_INPUT_CLS}`}
-                >
-                  <option value="">GT</option>
-                  <option value="MALE">Nam</option>
-                  <option value="FEMALE">Nữ</option>
-                </select>
+                <div className="relative min-w-0">
+                  <select
+                    value={newPlayerPos}
+                    onChange={(e) => setNewPlayerPos(e.target.value as VolleyballPosition)}
+                    className={`w-full appearance-none pl-2.5 pr-5 cursor-pointer ${COMPACT_ADD_FIELD_CLS}`}
+                  >
+                    {POSITIONS.map((pos) => (
+                      <option key={pos} value={pos} className="bg-[#0D0F14] text-white">
+                        {pos}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-3 h-3 text-slate-400 pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2" />
+                </div>
+                <div className="relative min-w-0">
+                  <select
+                    value={newPlayerGender}
+                    onChange={(e) => setNewPlayerGender(e.target.value as PlayerGender | '')}
+                    title="Giới tính VĐV"
+                    className={`w-full appearance-none pl-2.5 pr-5 cursor-pointer ${COMPACT_ADD_FIELD_CLS}`}
+                  >
+                    <option value="" className="bg-[#0D0F14] text-white">GT</option>
+                    <option value="MALE" className="bg-[#0D0F14] text-white">Nam</option>
+                    <option value="FEMALE" className="bg-[#0D0F14] text-white">Nữ</option>
+                  </select>
+                  <ChevronDown className="w-3 h-3 text-slate-400 pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2" />
+                </div>
                 <input
                   type="number"
                   min={1960}
@@ -1454,45 +1465,38 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                   onChange={(e) => setNewPlayerBirthYear(e.target.value)}
                   placeholder="Born Yr"
                   title="Birth Year (1960–2015)"
-                  className={`col-span-1 order-5 md:order-6 md:col-span-1 px-2 py-2 font-mono !text-amber-200 ${MODAL_INPUT_CLS}`}
+                  className={`w-full min-w-0 text-center font-mono !text-amber-200 ${COMPACT_ADD_FIELD_CLS}`}
                 />
+              </div>
+
+              {/* Row 3: Ht(cm) | Capt. | Photo | + Add */}
+              <div className="grid grid-cols-12 gap-2 items-center">
                 <input
                   type="number"
                   value={newPlayerHeight}
                   onChange={(e) => setNewPlayerHeight(e.target.value)}
                   placeholder="Ht(cm)"
-                  className={`col-span-1 order-6 md:order-7 md:col-span-1 px-2 py-2 ${MODAL_INPUT_CLS}`}
+                  className={`col-span-3 min-w-0 ${COMPACT_ADD_FIELD_CLS}`}
                 />
-                <label className="col-span-1 order-7 md:order-8 md:col-span-1 min-h-[38px] px-2.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 md:bg-transparent md:border-0 flex items-center justify-center gap-1.5 text-[11px] cursor-pointer select-none">
+                <label className="col-span-3 min-w-0 h-9 px-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.09] border border-white/15 flex items-center justify-center gap-1.5 !text-xs text-slate-200 cursor-pointer select-none transition-colors">
                   <input
                     type="checkbox"
                     checked={newPlayerCaptain}
                     onChange={(e) => setNewPlayerCaptain(e.target.checked)}
-                    className="accent-amber-400"
+                    className="accent-amber-400 w-3.5 h-3.5 shrink-0"
                   />
-                  <span>Capt.</span>
+                  <span className="truncate">Capt.</span>
                 </label>
-                <div className="col-span-1 order-8 md:order-1 md:col-span-2 flex items-center gap-2">
-                  {newPlayerAvatarUrl ? (
-                    <div className="relative w-9 h-9 shrink-0">
-                      <img
-                        src={optimizeCloudinaryUrl(newPlayerAvatarUrl, 'thumb')}
-                        alt="New player preview"
-                        className="w-9 h-9 rounded-xl object-cover border border-white/15"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setNewPlayerAvatarUrl('')}
-                        className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-600 text-white flex items-center justify-center cursor-pointer"
-                        title="Clear photo"
-                      >
-                        <X className="w-2.5 h-2.5" />
-                      </button>
-                    </div>
-                  ) : null}
-                  <label className={`flex-1 min-h-[38px] px-2.5 py-2 text-sky-300 font-bold flex items-center justify-center gap-1.5 truncate ${MODAL_GLASS_BTN_CLS}`}>
+                <div className="col-span-3 min-w-0 relative flex items-center">
+                  <label className="w-full h-9 px-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.1] border border-white/15 text-sky-300 font-semibold flex items-center justify-center gap-1.5 !text-xs truncate cursor-pointer transition-colors">
                     {uploadingNewAvatar ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    ) : newPlayerAvatarUrl ? (
+                      <img
+                        src={optimizeCloudinaryUrl(newPlayerAvatarUrl, 'thumb')}
+                        alt=""
+                        className="w-5 h-5 rounded object-cover border border-white/20 shrink-0"
+                      />
                     ) : (
                       <Camera className="w-3.5 h-3.5 shrink-0" />
                     )}
@@ -1507,11 +1511,21 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                       }}
                     />
                   </label>
+                  {newPlayerAvatarUrl && !uploadingNewAvatar && (
+                    <button
+                      type="button"
+                      onClick={() => setNewPlayerAvatarUrl('')}
+                      className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-600 text-white flex items-center justify-center cursor-pointer shadow"
+                      title="Clear photo"
+                    >
+                      <X className="w-2.5 h-2.5" />
+                    </button>
+                  )}
                 </div>
                 <button
                   type="submit"
                   disabled={busyId === 'add-player' || uploadingNewAvatar || newJerseyInvalid || Boolean(newJerseyConflict)}
-                  className={`col-span-1 order-9 md:order-9 md:col-span-1 min-h-[38px] px-3 py-2 rounded-xl bg-gradient-to-r from-[#EA580C] to-[#DC2626] hover:brightness-110 shadow-lg shadow-orange-600/20 text-white font-bold cursor-pointer disabled:opacity-50 ${MODAL_FOCUS_CLS}`}
+                  className={`col-span-3 min-w-0 h-9 px-2.5 rounded-lg bg-gradient-to-r from-[#EA580C] to-[#DC2626] hover:brightness-110 shadow-md shadow-orange-600/20 text-white !text-xs font-bold cursor-pointer disabled:opacity-50 truncate ${MODAL_FOCUS_CLS}`}
                 >
                   + Add
                 </button>
@@ -1533,7 +1547,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
             {rosterPlayers.length === 0 ? (
               <p className="text-center py-6 text-slate-500">No players added to this team yet.</p>
             ) : (
-              <div className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.08] bg-white/[0.03] overflow-hidden">
+              <div className="space-y-2.5">
                 {rosterPlayers.map((pl) => {
                   const isEditingThis = editingPlayerId === pl.id;
                   const isModeratingThis = moderatingPlayerId === pl.id;
@@ -1547,7 +1561,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                       <form
                         key={pl.id}
                         onSubmit={(e) => handleSavePlayerEdit(e, pl.id)}
-                        className="p-3.5 bg-white/[0.03] space-y-2.5"
+                        className="p-3.5 rounded-xl bg-white/[0.04] border border-white/10 space-y-2.5"
                       >
                         <div className="grid grid-cols-2 md:grid-cols-12 gap-2 items-center">
                           <input
@@ -1745,18 +1759,27 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                   return (
                     <div
                       key={pl.id}
-                      className={`p-3.5 space-y-2.5 ${status === 'REJECTED' ? 'bg-rose-500/[0.04]' : ''}`}
+                      className={`p-3.5 space-y-2.5 rounded-xl border ${
+                        status === 'REJECTED'
+                          ? 'bg-rose-500/[0.06] border-rose-500/25'
+                          : 'bg-white/[0.04] border-white/10'
+                      }`}
                     >
                       {/* Hàng 1: Avatar / Số áo + Tên + Năm sinh + VERIFIED + Edit/Delete ở góc phải */}
                       <div className="flex items-start justify-between gap-2.5">
                         <div className="flex items-start gap-3 min-w-0 flex-1">
                           <div className="relative group shrink-0">
                             {pl.avatarUrl ? (
-                              <img
-                                src={optimizeCloudinaryUrl(pl.avatarUrl, 'thumb')}
-                                alt={pl.fullName}
-                                className="w-11 h-11 rounded-xl object-cover border border-white/15"
-                              />
+                              <div className="relative w-11 h-11 rounded-xl overflow-hidden border border-white/15 bg-white/[0.04]">
+                                <img
+                                  src={optimizeCloudinaryUrl(pl.avatarUrl, 'thumb')}
+                                  alt={pl.fullName}
+                                  className="w-full h-full object-cover object-top"
+                                />
+                                <span className="absolute top-0.5 left-0.5 px-1 rounded bg-black/75 font-mono font-black text-[9px] leading-tight text-orange-400">
+                                  #{pl.jerseyNumber}
+                                </span>
+                              </div>
                             ) : (
                               <span className="w-11 h-11 rounded-xl bg-white/[0.04] border border-white/10 font-mono font-black text-orange-400 flex items-center justify-center">
                                 #{pl.jerseyNumber}

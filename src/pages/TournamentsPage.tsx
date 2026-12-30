@@ -217,11 +217,12 @@ const TournamentsPageContent: React.FC = () => {
     );
   }
 
-  const navTabs: Array<{ id: SubView; label: string; icon: React.ComponentType<{ className?: string }>; hidden?: boolean }> = [
-    { id: 'overview', label: t('tabs.overview'), icon: Trophy },
+  const navTabs: Array<{ id: SubView; label: string; shortLabel: string; icon: React.ComponentType<{ className?: string }>; hidden?: boolean }> = [
+    { id: 'overview', label: t('tabs.overview'), shortLabel: 'Overview', icon: Trophy },
     {
       id: 'teams',
       label: t('tabs.teams'),
+      shortLabel: 'Teams',
       icon: Users,
       hidden:
         activeTournament.mode === 'PARTICIPATING' &&
@@ -231,24 +232,27 @@ const TournamentsPageContent: React.FC = () => {
     {
       id: 'checkin',
       label: t('tabs.checkin'),
+      shortLabel: 'Check-in',
       icon: ClipboardCheck,
       hidden: !(activeTournament.mode === 'PARTICIPATING' && Boolean(activeTournament.positionQuotas)),
     },
     {
       id: 'roster',
       label: t('tabs.roster'),
+      shortLabel: 'Roster',
       icon: Users,
       hidden: !(activeTournament.mode === 'PARTICIPATING' && Boolean(activeTournament.positionQuotas)),
     },
     {
       id: 'bracket',
       label: t('tabs.bracket'),
+      shortLabel: 'Bracket',
       icon: GitBranch,
       hidden: activeTournament.trackingMode === 'DVA_FOCUS',
     },
-    { id: 'schedule', label: t('tabs.schedule'), icon: CalendarDays },
-    { id: 'rules', label: t('tabs.rules'), icon: FileText },
-    { id: 'officials', label: t('tabs.officials'), icon: ShieldCheck },
+    { id: 'schedule', label: t('tabs.schedule'), shortLabel: 'Schedule', icon: CalendarDays },
+    { id: 'rules', label: t('tabs.rules'), shortLabel: 'Rules', icon: FileText },
+    { id: 'officials', label: t('tabs.officials'), shortLabel: 'Refs', icon: ShieldCheck },
   ];
 
   const shareUrl = `${window.location.origin}${withLang(
@@ -258,23 +262,58 @@ const TournamentsPageContent: React.FC = () => {
   const visibleNavTabs = navTabs.filter((tab) => !tab.hidden);
 
   return (
-    <div className="min-h-screen bg-[#0B0F19] text-white py-6 sm:py-12 overflow-x-clip">
-      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 space-y-5 sm:space-y-6">
+    <div className="min-h-screen bg-[#0B0F19] text-white py-4 sm:py-12 overflow-x-clip">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 space-y-4 sm:space-y-6">
         {/* Persistent Header & Smart Tournament Switcher */}
-        <div className="relative z-30 rounded-2xl sm:rounded-3xl dva-glass-panel p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-visible">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 w-full min-w-0">
-            <div className="space-y-1 min-w-0">
-              <span className="text-[11px] font-black uppercase tracking-widest text-[#F97316]">
-                {t('header.eyebrow')}
-              </span>
-              <h1 className="font-heading font-black text-2xl sm:text-3xl text-white">
-                {t('header.title')}
-              </h1>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-300 pt-0.5">
-                <span className="font-bold text-white">{activeTournament.name}</span>
-                <span className="font-mono text-[#FACC15]">
-                  · {formatTournamentScheduleDisplay(activeTournament)}
+        <div className="relative z-30 rounded-2xl sm:rounded-3xl bg-white/[0.03] backdrop-blur-md border border-white/10 p-3.5 sm:p-6 space-y-3 sm:space-y-4 overflow-visible">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 w-full min-w-0">
+            <div className="flex items-start justify-between gap-2 w-full lg:w-auto min-w-0">
+              <div className="space-y-0.5 sm:space-y-1 min-w-0">
+                <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-widest text-[#F97316]">
+                  {t('header.eyebrow')}
                 </span>
+                <h1 className="font-heading font-black text-xl sm:text-3xl text-white leading-tight">
+                  {t('header.title')}
+                </h1>
+                <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-0.5 text-[11px] sm:text-xs text-slate-300 pt-0.5">
+                  <span className="font-bold text-white">{activeTournament.name}</span>
+                  <span className="font-mono text-[#FACC15]">
+                    · {formatTournamentScheduleDisplay(activeTournament)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Mobile compact actions: VI | EN + Icon-only Share */}
+              <div className="flex sm:hidden items-center gap-1.5 shrink-0 pt-0.5">
+                <div
+                  role="group"
+                  aria-label="Language switcher"
+                  className="inline-flex items-center h-9 p-1 rounded-full bg-white/[0.04] border border-white/10 shrink-0"
+                >
+                  {(['vi', 'en'] as const).map((code) => (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => setLang(code)}
+                      aria-pressed={lang === code}
+                      className={`px-2.5 h-full rounded-full text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                        lang === code
+                          ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow'
+                          : 'bg-transparent text-slate-300 hover:text-white hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      {code.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+                <ShareButton
+                  url={shareUrl}
+                  title={activeTournament.name}
+                  text={tr(`Theo dõi giải ${activeTournament.name} tại DVA Volleyball Club`, `Follow ${activeTournament.name} on DVA Volleyball Club`)}
+                  label={t('header.shareTournament')}
+                  iconOnlyOnMobile
+                  className="!rounded-full !w-9 !h-9 !p-0 !bg-white/[0.05] hover:!bg-white/[0.1] !border !border-white/15 !text-slate-100"
+                />
               </div>
             </div>
 
@@ -287,7 +326,7 @@ const TournamentsPageContent: React.FC = () => {
                   aria-expanded={switcherOpen}
                   aria-label={t('header.switcherLabel')}
                   onClick={() => setSwitcherOpen((prev) => !prev)}
-                  className="w-full sm:w-auto sm:min-w-[270px] sm:max-w-[380px] rounded-full h-10 px-4 bg-white/[0.05] hover:bg-white/[0.09] border border-white/15 text-slate-100 inline-flex items-center justify-between gap-3 transition-colors duration-150 cursor-pointer text-left"
+                  className="w-full sm:w-auto sm:min-w-[270px] sm:max-w-[380px] rounded-full h-10 px-3.5 sm:px-4 bg-white/[0.05] hover:bg-white/[0.09] border border-white/15 text-slate-100 text-sm inline-flex items-center justify-between gap-3 transition-colors duration-150 cursor-pointer text-left"
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     <span
@@ -369,11 +408,11 @@ const TournamentsPageContent: React.FC = () => {
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2.5 shrink-0">
+              <div className="hidden sm:flex flex-wrap items-center justify-between sm:justify-start gap-2.5 shrink-0">
                 <div
                   role="group"
                   aria-label="Language switcher"
-                  className="inline-flex items-center h-10 p-1 rounded-full bg-[#0E131F] border border-white/15 shrink-0"
+                  className="inline-flex items-center h-10 p-1 rounded-full bg-white/[0.04] border border-white/10 shrink-0"
                 >
                   {(['vi', 'en'] as const).map((code) => (
                     <button
@@ -384,7 +423,7 @@ const TournamentsPageContent: React.FC = () => {
                       className={`px-3 h-full rounded-full text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
                         lang === code
                           ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow'
-                          : 'text-slate-400 hover:text-white'
+                          : 'bg-transparent text-slate-300 hover:text-white hover:bg-white/[0.06]'
                       }`}
                     >
                       {code === 'vi' ? '🇻🇳 Tiếng Việt' : '🇺🇸 English'}
@@ -405,9 +444,9 @@ const TournamentsPageContent: React.FC = () => {
           {/* Sub-view Navigation Pills — single-row smooth horizontal scroll on mobile */}
           <nav
             aria-label="Tournament sections"
-            className="flex flex-nowrap lg:flex-wrap items-center gap-2 sm:gap-1.5 pt-3.5 sm:pt-4 border-t border-white/10 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5"
+            className="flex flex-nowrap lg:flex-wrap items-center gap-1.5 pt-3 sm:pt-4 border-t border-white/10 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5"
           >
-            {visibleNavTabs.map(({ id, label, icon: Icon }) => {
+            {visibleNavTabs.map(({ id, label, shortLabel, icon: Icon }) => {
               const isActive = activeSubView === id;
               const to = withLang(
                 id === 'overview'
@@ -418,14 +457,15 @@ const TournamentsPageContent: React.FC = () => {
                 <Link
                   key={id}
                   to={to}
-                  className={`shrink-0 whitespace-nowrap min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 sm:gap-2 leading-none transition-all ${
+                  className={`shrink-0 whitespace-nowrap px-3 py-1.5 sm:min-h-[38px] sm:px-3.5 sm:py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 sm:gap-2 leading-none transition-all ${
                     isActive
                       ? 'bg-gradient-to-r from-[#8B0000] to-[#F97316] text-white shadow'
                       : 'dva-glass-pill text-slate-300 hover:text-white hover:bg-white/10'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{label}</span>
+                  <span className="sm:hidden">{shortLabel}</span>
+                  <span className="hidden sm:inline">{label}</span>
                 </Link>
               );
             })}

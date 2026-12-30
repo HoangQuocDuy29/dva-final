@@ -9,6 +9,7 @@ export interface ShareButtonProps {
   text?: string;
   label?: string;
   className?: string;
+  iconOnlyOnMobile?: boolean;
 }
 
 export const ShareButton: React.FC<ShareButtonProps> = ({
@@ -17,6 +18,7 @@ export const ShareButton: React.FC<ShareButtonProps> = ({
   text,
   label,
   className = '',
+  iconOnlyOnMobile = false,
 }) => {
   const { t } = useTranslation('news');
   const [copied, setCopied] = useState(false);
@@ -87,8 +89,9 @@ export const ShareButton: React.FC<ShareButtonProps> = ({
     <button
       type="button"
       onClick={handleShare}
+      aria-label={resolvedLabel}
       title={copied ? copiedToastText : t('share.tooltip')}
-      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer shrink-0 ${
+      className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer shrink-0 ${
         copied
           ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-400'
           : className || 'bg-slate-800/80 hover:bg-slate-700/80 border-slate-700 text-slate-200 hover:text-white'
@@ -97,12 +100,12 @@ export const ShareButton: React.FC<ShareButtonProps> = ({
       {copied ? (
         <>
           <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-          <span>{copiedToastText}</span>
+          <span className={iconOnlyOnMobile ? 'hidden sm:inline' : ''}>{copiedToastText}</span>
         </>
       ) : (
         <>
           <Share2 className="w-3.5 h-3.5 shrink-0" />
-          <span>{resolvedLabel}</span>
+          <span className={iconOnlyOnMobile ? 'hidden sm:inline' : ''}>{resolvedLabel}</span>
         </>
       )}
     </button>

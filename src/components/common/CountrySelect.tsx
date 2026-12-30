@@ -15,6 +15,7 @@ export interface CountrySelectProps {
   placeholder?: string;
   disabled?: boolean;
   className?: string;
+  triggerClassName?: string;
   id?: string;
 }
 
@@ -25,6 +26,7 @@ export const CountrySelect: React.FC<CountrySelectProps> = ({
   placeholder = 'Select country...',
   disabled = false,
   className = '',
+  triggerClassName = '',
   id,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -132,8 +134,10 @@ export const CountrySelect: React.FC<CountrySelectProps> = ({
         onKeyDown={handleKeyDown}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        className={`w-full px-3 py-2 bg-[#0B0F19] border ${
-          isOpen ? 'border-orange-500 ring-2 ring-orange-500/20' : 'border-slate-700 hover:border-slate-600'
+        className={`w-full px-3 py-2 ${
+          triggerClassName || 'bg-[#0B0F19] border-slate-700 hover:border-slate-600'
+        } border ${
+          isOpen ? 'border-orange-500 ring-2 ring-orange-500/20' : ''
         } rounded-xl text-white outline-none font-semibold text-left flex items-center justify-between transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed`}
       >
         <div className="flex items-center gap-2.5 truncate">

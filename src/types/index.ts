@@ -1008,7 +1008,18 @@ export interface TournamentSetScore {
   isCompleted: boolean;
 }
 
-export type TournamentPlayerLevel = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED' | 'VARSITY';
+export type TournamentPlayerLevel =
+  | 'C'
+  | 'B'
+  | 'BB'
+  | 'A'
+  | 'AA / OPEN'
+  | 'AA'
+  | 'OPEN'
+  | 'BEGINNER'
+  | 'INTERMEDIATE'
+  | 'ADVANCED'
+  | 'VARSITY';
 
 export interface TournamentPlayer {
   id: string;

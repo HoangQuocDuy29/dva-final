@@ -162,9 +162,6 @@ tournamentsRouter.post(
     if (!data.dateOfBirth && !data.birthYear) {
       throw new HttpError(400, 'Date of birth is required.');
     }
-    if (!data.emergencyContactPhone && !data.guardianPhone) {
-      throw new HttpError(400, 'Emergency guardian phone is required.');
-    }
     const payload = await submitPublicPlayerJoin(req.params.slugOrId, data);
     res.status(201).json(payload);
   })

@@ -515,18 +515,51 @@ export async function submitPublicPlayerJoin(slugOrId: string, data: Record<stri
 
   const rawCode = String(data.nationality || data.countryCode || 'VN').trim().toUpperCase();
   const countryCode = /^[A-Z]{2}$/.test(rawCode) ? rawCode : 'VN';
-  const emergencyPhone = String(data.emergencyContactPhone || data.guardianPhone || '').trim();
+  const emergencyPhone =
+    String(data.emergencyContactPhone || data.emergencyGuardianPhone || data.guardianPhone || '').trim() || null;
   const resolvedHeight = data.heightCm ?? data.height ?? null;
   const resolvedWeight = data.weightKg ?? data.weight ?? null;
   const resolvedSpike = data.spikeReachCm ?? data.spikeTouch ?? null;
   const resolvedBlock = data.blockReachCm ?? data.blockTouch ?? null;
   const cleanInstagram = typeof data.instagram === 'string' && data.instagram.trim() ? data.instagram.trim() : null;
+  let linkedPlayerId =
+    typeof data.linkedPlayerId === 'string' && data.linkedPlayerId.trim()
+      ? data.linkedPlayerId.trim()
+      : null;
+  let resolvedAvatarUrl = String(data.avatarUrl || data.photoUrl || '').trim() || null;
+
+  const isDvaTeam =
+    team.isDvaTeam ||
+    /\bdva\b/i.test(team.name) ||
+    /\bdva\b/i.test(team.schoolName || '') ||
+    /^D(?:VA|J|S|Y)\d*$/i.test((team.shortName || '').trim()) ||
+    /^D(?:VA|J|S|Y)\d*$/i.test((team.inviteCode || '').trim());
+
+  if (!resolvedAvatarUrl && (linkedPlayerId || isDvaTeam)) {
+    const matchedSquad = linkedPlayerId
+      ? await prisma.player.findUnique({
+          where: { id: linkedPlayerId },
+          select: { id: true, avatarUrl: true },
+        })
+      : await prisma.player.findFirst({
+          where: {
+            fullName: { equals: String(data.fullName).trim(), mode: 'insensitive' },
+            isActive: true,
+          },
+          select: { id: true, avatarUrl: true },
+        });
+    if (matchedSquad) {
+      if (!linkedPlayerId) linkedPlayerId = matchedSquad.id;
+      if (matchedSquad.avatarUrl?.trim()) resolvedAvatarUrl = matchedSquad.avatarUrl.trim();
+    }
+  }
 
   const created = await prisma.tournamentPlayer.create({
     data: {
       id: `tp-${crypto.randomUUID()}`,
       teamId: team.id,
       tournamentId: tournament.id,
+      linkedPlayerId,
       fullName: String(data.fullName).trim(),
       jerseyNumber,
       position: data.position || 'OH',
@@ -539,6 +572,7 @@ export async function submitPublicPlayerJoin(slugOrId: string, data: Record<stri
       spikeTouch: resolvedSpike,
       blockTouch: resolvedBlock,
       instagram: cleanInstagram,
+      avatarUrl: resolvedAvatarUrl,
       schoolName: String(data.schoolName || team.schoolName || '').trim() || null,
       countryCode,
       phone: String(data.phone).trim(),
