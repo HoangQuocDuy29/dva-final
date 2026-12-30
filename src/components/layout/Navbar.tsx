@@ -113,7 +113,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, [currentUser.avatarUrl]);
 
   useEffect(() => {
-    const handleScroll = () => setIsScrolled(window.scrollY > 40);
+    const handleScroll = () => {
+      const next = window.scrollY > 40;
+      setIsScrolled((prev) => (prev === next ? prev : next));
+    };
     handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
@@ -316,15 +319,26 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   useLayoutEffect(() => {
     updatePill();
-    window.addEventListener('resize', updatePill);
+    let rafId: number | null = null;
+    const scheduleUpdate = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        updatePill();
+      });
+    };
+    window.addEventListener('resize', scheduleUpdate, { passive: true });
     const navEl = desktopNavRef.current;
     let observer: ResizeObserver | null = null;
     if (navEl && typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(() => updatePill());
+      observer = new ResizeObserver(scheduleUpdate);
       observer.observe(navEl);
     }
     return () => {
-      window.removeEventListener('resize', updatePill);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+      window.removeEventListener('resize', scheduleUpdate);
       observer?.disconnect();
     };
   }, [updatePill, compactNav]);
@@ -347,7 +361,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         />
       )}
       <header
-        className={`fixed top-0 left-0 right-0 z-50 dva-gpu-layer bg-transparent border-none shadow-none flex flex-col items-center pointer-events-none ${
+        className={`fixed top-0 left-0 right-0 z-50 transform-gpu dva-gpu-layer bg-transparent border-none shadow-none flex flex-col items-center pointer-events-none ${
           isAdminRoute ? 'pt-0 px-0' : 'px-3 sm:px-6'
         }`}
       >
@@ -416,7 +430,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Public Nav Links (Tablet & Desktop: Sliding Pill Indicator) */}
         <nav
           ref={desktopNavRef}
-          className={`hidden md:flex relative items-center gap-1 p-1 rounded-full bg-white/[0.03] border border-white/[0.06] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] shrink-0 ${
+          className={`hidden md:flex relative items-center gap-1 p-1 rounded-full bg-white/[0.03] border border-white/[0.06] shrink-0 ${
             compactNav
               ? 'text-xs lg:text-[13px]'
               : 'text-xs lg:text-sm'
@@ -425,7 +439,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Single Sliding Pill Background */}
           <span
             aria-hidden="true"
-            className="absolute top-1 bottom-1 left-0 rounded-full pointer-events-none z-0 bg-white/[0.12] border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            className="absolute top-1 bottom-1 left-0 rounded-full pointer-events-none z-0 bg-white/[0.12] border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-[transform,width,opacity] duration-250 ease-out will-change-[transform,width]"
             style={{
               transform: `translateX(${pill.left}px)`,
               width: pill.width,
