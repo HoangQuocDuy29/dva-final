@@ -1,22 +1,26 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
   ClipboardCheck,
   Instagram,
   Loader2,
   Lock,
+  Search,
   Shield,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
   Users,
+  X,
 } from 'lucide-react';
-import { PlayerGender, TournamentPlayerLevel, VolleyballPosition } from '../../types';
+import { Player, PlayerGender, PlayerLevel, TournamentPlayerLevel, VolleyballPosition, playerInSquad } from '../../types';
 import { getRequiredFemalesPerTeam } from '../../shared/tournaments';
-import { tournamentService } from '../../services/api';
+import { playerService, tournamentService } from '../../services/api';
 import { optimizeCloudinaryLogoUrl } from '../../utils/cloudinary';
+import { matchAndScorePlayer, normalizeSearchText } from '../../utils/vietnameseSearch';
 import { CountrySelect } from '../common/CountrySelect';
 import { getCountryByCode } from '../../data/countries';
 import { TermsConsentCheckbox } from '../TermsConsentCheckbox';
@@ -55,6 +59,102 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
     ReturnType<typeof tournamentService.getTeamJoinInfo>
   > | null>(null);
   const [logoImgError, setLogoImgError] = useState(false);
+
+  // DVA Squad quick-fill state (only active for DVA teams)
+  const [squadPlayers, setSquadPlayers] = useState<Player[]>([]);
+  const [squadLoading, setSquadLoading] = useState(false);
+  const [squadQuery, setSquadQuery] = useState('');
+  const [squadOpen, setSquadOpen] = useState(false);
+  const [selectedSquadPlayer, setSelectedSquadPlayer] = useState<Player | null>(null);
+  const squadPickerRef = useRef<HTMLDivElement | null>(null);
+
+  const isDvaTeam = Boolean(
+    joinInfo &&
+      (/\bdva\b/i.test(joinInfo.team.name) ||
+        /\bdva\b/i.test(joinInfo.team.schoolName || '') ||
+        /^D(?:VA|J|S|Y)\d*$/i.test((joinInfo.team.shortName || '').trim()) ||
+        /^D(?:VA|J|S|Y)\d*$/i.test((joinInfo.team.inviteCode || '').trim()))
+  );
+
+  const preferredSquad = useMemo<PlayerLevel | null>(() => {
+    const label = `${joinInfo?.team.name || ''} ${joinInfo?.team.shortName || ''} ${joinInfo?.team.inviteCode || ''}`.toLowerCase();
+    if (/\bsenior\b|\bds\d*\b/.test(label)) return 'SENIOR';
+    if (/\byouth\b|\bkid\b|\bdy\d*\b/.test(label)) return 'YOUTH';
+    if (/\bjunior\b|\bdj\d*\b/.test(label)) return 'JUNIOR';
+    return null;
+  }, [joinInfo?.team.name, joinInfo?.team.shortName, joinInfo?.team.inviteCode]);
+
+  useEffect(() => {
+    if (!isDvaTeam) {
+      setSquadPlayers([]);
+      setSelectedSquadPlayer(null);
+      setSquadQuery('');
+      setSquadOpen(false);
+      return;
+    }
+    let cancelled = false;
+    const cached = playerService.getCachedPlayers();
+    if (cached?.data?.length) {
+      setSquadPlayers(cached.data.filter((p) => p.isActive !== false));
+    }
+    if (!cached || cached.isStale) {
+      setSquadLoading(!cached);
+      void playerService
+        .getPlayers({ forceRefresh: Boolean(cached?.isStale) })
+        .then((rows) => {
+          if (!cancelled && Array.isArray(rows)) {
+            setSquadPlayers(rows.filter((p) => p.isActive !== false));
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled) setSquadLoading(false);
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [isDvaTeam]);
+
+  useEffect(() => {
+    if (!squadOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (squadPickerRef.current && !squadPickerRef.current.contains(e.target as Node)) {
+        setSquadOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSquadOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [squadOpen]);
+
+  const filteredSquadPlayers = useMemo(() => {
+    const q = normalizeSearchText(squadQuery);
+    const matches = q
+      ? squadPlayers.filter(
+          (p) =>
+            matchAndScorePlayer(squadQuery, p.fullName) > 0 ||
+            normalizeSearchText(`${p.jerseyNumber} ${p.position} ${p.level}`).includes(q)
+        )
+      : squadPlayers;
+    return [...matches].sort((a, b) => {
+      if (q) {
+        const scoreDiff = matchAndScorePlayer(squadQuery, b.fullName) - matchAndScorePlayer(squadQuery, a.fullName);
+        if (scoreDiff !== 0) return scoreDiff;
+      }
+      if (preferredSquad) {
+        const squadDiff = Number(playerInSquad(b, preferredSquad)) - Number(playerInSquad(a, preferredSquad));
+        if (squadDiff !== 0) return squadDiff;
+      }
+      return a.jerseyNumber - b.jerseyNumber || a.fullName.localeCompare(b.fullName);
+    });
+  }, [squadPlayers, squadQuery, preferredSquad]);
 
   useEffect(() => {
     setLogoImgError(false);
@@ -127,6 +227,41 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
       setLoadError(err?.message || 'Invalid team invite code. Please check with your team captain.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const applySquadPlayer = (p: Player) => {
+    setSelectedSquadPlayer(p);
+    setSquadQuery(p.fullName);
+    setSquadOpen(false);
+    setSubmitError(null);
+
+    if (p.fullName) setFullName(p.fullName);
+    if (p.gender === 'MALE' || p.gender === 'FEMALE') setGender(p.gender);
+    const rawDob = (p as Player & { dateOfBirth?: string }).dateOfBirth;
+    if (typeof rawDob === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawDob.trim())) {
+      setDateOfBirth(rawDob.trim());
+    }
+    setSchoolName('DVA');
+    const resolvedCountry = (p.countryCode || 'VN').trim().toUpperCase();
+    setCountryCode(getCountryByCode(resolvedCountry) ? resolvedCountry : 'VN');
+    if (POSITIONS.some((pos) => pos.code === p.position)) {
+      setPosition(p.position);
+    }
+    if (Number.isInteger(p.jerseyNumber) && p.jerseyNumber >= 0 && p.jerseyNumber <= 99) {
+      setJerseyNumber(String(p.jerseyNumber));
+    }
+    if (Number.isFinite(p.height) && p.height >= 100 && p.height <= 250) {
+      setHeightCm(String(p.height));
+    }
+    if (Number.isFinite(p.weight) && p.weight >= 25 && p.weight <= 200) {
+      setWeightKg(String(p.weight));
+    }
+    if (Number.isFinite(p.spikeTouch) && p.spikeTouch >= 150 && p.spikeTouch <= 420) {
+      setSpikeReachCm(String(p.spikeTouch));
+    }
+    if (Number.isFinite(p.blockTouch) && p.blockTouch >= 140 && p.blockTouch <= 400) {
+      setBlockReachCm(String(p.blockTouch));
     }
   };
 
@@ -523,6 +658,145 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                 </div>
                 <ClipboardCheck className="w-5 h-5 text-emerald-400 shrink-0" />
               </div>
+
+              {/* Quick Fill from DVA Squad (DVA teams only) */}
+              {isDvaTeam && (
+                <div
+                  ref={squadPickerRef}
+                  className="relative bg-white/[0.04] border border-white/10 rounded-xl p-3.5 space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label
+                      htmlFor="dva-squad-quick-pick"
+                      className="text-[11px] font-bold text-orange-300 flex items-center gap-1.5"
+                    >
+                      <Users className="w-3.5 h-3.5 text-orange-400 shrink-0" />
+                      <span>{tr('Chọn nhanh từ DVA Squad', 'Quick Fill from DVA Squad')}</span>
+                    </label>
+                    {selectedSquadPlayer ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-bold text-emerald-300">
+                        <CheckCircle2 className="w-3 h-3 shrink-0" />
+                        <span>{tr('Đã điền tự động · Có thể sửa tay', 'Auto-filled · Editable')}</span>
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-slate-400">
+                        {tr('Tùy chọn · Tự điền hồ sơ có sẵn', 'Optional · Autofill profile')}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      id="dva-squad-quick-pick"
+                      type="text"
+                      autoComplete="off"
+                      value={squadQuery}
+                      onFocus={() => setSquadOpen(true)}
+                      onChange={(e) => {
+                        setSquadQuery(e.target.value);
+                        setSquadOpen(true);
+                        if (selectedSquadPlayer && e.target.value !== selectedSquadPlayer.fullName) {
+                          setSelectedSquadPlayer(null);
+                        }
+                      }}
+                      placeholder={
+                        squadLoading
+                          ? tr('Đang tải danh sách DVA Squad...', 'Loading DVA Squad...')
+                          : tr('Tìm tên hoặc số áo thành viên DVA...', 'Search DVA member name or jersey #...')
+                      }
+                      className="w-full min-w-0 min-h-[42px] sm:min-h-[38px] pl-9 pr-14 py-2 rounded-xl bg-[#0B0F19] border border-white/15 text-white placeholder:text-slate-500 text-[16px] sm:text-xs focus:outline-none focus:border-orange-400/60"
+                    />
+                    <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+                      {squadQuery && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSquadQuery('');
+                            setSelectedSquadPlayer(null);
+                            setSquadOpen(true);
+                          }}
+                          aria-label={tr('Xóa tìm kiếm', 'Clear search')}
+                          className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setSquadOpen((prev) => !prev)}
+                        aria-label={tr('Mở danh sách DVA Squad', 'Toggle DVA Squad list')}
+                        className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                      >
+                        {squadLoading ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-orange-400" />
+                        ) : (
+                          <ChevronDown
+                            className={`w-3.5 h-3.5 transition-transform ${squadOpen ? 'rotate-180 text-orange-400' : ''}`}
+                          />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {squadOpen && (
+                    <div
+                      role="listbox"
+                      aria-label={tr('Danh sách DVA Squad', 'DVA Squad Roster')}
+                      className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 max-h-60 overflow-y-auto rounded-xl bg-[#0B0F19]/98 border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.85)] p-1.5 space-y-0.5"
+                    >
+                      {squadLoading && filteredSquadPlayers.length === 0 ? (
+                        <div className="py-4 text-center text-[11px] text-slate-400 flex items-center justify-center gap-2">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-orange-400" />
+                          <span>{tr('Đang tải DVA Squad...', 'Loading DVA Squad...')}</span>
+                        </div>
+                      ) : filteredSquadPlayers.length === 0 ? (
+                        <div className="py-4 text-center text-[11px] text-slate-400">
+                          {tr('Không tìm thấy thành viên phù hợp — bạn có thể nhập tay bên dưới.', 'No matching member — you can fill in manually below.')}
+                        </div>
+                      ) : (
+                        filteredSquadPlayers.map((p) => {
+                          const isSelected = selectedSquadPlayer?.id === p.id;
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              role="option"
+                              aria-selected={isSelected}
+                              onClick={() => applySquadPlayer(p)}
+                              className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left transition-colors cursor-pointer ${
+                                isSelected
+                                  ? 'bg-orange-500/20 border border-orange-400/40 text-white'
+                                  : 'hover:bg-white/[0.07] text-slate-200 border border-transparent'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className="w-7 h-7 rounded-lg bg-white/[0.06] border border-white/10 font-mono font-black text-[11px] text-amber-300 flex items-center justify-center shrink-0">
+                                  #{p.jerseyNumber}
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="font-bold text-xs text-white truncate flex items-center gap-1.5">
+                                    <span className="truncate">{p.fullName}</span>
+                                    {p.gender === 'MALE' && <span className="text-sky-300 text-[10px] shrink-0">♂</span>}
+                                    {p.gender === 'FEMALE' && <span className="text-pink-300 text-[10px] shrink-0">♀</span>}
+                                  </div>
+                                  <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
+                                    <span>{p.level}</span>
+                                    {p.height ? <span>· {p.height}cm</span> : null}
+                                  </div>
+                                </div>
+                              </div>
+                              <span className="px-2 py-0.5 rounded-md bg-orange-500/15 border border-orange-400/30 text-orange-200 font-mono font-bold text-[10px] shrink-0">
+                                {p.position}
+                              </span>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Section 1: Required Information */}
               <div className="space-y-3.5">
