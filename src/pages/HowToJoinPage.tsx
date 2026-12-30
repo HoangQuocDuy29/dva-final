@@ -15,7 +15,6 @@ import {
   isSeniorOpenScrimmageCourse,
   resolveTrainingPackageType,
 } from '../shared/trainingPackages';
-import { getLocalizedPriceUnitLabel } from '../shared/trainingI18n';
 import {
   DEFAULT_CLUB_SCHEDULE_FALLBACK,
   getClubScheduleLevelTheme,
@@ -31,99 +30,35 @@ const TrainingRegistrationModal = lazy(() =>
 
 type DropInPackageKey = '70K_SENIOR' | '70K_JUNIOR' | '150K_POS' | '250K_CARE';
 
+const mkDropInFallback = (
+  id: string, title: string, level: string, price: number, schedule: string, description: string
+): TrainingCourse => ({
+  id, title, level, price, priceUnit: '/ player / session', schedule, duration: '2.5h',
+  coachName: 'DVA Match Coordinator', coachTitle: '', description, targetAudience: '',
+  benefits: [], curriculum: [], maxSlots: 21, enrolledSlots: 0,
+});
+
 const FALLBACK_DROPIN_COURSES: Record<DropInPackageKey, TrainingCourse> = {
-  '70K_SENIOR': {
-    id: 'tc-scrimmage-basic',
-    title: 'Open Scrimmage Matchplay (Senior)',
-    level: 'Open Scrimmage',
-    tag: 'MOST POPULAR',
-    targetAudience: 'VĐV phong trào trình độ tốt nắm vững luật xoay cầu 5-1',
-    price: 70000,
-    priceUnit: '/ player / session',
-    schedule: 'Thứ 2 (19:00 - 21:30) • Thứ 4 (19:00 - 21:30) • Thứ 7 (19:00 - 21:30)',
-    duration: '2.5 hours of competitive matchplay',
-    coachName: 'DVA Match Coordinator',
-    coachTitle: 'Team Captain & Match Coordinator',
-    description:
-      'Trận đấu giao lưu vui vẻ nhưng level tốt & nhịp độ cao trên sân thảm Taraflex & bóng Mikasa V200W — yêu cầu nắm vững luật xoay cầu 5-1 và bắt bước 1 ổn định.',
-    benefits: [
-      '2.5–3h đấu tập thực chiến (5–6 set), sân thảm Taraflex & bóng Mikasa V200W',
-      'Chia đội cân bằng, luân phiên đổi vị trí công bằng qua từng set',
-    ],
-    curriculum: [],
-    maxSlots: 21,
-    enrolledSlots: 0,
-  },
-  '70K_JUNIOR': {
-    id: 'tc-scrimmage-junior',
-    title: 'Open Scrimmage Matchplay (Junior)',
-    level: 'JUNIOR',
-    skillRankLabel: 'C – B',
-    tag: 'CASUAL PASS JUNIOR',
-    targetAudience: 'Người chơi trình độ cơ bản – trung bình khá muốn cọ xát thực chiến',
-    price: 70000,
-    priceUnit: '/ player / session',
-    schedule: 'Thứ 6 (19:00 - 21:30) • Chủ Nhật (14:30 - 17:00)',
-    duration: '2.5 hours of balanced matchplay',
-    coachName: 'DVA Match Coordinator',
-    coachTitle: 'Team Captain & Match Coordinator',
-    description:
-      'Buổi giao lưu cọ xát vui vẻ dành cho trình độ cơ bản – trung bình khá; nắm luật thi đấu cơ bản, biết di chuyển theo vị trí và giữ bóng qua lưới ổn định.',
-    benefits: [
-      '2.5 tiếng chia đội giao lưu thực chiến cân bằng trình độ',
-      'Sân thảm tiêu chuẩn FIVB & bóng thi đấu Mikasa V200W',
-    ],
-    curriculum: [],
-    maxSlots: 21,
-    enrolledSlots: 0,
-  },
-  '150K_POS': {
-    id: 'tc-scrimmage-pos',
-    title: 'Scrimmage + Fixed Position',
-    level: 'Position Specialist',
-    tag: 'POPULAR CHOICE',
-    targetAudience: 'Người chơi muốn được đảm bảo cố định đúng vị trí sở trường (OH, OP, S, MB, L) suốt buổi',
-    price: 150000,
-    priceUnit: '/ player / session',
-    schedule: 'Thứ 2 • Thứ 4 • Thứ 6 • Thứ 7 (19:00 - 21:30) • Chủ Nhật (14:00 - 16:30)',
-    duration: '2.5 hours position-specific scrimmage',
-    coachName: 'DVA Tactical Staff',
-    coachTitle: '5-1 System Coordinator',
-    description:
-      'Khóa cứng vị trí chuyên môn bạn yêu thích xuyên suốt toàn bộ các set đấu mà không phải luân phiên đổi vị trí (OH, OP, S, MB hoặc Libero).',
-    benefits: [
-      'Khóa cố định 100% vị trí sở trường (OH / OP / MB / S / L) suốt buổi',
-      'Vận hành đội hình 5-1 / 6-2 bài bản & phân phối bóng đồng đều',
-      'Khởi động đập biên & phòng thủ chuyên biệt theo vị trí',
-    ],
-    curriculum: [],
-    maxSlots: 18,
-    enrolledSlots: 0,
-  },
-  '250K_CARE': {
-    id: 'tc-scrimmage-care',
-    title: 'Scrimmage + Position + Captain Care',
-    level: 'VIP Progression',
-    tag: 'VIP PROGRESSION',
-    targetAudience: 'Người chơi muốn được Đội trưởng / HLV theo sát sửa kỹ thuật trực tiếp ngay trong từng pha bóng',
-    price: 250000,
-    priceUnit: '/ player / session',
-    schedule: 'Thứ 2 • Thứ 4 • Thứ 6 • Thứ 7 (19:00 - 21:30) • Chủ Nhật (14:00 - 16:30)',
-    duration: '2.5 hours with full-time coach care',
-    coachName: 'Coach Hoang Quoc Duy & Senior Staff',
-    coachTitle: 'Head Coach On-Court Mentorship',
-    description:
-      'Trải nghiệm đấu tập trọn vẹn nhất: Cố định vị trí sở trường kèm Đội trưởng / HLV theo sát từng pha bóng, chỉ ra lỗi kỹ thuật và điều chỉnh trực tiếp qua từng set đấu.',
-    benefits: [
-      'Bao gồm toàn bộ quyền lợi cố định vị trí của gói 150k',
-      'Đội trưởng / HLV theo sát 100% buổi chơi, chỉnh nhịp đà – gập cổ tay – bọc lót ngay trên sân',
-      'Nhận đánh giá kỹ thuật cá nhân & bài tập khắc phục riêng cuối buổi',
-      '+ 1 chai nước Pocari giữ năng lượng',
-    ],
-    curriculum: [],
-    maxSlots: 12,
-    enrolledSlots: 0,
-  },
+  '70K_SENIOR': mkDropInFallback(
+    'tc-scrimmage-basic', 'Open Scrimmage Matchplay (Senior)', 'Open Scrimmage', 70000,
+    'Thứ 2 (19:00 - 21:30) • Thứ 4 (19:00 - 21:30) • Thứ 7 (19:00 - 21:30)',
+    'Trận đấu giao lưu vui vẻ nhưng level tốt & nhịp độ cao trên sân thảm Taraflex & bóng Mikasa V200W — yêu cầu nắm vững luật xoay cầu 5-1 và bắt bước 1 ổn định.'
+  ),
+  '70K_JUNIOR': mkDropInFallback(
+    'tc-scrimmage-junior', 'Open Scrimmage Matchplay (Junior)', 'JUNIOR', 70000,
+    'Thứ 6 (19:00 - 21:30) • Chủ Nhật (14:30 - 17:00)',
+    'Buổi giao lưu cọ xát vui vẻ dành cho trình độ cơ bản – trung bình khá; người chơi nắm được luật thi đấu cơ bản, biết di chuyển theo vị trí và giữ bóng qua lưới ổn định.'
+  ),
+  '150K_POS': mkDropInFallback(
+    'tc-scrimmage-pos', 'Scrimmage + Fixed Position', 'Position Specialist', 150000,
+    'Thứ 2 • Thứ 4 • Thứ 6 • Thứ 7 (19:00 - 21:30) • Chủ Nhật (14:00 - 16:30)',
+    'Khóa cứng vị trí chuyên môn bạn yêu thích xuyên suốt toàn bộ các set đấu mà không phải luân phiên đổi vị trí (OH, OP, S, MB hoặc Libero).'
+  ),
+  '250K_CARE': mkDropInFallback(
+    'tc-scrimmage-care', 'Scrimmage + Position + Captain Care', 'VIP Progression', 250000,
+    'Thứ 2 • Thứ 4 • Thứ 6 • Thứ 7 (19:00 - 21:30) • Chủ Nhật (14:00 - 16:30)',
+    'Trải nghiệm đấu tập trọn vẹn nhất: Cố định vị trí sở trường kèm Đội trưởng / HLV theo sát từng pha bóng, chỉ ra lỗi kỹ thuật và điều chỉnh trực tiếp qua từng set đấu.'
+  ),
 };
 
 const SQUAD_ORDER: ClubScheduleTargetLevel[] = ['YOUTH', 'JUNIOR', 'SENIOR'];
@@ -232,16 +167,127 @@ export const HowToJoinPage: React.FC = () => {
     }
   }, []);
 
-  const getPriceUnitLabel = useCallback(
-    (course: TrainingCourse) => getLocalizedPriceUnitLabel(course, lang),
-    [lang]
-  );
-
   const activeDropInCourse = activeDropInKey ? resolvedDropInPackages[activeDropInKey] : null;
   const allModalCourses = useMemo(
     () => (scrimmageCourses.length > 0 ? scrimmageCourses : Object.values(FALLBACK_DROPIN_COURSES)),
     [scrimmageCourses]
   );
+
+  const dropInTiers = [
+    {
+      id: '70k',
+      badgeDesk: tr('Gói 70k · Tiêu chuẩn', '70k · Standard Drop-in'),
+      badgeMob: tr('Gói 70k · Tiêu chuẩn', '70k · Standard'),
+      badgeCls: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300',
+      priceText: '70.000đ',
+      priceCls: 'text-white',
+      pkgName: 'Open Scrimmage Matchplay (Senior / Junior)',
+      pkgCls: 'text-emerald-200',
+      colHeadCls: '',
+      colCellCls: '',
+      cardBorderCls: 'border-white/[0.08]',
+      iconCls: 'text-emerald-400',
+      perks: [
+        { text: tr('2.5–3h đấu tập thực chiến (5–6 set), sân thảm Taraflex & bóng Mikasa V200W', '2.5–3h matchplay on FIVB Taraflex & Mikasa V200W') },
+        { text: tr('Chia đội cân bằng, luân phiên đổi vị trí công bằng qua từng set', 'Balanced teams, fair set-by-set position rotation') },
+      ],
+      actions: [
+        { key: '70K_SENIOR' as const, lvl: 'SENIOR' as const, label: 'Open Scrimmage Matchplay (Senior)', cls: 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/35 text-emerald-200 py-2 text-[11px]' },
+        { key: '70K_JUNIOR' as const, lvl: 'JUNIOR' as const, label: 'Open Scrimmage Matchplay (Junior)', cls: 'bg-sky-500/15 hover:bg-sky-500/25 border-sky-400/35 text-sky-200 py-2 text-[11px]' },
+      ],
+    },
+    {
+      id: '150k',
+      badgeDesk: tr('Gói 150k · Cố định vị trí', '150k · Fixed Position'),
+      badgeMob: tr('Gói 150k · Ưu tiên vị trí', '150k · Fixed Position'),
+      badgeCls: 'bg-amber-500/15 border-amber-500/35 text-amber-300',
+      priceText: '150.000đ',
+      priceCls: 'text-amber-300',
+      pkgName: 'Scrimmage + Fixed Position',
+      pkgCls: 'text-amber-200',
+      colHeadCls: 'bg-amber-500/[0.03]',
+      colCellCls: 'bg-amber-500/[0.02]',
+      cardBorderCls: 'border-amber-500/30',
+      iconCls: 'text-amber-400',
+      perks: [
+        { text: tr('Khóa cố định 100% vị trí sở trường (OH / OP / MB / S / L) suốt buổi', '100% locked specialist position (OH / OP / MB / S / L)') },
+        { text: tr('Vận hành đội hình 5-1 / 6-2 bài bản & phân phối bóng đồng đều', 'Structured 5-1 / 6-2 rotations & even setter distribution') },
+        { text: tr('Khởi động đập biên & phòng thủ chuyên biệt theo vị trí', 'Pre-match specialist hitting lines & positional warm-up') },
+      ],
+      actions: [
+        { key: '150K_POS' as const, lvl: undefined, label: 'Scrimmage + Fixed Position', cls: 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/40 text-amber-200 py-2.5 text-[11.5px]' },
+      ],
+    },
+    {
+      id: '250k',
+      badgeDesk: tr('Gói 250k · Captain Care', '250k · Captain Care'),
+      badgeMob: tr('Gói 250k · Captain Care', '250k · Captain Care'),
+      badgeCls: 'bg-orange-500/20 border-orange-500/40 text-orange-300',
+      priceText: '250.000đ',
+      priceCls: 'text-orange-300',
+      pkgName: 'Scrimmage + Position + Captain Care',
+      pkgCls: 'text-orange-200',
+      colHeadCls: 'bg-orange-500/[0.04]',
+      colCellCls: 'bg-orange-500/[0.03]',
+      cardBorderCls: 'border-orange-500/40',
+      iconCls: 'text-orange-400',
+      perks: [
+        { text: tr('Bao gồm toàn bộ quyền lợi cố định vị trí của gói 150k', 'Includes 100% locked specialist position & 5-1 / 6-2 setup') },
+        { text: tr('Đội trưởng / HLV theo sát 100% buổi chơi, chỉnh nhịp đà – gập cổ tay – bọc lót ngay trên sân', 'Dedicated Captain / Senior Coach live rally-by-rally corrections') },
+        { text: tr('Nhận đánh giá kỹ thuật cá nhân & bài tập khắc phục riêng cuối buổi', 'Post-session personalized diagnostic feedback & homework drills') },
+        { text: tr('+ 1 chai nước Pocari giữ năng lượng', '+ 1 bottle of Pocari Sweat to stay energized'), highlightCls: 'font-semibold text-orange-200' },
+      ],
+      actions: [
+        { key: '250K_CARE' as const, lvl: undefined, label: 'Scrimmage + Position + Captain Care', cls: 'bg-gradient-to-r from-red-600/80 to-orange-500/85 hover:brightness-110 border-orange-400/45 text-white py-2.5 text-[11.5px] shadow' },
+      ],
+    },
+  ];
+
+  const dropInMatrixRows: Array<{ label: string; cells: [string, string, string]; cellCls?: [string, string, string] }> = [
+    {
+      label: tr('Thời lượng & Sân bóng', 'Court & Duration'),
+      cells: [
+        tr('2.5–3h đấu tập (5–6 set), sân thảm Taraflex & bóng Mikasa V200W', '2.5–3h matchplay (5–6 sets), Taraflex court & Mikasa V200W'),
+        tr('2.5h đấu tập chuyên vị trí, sân thảm Taraflex & bóng Mikasa V200W', '2.5h position-specific matchplay on FIVB Taraflex court'),
+        tr('2.5h đấu tập trọn gói trên sân thảm Taraflex & bóng Mikasa V200W', '2.5h premier matchplay on FIVB Taraflex court'),
+      ],
+    },
+    {
+      label: tr('Vị trí thi đấu trên sân', 'Court Position'),
+      cells: [
+        tr('Chia đội cân bằng & luân phiên đổi vị trí công bằng mỗi set', 'Balanced team draw with fair set-by-set position rotation'),
+        tr('Khóa cố định 100% vị trí sở trường (OH / OP / MB / S / L) suốt buổi', '100% locked primary position (OH / OP / MB / S / L) all session'),
+        tr('Khóa cố định 100% vị trí sở trường (OH / OP / MB / S / L) suốt buổi', '100% locked primary position (OH / OP / MB / S / L) all session'),
+      ],
+      cellCls: ['', 'font-semibold text-amber-200', 'font-semibold text-orange-200'],
+    },
+    {
+      label: tr('Đội hình & Khởi động', 'Tactical Setup & Warm-up'),
+      cells: [
+        tr('Khởi động chung; Senior đánh 5-1, Junior giao lưu 6v6 cơ bản', 'Group warm-up; Senior runs 5-1, Junior runs balanced 6v6'),
+        tr('Khởi động đập biên/phòng thủ chuyên biệt, xoay cầu 5-1 / 6-2 & phân phối bóng đều', 'Specialist hitting/defense warm-up, 5-1 / 6-2 rotations & even sets'),
+        tr('Khởi động chuyên biệt, sơ đồ 5-1 / 6-2 chuẩn & đọc chắn chuyển trạng thái', 'Biomechanics warm-up, tactical 5-1 / 6-2 transitions & block reading'),
+      ],
+    },
+    {
+      label: tr('Kèm kỹ thuật & Hậu kiểm', 'Live Coaching & Feedback'),
+      cells: [
+        tr('Chưa bao gồm kèm sửa kỹ thuật riêng (tự do giao lưu thực chiến)', 'Self-directed friendly matchplay (no dedicated technique coaching)'),
+        tr('Nhắc vị trí xoay cầu 1–6 & góp ý vị trí cá nhân', 'Rotation 1–6 positioning briefing & positional cues'),
+        tr('Đội trưởng / HLV kèm sát từng pha bóng, chỉnh đà đập – cổ tay – bọc lót & gửi đánh giá/bài tập riêng cuối buổi', 'Dedicated Captain / Senior Coach live rally corrections + post-session diagnostic & drills'),
+      ],
+      cellCls: ['text-slate-400', '', 'font-semibold text-white'],
+    },
+    {
+      label: tr('Nước uống bổ sung năng lượng', 'Hydration & Energy'),
+      cells: [
+        tr('Máy lọc nước uống miễn phí tại sân', 'Free on-site drinking water dispenser'),
+        tr('Máy lọc nước uống miễn phí tại sân', 'Free on-site drinking water dispenser'),
+        tr('+ 1 chai nước Pocari giữ năng lượng', '+ 1 bottle of Pocari Sweat to stay energized'),
+      ],
+      cellCls: ['text-slate-400', 'text-slate-400', 'font-semibold text-orange-200'],
+    },
+  ];
 
   const groupedSchedules = useMemo(() => {
     return SQUAD_ORDER.map((lvl) => ({
@@ -913,112 +959,47 @@ export const HowToJoinPage: React.FC = () => {
                         <th className="p-4 w-[22%] font-heading font-bold text-slate-300">
                           {tr('Hạng mục quyền lợi', 'Package Benefit')}
                         </th>
-                        <th className="p-4 w-[26%] border-l border-white/[0.08] align-top">
-                          <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[10px] font-black uppercase tracking-wider">
-                            {tr('Gói 70k · Tiêu chuẩn', '70k · Standard Drop-in')}
-                          </span>
-                          <div className="font-heading font-black text-lg text-white mt-1 font-mono">
-                            70.000đ <span className="text-xs font-sans font-normal text-slate-400">/ {tr('buổi', 'session')}</span>
-                          </div>
-                          <div className="text-[11px] text-emerald-200/90 font-semibold mt-0.5">
-                            Open Scrimmage Matchplay (Senior / Junior)
-                          </div>
-                        </th>
-                        <th className="p-4 w-[26%] border-l border-white/[0.08] align-top bg-amber-500/[0.03]">
-                          <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[10px] font-black uppercase tracking-wider">
-                            {tr('Gói 150k · Cố định vị trí', '150k · Fixed Position')}
-                          </span>
-                          <div className="font-heading font-black text-lg text-amber-300 mt-1 font-mono">
-                            150.000đ <span className="text-xs font-sans font-normal text-slate-400">/ {tr('buổi', 'session')}</span>
-                          </div>
-                          <div className="text-[11px] text-amber-200/90 font-semibold mt-0.5">
-                            Scrimmage + Fixed Position
-                          </div>
-                        </th>
-                        <th className="p-4 w-[26%] border-l border-white/[0.08] align-top bg-orange-500/[0.04]">
-                          <span className="inline-block px-2.5 py-0.5 rounded-full bg-orange-500/20 border border-orange-500/40 text-orange-300 text-[10px] font-black uppercase tracking-wider">
-                            {tr('Gói 250k · Captain Care', '250k · Captain Care')}
-                          </span>
-                          <div className="font-heading font-black text-lg text-orange-300 mt-1 font-mono">
-                            250.000đ <span className="text-xs font-sans font-normal text-slate-400">/ {tr('buổi', 'session')}</span>
-                          </div>
-                          <div className="text-[11px] text-orange-200/90 font-semibold mt-0.5">
-                            Scrimmage + Position + Captain Care
-                          </div>
-                        </th>
+                        {dropInTiers.map((tier) => (
+                          <th key={tier.id} className={`p-4 w-[26%] border-l border-white/[0.08] align-top ${tier.colHeadCls}`}>
+                            <span className={`inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-black uppercase tracking-wider ${tier.badgeCls}`}>
+                              {tier.badgeDesk}
+                            </span>
+                            <div className={`font-heading font-black text-lg mt-1 font-mono ${tier.priceCls}`}>
+                              {tier.priceText} <span className="text-xs font-sans font-normal text-slate-400">/ {tr('buổi', 'session')}</span>
+                            </div>
+                            <div className={`text-[11px] font-semibold mt-0.5 ${tier.pkgCls}/90`}>{tier.pkgName}</div>
+                          </th>
+                        ))}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/[0.06] text-slate-200">
-                      <tr>
-                        <td className="p-3.5 font-semibold text-slate-300">{tr('Thời lượng & Sân bóng', 'Court & Duration')}</td>
-                        <td className="p-3.5 border-l border-white/[0.06]">{tr('2.5–3h đấu tập (5–6 set), sân thảm Taraflex & bóng Mikasa V200W', '2.5–3h matchplay (5–6 sets), Taraflex court & Mikasa V200W')}</td>
-                        <td className="p-3.5 border-l border-white/[0.06] bg-amber-500/[0.02]">{tr('2.5h đấu tập chuyên vị trí, sân thảm Taraflex & bóng Mikasa V200W', '2.5h position-specific matchplay on FIVB Taraflex court')}</td>
-                        <td className="p-3.5 border-l border-white/[0.06] bg-orange-500/[0.03]">{tr('2.5h đấu tập trọn gói trên sân thảm Taraflex & bóng Mikasa V200W', '2.5h premier matchplay on FIVB Taraflex court')}</td>
-                      </tr>
-                      <tr>
-                        <td className="p-3.5 font-semibold text-slate-300">{tr('Vị trí thi đấu trên sân', 'Court Position')}</td>
-                        <td className="p-3.5 border-l border-white/[0.06]">{tr('Chia đội cân bằng & luân phiên đổi vị trí công bằng mỗi set', 'Balanced team draw with fair set-by-set position rotation')}</td>
-                        <td className="p-3.5 border-l border-white/[0.06] bg-amber-500/[0.02] font-semibold text-amber-200">{tr('Khóa cố định 100% vị trí sở trường (OH / OP / MB / S / L) suốt buổi', '100% locked primary position (OH / OP / MB / S / L) all session')}</td>
-                        <td className="p-3.5 border-l border-white/[0.06] bg-orange-500/[0.03] font-semibold text-orange-200">{tr('Khóa cố định 100% vị trí sở trường (OH / OP / MB / S / L) suốt buổi', '100% locked primary position (OH / OP / MB / S / L) all session')}</td>
-                      </tr>
-                      <tr>
-                        <td className="p-3.5 font-semibold text-slate-300">{tr('Đội hình & Khởi động', 'Tactical Setup & Warm-up')}</td>
-                        <td className="p-3.5 border-l border-white/[0.06]">{tr('Khởi động chung; Senior đánh 5-1, Junior giao lưu 6v6 cơ bản', 'Group warm-up; Senior runs 5-1, Junior runs balanced 6v6')}</td>
-                        <td className="p-3.5 border-l border-white/[0.06] bg-amber-500/[0.02]">{tr('Khởi động đập biên/phòng thủ chuyên biệt, xoay cầu 5-1 / 6-2 & phân phối bóng đều', 'Specialist hitting/defense warm-up, 5-1 / 6-2 rotations & even sets')}</td>
-                        <td className="p-3.5 border-l border-white/[0.06] bg-orange-500/[0.03]">{tr('Khởi động chuyên biệt, sơ đồ 5-1 / 6-2 chuẩn & đọc chắn chuyển trạng thái', 'Biomechanics warm-up, tactical 5-1 / 6-2 transitions & block reading')}</td>
-                      </tr>
-                      <tr>
-                        <td className="p-3.5 font-semibold text-slate-300">{tr('Kèm kỹ thuật & Hậu kiểm', 'Live Coaching & Feedback')}</td>
-                        <td className="p-3.5 border-l border-white/[0.06] text-slate-400">{tr('Chưa bao gồm kèm sửa kỹ thuật riêng (tự do giao lưu thực chiến)', 'Self-directed friendly matchplay (no dedicated technique coaching)')}</td>
-                        <td className="p-3.5 border-l border-white/[0.06] bg-amber-500/[0.02]">{tr('Nhắc vị trí xoay cầu 1–6 & góp ý vị trí cá nhân', 'Rotation 1–6 positioning briefing & positional cues')}</td>
-                        <td className="p-3.5 border-l border-white/[0.06] bg-orange-500/[0.03] font-semibold text-white">{tr('Đội trưởng / HLV kèm sát từng pha bóng, chỉnh đà đập – cổ tay – bọc lót & gửi đánh giá/bài tập riêng cuối buổi', 'Dedicated Captain / Senior Coach live rally corrections + post-session diagnostic & drills')}</td>
-                      </tr>
-                      <tr>
-                        <td className="p-3.5 font-semibold text-slate-300">{tr('Nước uống bổ sung năng lượng', 'Hydration & Energy')}</td>
-                        <td className="p-3.5 border-l border-white/[0.06] text-slate-400">{tr('Máy lọc nước uống miễn phí tại sân', 'Free on-site drinking water dispenser')}</td>
-                        <td className="p-3.5 border-l border-white/[0.06] bg-amber-500/[0.02] text-slate-400">{tr('Máy lọc nước uống miễn phí tại sân', 'Free on-site drinking water dispenser')}</td>
-                        <td className="p-3.5 border-l border-white/[0.06] bg-orange-500/[0.03] font-semibold text-orange-200">{tr('+ 1 chai nước Pocari giữ năng lượng', '+ 1 bottle of Pocari Sweat to stay energized')}</td>
-                      </tr>
+                      {dropInMatrixRows.map((row) => (
+                        <tr key={row.label}>
+                          <td className="p-3.5 font-semibold text-slate-300">{row.label}</td>
+                          {row.cells.map((cell, idx) => (
+                            <td key={idx} className={`p-3.5 border-l border-white/[0.06] ${dropInTiers[idx].colCellCls} ${row.cellCls?.[idx] || ''}`}>
+                              {cell}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
                       <tr className="bg-black/25">
                         <td className="p-3.5 font-bold text-white">{tr('Đăng ký ngay tại trang này', 'Instant In-Page Booking')}</td>
-                        <td className="p-3.5 border-l border-white/[0.06] space-y-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenDropInBooking('70K_SENIOR', 'SENIOR')}
-                            className="w-full px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-200 font-bold text-[11px] flex items-center justify-between gap-1.5 transition-colors cursor-pointer text-left"
-                          >
-                            <span>Open Scrimmage Matchplay (Senior)</span>
-                            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenDropInBooking('70K_JUNIOR', 'JUNIOR')}
-                            className="w-full px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 font-bold text-[11px] flex items-center justify-between gap-1.5 transition-colors cursor-pointer text-left"
-                          >
-                            <span>Open Scrimmage Matchplay (Junior)</span>
-                            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                          </button>
-                        </td>
-                        <td className="p-3.5 border-l border-white/[0.06] bg-amber-500/[0.02] align-middle">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenDropInBooking('150K_POS')}
-                            className="w-full px-3 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 font-bold text-[11px] flex items-center justify-between gap-1.5 transition-colors cursor-pointer text-left"
-                          >
-                            <span>Scrimmage + Fixed Position</span>
-                            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                          </button>
-                        </td>
-                        <td className="p-3.5 border-l border-white/[0.06] bg-orange-500/[0.03] align-middle">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenDropInBooking('250K_CARE')}
-                            className="w-full px-3 py-2.5 rounded-xl bg-gradient-to-r from-red-600/80 to-orange-500/85 hover:brightness-110 border border-orange-400/45 text-white font-bold text-[11px] flex items-center justify-between gap-1.5 transition-all shadow cursor-pointer text-left"
-                          >
-                            <span>Scrimmage + Position + Captain Care</span>
-                            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                          </button>
-                        </td>
+                        {dropInTiers.map((tier) => (
+                          <td key={tier.id} className={`p-3.5 border-l border-white/[0.06] align-middle space-y-1.5 ${tier.colCellCls}`}>
+                            {tier.actions.map((act) => (
+                              <button
+                                key={act.key}
+                                type="button"
+                                onClick={() => handleOpenDropInBooking(act.key, act.lvl)}
+                                className={`w-full px-3 rounded-xl border font-bold flex items-center justify-between gap-1.5 transition-all cursor-pointer text-left ${act.cls}`}
+                              >
+                                <span>{act.label}</span>
+                                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                              </button>
+                            ))}
+                          </td>
+                        ))}
                       </tr>
                     </tbody>
                   </table>
@@ -1026,103 +1007,42 @@ export const HowToJoinPage: React.FC = () => {
 
                 {/* Mobile & Tablet Responsive Comparison Cards (< lg, optimized for 375px–430px with zero horizontal overflow) */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 lg:hidden">
-                  {/* 70k Card */}
-                  <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] p-4 flex flex-col justify-between gap-3.5">
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[10px] font-black uppercase tracking-wider">
-                          {tr('Gói 70k · Tiêu chuẩn', '70k · Standard')}
-                        </span>
-                        <span className="font-mono font-black text-base text-white">70.000đ<span className="text-[11px] font-sans font-normal text-slate-400">/{tr('buổi', 'sess')}</span></span>
+                  {dropInTiers.map((tier) => (
+                    <div key={tier.id} className={`rounded-2xl bg-white/[0.03] border ${tier.cardBorderCls} p-4 flex flex-col justify-between gap-3.5`}>
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-black uppercase tracking-wider ${tier.badgeCls}`}>
+                            {tier.badgeMob}
+                          </span>
+                          <span className={`font-mono font-black text-base ${tier.priceCls}`}>
+                            {tier.priceText}<span className="text-[11px] font-sans font-normal text-slate-400">/{tr('buổi', 'sess')}</span>
+                          </span>
+                        </div>
+                        <div className={`font-heading font-bold text-xs ${tier.pkgCls}`}>{tier.pkgName}</div>
+                        <ul className="space-y-1.5 text-[11.5px] text-slate-200 pt-1 border-t border-white/[0.07]">
+                          {tier.perks.map((p) => (
+                            <li key={p.text} className="flex items-start gap-2">
+                              <CheckCircle2 className={`w-3.5 h-3.5 ${tier.iconCls} shrink-0 mt-0.5`} />
+                              <span className={'highlightCls' in p ? p.highlightCls : undefined}>{p.text}</span>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
-                      <div className="font-heading font-bold text-xs text-emerald-200">
-                        Open Scrimmage Matchplay (Senior / Junior)
+                      <div className="space-y-1.5 pt-2 border-t border-white/[0.07]">
+                        {tier.actions.map((act) => (
+                          <button
+                            key={act.key}
+                            type="button"
+                            onClick={() => handleOpenDropInBooking(act.key, act.lvl)}
+                            className={`w-full px-3 rounded-xl border font-bold flex items-center justify-between gap-2 transition-all cursor-pointer text-left ${act.cls}`}
+                          >
+                            <span className="truncate">{act.label}</span>
+                            <ChevronRight className="w-4 h-4 shrink-0" />
+                          </button>
+                        ))}
                       </div>
-                      <ul className="space-y-1.5 text-[11.5px] text-slate-200 pt-1 border-t border-white/[0.07]">
-                        <li className="flex items-start gap-2"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" /><span>{tr('2.5–3h đấu tập thực chiến (5–6 set), sân thảm Taraflex & bóng Mikasa V200W', '2.5–3h matchplay on FIVB Taraflex & Mikasa V200W')}</span></li>
-                        <li className="flex items-start gap-2"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" /><span>{tr('Chia đội cân bằng, luân phiên đổi vị trí công bằng qua từng set', 'Balanced teams, fair set-by-set position rotation')}</span></li>
-                      </ul>
                     </div>
-                    <div className="space-y-1.5 pt-2 border-t border-white/[0.07]">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenDropInBooking('70K_SENIOR', 'SENIOR')}
-                        className="w-full px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-200 font-bold text-[11px] flex items-center justify-between gap-2 transition-colors cursor-pointer text-left"
-                      >
-                        <span className="truncate">Open Scrimmage Matchplay (Senior)</span>
-                        <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenDropInBooking('70K_JUNIOR', 'JUNIOR')}
-                        className="w-full px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 font-bold text-[11px] flex items-center justify-between gap-2 transition-colors cursor-pointer text-left"
-                      >
-                        <span className="truncate">Open Scrimmage Matchplay (Junior)</span>
-                        <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* 150k Card */}
-                  <div className="rounded-2xl bg-white/[0.03] border border-amber-500/30 p-4 flex flex-col justify-between gap-3.5">
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[10px] font-black uppercase tracking-wider">
-                          {tr('Gói 150k · Ưu tiên vị trí', '150k · Fixed Position')}
-                        </span>
-                        <span className="font-mono font-black text-base text-amber-300">150.000đ<span className="text-[11px] font-sans font-normal text-slate-400">/{tr('buổi', 'sess')}</span></span>
-                      </div>
-                      <div className="font-heading font-bold text-xs text-amber-200">
-                        Scrimmage + Fixed Position
-                      </div>
-                      <ul className="space-y-1.5 text-[11.5px] text-slate-200 pt-1 border-t border-white/[0.07]">
-                        <li className="flex items-start gap-2"><CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" /><span>{tr('Khóa cố định 100% vị trí sở trường (OH / OP / MB / S / L) suốt buổi', '100% locked specialist position (OH / OP / MB / S / L)')}</span></li>
-                        <li className="flex items-start gap-2"><CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" /><span>{tr('Vận hành đội hình 5-1 / 6-2 bài bản & phân phối bóng đồng đều', 'Structured 5-1 / 6-2 rotations & even setter distribution')}</span></li>
-                        <li className="flex items-start gap-2"><CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" /><span>{tr('Khởi động đập biên & phòng thủ chuyên biệt theo vị trí', 'Pre-match specialist hitting lines & positional warm-up')}</span></li>
-                      </ul>
-                    </div>
-                    <div className="pt-2 border-t border-white/[0.07]">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenDropInBooking('150K_POS')}
-                        className="w-full px-3 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 font-bold text-[11.5px] flex items-center justify-between gap-2 transition-colors cursor-pointer text-left"
-                      >
-                        <span className="truncate">Scrimmage + Fixed Position</span>
-                        <ChevronRight className="w-4 h-4 shrink-0" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* 250k Card */}
-                  <div className="rounded-2xl bg-white/[0.03] border border-orange-500/40 p-4 flex flex-col justify-between gap-3.5">
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full bg-orange-500/20 border border-orange-500/40 text-orange-300 text-[10px] font-black uppercase tracking-wider">
-                          {tr('Gói 250k · Captain Care', '250k · Captain Care')}
-                        </span>
-                        <span className="font-mono font-black text-base text-orange-300">250.000đ<span className="text-[11px] font-sans font-normal text-slate-400">/{tr('buổi', 'sess')}</span></span>
-                      </div>
-                      <div className="font-heading font-bold text-xs text-orange-200">
-                        Scrimmage + Position + Captain Care
-                      </div>
-                      <ul className="space-y-1.5 text-[11.5px] text-slate-200 pt-1 border-t border-white/[0.07]">
-                        <li className="flex items-start gap-2"><CheckCircle2 className="w-3.5 h-3.5 text-orange-400 shrink-0 mt-0.5" /><span>{tr('Bao gồm toàn bộ quyền lợi cố định vị trí của gói 150k', 'Includes 100% locked specialist position & 5-1 / 6-2 setup')}</span></li>
-                        <li className="flex items-start gap-2"><CheckCircle2 className="w-3.5 h-3.5 text-orange-400 shrink-0 mt-0.5" /><span>{tr('Đội trưởng / HLV theo sát 100% buổi chơi, chỉnh nhịp đà – gập cổ tay – bọc lót ngay trên sân', 'Dedicated Captain / Senior Coach live rally-by-rally corrections')}</span></li>
-                        <li className="flex items-start gap-2"><CheckCircle2 className="w-3.5 h-3.5 text-orange-400 shrink-0 mt-0.5" /><span>{tr('Nhận đánh giá kỹ thuật cá nhân & bài tập khắc phục riêng cuối buổi', 'Post-session personalized diagnostic feedback & homework drills')}</span></li>
-                        <li className="flex items-start gap-2"><CheckCircle2 className="w-3.5 h-3.5 text-orange-400 shrink-0 mt-0.5" /><span className="font-semibold text-orange-200">{tr('+ 1 chai nước Pocari giữ năng lượng', '+ 1 bottle of Pocari Sweat to stay energized')}</span></li>
-                      </ul>
-                    </div>
-                    <div className="pt-2 border-t border-white/[0.07]">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenDropInBooking('250K_CARE')}
-                        className="w-full px-3 py-2.5 rounded-xl bg-gradient-to-r from-red-600/80 to-orange-500/85 hover:brightness-110 border border-orange-400/45 text-white font-bold text-[11.5px] flex items-center justify-between gap-2 transition-all shadow cursor-pointer text-left"
-                      >
-                        <span className="truncate">Scrimmage + Position + Captain Care</span>
-                        <ChevronRight className="w-4 h-4 shrink-0" />
-                      </button>
-                    </div>
-                  </div>
+                  ))}
                 </div>
               </div>
 
@@ -1504,7 +1424,6 @@ export const HowToJoinPage: React.FC = () => {
             isOpen={Boolean(activeDropInCourse)}
             lang={lang}
             initialLevel={initialDropInLevel}
-            getPriceUnitLabel={getPriceUnitLabel}
             onClose={handleCloseDropInBooking}
           />
         </Suspense>

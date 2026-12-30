@@ -3,13 +3,14 @@ import { AlertCircle, Check, ChevronRight, ClipboardPaste, Copy, Phone, Plus, Qr
 import { ClubScheduleSlot, TrainingCourse } from '../../types';
 import {
   buildDangKyKhoaHocSheetRow, formatFullTeamLevelLine, formatTrainingTransferContent, FULL_TEAM_LEVEL_CONFIG, FullTeamLevel,
-  getPackageSpecificFields, getPackageTypeLabel, getScrimmageSchedulesForLevel, isJuniorOpenScrimmageCourse, isScrimmagePackageType,
+  getPackageSpecificFields, getScrimmageSchedulesForLevel, isJuniorOpenScrimmageCourse, isScrimmagePackageType,
   isSeniorOpenScrimmageCourse, isYouthOpenScrimmageCourse, parseCourseSchedules, parseZaloRosterText, PRIVATE_COACHING_SKILLS,
   PRIVATE_LEARNER_COUNT_OPTIONS, resolveDatedScheduleOptions, resolveTrainingPackageCode, resolveTrainingPackageType,
   sanitizePackageDetails, SCRIMMAGE_POSITION_OPTIONS, TeamRosterMember, TrainingPackageDetails,
 } from '../../shared/trainingPackages';
 import {
   getLocalizedPackageTypeLabel,
+  getLocalizedPriceUnitLabel,
   localizeCourseForDisplay,
   localizeScheduleText,
   TrainingLang,
@@ -31,7 +32,7 @@ interface TrainingRegistrationModalProps {
   initialNotes?: string;
   initialTargetSkill?: string;
   initialLevel?: 'Senior' | 'Junior' | 'Intermediate' | 'Youth';
-  getPriceUnitLabel: (course: TrainingCourse) => string;
+  getPriceUnitLabel?: (course: TrainingCourse) => string;
   onClose: () => void;
 }
 
@@ -103,6 +104,7 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
 }) => {
   const isVi = lang === 'vi';
   const tr = (vi: string, en: string) => (isVi ? vi : en);
+  const resolveUnitLabel = getPriceUnitLabel ?? ((c: TrainingCourse) => getLocalizedPriceUnitLabel(c, lang));
   const { commercePaused } = useSystemStatus();
   const isPaidPaused = commercePaused && Number(course?.price || 0) > 0;
   const [clubSlots, setClubSlots] = useState<ClubScheduleSlot[]>(
@@ -429,7 +431,7 @@ export const TrainingRegistrationModal: React.FC<TrainingRegistrationModalProps>
                   : receiptTitle}
               </h3>
               <p className="text-[11px] sm:text-xs text-amber-400 font-sans tabular-nums truncate">
-                {course.price.toLocaleString('en-US')} VND {getPriceUnitLabel(course)}
+                {course.price.toLocaleString('en-US')} VND {resolveUnitLabel(course)}
               </p>
             </div>
           </div>
