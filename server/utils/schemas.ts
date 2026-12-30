@@ -932,6 +932,7 @@ export const TOURNAMENT_SCHEMA: Schema = {
   timelinePosterUrl: U,
   groupSetFormat: FLEXIBLE_SET_FORMAT,
   knockoutSetFormat: FLEXIBLE_SET_FORMAT,
+  netHeight: S(160),
   entryFeePerTeam: I(0, 100_000_000),
   internalExpenseNote: S(3000),
   rulesContent: S(30000),

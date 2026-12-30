@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
 import {
   Award,
   Calendar,
@@ -34,6 +33,7 @@ import {
 } from '../../shared/tournaments';
 import { TeamLogo, TeamLogoBadge } from './TeamLogoBadge';
 import { TournamentDocsGallery } from './TournamentDocsGallery';
+import { useTournamentLang } from './TournamentLangContext';
 import { onSpotlightMove, Reveal } from '../ui/Reveal';
 
 interface TournamentOverviewViewProps {
@@ -71,8 +71,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
   onSelectTeam,
   onOpenRegister,
 }) => {
-  const { t } = useTranslation('tournaments', { lng: 'en' });
-  const lang = 'en' as const;
+  const { lang, t, tr, withLang } = useTournamentLang();
   const countdown = useCountdown(
     tournament.startDate,
     tournament.startTime,
@@ -303,7 +302,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
               <div className="p-4 rounded-2xl bg-white/[0.06] border border-white/10 space-y-1.5 shrink-0">
                 <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-[#F97316]" />
-                  Kick-off Countdown
+                  {tr('Đếm ngược khai mạc', 'Kick-off Countdown')}
                 </span>
                 <div className="flex items-center gap-2.5 font-mono">
                   {[
@@ -340,14 +339,17 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
                   rel="noreferrer"
                   className="text-[#38BDF8] hover:underline inline-flex items-center gap-0.5 ml-1"
                 >
-                  Map <ExternalLink className="w-3 h-3" />
+                  {tr('Bản đồ', 'Map')} <ExternalLink className="w-3 h-3" />
                 </a>
               )}
             </span>
             <span className="flex items-center gap-1.5 font-mono text-slate-300 tabular-nums">
               <Users className="w-4 h-4 text-emerald-400" />
               <span>
-                {maxTeams} teams · Max {tournament.maxSquadSize || 14} Players / Team
+                {tr(
+                  `${maxTeams} đội · Tối đa ${tournament.maxSquadSize || 14} VĐV / Đội`,
+                  `${maxTeams} teams · Max ${tournament.maxSquadSize || 14} Players / Team`
+                )}
               </span>
             </span>
           </div>
@@ -370,7 +372,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
           </div>
           <div>
             <span className="text-[10px] font-black uppercase tracking-widest text-orange-300 block">
-              DVA Club Achievement
+              {tr('Thành tích CLB DVA', 'DVA Club Achievement')}
             </span>
             <p className="font-heading font-black text-lg sm:text-xl text-white">
               {tournament.dvaResultSummary}
@@ -389,13 +391,16 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
                 <span>{t('registration.title')}</span>
               </h3>
               <p className="text-xs text-slate-400">
-                Team captains submit one unified roster (6–14 players) and lock their slot via VietQR transfer.
+                {tr(
+                  'Đội trưởng đăng ký đội hình (6–14 VĐV) và giữ suất thi đấu qua chuyển khoản VietQR.',
+                  'Team captains submit one unified roster (6–14 players) and lock their slot via VietQR transfer.'
+                )}
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
               <Link
-                to={`/tournaments/${tournament.slug}/rules`}
+                to={withLang(`/tournaments/${tournament.slug}/rules`)}
                 className="px-4 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
               >
                 <FileText className="w-4 h-4 text-[#38BDF8]" />
@@ -431,7 +436,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
               <div className="flex items-center justify-between text-xs">
                 <span className="font-bold text-slate-300">{t('registration.confirmedProgress')}</span>
                 <span className="font-mono font-black text-emerald-400">
-                  {paidCount} / {maxTeams} Teams
+                  {paidCount} / {maxTeams} {tr('Đội', 'Teams')}
                 </span>
               </div>
               <div className="h-2.5 w-full rounded-full bg-slate-800 overflow-hidden">
@@ -501,7 +506,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
                       </span>
                       {slot.team && (
                         <span className="text-[11px] text-slate-300 underline decoration-dotted">
-                          View Squad Roster
+                          {tr('Xem danh sách đội', 'View Squad Roster')}
                         </span>
                       )}
                     </div>
@@ -582,7 +587,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
                           </div>
                           {mvp.team && (
                             <span className="text-[10px] text-amber-300 underline decoration-dotted">
-                              View Team Roster →
+                              {tr('Xem danh sách đội →', 'View Team Roster →')}
                             </span>
                           )}
                         </div>
@@ -778,17 +783,32 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
       {/* 5. CONFIRMED PARTICIPATING TEAMS GRID (Clickable -> Roster Drawer) */}
       <Reveal>
       <section className="space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <h3 className="font-heading font-black text-lg text-white flex items-center gap-2">
             <Users className="w-5 h-5 text-[#38BDF8] shrink-0" />
-            <span>Participating Teams ({tournament.teams.length})</span>
+            <span>{tr('Các Đội Tham Gia', 'Participating Teams')} ({tournament.teams.length})</span>
           </h3>
-          <span className="text-[11px] text-slate-400">Click any team to inspect squad roster &amp; match history</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-[11px] text-slate-400">
+              {tr('Bấm vào đội bất kỳ để xem đội hình & lịch sử trận đấu', 'Click any team to inspect squad roster & match history')}
+            </span>
+            {tournament.teams.length > 0 && (
+              <Link
+                to={withLang(`/tournaments/${tournament.slug}/teams`)}
+                className="text-[11px] font-bold text-orange-400 hover:text-orange-300 transition-colors"
+              >
+                {tr('Xem toàn bộ Đội & VĐV →', 'View All Teams & Rosters →')}
+              </Link>
+            )}
+          </div>
         </div>
 
         {tournament.teams.length === 0 ? (
           <div className="dva-glass-panel rounded-3xl p-8 text-center text-xs text-slate-500">
-            Confirmed teams will appear here once registrations are verified.
+            {tr(
+              'Danh sách các đội chính thức sẽ hiển thị tại đây sau khi được xác nhận.',
+              'Confirmed teams will appear here once registrations are verified.'
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3">
@@ -816,8 +836,8 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
                       {tm.name}
                     </div>
                     <div className="text-[10px] sm:text-[11px] text-slate-400 flex items-center gap-1 sm:gap-1.5 whitespace-nowrap">
-                      {tm.pool && <span className="font-mono text-[#38BDF8]">Pool {tm.pool}</span>}
-                      <span>· {count} players</span>
+                      {tm.pool && <span className="font-mono text-[#38BDF8]">{tr('Bảng', 'Pool')} {tm.pool}</span>}
+                      <span>· {count} {tr('VĐV', 'players')}</span>
                     </div>
                   </div>
                 </button>

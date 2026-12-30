@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
 import { ArrowUpRight, Calendar, Instagram, MapPin, Shield, Trophy, Users, X } from 'lucide-react';
 import {
   POSITION_LABELS,
@@ -19,6 +18,7 @@ import {
 } from '../../shared/tournaments';
 import { optimizeCloudinaryUrl } from '../../utils/cloudinary';
 import { TeamLogoBadge } from './TeamLogoBadge';
+import { useTournamentLang } from './TournamentLangContext';
 
 interface TeamRosterDrawerProps {
   tournament: Tournament;
@@ -31,7 +31,7 @@ export const TeamRosterDrawer: React.FC<TeamRosterDrawerProps> = ({
   team,
   onClose,
 }) => {
-  const { t } = useTranslation('tournaments', { lng: 'en' });
+  const { t, tr } = useTournamentLang();
 
   useEffect(() => {
     if (!team) return undefined;
@@ -64,18 +64,22 @@ export const TeamRosterDrawer: React.FC<TeamRosterDrawerProps> = ({
   const currentRankLabel = useMemo(() => {
     if (!team) return null;
     if (team.finalRank) {
-      if (team.finalRank === 1) return 'Champion (1st Place)';
-      if (team.finalRank === 2) return 'Runner-Up (2nd Place)';
-      if (team.finalRank === 3) return '3rd Place';
-      return `Final Rank #${team.finalRank}`;
+      if (team.finalRank === 1) return tr('Vô địch (Hạng 1)', 'Champion (1st Place)');
+      if (team.finalRank === 2) return tr('Á quân (Hạng 2)', 'Runner-Up (2nd Place)');
+      if (team.finalRank === 3) return tr('Hạng Ba', '3rd Place');
+      return `${tr('Hạng', 'Final Rank')} #${team.finalRank}`;
     }
     if (team.pool === 'A' || team.pool === 'B') {
       const standings = computePoolStandings(tournament.teams, tournament.matches, team.pool);
       const row = standings.find((r) => r.teamId === team.id);
-      if (row) return `#${row.rank} Pool ${team.pool} (${row.wins}W-${row.losses}L · ${row.fivbPoints} pts)`;
+      if (row) {
+        const setDiff = row.setsWon - row.setsLost;
+        const ptDiff = row.pointsFor - row.pointsAgainst;
+        return `#${row.rank} ${tr('Bảng', 'Pool')} ${team.pool} (${row.wins}W-${row.losses}L · Set ${setDiff >= 0 ? `+${setDiff}` : setDiff} · Pt ${ptDiff >= 0 ? `+${ptDiff}` : ptDiff})`;
+      }
     }
-    return team.pool ? `Pool ${team.pool}` : null;
-  }, [team, tournament.teams, tournament.matches]);
+    return team.pool ? `${tr('Bảng', 'Pool')} ${team.pool}` : null;
+  }, [team, tournament.teams, tournament.matches, tr]);
 
   if (!team) return null;
 
@@ -126,8 +130,8 @@ export const TeamRosterDrawer: React.FC<TeamRosterDrawerProps> = ({
                       }`}
                     >
                       {missingFemales === 0
-                        ? `Đủ ĐK Nữ (${femaleCount} Nữ)`
-                        : `Thiếu ${missingFemales} Nữ / Needs ${missingFemales} Female`}
+                        ? tr(`Đủ ĐK Nữ (${femaleCount} Nữ)`, `Female Quota Met (${femaleCount})`)
+                        : tr(`Thiếu ${missingFemales} Nữ`, `Needs ${missingFemales} Female`)}
                     </span>
                   )}
                 </div>
@@ -139,7 +143,7 @@ export const TeamRosterDrawer: React.FC<TeamRosterDrawerProps> = ({
                 )}
                 {team.captainName && (
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    Captain: <strong className="text-slate-200">{team.captainName}</strong>
+                    {tr('Đội trưởng', 'Captain')}: <strong className="text-slate-200">{team.captainName}</strong>
                   </p>
                 )}
               </div>
@@ -176,7 +180,7 @@ export const TeamRosterDrawer: React.FC<TeamRosterDrawerProps> = ({
                 <Users className="w-3.5 h-3.5 text-[#38BDF8]" />
                 {t('drawer.rosterTitle')}
               </span>
-              <span className="font-mono text-slate-300">{roster.length} Athletes</span>
+              <span className="font-mono text-slate-300">{roster.length} {tr('VĐV', 'Athletes')}</span>
             </h4>
 
             {roster.length === 0 ? (

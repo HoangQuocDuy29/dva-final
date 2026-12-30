@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
 import {
   Award,
   Calendar,
@@ -28,6 +27,7 @@ import {
 } from '../../shared/tournaments';
 import { MatchScoreboardRow } from './MatchScoreboardRow';
 import { PoolStandingsTable } from './PoolStandingsTable';
+import { useTournamentLang } from './TournamentLangContext';
 
 const STAGE_TO_SLUG: Record<Exclude<MatchStageFilterKey, 'ALL'>, string> = { POOL: 'group-stage', QUARTERFINAL: 'qf', SEMIFINAL: 'sf', FINALS: 'finals' };
 const SLUG_TO_STAGE: Record<string, MatchStageFilterKey> = { 'group-stage': 'POOL', group: 'POOL', pool: 'POOL', qf: 'QUARTERFINAL', quarterfinals: 'QUARTERFINAL', quarterfinal: 'QUARTERFINAL', sf: 'SEMIFINAL', semifinals: 'SEMIFINAL', semifinal: 'SEMIFINAL', finals: 'FINALS', final: 'FINALS' };
@@ -50,7 +50,7 @@ export const TournamentScheduleView: React.FC<TournamentScheduleViewProps> = ({
   onSelectTeam,
   onOpenRegister,
 }) => {
-  const { t } = useTranslation('tournaments', { lng: 'en' });
+  const { lang, t, tr, withLang } = useTournamentLang();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -81,7 +81,7 @@ export const TournamentScheduleView: React.FC<TournamentScheduleViewProps> = ({
     const sp = new URLSearchParams();
     if (nextCourt === 'Court A') sp.set('court', 'A');
     else if (nextCourt === 'Court B') sp.set('court', 'B');
-    const curLang = parseSupportedLang(new URLSearchParams(window.location.search).get('lang'));
+    const curLang = parseSupportedLang(new URLSearchParams(window.location.search).get('lang')) || (lang === 'vi' ? 'vi' : null);
     if (curLang) sp.set('lang', curLang);
     const q = sp.toString();
     navigate(`${base}${q ? `?${q}` : ''}`, { replace: true });
@@ -160,7 +160,7 @@ export const TournamentScheduleView: React.FC<TournamentScheduleViewProps> = ({
         </div>
         <div className="flex flex-wrap items-center justify-center gap-3">
           <Link
-            to={`/tournaments/${tournament.slug}/rules`}
+            to={withLang(`/tournaments/${tournament.slug}/rules`)}
             className="px-4 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs font-bold text-slate-200 inline-flex items-center gap-1.5 transition-colors"
           >
             <FileText className="w-4 h-4 text-[#38BDF8]" />
@@ -368,11 +368,11 @@ export const TournamentScheduleView: React.FC<TournamentScheduleViewProps> = ({
                   <span className="text-xs font-black uppercase tracking-wider text-sky-300">{court}</span>
                   {live ? (
                     <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-black uppercase animate-pulse">
-                      Now Playing · {live.matchCode}
+                      {tr('Đang đấu', 'Now Playing')} · {live.matchCode}
                     </span>
                   ) : (
                     <span className="px-2 py-0.5 rounded-full bg-white/[0.06] text-slate-300 text-[10px] font-bold uppercase">
-                      Standby
+                      {tr('Chờ trận', 'Standby')}
                     </span>
                   )}
                 </div>
@@ -385,14 +385,14 @@ export const TournamentScheduleView: React.FC<TournamentScheduleViewProps> = ({
                   </div>
                 )}
                 <div className="text-[11px] text-slate-400 flex items-center justify-between gap-2 pt-1 border-t border-white/[0.06]">
-                  <span className="uppercase font-bold text-slate-500">Up Next</span>
+                  <span className="uppercase font-bold text-slate-500">{tr('Kế tiếp', 'Up Next')}</span>
                   {upNext ? (
                     <span className="text-slate-200 font-semibold truncate">
                       {upNext.matchCode} · {labelFor(upNext)}
                       {upNext.scheduledTime ? ` (${upNext.scheduledTime})` : ''}
                     </span>
                   ) : (
-                    <span className="text-slate-500 italic">No upcoming matches</span>
+                    <span className="text-slate-500 italic">{tr('Không còn trận sắp tới', 'No upcoming matches')}</span>
                   )}
                 </div>
               </div>
@@ -429,7 +429,7 @@ export const TournamentScheduleView: React.FC<TournamentScheduleViewProps> = ({
             </div>
             <button type="button" onClick={handleCopyScheduleLink} title="Copy direct link to current schedule filter" className="print:hidden px-3 py-1.5 rounded-full dva-glass-pill text-[11px] font-bold text-slate-200 hover:text-white hover:bg-white/10 inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0">
               {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Link2 className="w-3.5 h-3.5 text-[#38BDF8]" />}
-              <span>{copiedLink ? 'Đã copy link!' : 'Copy Link'}</span>
+              <span>{copiedLink ? tr('Đã copy link!', 'Link copied!') : tr('Sao chép link', 'Copy Link')}</span>
             </button>
           </div>
         )}
@@ -443,7 +443,7 @@ export const TournamentScheduleView: React.FC<TournamentScheduleViewProps> = ({
               title="Print offline schedule backup"
             >
               <Printer className="w-3.5 h-3.5 text-sky-300" />
-              <span>Print Backup</span>
+              <span>{tr('In lịch đấu', 'Print Backup')}</span>
             </button>
           </div>
           <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 sm:gap-1.5 p-1 dva-glass-pill text-[11px] sm:text-xs w-full sm:w-auto">

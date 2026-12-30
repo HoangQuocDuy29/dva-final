@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import {
   Award,
   Ban,
@@ -13,10 +12,12 @@ import {
   FileText,
   Gavel,
   GitBranch,
+  HeartPulse,
   ListOrdered,
   Mail,
   MapPin,
   PackageCheck,
+  Ruler,
   Scale,
   ShieldAlert,
   ShieldCheck,
@@ -32,6 +33,7 @@ import { formatTournamentScheduleDisplay, getTournamentKnockoutFormat, isSingleS
 import { OfficialAvatar } from './OfficialAvatar';
 import { TournamentBracketView } from './TournamentBracketView';
 import { TournamentDocsGallery } from './TournamentDocsGallery';
+import { useTournamentLang } from './TournamentLangContext';
 
 interface RulesSectionBlock {
   heading?: string;
@@ -127,8 +129,8 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
   onSelectTeam,
   onOpenRegister,
 }) => {
-  const { t } = useTranslation('tournaments', { lng: 'en' });
-  const rulesUrl = `${window.location.origin}/tournaments/${tournament.slug}/rules`;
+  const { t, tr, withLang } = useTournamentLang();
+  const rulesUrl = `${window.location.origin}${withLang(`/tournaments/${tournament.slug}/rules`)}`;
   const [copiedProtestEmail, setCopiedProtestEmail] = useState(false);
 
   const handleCopyProtestEmail = () => {
@@ -178,11 +180,10 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
   );
 
   const tieBreakers = [
-    t('rules.quick.tieStep1'),
-    t('rules.quick.tieStep2'),
-    t('rules.quick.tieStep3'),
-    t('rules.quick.tieStep4'),
-    t('rules.quick.tieStep5'),
+    tr('1. Số trận thắng (W)', '1. Match Wins (W)'),
+    tr('2. Hiệu số Set (Set ±)', '2. Set Diff (Set ±)'),
+    tr('3. Hiệu số Điểm (Pt ±)', '3. Point Diff (Pt ±)'),
+    tr('4. Đối đầu trực tiếp (H2H)', '4. Head-to-Head (H2H)'),
   ];
 
   const captainHighlights = [
@@ -264,6 +265,74 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
           />
         </div>
 
+        {/* Optional Net Height Specification Badge/Card (100% backward-compatible: hidden when empty) */}
+        {tournament.netHeight?.trim() && (
+          <div className="rounded-2xl bg-gradient-to-r from-amber-500/15 via-orange-500/8 to-white/[0.03] border border-amber-400/35 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/35 flex items-center justify-center text-amber-300 shrink-0">
+                <Ruler className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[10px] font-black uppercase tracking-widest text-amber-300">
+                  {tr('Độ Cao Lưới Thi Đấu', 'Official Net Height')}
+                </div>
+                <p className="text-[11px] text-slate-300">
+                  {tr(
+                    'Thông số lưới chính thức áp dụng cho các trận đấu của giải',
+                    'Official net height specification applied across tournament matches'
+                  )}
+                </p>
+              </div>
+            </div>
+            <div className="px-4 py-2 rounded-xl bg-[#0B0F19]/90 border border-amber-400/40 font-heading font-black text-sm sm:text-base text-amber-200 tracking-wide self-start sm:self-auto">
+              {tournament.netHeight.trim()}
+            </div>
+          </div>
+        )}
+
+        {/* Mandatory Match Regulations: Numbered Jerseys & Injury / Medical Waiver */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+          {[
+            {
+              icon: Shirt,
+              title: tr('Quy Định Đồng Phục Thi Đấu', 'Match Jersey Requirement'),
+              badge: tr('Bắt buộc', 'Mandatory'),
+              body: tr(
+                'Tất cả vận động viên khi ra sân thi đấu bắt buộc phải mặc áo có số (rõ ràng, không trùng số trong cùng đội). Trường hợp không mặc áo có số sẽ không được phép tham gia trận đấu.',
+                'All players must wear numbered jerseys during matches. Players without a numbered jersey will not be permitted to play.'
+              ),
+              border: 'border-orange-500/30',
+              titleCls: 'text-orange-300',
+              badgeCls: 'bg-orange-500/15 border-orange-500/35 text-orange-200',
+            },
+            {
+              icon: HeartPulse,
+              title: tr('Miễn Trừ Trách Nhiệm Chấn Thương & Y Tế', 'Injury Liability & Medical Notice'),
+              badge: tr('Lưu ý an toàn', 'Safety Notice'),
+              body: tr(
+                'Ban Tổ Chức không chịu trách nhiệm đối với các chấn thương xảy ra trong quá trình thi đấu. Tại sân không có đội ngũ y tế trực sẵn, đề nghị các vận động viên khởi động kỹ, chơi cẩn thận và tự đảm bảo an toàn sức khỏe cá nhân.',
+                'The organizer is not liable for any injuries sustained during the tournament. No on-site medical team is provided; please warm up thoroughly and play safely.'
+              ),
+              border: 'border-rose-500/30',
+              titleCls: 'text-rose-300',
+              badgeCls: 'bg-rose-500/15 border-rose-500/35 text-rose-200',
+            },
+          ].map(({ icon: Icon, title, badge, body, border, titleCls, badgeCls }) => (
+            <div key={title} className={`rounded-2xl bg-white/[0.03] border ${border} p-4 space-y-2`}>
+              <div className="flex items-center justify-between gap-2">
+                <div className={`flex items-center gap-2 text-xs font-black uppercase tracking-wider ${titleCls}`}>
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{title}</span>
+                </div>
+                <span className={`px-2 py-0.5 rounded-full border text-[9px] font-black uppercase tracking-wider ${badgeCls}`}>
+                  {badge}
+                </span>
+              </div>
+              <p className="text-xs text-slate-100 leading-relaxed">{body}</p>
+            </div>
+          ))}
+        </div>
+
         {/* BLOCK 1: Quick Format & Scoring Strip */}
         <div className="space-y-3">
           <div className="text-[11px] font-black uppercase tracking-widest text-[#F97316]">
@@ -279,7 +348,10 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
               <p className="text-xs text-slate-200 font-medium leading-relaxed">
                 {tournament.trackingMode === 'FULL_BRACKET'
                   ? getTournamentKnockoutFormat(tournament) === 'TOP4_SF'
-                    ? `${tournament.maxTeams || 8} Teams · 2 Pools (Pool A & Pool B) · Round-Robin → Top 2 Semi-Finals (1A vs 2B · 1B vs 2A)`
+                    ? tr(
+                        `${tournament.maxTeams || 8} Đội · 2 Bảng (Bảng A & Bảng B) · Đấu vòng tròn → Top 2 vào Bán kết (1A vs 2B · 1B vs 2A)`,
+                        `${tournament.maxTeams || 8} Teams · 2 Pools (Pool A & Pool B) · Round-Robin → Top 2 Semi-Finals (1A vs 2B · 1B vs 2A)`
+                      )
                     : t('rules.quick.formatFull', { maxTeams: tournament.maxTeams || 8 })
                   : t('rules.quick.formatFocus')}
               </p>
@@ -786,7 +858,7 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
 };
 
 export const TournamentOfficialsView: React.FC<{ tournament: Tournament }> = ({ tournament }) => {
-  const { t } = useTranslation('tournaments', { lng: 'en' });
+  const { t } = useTournamentLang();
 
   return (
     <div className="space-y-5">

@@ -78,6 +78,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
   const [groupCustomFormat, setGroupCustomFormat] = useState('');
   const [knockoutSetFormat, setKnockoutSetFormat] = useState<TournamentSetFormat>('BO3');
   const [knockoutCustomFormat, setKnockoutCustomFormat] = useState('');
+  const [netHeight, setNetHeight] = useState('');
   const [entryFeePerTeam, setEntryFeePerTeam] = useState(1000000);
   const [internalExpenseNote, setInternalExpenseNote] = useState('');
   const [dvaResultSummary, setDvaResultSummary] = useState('');
@@ -156,6 +157,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
         setKnockoutSetFormat('CUSTOM');
         setKnockoutCustomFormat(savedKo);
       }
+      setNetHeight(editing.netHeight || '');
       setEntryFeePerTeam(editing.entryFeePerTeam || 0);
       setInternalExpenseNote(editing.internalExpenseNote || '');
       setDvaResultSummary(editing.dvaResultSummary || '');
@@ -215,11 +217,12 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
       setGroupCustomFormat('');
       setKnockoutSetFormat('BO3');
       setKnockoutCustomFormat('');
+      setNetHeight('');
       setEntryFeePerTeam(1000000);
       setInternalExpenseNote('');
       setDvaResultSummary('');
       setRulesContent(
-        `1. COMPETITION FORMAT\n- 8 teams divided into 2 pools (Pool A & Pool B).\n- Group Stage: Single round-robin, BO3 (Sets 1-2 to 25 pts, Deciding Set 3 to 15 pts).\n- All 8 teams advance to Quarterfinals (1A vs 4B, 3A vs 2B, 2A vs 3B, 4A vs 1B).\n\n2. STANDINGS & TIE-BREAKERS\n- FIVB Points: 2-0 = 3 pts | 2-1 = 2 pts | 1-2 = 1 pt | 0-2 = 0 pts.\n- Order: Wins -> FIVB Points -> Set Ratio -> Point Ratio -> Head-to-Head.\n\n3. CHECK-IN & UNIFORM\n- Captains must check in 30 minutes before kick-off with matching numbered jerseys.`
+        `1. COMPETITION FORMAT\n- 8 teams divided into 2 pools (Pool A & Pool B).\n- Group Stage: Single round-robin (must win each set by a 2-point margin).\n- Knockout Stage: Cross-pool Quarterfinals (1A vs 4B, 3A vs 2B, 2A vs 3B, 4A vs 1B), BO3 (Sets 1-2 to 25 pts, Deciding Set 3 to 15 pts — must lead by 2 points to win).\n\n2. STANDINGS & TIE-BREAKERS\n- Ranking Order: Match Wins (W) -> Set Diff (Set ±) -> Point Diff (Pt ±) -> Head-to-Head (H2H).\n\n3. CHECK-IN & UNIFORM\n- Captains must check in 30 minutes before kick-off. All players must wear numbered jerseys.`
       );
       setRulesExtra({
         knockoutFormat: 'TOP8_QF',
@@ -353,6 +356,7 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
           timelinePosterUrl: timelinePosterUrl.trim() || (editing ? '' : undefined),
           groupSetFormat: resolvedGroupFormat,
           knockoutSetFormat: resolvedKnockoutFormat,
+          netHeight: netHeight.trim() || (editing ? '' : undefined),
           entryFeePerTeam: Math.max(0, Math.round(Number(entryFeePerTeam) || 0)),
           internalExpenseNote: mode === 'PARTICIPATING' ? internalExpenseNote.trim() : undefined,
           dvaResultSummary: dvaResultSummary.trim() || undefined,
@@ -692,13 +696,26 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
             </div>
           </div>
 
-          {/* Venue Location & Athlete Gender Restriction */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className={genderRestriction === 'MIXED' || minFemalePerTeam > 0 ? 'sm:col-span-1' : 'sm:col-span-2'}>
+          {/* Venue Location, Optional Net Height & Athlete Gender Restriction */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+            <div className={genderRestriction === 'MIXED' || minFemalePerTeam > 0 ? 'lg:col-span-4' : 'lg:col-span-5'}>
               <label className="block text-slate-300 font-semibold mb-1">Venue Location *</label>
               <input type="text" required value={location} onChange={(e) => setLocation(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-[#1E293B] text-white" />
             </div>
-            <div>
+            <div className="lg:col-span-4">
+              <label className="block text-amber-300 font-semibold mb-1">
+                Độ cao lưới / Net Height <span className="text-[10px] text-slate-400 font-normal">(Optional)</span>
+              </label>
+              <input
+                type="text"
+                maxLength={160}
+                value={netHeight}
+                onChange={(e) => setNetHeight(e.target.value)}
+                placeholder="VD: Nam: 2m43 | Nữ: 2m24 hoặc Mixed 6v6: 2m35"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-[#1E293B] text-amber-200 font-semibold placeholder:font-normal placeholder:text-slate-500"
+              />
+            </div>
+            <div className={genderRestriction === 'MIXED' || minFemalePerTeam > 0 ? 'lg:col-span-2' : 'lg:col-span-3'}>
               <label className="block text-slate-300 font-semibold mb-1">Đối tượng / Giới tính VĐV</label>
               <select
                 value={genderRestriction}
@@ -716,8 +733,8 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
               </select>
             </div>
             {(genderRestriction === 'MIXED' || minFemalePerTeam > 0) && (
-              <div>
-                <label className="block text-pink-300 font-semibold mb-1">Tối thiểu VĐV Nữ / Đội</label>
+              <div className="lg:col-span-2">
+                <label className="block text-pink-300 font-semibold mb-1">Tối thiểu Nữ / Đội</label>
                 <input
                   type="number"
                   min={0}

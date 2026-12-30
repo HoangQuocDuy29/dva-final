@@ -1,6 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
 import { CalendarDays, Check, ChevronDown, ClipboardCheck, FileText, GitBranch, ShieldCheck, Trophy, Users } from 'lucide-react';
 import { Tournament, TournamentTeam } from '../types';
 import { tournamentService } from '../services/api';
@@ -12,6 +11,7 @@ import {
 import { ShareButton } from '../components/common/ShareButton';
 import { ConnectionRetryCard, SlowServerPill } from '../components/common/GlassLoading';
 import { useSafariResumeRefresh } from '../utils/safariLifecycle';
+import { TournamentLangProvider, useTournamentLang } from '../components/tournaments/TournamentLangContext';
 import { TournamentOverviewView } from '../components/tournaments/TournamentOverviewView';
 
 const TournamentBracketView = lazy(() =>
@@ -41,12 +41,15 @@ const TournamentOfficialRosterView = lazy(() =>
 const TournamentPlayerJoinView = lazy(() =>
   import('../components/tournaments/TournamentPlayerJoinView').then((m) => ({ default: m.TournamentPlayerJoinView }))
 );
+const TournamentTeamsRostersView = lazy(() =>
+  import('../components/tournaments/TournamentTeamsRostersView').then((m) => ({ default: m.TournamentTeamsRostersView }))
+);
 
-type SubView = 'overview' | 'bracket' | 'schedule' | 'rules' | 'officials' | 'checkin' | 'roster' | 'join';
-const VALID_SUBVIEWS: readonly SubView[] = ['overview', 'bracket', 'schedule', 'rules', 'officials', 'checkin', 'roster', 'join'] as const;
+type SubView = 'overview' | 'teams' | 'bracket' | 'schedule' | 'rules' | 'officials' | 'checkin' | 'roster' | 'join';
+const VALID_SUBVIEWS: readonly SubView[] = ['overview', 'teams', 'bracket', 'schedule', 'rules', 'officials', 'checkin', 'roster', 'join'] as const;
 
-export const TournamentsPage: React.FC = () => {
-  const { t } = useTranslation('tournaments', { lng: 'en' });
+const TournamentsPageContent: React.FC = () => {
+  const { lang, setLang, t, tr, withLang } = useTournamentLang();
   const navigate = useNavigate();
   const { slug, subView, stage } = useParams<{ slug?: string; subView?: string; stage?: string }>();
 
@@ -150,7 +153,7 @@ export const TournamentsPage: React.FC = () => {
 
   const handleSwitchTournament = (nextSlug: string) => {
     const suffix = activeSubView === 'overview' ? '' : `/${activeSubView}`;
-    navigate(`/tournaments/${nextSlug}${suffix}`);
+    navigate(withLang(`/tournaments/${nextSlug}${suffix}`));
   };
 
   if (loading && tournaments.length === 0) {
@@ -208,7 +211,7 @@ export const TournamentsPage: React.FC = () => {
           to="/news"
           className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#8B0000] to-[#F97316] text-xs font-bold text-white shadow"
         >
-          Browse Club News
+          {tr('Xem Tin tức CLB', 'Browse Club News')}
         </Link>
       </div>
     );
@@ -216,6 +219,15 @@ export const TournamentsPage: React.FC = () => {
 
   const navTabs: Array<{ id: SubView; label: string; icon: React.ComponentType<{ className?: string }>; hidden?: boolean }> = [
     { id: 'overview', label: t('tabs.overview'), icon: Trophy },
+    {
+      id: 'teams',
+      label: t('tabs.teams'),
+      icon: Users,
+      hidden:
+        activeTournament.mode === 'PARTICIPATING' &&
+        activeTournament.trackingMode === 'DVA_FOCUS' &&
+        activeTournament.teams.length === 0,
+    },
     {
       id: 'checkin',
       label: t('tabs.checkin'),
@@ -239,17 +251,17 @@ export const TournamentsPage: React.FC = () => {
     { id: 'officials', label: t('tabs.officials'), icon: ShieldCheck },
   ];
 
-  const shareUrl = `${window.location.origin}/tournaments/${activeTournament.slug}${
-    activeSubView === 'overview' ? '' : `/${activeSubView}`
-  }`;
+  const shareUrl = `${window.location.origin}${withLang(
+    `/tournaments/${activeTournament.slug}${activeSubView === 'overview' ? '' : `/${activeSubView}`}`
+  )}`;
 
   const visibleNavTabs = navTabs.filter((tab) => !tab.hidden);
 
   return (
-    <div className="min-h-screen bg-[#0B0F19] text-white py-8 sm:py-12 overflow-x-clip">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+    <div className="min-h-screen bg-[#0B0F19] text-white py-6 sm:py-12 overflow-x-clip">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 space-y-5 sm:space-y-6">
         {/* Persistent Header & Smart Tournament Switcher */}
-        <div className="relative z-30 rounded-3xl dva-glass-panel p-4 sm:p-6 space-y-5 overflow-visible">
+        <div className="relative z-30 rounded-2xl sm:rounded-3xl dva-glass-panel p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-visible">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 w-full min-w-0">
             <div className="space-y-1 min-w-0">
               <span className="text-[11px] font-black uppercase tracking-widest text-[#F97316]">
@@ -289,10 +301,10 @@ export const TournamentsPage: React.FC = () => {
                     />
                     <span className="text-[10px] font-black uppercase tracking-wider text-slate-300 shrink-0">
                       {activeTournament.status === 'ONGOING'
-                        ? 'LIVE'
+                        ? tr('TRỰC TIẾP', 'LIVE')
                         : activeTournament.status === 'UPCOMING'
-                          ? 'UPCOMING'
-                          : 'COMPLETED'}
+                          ? tr('SẮP DIỄN RA', 'UPCOMING')
+                          : tr('ĐÃ KẾT THÚC', 'COMPLETED')}
                     </span>
                     <span className="text-xs sm:text-[13px] font-bold text-white truncate">
                       {activeTournament.name}
@@ -315,10 +327,10 @@ export const TournamentsPage: React.FC = () => {
                       const isSelected = item.id === activeTournament.id;
                       const statusMeta =
                         item.status === 'ONGOING'
-                          ? { label: 'LIVE', cls: 'bg-red-500/20 text-red-300 border-red-500/40' }
+                          ? { label: tr('TRỰC TIẾP', 'LIVE'), cls: 'bg-red-500/20 text-red-300 border-red-500/40' }
                           : item.status === 'UPCOMING'
-                            ? { label: 'UPCOMING', cls: 'bg-sky-500/15 text-sky-300 border-sky-500/35' }
-                            : { label: 'COMPLETED', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' };
+                            ? { label: tr('SẮP DIỄN RA', 'UPCOMING'), cls: 'bg-sky-500/15 text-sky-300 border-sky-500/35' }
+                            : { label: tr('ĐÃ KẾT THÚC', 'COMPLETED'), cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' };
 
                       return (
                         <button
@@ -357,11 +369,32 @@ export const TournamentsPage: React.FC = () => {
                 )}
               </div>
 
-              <div className="flex items-center justify-start shrink-0">
+              <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2.5 shrink-0">
+                <div
+                  role="group"
+                  aria-label="Language switcher"
+                  className="inline-flex items-center h-10 p-1 rounded-full bg-[#0E131F] border border-white/15 shrink-0"
+                >
+                  {(['vi', 'en'] as const).map((code) => (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => setLang(code)}
+                      aria-pressed={lang === code}
+                      className={`px-3 h-full rounded-full text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                        lang === code
+                          ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {code === 'vi' ? '🇻🇳 Tiếng Việt' : '🇺🇸 English'}
+                    </button>
+                  ))}
+                </div>
                 <ShareButton
                   url={shareUrl}
                   title={activeTournament.name}
-                  text={`Follow ${activeTournament.name} on DVA Volleyball Club`}
+                  text={tr(`Theo dõi giải ${activeTournament.name} tại DVA Volleyball Club`, `Follow ${activeTournament.name} on DVA Volleyball Club`)}
                   label={t('header.shareTournament')}
                   className="!rounded-full !h-10 !px-4 !bg-white/[0.05] hover:!bg-white/[0.1] !border !border-white/15 !text-slate-100"
                 />
@@ -369,32 +402,30 @@ export const TournamentsPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Sub-view Navigation Pills */}
+          {/* Sub-view Navigation Pills — single-row smooth horizontal scroll on mobile */}
           <nav
             aria-label="Tournament sections"
-            className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2 sm:gap-1.5 pt-4 border-t border-white/10"
+            className="flex flex-nowrap lg:flex-wrap items-center gap-2 sm:gap-1.5 pt-3.5 sm:pt-4 border-t border-white/10 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5"
           >
-            {visibleNavTabs.map(({ id, label, icon: Icon }, idx) => {
+            {visibleNavTabs.map(({ id, label, icon: Icon }) => {
               const isActive = activeSubView === id;
-              const to =
+              const to = withLang(
                 id === 'overview'
                   ? `/tournaments/${activeTournament.slug}`
-                  : `/tournaments/${activeTournament.slug}/${id}`;
-              const isOddLast = visibleNavTabs.length % 2 === 1 && idx === visibleNavTabs.length - 1;
+                  : `/tournaments/${activeTournament.slug}/${id}`
+              );
               return (
                 <Link
                   key={id}
                   to={to}
-                  className={`px-3 sm:px-3.5 py-2.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 text-center sm:text-left leading-tight transition-all min-w-0 ${
-                    isOddLast ? 'col-span-2 sm:col-span-1' : ''
-                  } ${
+                  className={`shrink-0 whitespace-nowrap min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 sm:gap-2 leading-none transition-all ${
                     isActive
                       ? 'bg-gradient-to-r from-[#8B0000] to-[#F97316] text-white shadow'
                       : 'dva-glass-pill text-slate-300 hover:text-white hover:bg-white/10'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span className="sm:whitespace-nowrap">{label}</span>
+                  <span>{label}</span>
                 </Link>
               );
             })}
@@ -411,9 +442,18 @@ export const TournamentsPage: React.FC = () => {
         )}
 
         <Suspense fallback={<div className="dva-skeleton h-72 rounded-3xl" />}>
+          {activeSubView === 'teams' && (
+            <TournamentTeamsRostersView
+              tournament={activeTournament}
+              onSelectTeam={setSelectedTeamForDrawer}
+              onOpenRegister={() => setRegisterModalOpen(true)}
+            />
+          )}
+
           {activeSubView === 'bracket' && (
             <TournamentBracketView
               tournament={activeTournament}
+              stageParam={stage}
               onSelectTeam={setSelectedTeamForDrawer}
               onOpenRegister={() => setRegisterModalOpen(true)}
             />
@@ -479,3 +519,9 @@ export const TournamentsPage: React.FC = () => {
     </div>
   );
 };
+
+export const TournamentsPage: React.FC = () => (
+  <TournamentLangProvider>
+    <TournamentsPageContent />
+  </TournamentLangProvider>
+);

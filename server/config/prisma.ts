@@ -1063,6 +1063,7 @@ export function toTournamentDto(
     timelinePosterUrl: t.timelinePosterUrl ?? undefined,
     groupSetFormat: (t.groupSetFormat || 'BO3') as TournamentSetFormat,
     knockoutSetFormat: (t.knockoutSetFormat || 'BO3') as TournamentSetFormat,
+    ...(t.netHeight && String(t.netHeight).trim() ? { netHeight: String(t.netHeight).trim() } : {}),
     // Public entry fee per team (displayed to all visitors & registering captains on /tournaments;
     // actual collected team revenue, transfer memos, and captain/athlete PII remain strictly restricted to SUPERADMIN).
     entryFeePerTeam: Math.max(0, Number(t.entryFeePerTeam) || 0),

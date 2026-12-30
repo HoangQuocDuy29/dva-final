@@ -694,6 +694,7 @@ model Tournament {
   timelinePosterUrl    String?                // Ảnh Bảng Timeline Lịch Đấu gốc BTC (Cloudinary)
   groupSetFormat       String                 @default("BO3") // "BO3" | "BO2" | "BO1_25" | "BO1_31" | custom text
   knockoutSetFormat    String                 @default("BO3") // "BO3" | "BO2" | "BO1_25" | "BO1_31" | custom text
+  netHeight            String?                // Độ cao lưới tùy chọn theo giải (VD: "Nam: 2m43 | Nữ: 2m24", "Mixed 6v6: 2m35")
   entryFeePerTeam      Int                    @default(0) // VNĐ (ép 0 nếu PARTICIPATING)
   internalExpenseNote  String?                @db.Text // Ghi chú quỹ/chi phí nội bộ (chỉ Admin xem)
   rulesContent         String?                @db.Text // Điều lệ giải (Markdown/Text)

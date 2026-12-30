@@ -523,13 +523,17 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
               <th className="py-1.5">#</th>
               <th className="py-1.5">Team</th>
               <th className="py-1.5 text-center">W-L</th>
-              <th className="py-1.5 text-center">Pts</th>
               <th className="py-1.5 text-center">Sets</th>
+              <th className="py-1.5 text-center">Set ±</th>
+              <th className="py-1.5 text-center">Pt ±</th>
               <th className="py-1.5 text-right">Manual #</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-white/[0.06]">
-            {rows.map((r) => (
+            {rows.map((r) => {
+              const setDiff = r.setsWon - r.setsLost;
+              const ptDiff = r.pointsFor - r.pointsAgainst;
+              return (
               <tr key={r.teamId}>
                 <td className="py-1.5 font-mono font-bold text-[#F97316]">{r.rank}</td>
                 <td className="py-1.5 font-semibold text-white">
@@ -544,11 +548,16 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                   )}
                 </td>
                 <td className="py-1.5 text-center font-mono text-slate-300">
-                  {r.wins}-{r.losses}
+                  {r.draws > 0 ? `${r.wins}-${r.draws}-${r.losses}` : `${r.wins}-${r.losses}`}
                 </td>
-                <td className="py-1.5 text-center font-mono font-bold text-[#FACC15]">{r.fivbPoints}</td>
                 <td className="py-1.5 text-center font-mono text-slate-400">
                   {r.setsWon}:{r.setsLost}
+                </td>
+                <td className="py-1.5 text-center font-mono font-bold text-[#FACC15]">
+                  {setDiff > 0 ? `+${setDiff}` : setDiff}
+                </td>
+                <td className="py-1.5 text-center font-mono text-slate-300">
+                  {ptDiff > 0 ? `+${ptDiff}` : ptDiff}
                 </td>
                 <td className="py-1.5 text-right">
                   <input
@@ -562,7 +571,8 @@ export const CourtsideMatchesPanel: React.FC<CourtsideMatchesPanelProps> = ({
                   />
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       )}

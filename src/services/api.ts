@@ -2198,6 +2198,7 @@ export const tournamentService = {
       name: string;
       shortName?: string;
       schoolName?: string;
+      logoUrl?: string | null;
       inviteCode: string;
       teamStatus: string;
       currentPlayersCount: number;

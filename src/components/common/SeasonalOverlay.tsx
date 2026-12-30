@@ -413,12 +413,12 @@ export const SeasonalOverlay: React.FC<SeasonalOverlayProps> = ({ theme }) => {
             </div>
           </div>
 
-          {/* Bottom-Left Realistic Christmas Tree (desktop >= 768px only to keep mobile viewport clean & smooth) */}
+          {/* Bottom-Left Realistic Christmas Tree (wide desktop >= 1280px only so mobile & tablet forms are never covered) */}
           {!treeDismissed && (
             <aside
               aria-label="DVA Christmas Decoration"
               data-seasonal-tree="true"
-              className="hidden md:flex fixed bottom-4 left-4 z-40 pointer-events-none flex-col items-center gap-1 select-none"
+              className="hidden xl:flex fixed bottom-4 left-4 z-40 pointer-events-none flex-col items-center gap-1 select-none"
             >
               <div className="relative">
                 <button

@@ -9,6 +9,7 @@ import {
   resolveDvaTeamInfoForTournament,
 } from '../../utils/generateLineupPoster';
 import { PlayerCard } from '../players/PlayerCard';
+import { useTournamentLang } from './TournamentLangContext';
 
 const POS_META: Record<VolleyballPosition, { name: string; badge: string }> = {
   OH: { name: 'Outside Hitter', badge: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
@@ -30,6 +31,7 @@ const toRosterPlayer = (p: PublicCheckInAttendee): Player => ({
 });
 
 export const TournamentOfficialRosterView: React.FC<{ tournament: Tournament }> = ({ tournament }) => {
+  const { tr } = useTournamentLang();
   const [data, setData] = useState<TournamentCheckInPublicResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [posterBusy, setPosterBusy] = useState<'copy' | 'download' | null>(null);
@@ -45,7 +47,7 @@ export const TournamentOfficialRosterView: React.FC<{ tournament: Tournament }> 
     return () => { active = false; };
   }, [tournament.slug]);
 
-  if (loading && !data) return <div className="rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/[0.08] p-10 text-center space-y-2"><Loader2 className="w-6 h-6 text-[#F97316] animate-spin mx-auto" /><p className="text-xs text-slate-400">Loading official tournament roster...</p></div>;
+  if (loading && !data) return <div className="rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/[0.08] p-10 text-center space-y-2"><Loader2 className="w-6 h-6 text-[#F97316] animate-spin mx-auto" /><p className="text-xs text-slate-400">{tr('Đang tải danh sách đội hình chính thức...', 'Loading official tournament roster...')}</p></div>;
 
   const selected = data?.officialRoster || [];
   const reserves = data?.reserveRoster || [];
@@ -74,7 +76,7 @@ export const TournamentOfficialRosterView: React.FC<{ tournament: Tournament }> 
   return (
     <div className="space-y-6">
       <div className="rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/[0.08] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5"><ShieldCheck className="w-5 h-5 text-[#F97316] shrink-0" /><h2 className="font-heading font-black text-base sm:text-lg text-white">Official Roster</h2><span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 font-mono text-xs font-bold text-emerald-300 tabular-nums">{selected.length}{totalQuota > 0 ? ` / ${totalQuota}` : ''} Selected</span></div>
+        <div className="flex flex-wrap items-center gap-2.5"><ShieldCheck className="w-5 h-5 text-[#F97316] shrink-0" /><h2 className="font-heading font-black text-base sm:text-lg text-white">{tr('Đội Hình Chính Thức', 'Official Roster')}</h2><span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 font-mono text-xs font-bold text-emerald-300 tabular-nums">{selected.length}{totalQuota > 0 ? ` / ${totalQuota}` : ''} {tr('Đã chọn', 'Selected')}</span></div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex flex-wrap items-center gap-1.5">{POSITION_QUOTA_ORDER.map((pos) => <span key={pos} className={`px-2 py-0.5 rounded-full border font-mono text-[11px] font-bold tabular-nums ${POS_META[pos].badge}`}>{pos} {byPos[pos].length}/{data?.counts[pos]?.quota ?? 0}</span>)}</div>
           {isSuperAdmin && selected.length > 0 && (

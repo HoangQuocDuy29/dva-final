@@ -1403,6 +1403,7 @@ export interface Tournament {
   timelinePosterUrl?: string;
   groupSetFormat: TournamentSetFormat;
   knockoutSetFormat: TournamentSetFormat;
+  netHeight?: string | null;
   entryFeePerTeam: number;
   internalExpenseNote?: string;
   rulesContent?: string;

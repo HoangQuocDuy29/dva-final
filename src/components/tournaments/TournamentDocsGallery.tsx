@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CalendarDays, ExternalLink, FileText, Maximize2, X } from 'lucide-react';
 import { buildCloudinarySrcSet, optimizeCloudinaryUrl } from '../../utils/cloudinary';
+import { useTournamentLang } from './TournamentLangContext';
 
 interface TournamentDocsGalleryProps {
   tournamentName: string;
@@ -28,14 +29,15 @@ export const TournamentDocsGallery: React.FC<TournamentDocsGalleryProps> = ({
   timelinePosterUrl,
   compact = false,
 }) => {
+  const { tr } = useTournamentLang();
   const [zoomed, setZoomed] = useState<PosterItem | null>(null);
 
   const items: PosterItem[] = [];
   if (rulesPosterUrl && rulesPosterUrl.trim()) {
     items.push({
       id: 'rules',
-      title: 'Official Rules Poster',
-      subtitle: 'Competition regulations & prize structure from the Organizing Committee',
+      title: tr('Poster Điều Lệ Chính Thức', 'Official Rules Poster'),
+      subtitle: tr('Quy định thi đấu & cơ cấu giải thưởng từ Ban Tổ Chức', 'Competition regulations & prize structure from the Organizing Committee'),
       url: rulesPosterUrl.trim(),
       icon: FileText,
       badgeClass: 'bg-orange-500/15 text-orange-300 border-orange-500/35',
@@ -44,8 +46,8 @@ export const TournamentDocsGallery: React.FC<TournamentDocsGalleryProps> = ({
   if (timelinePosterUrl && timelinePosterUrl.trim()) {
     items.push({
       id: 'timeline',
-      title: 'Official Timeline & Schedule',
-      subtitle: 'Match times, pool assignments & court layout',
+      title: tr('Bảng Timeline & Lịch Thi Đấu', 'Official Timeline & Schedule'),
+      subtitle: tr('Khung giờ đấu, chia bảng & sơ đồ sân', 'Match times, pool assignments & court layout'),
       url: timelinePosterUrl.trim(),
       icon: CalendarDays,
       badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/35',
@@ -69,14 +71,14 @@ export const TournamentDocsGallery: React.FC<TournamentDocsGalleryProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="text-[10px] font-black uppercase tracking-widest text-[#F97316]">
-              Official Tournament Documents
+              {tr('Tài Liệu Chính Thức Từ BTC', 'Official Tournament Documents')}
             </span>
             <h3 className="font-heading font-black text-base sm:text-lg text-white">
-              Rules Poster &amp; Match Timeline
+              {tr('Poster Điều Lệ & Timeline Lịch Đấu', 'Rules Poster & Match Timeline')}
             </h3>
           </div>
           <span className="text-[11px] text-slate-400">
-            Tap any image to expand and view details
+            {tr('Chạm vào ảnh để phóng to xem chi tiết', 'Tap any image to expand and view details')}
           </span>
         </div>
 
@@ -112,7 +114,7 @@ export const TournamentDocsGallery: React.FC<TournamentDocsGalleryProps> = ({
                     className="px-3 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-[11px] font-bold text-slate-200 inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
                   >
                     <Maximize2 className="w-3 h-3" />
-                    <span>Expand</span>
+                    <span>{tr('Phóng to', 'Expand')}</span>
                   </button>
                 </div>
 
@@ -164,7 +166,7 @@ export const TournamentDocsGallery: React.FC<TournamentDocsGalleryProps> = ({
                 className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-sky-300 inline-flex items-center gap-1.5"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                <span>Open Original</span>
+                <span>{tr('Mở ảnh gốc', 'Open Original')}</span>
               </a>
               <button
                 type="button"

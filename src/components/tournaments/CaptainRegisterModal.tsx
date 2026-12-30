@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useTranslation } from 'react-i18next';
 import {
   AlertCircle,
   Check,
   CheckCircle2,
   Copy,
+  Instagram,
   Loader2,
   Lock,
   Phone,
@@ -19,6 +19,7 @@ import {
 import { Tournament, VolleyballPosition } from '../../types';
 import { tournamentService } from '../../services/api';
 import { TeamLogo } from './TeamLogoBadge';
+import { useTournamentLang } from './TournamentLangContext';
 import { TermsConsentCheckbox } from '../TermsConsentCheckbox';
 import { CheckoutStepper, CheckoutReconcileNote } from '../CheckoutStepper';
 import { withCurrentLangParam } from '../../lib/i18n';
@@ -71,7 +72,7 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
   onClose,
   onSuccess,
 }) => {
-  const { t } = useTranslation('tournaments', { lng: 'en' });
+  const { t } = useTournamentLang();
   const [step, setStep] = useState<'FORM' | 'VIETQR' | 'CONFIRMED'>('FORM');
   const [teamName, setTeamName] = useState('');
   const [schoolName, setSchoolName] = useState('');
@@ -937,15 +938,42 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
                   </div>
                 )}
 
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
-                  <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#090D16] border border-white/10 text-xs text-slate-300">
-                    <Phone className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>BTC / Nathan (Zalo): <strong className="font-mono text-white">0768 299 329</strong></span>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                  <div className="w-full sm:w-auto px-3.5 py-2.5 rounded-xl bg-[#090D16] border border-white/10 text-xs text-slate-300 space-y-1.5 text-left">
+                    <div className="flex items-center gap-2">
+                      <Phone className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      <span>
+                        Zalo :{' '}
+                        <a
+                          href="https://zalo.me/0768299329"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-mono font-bold text-white hover:text-amber-300 transition-colors"
+                        >
+                          0768299329
+                        </a>{' '}
+                        <span className="text-slate-200 font-medium">(Quốc Duy)</span>
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Instagram className="w-3.5 h-3.5 text-pink-400 shrink-0" />
+                      <span>
+                        Instagram :{' '}
+                        <a
+                          href="https://instagram.com/_nathan.hq_"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-mono font-bold text-white hover:text-pink-300 transition-colors"
+                        >
+                          _nathan.hq_
+                        </a>
+                      </span>
+                    </div>
                   </div>
                   <button
                     type="button"
                     onClick={onClose}
-                    className="w-full sm:w-auto px-6 py-2.5 rounded-2xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 text-white font-bold cursor-pointer transition-all"
+                    className="w-full sm:w-auto px-6 py-2.5 rounded-2xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 text-white font-bold cursor-pointer transition-all shrink-0"
                   >
                     Đóng / Quay lại trang giải đấu
                   </button>

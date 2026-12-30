@@ -114,12 +114,16 @@ function ScrollToTop() {
   const prevPathRef = useRef<string | null>(null);
   useEffect(() => {
     const samePathname = prevPathRef.current === pathname;
-    const sameTourSchedule =
+    const sameTourSubSection =
       Boolean(prevPathRef.current) &&
-      /^\/tournaments\/[^/]+\/schedule(\/|$)/.test(pathname) &&
-      prevPathRef.current!.startsWith(`${pathname.split('/schedule')[0]}/schedule`);
+      /^\/tournaments\/[^/]+\/(schedule|bracket)(\/|$)/.test(pathname) &&
+      prevPathRef.current!.startsWith(
+        pathname.includes('/schedule')
+          ? `${pathname.split('/schedule')[0]}/schedule`
+          : `${pathname.split('/bracket')[0]}/bracket`
+      );
     prevPathRef.current = pathname;
-    if (samePathname || sameTourSchedule) return;
+    if (samePathname || sameTourSubSection) return;
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, [pathname]);
   return null;

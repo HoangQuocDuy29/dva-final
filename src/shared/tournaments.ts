@@ -272,7 +272,7 @@ export function isPresetTournamentSetFormat(
 
 export function isSingleSetFormat(setFormat?: TournamentSetFormat | string | null): boolean {
   const upper = String(setFormat || '').trim().toUpperCase();
-  return upper === 'BO1_25' || upper === 'BO1_31';
+  return upper === 'BO1_25' || upper === 'BO1_31' || /^(?:BO1\b|1\s*SET\b)/.test(upper);
 }
 
 export function formatTournamentSetFormatLabel(
@@ -281,21 +281,27 @@ export function formatTournamentSetFormatLabel(
 ): string {
   const raw = String(fmt || 'BO3').trim();
   const upper = raw.toUpperCase();
-  if (upper === 'BO1_31') return lang === 'vi' ? '1 Set (31 điểm)' : '1 Set (31 pts)';
-  if (upper === 'BO1_25') return lang === 'vi' ? '1 Set (25 điểm)' : '1 Set (25 pts)';
-  if (upper === 'BO2') return 'BO2 (2 Sets)';
-  if (upper === 'BO3') return 'BO3';
+  if (upper === 'BO1_31') return lang === 'vi' ? '1 Set (31 điểm, cách 2)' : '1 Set (31 pts, win by 2)';
+  if (upper === 'BO1_25') return lang === 'vi' ? '1 Set (25 điểm, cách 2)' : '1 Set (25 pts, win by 2)';
+  if (upper === 'BO2') return lang === 'vi' ? 'BO2 (2 Set, cách 2)' : 'BO2 (2 Sets, win by 2)';
+  if (upper === 'BO3') return lang === 'vi' ? 'BO3 (cách 2 điểm)' : 'BO3 (win by 2)';
   return raw || 'BO3';
 }
 
-/** Target points to win a volleyball set: 31 pts for BO1_31, 15 pts for BO3 deciding Set 3+, 25 pts otherwise. */
+/** Target points to win a volleyball set: 31 pts for BO1_31, 15 pts for BO3 deciding Set 3+, custom 1-set target if specified, 25 pts otherwise. */
 export function getSetTargetPoints(
   setNumber: number,
   setFormat: TournamentSetFormat | string
 ): number {
   const format = String(setFormat || 'BO3').trim().toUpperCase();
   if (format === 'BO1_31') return 31;
+  if (format === 'BO1_25') return 25;
   if (format === 'BO3' && setNumber >= 3) return 15;
+  const customSingleMatch = /^(?:BO1\b|1\s*SET\b)\D*(\d{2})/.exec(format);
+  if (customSingleMatch) {
+    const parsed = Number(customSingleMatch[1]);
+    if (parsed >= 11 && parsed <= 50) return parsed;
+  }
   return 25;
 }
 
@@ -1602,4 +1608,87 @@ export function getTournamentKnockoutFormat(t?: {
   rulesExtraConfig?: { knockoutFormat?: string | null } | null;
 } | null): 'TOP8_QF' | 'TOP4_SF' {
   return t?.rulesExtraConfig?.knockoutFormat === 'TOP4_SF' ? 'TOP4_SF' : 'TOP8_QF';
+}
+
+export interface SetFormatDescriptor {
+  code: string;
+  shortBadgeEn: string;
+  shortBadgeVi: string;
+  setsSummaryEn: string;
+  setsSummaryVi: string;
+  pointsRuleEn: string;
+  pointsRuleVi: string;
+  winByTwoEn: string;
+  winByTwoVi: string;
+  poolScoringEn: string;
+  poolScoringVi: string;
+}
+
+/** Pure bilingual descriptor synchronized 100% with `computeSetTotals` & `computePoolStandings` (Wins -> Set ± -> Pt ± -> H2H). */
+export function describeTournamentSetFormat(rawFormat?: string | null): SetFormatDescriptor {
+  const trimmed = String(rawFormat || 'BO3').trim() || 'BO3';
+  const upper = trimmed.toUpperCase();
+
+  if (upper === 'BO3') {
+    return {
+      code: 'BO3',
+      shortBadgeEn: 'BO3 · 25–25–15 (win by 2)',
+      shortBadgeVi: 'BO3 · 25–25–15 (cách 2đ)',
+      setsSummaryEn: 'Best of 3 Sets (win 2 of 3 sets)',
+      setsSummaryVi: 'Đấu 3 thắng 2 set (Best of 3)',
+      pointsRuleEn: 'Sets 1 & 2 to 25 pts · Deciding Set 3 to 15 pts — must lead by 2 points to win each set',
+      pointsRuleVi: 'Set 1 & 2 đánh tới 25 điểm · Set 3 quyết định tới 15 điểm — phải cách biệt 2 điểm mới là đội thắng',
+      winByTwoEn: 'Must win by a 2-point margin (no sudden-death cap; play continues at 24–24 or 14–14 until +2)',
+      winByTwoVi: 'Phải cách biệt 2 điểm mới thắng set (không đánh chạm trần; nếu 24–24 hoặc 14–14 sẽ đánh tiếp tới khi hơn 2 điểm)',
+      poolScoringEn: 'Ranked by Match Wins (2–0 or 2–1), then Set Diff (Set ±) and Point Diff (Pt ±)',
+      poolScoringVi: 'Xếp hạng theo Số trận thắng (2–0 hoặc 2–1), sau đó xét Hiệu số Set (Set ±) và Hiệu số Điểm (Pt ±)',
+    };
+  }
+
+  if (upper === 'BO2') {
+    return {
+      code: 'BO2',
+      shortBadgeEn: '2 Sets · 25–25 (win by 2)',
+      shortBadgeVi: '2 Set · 25–25 (cách 2đ)',
+      setsSummaryEn: 'Fixed 2 Sets (both sets played)',
+      setsSummaryVi: 'Đấu cố định 2 set',
+      pointsRuleEn: 'Both sets to 25 pts, must win by 2 points (1–1 draw possible in Group Stage)',
+      pointsRuleVi: 'Mỗi set đánh tới 25 điểm, phải cách biệt 2 điểm mới thắng set (vòng bảng có thể hòa 1–1)',
+      winByTwoEn: 'Must win by a 2-point margin (no upper point cap)',
+      winByTwoVi: 'Phải cách biệt 2 điểm mới thắng set (không giới hạn điểm trần)',
+      poolScoringEn: '2–0 Win · 1–1 Draw · 0–2 Loss — ranked by Match Wins, Set Diff (Set ±), and Point Diff (Pt ±)',
+      poolScoringVi: 'Thắng 2–0 · Hòa 1–1 · Thua 0–2 — xếp hạng theo Số trận thắng, Hiệu số Set (Set ±) và Hiệu số Điểm (Pt ±)',
+    };
+  }
+
+  if (upper === 'BO1_31' || upper === 'BO1_25') {
+    const pts = upper === 'BO1_31' ? 31 : 25;
+    return {
+      code: upper,
+      shortBadgeEn: `1 Set · ${pts} pts (win by 2)`,
+      shortBadgeVi: `1 Set · ${pts}đ cách 2`,
+      setsSummaryEn: 'Single Set Match (1 set)',
+      setsSummaryVi: 'Đấu 1 set duy nhất',
+      pointsRuleEn: `Play to ${pts} points, must win by 2 points (no point cap)`,
+      pointsRuleVi: `Đánh chạm ${pts} cách 2 điểm (phải hơn tối thiểu 2 điểm mới thắng, không giới hạn điểm trần)`,
+      winByTwoEn: `Win by 2 clear points (e.g. ${pts}–${pts - 2}, ${pts + 1}–${pts - 1}; no point cap)`,
+      winByTwoVi: `Phải cách biệt 2 điểm mới thắng (VD: ${pts}–${pts - 2}, ${pts + 1}–${pts - 1}; không giới hạn điểm trần)`,
+      poolScoringEn: '1–0 Win / 0–1 Loss — ranked by Match Wins (W), Set Diff (Set ±), and Point Diff (Pt ±)',
+      poolScoringVi: 'Tính trận Thắng 1–0 / Thua 0–1 — xếp hạng theo Số trận thắng (W), Hiệu số Set (Set ±) và Hiệu số Điểm (Pt ±)',
+    };
+  }
+
+  return {
+    code: trimmed,
+    shortBadgeEn: trimmed,
+    shortBadgeVi: trimmed,
+    setsSummaryEn: trimmed,
+    setsSummaryVi: trimmed,
+    pointsRuleEn: `${trimmed} — must lead by 2 points to win`,
+    pointsRuleVi: `${trimmed} — phải cách biệt 2 điểm mới là đội thắng`,
+    winByTwoEn: 'Must win by a 2-point margin unless stated otherwise in official rules',
+    winByTwoVi: 'Phải cách biệt 2 điểm mới là đội thắng theo quy chuẩn giải đấu',
+    poolScoringEn: 'Ranked by Match Wins (W) → Set Diff (Set ±) → Point Diff (Pt ±) → Head-to-Head (H2H)',
+    poolScoringVi: 'Xếp hạng theo Số trận thắng (W) → Hiệu số Set (Set ±) → Hiệu số Điểm (Pt ±) → Đối đầu (H2H)',
+  };
 }

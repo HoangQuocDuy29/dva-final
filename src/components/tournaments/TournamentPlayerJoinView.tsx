@@ -7,6 +7,7 @@ import {
   Instagram,
   Loader2,
   Lock,
+  Shield,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -15,9 +16,11 @@ import {
 import { PlayerGender, TournamentPlayerLevel, VolleyballPosition } from '../../types';
 import { getRequiredFemalesPerTeam } from '../../shared/tournaments';
 import { tournamentService } from '../../services/api';
+import { optimizeCloudinaryLogoUrl } from '../../utils/cloudinary';
 import { CountrySelect } from '../common/CountrySelect';
 import { getCountryByCode } from '../../data/countries';
 import { TermsConsentCheckbox } from '../TermsConsentCheckbox';
+import { useTournamentLang } from './TournamentLangContext';
 
 interface TournamentPlayerJoinViewProps {
   tournamentSlug: string;
@@ -41,6 +44,7 @@ const LEVELS: Array<{ value: TournamentPlayerLevel; label: string }> = [
 export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> = ({
   tournamentSlug,
 }) => {
+  const { tr, withLang } = useTournamentLang();
   const [searchParams] = useSearchParams();
   const initialTeamCode = (searchParams.get('team') || '').trim().toUpperCase();
 
@@ -50,6 +54,11 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
   const [joinInfo, setJoinInfo] = useState<Awaited<
     ReturnType<typeof tournamentService.getTeamJoinInfo>
   > | null>(null);
+  const [logoImgError, setLogoImgError] = useState(false);
+
+  useEffect(() => {
+    setLogoImgError(false);
+  }, [joinInfo?.team?.logoUrl]);
 
   // Athlete Required Form State (no photo upload required)
   const [fullName, setFullName] = useState('');
@@ -82,6 +91,8 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
   const [submittedResult, setSubmittedResult] = useState<{
     fullName: string;
     teamName: string;
+    teamShortName?: string;
+    teamLogoUrl?: string | null;
     tournamentName: string;
     jerseyNumber: number;
     position: string;
@@ -216,6 +227,8 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
       setSubmittedResult({
         fullName: res.player.fullName || fullName.trim(),
         teamName: res.teamName,
+        teamShortName: joinInfo.team.shortName,
+        teamLogoUrl: joinInfo.team.logoUrl ?? null,
         tournamentName: res.tournamentName,
         jerseyNumber: res.player.jerseyNumber,
         position: res.player.position,
@@ -241,34 +254,37 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
     return (
       <div className="max-w-2xl mx-auto py-16 text-center space-y-3">
         <Loader2 className="w-8 h-8 animate-spin text-[#F97316] mx-auto" />
-        <p className="text-xs text-slate-400">Verifying team invite link...</p>
+        <p className="text-xs text-slate-400">{tr('Đang kiểm tra mã mời của đội...', 'Verifying team invite link...')}</p>
       </div>
     );
   }
 
   if (submittedResult) {
+    const submittedLogo = submittedResult.teamLogoUrl
+      ? optimizeCloudinaryLogoUrl(submittedResult.teamLogoUrl, 128)
+      : '';
     return (
-      <div className="max-w-xl mx-auto rounded-3xl bg-[#0F1420] border border-emerald-500/35 shadow-2xl overflow-hidden text-white">
-        <div className="px-6 py-6 bg-emerald-950/35 border-b border-emerald-500/20 text-center space-y-2.5">
+      <div className="max-w-xl mx-auto rounded-2xl sm:rounded-3xl bg-[#0F1420] border border-emerald-500/35 shadow-2xl overflow-hidden text-white">
+        <div className="px-4 py-5 sm:px-6 sm:py-6 bg-emerald-950/35 border-b border-emerald-500/20 text-center space-y-2.5">
           <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-400/50 flex items-center justify-center mx-auto text-emerald-300">
             <CheckCircle2 className="w-8 h-8" />
           </div>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-bold uppercase tracking-wider text-orange-300">
             {submittedResult.tournamentName}
           </div>
-          <h2 className="font-heading font-black text-xl sm:text-2xl text-white">
+          <h2 className="font-heading font-black text-lg sm:text-2xl text-white">
             Đăng Ký Thành Công · Registration Submitted
           </h2>
         </div>
 
-        <div className="p-6 space-y-5">
+        <div className="p-4 sm:p-6 space-y-4 sm:space-y-5">
           {/* Public-only athlete summary card */}
           <div className="rounded-2xl bg-[#090D16] border border-white/10 p-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-left text-xs">
             <div>
               <div className="text-[10px] uppercase tracking-wider font-bold text-slate-400">
                 Họ và tên · Full Name
               </div>
-              <div className="mt-0.5 font-heading font-black text-sm text-white">
+              <div className="mt-0.5 font-heading font-black text-sm text-white break-words">
                 {submittedResult.fullName}
               </div>
             </div>
@@ -277,8 +293,15 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
               <div className="text-[10px] uppercase tracking-wider font-bold text-slate-400">
                 Tên đội · Team
               </div>
-              <div className="mt-0.5 font-bold text-sm text-orange-300">
-                {submittedResult.teamName}
+              <div className="mt-1 flex items-center gap-2 font-bold text-sm text-orange-300">
+                {submittedLogo && (
+                  <img
+                    src={submittedLogo}
+                    alt={submittedResult.teamName}
+                    className="w-6 h-6 rounded-lg object-cover border border-white/15 bg-white/[0.05] shrink-0"
+                  />
+                )}
+                <span className="truncate">{submittedResult.teamName}</span>
               </div>
             </div>
 
@@ -337,10 +360,10 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
 
           <div className="pt-1 text-center">
             <Link
-              to={`/tournaments/${tournamentSlug}`}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 text-white font-bold text-xs transition-all"
+              to={withLang(`/tournaments/${tournamentSlug}`)}
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] w-full sm:w-auto px-6 py-3 rounded-2xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 text-white font-bold text-xs transition-all"
             >
-              Back to Tournament Hub
+              {tr('Quay lại Trang Giải Đấu', 'Back to Tournament Hub')}
             </Link>
           </div>
         </div>
@@ -348,19 +371,42 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
     );
   }
 
+  const teamInitials = joinInfo
+    ? (joinInfo.team.shortName || '').replace(/\s+/g, '').slice(0, 4).toUpperCase() ||
+      (joinInfo.team.name || 'DVA')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((w) => w[0])
+        .join('')
+        .slice(0, 3)
+        .toUpperCase() ||
+      'TM'
+    : 'TM';
+  const resolvedTeamLogoUrl =
+    joinInfo?.team?.logoUrl && !logoImgError
+      ? optimizeCloudinaryLogoUrl(joinInfo.team.logoUrl, 192)
+      : '';
+
   return (
-    <div className="max-w-2xl mx-auto space-y-5">
+    <div className="max-w-2xl mx-auto space-y-4 sm:space-y-5 w-full min-w-0">
       {/* Code Entry Fallback when ?team= is missing or invalid */}
       {!joinInfo && (
-        <div className="rounded-3xl bg-white/[0.04] backdrop-blur-md border border-white/10 p-6 space-y-4">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-orange-500/15 border border-orange-400/35 flex items-center justify-center text-orange-300">
+        <div className="rounded-2xl sm:rounded-3xl bg-white/[0.03] backdrop-blur-md border border-white/[0.08] p-4 sm:p-6 space-y-4">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-orange-500/15 border border-orange-400/35 flex items-center justify-center text-orange-300 shrink-0">
               <Users className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="font-heading font-black text-lg text-white">Athlete Team Registration</h2>
-              <p className="text-xs text-slate-400">
-                Enter the private Team Code provided by your Team Captain to unlock your team form.
+            <div className="min-w-0">
+              <h2 className="font-heading font-black text-base sm:text-lg text-white">
+                {tr('Đăng Ký VĐV Vào Đội', 'Athlete Team Registration')}
+              </h2>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                {tr(
+                  'Nhập Mã Đội (Team Code) do Đội trưởng cung cấp để mở biểu mẫu đăng ký thành viên.',
+                  'Enter the private Team Code provided by your Team Captain to unlock your team form.'
+                )}
               </p>
             </div>
           </div>
@@ -372,20 +418,20 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
             </div>
           )}
 
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2.5">
             <input
               type="text"
               value={teamCode}
               onChange={(e) => setTeamCode(e.target.value.toUpperCase())}
-              placeholder="Enter Team Code (e.g. BIS1)"
-              className="flex-1 px-4 py-2.5 rounded-xl bg-[#0B0F19] border border-white/15 text-white font-mono uppercase text-sm"
+              placeholder={tr('Nhập Mã Đội (VD: DJ1)', 'Enter Team Code (e.g. BIS1)')}
+              className="flex-1 min-w-0 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#0B0F19] border border-white/15 text-white font-mono uppercase text-[16px] sm:text-sm"
             />
             <button
               type="button"
               onClick={() => void loadInvite(teamCode)}
-              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#8B0000] to-[#F97316] text-white font-bold text-xs cursor-pointer"
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#8B0000] to-[#F97316] text-white font-bold text-xs cursor-pointer shrink-0"
             >
-              Verify Code
+              {tr('Xác thực Mã', 'Verify Code')}
             </button>
           </div>
         </div>
@@ -393,10 +439,32 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
 
       {/* Main Pre-Selected Team Athlete Form */}
       {joinInfo && (
-        <div className="rounded-3xl bg-white/[0.04] backdrop-blur-md border border-white/10 overflow-hidden">
-          <div className="px-6 py-5 border-b border-white/10 bg-white/[0.02] flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
+        <div className="rounded-2xl sm:rounded-3xl bg-white/[0.03] backdrop-blur-md border border-white/[0.08] overflow-hidden">
+          <div className="px-4 py-4 sm:px-6 sm:py-5 border-b border-white/10 bg-white/[0.02] flex items-center gap-3.5 sm:gap-4">
+            {resolvedTeamLogoUrl ? (
+              <img
+                src={resolvedTeamLogoUrl}
+                alt={`${joinInfo.team.name} logo`}
+                loading="eager"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                onError={() => setLogoImgError(true)}
+                className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border border-white/15 bg-white/[0.05] shadow-lg shrink-0"
+              />
+            ) : (
+              <div
+                title={joinInfo.team.name}
+                className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border border-orange-400/35 bg-gradient-to-br from-[#8B0000]/80 via-[#7C2D12]/70 to-[#0B0F19] shadow-lg shrink-0 flex flex-col items-center justify-center gap-0.5 select-none"
+              >
+                <Shield className="w-3.5 h-3.5 text-orange-300/80" />
+                <span className="font-athletic font-black text-xs sm:text-sm text-white tracking-tight leading-none">
+                  {teamInitials}
+                </span>
+              </div>
+            )}
+
+            <div className="space-y-1 min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 <span className="px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 font-mono text-[10px] font-bold">
                   TEAM CODE: {joinInfo.team.inviteCode}
                 </span>
@@ -416,17 +484,18 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                   );
                 })()}
               </div>
-              <h2 className="font-heading font-black text-xl text-white">
-                Join Team: <span className="text-orange-400">{joinInfo.team.name}</span>
+              <h2 className="font-heading font-black text-lg sm:text-xl text-white leading-snug break-words">
+                {tr('Tham Gia Đội:', 'Join Team:')} <span className="text-orange-400">{joinInfo.team.name}</span>
               </h2>
-              <p className="text-xs text-slate-400">
-                {joinInfo.tournament.name} · {joinInfo.team.currentPlayersCount}/{joinInfo.tournament.maxSquadSize} athletes registered
+              <p className="text-[11px] sm:text-xs text-slate-400">
+                {joinInfo.tournament.name} · {joinInfo.team.currentPlayersCount}/{joinInfo.tournament.maxSquadSize}{' '}
+                {tr('VĐV đã đăng ký', 'athletes registered')}
               </p>
             </div>
           </div>
 
           {joinInfo.tournament.isRosterLocked || !joinInfo.tournament.isRegistrationOpen ? (
-            <div className="p-8 text-center space-y-3">
+            <div className="p-6 sm:p-8 text-center space-y-3">
               <Lock className="w-10 h-10 text-amber-400 mx-auto" />
               <h3 className="font-heading font-black text-base text-white">Roster Registration Closed</h3>
               <p className="text-xs text-slate-400 max-w-md mx-auto">
@@ -434,7 +503,7 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
               </p>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs">
+            <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 text-xs">
               {submitError && (
                 <div className="p-3 rounded-xl bg-red-950/60 border border-red-700 text-red-200 flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
@@ -442,50 +511,56 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                 </div>
               )}
 
-              {/* Locked Team Display */}
-              <div className="p-3.5 rounded-2xl bg-[#0B0F19] border border-emerald-500/30 flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Assigned Team (Locked)</span>
-                  <span className="font-bold text-sm text-white">
+                {/* Locked Team Display */}
+              <div className="p-3.5 rounded-2xl bg-[#0B0F19] border border-emerald-500/30 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">
+                    {tr('Đội Đăng Ký (Đã Khóa)', 'Assigned Team (Locked)')}
+                  </span>
+                  <span className="font-bold text-sm text-white block truncate">
                     {joinInfo.team.name} {joinInfo.team.shortName ? `(${joinInfo.team.shortName})` : ''}
                   </span>
                 </div>
-                <ClipboardCheck className="w-5 h-5 text-emerald-400" />
+                <ClipboardCheck className="w-5 h-5 text-emerald-400 shrink-0" />
               </div>
 
               {/* Section 1: Required Information */}
               <div className="space-y-3.5">
                 <div className="flex items-center justify-between gap-2 pb-1 border-b border-white/10">
                   <span className="font-heading font-black text-xs uppercase tracking-wider text-white flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-orange-500 text-white text-[10px] inline-flex items-center justify-center font-black">1</span>
-                    <span>Required Information (Bắt buộc)</span>
+                    <span className="w-5 h-5 rounded-full bg-orange-500 text-white text-[10px] inline-flex items-center justify-center font-black shrink-0">1</span>
+                    <span>{tr('Thông Tin Bắt Buộc', 'Required Information')}</span>
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div className="sm:col-span-2">
-                    <label className="block text-slate-300 font-semibold mb-1">Full Name (Họ và tên) *</label>
+                  <div className="sm:col-span-2 min-w-0">
+                    <label className="block text-slate-300 font-semibold mb-1">
+                      {tr('Họ và tên VĐV *', 'Full Name *')}
+                    </label>
                     <input
                       type="text"
                       required
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      placeholder="Athlete Full Name"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/15 text-white text-[16px] sm:text-xs"
+                      placeholder={tr('Nhập họ và tên đầy đủ', 'Athlete Full Name')}
+                      className="w-full min-w-0 min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/15 text-white text-[16px] sm:text-xs"
                     />
                   </div>
-                  <div>
-                    <label className="block text-slate-300 font-semibold mb-1">Gender / Giới tính *</label>
+                  <div className="min-w-0">
+                    <label className="block text-slate-300 font-semibold mb-1">
+                      {tr('Giới tính *', 'Gender *')}
+                    </label>
                     <div className="grid grid-cols-2 gap-2">
                       {([
-                        { value: 'MALE' as const, label: '♂ Male (Nam)' },
-                        { value: 'FEMALE' as const, label: '♀ Female (Nữ)' },
+                        { value: 'MALE' as const, label: tr('♂ Nam', '♂ Male') },
+                        { value: 'FEMALE' as const, label: tr('♀ Nữ', '♀ Female') },
                       ]).map((opt) => (
                         <button
                           key={opt.value}
                           type="button"
                           onClick={() => { setGender(opt.value); if (submitError) setSubmitError(null); }}
-                          className={`px-3 py-2.5 rounded-xl border font-bold text-xs transition-colors cursor-pointer ${
+                          className={`min-h-[44px] px-2.5 sm:px-3 py-2.5 rounded-xl border font-bold text-xs inline-flex items-center justify-center text-center leading-tight whitespace-nowrap transition-colors cursor-pointer ${
                             gender === opt.value
                               ? opt.value === 'FEMALE'
                                 ? 'bg-pink-500/20 border-pink-400 text-pink-200'
@@ -498,9 +573,10 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                       ))}
                     </div>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label className="block text-slate-300 font-semibold mb-1">
-                      Date of Birth (Ngày sinh) * {joinInfo.tournament.minBirthYear ? `(${joinInfo.tournament.minBirthYear}+)` : ''}
+                      {tr('Ngày sinh *', 'Date of Birth *')}{' '}
+                      {joinInfo.tournament.minBirthYear ? `(${joinInfo.tournament.minBirthYear}+)` : ''}
                     </label>
                     <input
                       type="date"
@@ -509,38 +585,45 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                       max="2018-12-31"
                       value={dateOfBirth}
                       onChange={(e) => setDateOfBirth(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/15 text-white font-mono text-[16px] sm:text-xs [color-scheme:dark]"
+                      className="block w-full min-w-0 max-w-full min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/15 text-white font-mono text-[16px] sm:text-xs [color-scheme:dark] appearance-none"
                     />
-                    <span className="text-[10px] text-slate-500 mt-0.5 block">Kept strictly private — SUPERADMIN audit only.</span>
+                    <span className="text-[10px] text-slate-500 mt-0.5 block">
+                      {tr('Bảo mật tuyệt đối — chỉ BTC đối soát.', 'Kept strictly private — SUPERADMIN audit only.')}
+                    </span>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div>
+                  <div className="min-w-0">
                     <label className="block text-slate-300 font-semibold mb-1">
-                      Trường học / Club <span className="text-slate-400 font-normal">(Không bắt buộc · Optional)</span>
+                      {tr('Trường học / CLB', 'School / Club')}{' '}
+                      <span className="text-slate-400 font-normal">({tr('Không bắt buộc', 'Optional')})</span>
                     </label>
                     <input
                       type="text"
                       value={schoolName}
                       onChange={(e) => setSchoolName(e.target.value)}
-                      placeholder="VD: BIS Hanoi / UNIS / Đội tự do (có thể bỏ trống)"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/15 text-white text-[16px] sm:text-xs"
+                      placeholder={tr('VD: BIS Hanoi / UNIS / Đội tự do', 'e.g. BIS Hanoi / UNIS / Open Club')}
+                      className="w-full min-w-0 min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/15 text-white text-[16px] sm:text-xs"
                     />
                   </div>
-                  <div>
-                    <label className="block text-slate-300 font-semibold mb-1">Nationality (Quốc tịch) *</label>
+                  <div className="min-w-0">
+                    <label className="block text-slate-300 font-semibold mb-1">
+                      {tr('Quốc tịch *', 'Nationality *')}
+                    </label>
                     <CountrySelect value={countryCode} onChange={(c) => setCountryCode(c.code)} />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div>
-                    <label className="block text-slate-300 font-semibold mb-1">Primary Position (Vị trí) *</label>
+                  <div className="min-w-0">
+                    <label className="block text-slate-300 font-semibold mb-1">
+                      {tr('Vị trí thi đấu *', 'Primary Position *')}
+                    </label>
                     <select
                       value={position}
                       onChange={(e) => setPosition(e.target.value as VolleyballPosition)}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/15 text-white text-[16px] sm:text-xs"
+                      className="w-full min-w-0 min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/15 text-white text-[16px] sm:text-xs"
                     >
                       {POSITIONS.map((p) => (
                         <option key={p.code} value={p.code}>
@@ -549,8 +632,10 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                       ))}
                     </select>
                   </div>
-                  <div>
-                    <label className="block text-slate-300 font-semibold mb-1">Jersey Number (Số áo 0–99) *</label>
+                  <div className="min-w-0">
+                    <label className="block text-slate-300 font-semibold mb-1">
+                      {tr('Số áo thi đấu (0–99) *', 'Jersey Number (0–99) *')}
+                    </label>
                     <input
                       type="number"
                       required
@@ -559,10 +644,10 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                       value={jerseyNumber}
                       onChange={(e) => setJerseyNumber(e.target.value)}
                       placeholder="e.g. 7"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/15 text-white font-mono text-[16px] sm:text-xs"
+                      className="w-full min-w-0 min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 rounded-xl bg-[#0B0F19] border border-white/15 text-white font-mono text-[16px] sm:text-xs"
                     />
                     {joinInfo.team.takenJerseyNumbers.length > 0 && (
-                      <span className="text-[10px] text-slate-500 mt-0.5 block">
+                      <span className="text-[10px] text-slate-500 mt-0.5 block break-words">
                         Taken: {joinInfo.team.takenJerseyNumbers.sort((a, b) => a - b).map((n) => `#${n}`).join(', ')}
                       </span>
                     )}
@@ -570,13 +655,13 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                 </div>
 
                 {/* Private Contact & Emergency Guardian */}
-                <div className="p-4 rounded-2xl bg-[#0B0F19] border border-white/10 space-y-3">
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-sky-300">
-                    <ShieldCheck className="w-4 h-4 shrink-0" />
+                <div className="p-3.5 sm:p-4 rounded-2xl bg-[#0B0F19] border border-white/10 space-y-3.5">
+                  <div className="flex items-start sm:items-center gap-1.5 text-[11px] font-bold text-sky-300 leading-snug">
+                    <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0" />
                     <span>Private Contact &amp; Emergency Guardian (Hidden from Public, ADMIN &amp; REF)</span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div className="min-w-0">
                       <label className="block text-slate-300 font-semibold mb-1">Athlete Phone / Zalo *</label>
                       <input
                         type="tel"
@@ -584,10 +669,10 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="0912345678"
-                        className="w-full px-3 py-2 rounded-xl bg-[#111827] border border-white/15 text-white font-mono text-[16px] sm:text-xs"
+                        className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-[#111827] border border-white/15 text-white font-mono text-[16px] sm:text-xs"
                       />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <label className="block text-slate-300 font-semibold mb-1">Athlete Email *</label>
                       <input
                         type="email"
@@ -595,10 +680,10 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="athlete@school.edu.vn"
-                        className="w-full px-3 py-2 rounded-xl bg-[#111827] border border-white/15 text-white text-[16px] sm:text-xs"
+                        className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-[#111827] border border-white/15 text-white text-[16px] sm:text-xs"
                       />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <label className="block text-slate-300 font-semibold mb-1">Emergency Guardian Phone *</label>
                       <input
                         type="tel"
@@ -606,17 +691,17 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                         value={emergencyContactPhone}
                         onChange={(e) => setEmergencyContactPhone(e.target.value)}
                         placeholder="Emergency Parent / Guardian Phone"
-                        className="w-full px-3 py-2 rounded-xl bg-[#111827] border border-white/15 text-white font-mono text-[16px] sm:text-xs"
+                        className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-[#111827] border border-white/15 text-white font-mono text-[16px] sm:text-xs"
                       />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <label className="block text-slate-300 font-semibold mb-1">Parent / Guardian Name <span className="text-slate-500 font-normal">(Optional)</span></label>
                       <input
                         type="text"
                         value={guardianName}
                         onChange={(e) => setGuardianName(e.target.value)}
                         placeholder="Parent or Legal Guardian Name"
-                        className="w-full px-3 py-2 rounded-xl bg-[#111827] border border-white/15 text-white text-[16px] sm:text-xs"
+                        className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-[#111827] border border-white/15 text-white text-[16px] sm:text-xs"
                       />
                     </div>
                   </div>
@@ -624,7 +709,7 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
               </div>
 
               {/* Section 2: Optional Physical & Social Info (Never Blocks Submit) */}
-              <div className="p-4 rounded-2xl bg-white/[0.025] border border-white/10 space-y-3.5">
+              <div className="p-3.5 sm:p-4 rounded-2xl bg-white/[0.025] border border-white/[0.08] space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-heading font-bold text-xs text-slate-200 flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-orange-400 shrink-0" />
@@ -634,12 +719,12 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div className="col-span-2 sm:col-span-1">
+                  <div className="col-span-2 sm:col-span-1 min-w-0">
                     <label className="block text-slate-300 font-semibold mb-1">Level (Trình độ)</label>
                     <select
                       value={level}
                       onChange={(e) => setLevel(e.target.value as TournamentPlayerLevel | '')}
-                      className="w-full px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/15 text-white text-[16px] sm:text-xs"
+                      className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/15 text-white text-[16px] sm:text-xs"
                     >
                       <option value="">— Optional —</option>
                       {LEVELS.map((lv) => (
@@ -647,7 +732,7 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                       ))}
                     </select>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label className="block text-slate-300 font-semibold mb-1">Height (cm)</label>
                     <input
                       type="number"
@@ -655,10 +740,10 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                       value={heightCm}
                       onChange={(e) => setHeightCm(e.target.value)}
                       placeholder="e.g. 178"
-                      className="w-full px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/15 text-white font-mono text-[16px] sm:text-xs"
+                      className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/15 text-white font-mono text-[16px] sm:text-xs"
                     />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label className="block text-slate-300 font-semibold mb-1">Weight (kg)</label>
                     <input
                       type="number"
@@ -666,10 +751,10 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                       value={weightKg}
                       onChange={(e) => setWeightKg(e.target.value)}
                       placeholder="e.g. 68"
-                      className="w-full px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/15 text-white font-mono text-[16px] sm:text-xs"
+                      className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/15 text-white font-mono text-[16px] sm:text-xs"
                     />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label className="block text-slate-300 font-semibold mb-1">Spike Reach (cm)</label>
                     <input
                       type="number"
@@ -677,10 +762,10 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                       value={spikeReachCm}
                       onChange={(e) => setSpikeReachCm(e.target.value)}
                       placeholder="e.g. 315"
-                      className="w-full px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/15 text-white font-mono text-[16px] sm:text-xs"
+                      className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/15 text-white font-mono text-[16px] sm:text-xs"
                     />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label className="block text-slate-300 font-semibold mb-1">Block Reach (cm)</label>
                     <input
                       type="number"
@@ -688,12 +773,12 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                       value={blockReachCm}
                       onChange={(e) => setBlockReachCm(e.target.value)}
                       placeholder="e.g. 300"
-                      className="w-full px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/15 text-white font-mono text-[16px] sm:text-xs"
+                      className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/15 text-white font-mono text-[16px] sm:text-xs"
                     />
                   </div>
-                  <div className="col-span-2 sm:col-span-1">
+                  <div className="col-span-2 sm:col-span-1 min-w-0">
                     <label className="block text-slate-300 font-semibold mb-1 flex items-center gap-1">
-                      <Instagram className="w-3 h-3 text-pink-400" />
+                      <Instagram className="w-3 h-3 text-pink-400 shrink-0" />
                       <span>Instagram</span>
                     </label>
                     <input
@@ -702,14 +787,14 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                       value={instagram}
                       onChange={(e) => setInstagram(e.target.value)}
                       placeholder="@username (tag highlight)"
-                      className="w-full px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/15 text-white text-[16px] sm:text-xs"
+                      className="w-full min-w-0 min-h-[44px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-[#0B0F19] border border-white/15 text-white text-[16px] sm:text-xs"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Health & Liability Waiver */}
-              <label className="flex items-start gap-3 p-4 rounded-2xl bg-amber-950/20 border border-amber-500/40 cursor-pointer">
+              <label className="flex items-start gap-3 p-3.5 sm:p-4 rounded-2xl bg-amber-950/20 border border-amber-500/40 cursor-pointer">
                 <input
                   type="checkbox"
                   required
@@ -717,7 +802,7 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                   onChange={(e) => setWaiverAccepted(e.target.checked)}
                   className="accent-[#F97316] w-4 h-4 mt-0.5 shrink-0"
                 />
-                <div className="space-y-0.5">
+                <div className="space-y-0.5 min-w-0">
                   <span className="font-bold text-amber-200 block">
                     Health Declaration, Liability Waiver &amp; Student ID Pledge *
                   </span>
@@ -750,10 +835,10 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
               <button
                 type="submit"
                 disabled={submitting || !waiverAccepted || !termsAgreed}
-                className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full min-h-[48px] py-3.5 px-5 rounded-2xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-center leading-tight"
               >
-                {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span>Submit Athlete Registration</span>
+                {submitting && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
+                <span>{tr('Gửi Đăng Ký Vận Động Viên', 'Submit Athlete Registration')}</span>
               </button>
             </form>
           )}
