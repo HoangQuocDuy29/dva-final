@@ -6,8 +6,10 @@ import {
   Clock,
   ExternalLink,
   FileText,
+  Info,
   MapPin,
   Medal,
+  ShieldCheck,
   Sparkles,
   Trophy,
   UserPlus,
@@ -392,8 +394,8 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
               </h3>
               <p className="text-xs text-slate-400">
                 {tr(
-                  'Đội trưởng đăng ký đội hình (6–14 VĐV) và giữ suất thi đấu qua chuyển khoản VietQR.',
-                  'Team captains submit one unified roster (6–14 players) and lock their slot via VietQR transfer.'
+                  'Đội trưởng đăng ký đội hình (tối đa 10 VĐV) và giữ suất thi đấu qua chuyển khoản VietQR.',
+                  'Team captains submit one unified roster (up to 10 players) and lock their slot via VietQR transfer.'
                 )}
               </p>
             </div>
@@ -464,6 +466,58 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
                   {t('registration.deadline')}: {formatYmdToDdMmYyyy(tournament.registrationDeadline)}
                 </span>
               )}
+            </div>
+          </div>
+
+          <div className="bg-white/[0.03] border border-white/10 rounded-xl p-3 sm:p-4 text-xs sm:text-[13px] text-slate-300 leading-relaxed space-y-2.5">
+            <div className="flex items-center gap-2 font-bold text-white">
+              <Info className="w-4 h-4 text-[#F97316] shrink-0" />
+              <span>
+                {lang === 'vi'
+                  ? 'Quy trình đăng ký đội (tối đa 10 VĐV/đội):'
+                  : 'Registration Process (max 10 players/team):'}
+              </span>
+            </div>
+
+            {lang === 'vi' ? (
+              <ol className="list-decimal list-outside pl-4 sm:pl-5 space-y-1.5 marker:text-[#F97316] marker:font-bold">
+                <li>
+                  <strong className="text-white">Đội trưởng đăng ký &amp; thanh toán:</strong> Đăng ký tên đội và thanh toán phí tham gia để giữ slot. Có thể điền luôn danh sách đồng đội (tối đa <strong className="text-white">10 người/đội</strong>) nếu đã có sẵn, <em className="text-slate-200">hoặc chỉ cần đăng ký tên đội trước</em>.
+                </li>
+                <li>
+                  <strong className="text-white">Nhận link riêng qua Email:</strong> Sau khi BTC duyệt, email xác nhận sẽ được gửi về cho đội trưởng kèm <strong className="text-white">link đăng ký riêng của đội</strong>.
+                </li>
+                <li>
+                  <strong className="text-white">Gửi link cho thành viên:</strong> Đội trưởng chuyển link này cho các thành viên tự điền thông tin cá nhân (tối đa <strong className="text-white">10 VĐV/đội</strong>).
+                </li>
+              </ol>
+            ) : (
+              <ol className="list-decimal list-outside pl-4 sm:pl-5 space-y-1.5 marker:text-[#F97316] marker:font-bold">
+                <li>
+                  <strong className="text-white">Captain registers &amp; pays:</strong> Submit your team name and entry fee to lock your slot. You may add teammates right away (up to <strong className="text-white">10 players/team</strong>) if ready, <em className="text-slate-200">or just register the team name first</em>.
+                </li>
+                <li>
+                  <strong className="text-white">Receive private link via Email:</strong> Once approved, the organizer will email the captain a <strong className="text-white">private team registration link</strong>.
+                </li>
+                <li>
+                  <strong className="text-white">Share with teammates:</strong> Forward this link so each member can fill in their own profile (max <strong className="text-white">10 players/team</strong>).
+                </li>
+              </ol>
+            )}
+
+            <div className="pt-2.5 border-t border-white/10 flex items-start gap-2 text-[11px] sm:text-xs text-slate-400 leading-relaxed">
+              <ShieldCheck className="w-4 h-4 text-emerald-400/90 shrink-0 mt-0.5" />
+              <p className="italic">
+                {lang === 'vi' ? (
+                  <>
+                    Vui lòng điền chính xác <strong className="text-slate-200 not-italic">Gmail &amp; SĐT liên hệ</strong> để nhận thông báo giải từ BTC. Mọi thông tin cá nhân của vận động viên được bảo vệ theo quy định về bảo vệ dữ liệu cá nhân (Nghị định 13/2023/NĐ-CP).
+                  </>
+                ) : (
+                  <>
+                    Please enter a valid <strong className="text-slate-200 not-italic">Gmail &amp; contact phone</strong> to receive official tournament updates. All personal data is protected under Vietnam&apos;s Personal Data Protection Decree (Decree 13/2023/ND-CP).
+                  </>
+                )}
+              </p>
             </div>
           </div>
         </section>
