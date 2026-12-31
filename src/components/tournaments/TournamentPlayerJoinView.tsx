@@ -1,7 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
+  Calendar,
+  Check,
   CheckCircle2,
   ChevronDown,
   ClipboardCheck,
@@ -36,12 +38,12 @@ const JOIN_LABEL_CLS = 'block text-slate-200 text-xs font-medium mb-1';
 const JOIN_FIELD_CLS =
   'bg-white/[0.06] border border-white/15 rounded-xl text-white placeholder:text-slate-400 hover:bg-white/[0.08] hover:border-white/25 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-colors';
 
-const POSITIONS: Array<{ code: VolleyballPosition; label: string }> = [
-  { code: 'OH', label: 'OH — Outside Hitter' },
-  { code: 'MB', label: 'MB — Middle Blocker' },
-  { code: 'OP', label: 'OP — Opposite Hitter' },
-  { code: 'S', label: 'S — Setter' },
-  { code: 'L', label: 'L — Libero' },
+const POSITIONS: Array<{ code: VolleyballPosition; name: string; label: string }> = [
+  { code: 'OH', name: 'Outside Hitter', label: 'OH — Outside Hitter' },
+  { code: 'MB', name: 'Middle Blocker', label: 'MB — Middle Blocker' },
+  { code: 'OP', name: 'Opposite Hitter', label: 'OP — Opposite Hitter' },
+  { code: 'S', name: 'Setter', label: 'S — Setter' },
+  { code: 'L', name: 'Libero', label: 'L — Libero' },
 ];
 
 const USAV_LEVEL_OPTIONS: ReadonlyArray<{ value: TournamentPlayerLevel | ''; label: string }> = [
@@ -85,7 +87,10 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
   const [squadOpen, setSquadOpen] = useState(false);
   const [selectedSquadPlayer, setSelectedSquadPlayer] = useState<Player | null>(null);
   const squadPickerRef = useRef<HTMLDivElement | null>(null);
+  const positionPickerRef = useRef<HTMLDivElement | null>(null);
+  const jerseyInputRef = useRef<HTMLInputElement | null>(null);
   const successRef = useRef<HTMLDivElement>(null);
+  const [positionOpen, setPositionOpen] = useState(false);
 
   const isDvaTeam = Boolean(
     joinInfo &&
@@ -135,6 +140,24 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
       cancelled = true;
     };
   }, [isDvaTeam]);
+
+  useEffect(() => {
+    if (!positionOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (positionPickerRef.current && !positionPickerRef.current.contains(e.target as Node)) {
+        setPositionOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPositionOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [positionOpen]);
 
   useEffect(() => {
     if (!squadOpen) return;
@@ -188,6 +211,137 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
   const [countryCode, setCountryCode] = useState('VN');
   const [position, setPosition] = useState<VolleyballPosition>('OH');
   const [jerseyNumber, setJerseyNumber] = useState('');
+  const [jerseyCheckState, setJerseyCheckState] = useState<'idle' | 'checking' | 'taken' | 'available'>('idle');
+  const [jerseyCheckedNum, setJerseyCheckedNum] = useState<number | null>(null);
+  const [jerseyToast, setJerseyToast] = useState<string | null>(null);
+  const jerseyCheckSeqRef = useRef(0);
+  const jerseyToastTimerRef = useRef<number | null>(null);
+
+  const sortedTakenJerseys = useMemo(
+    () => [...(joinInfo?.team.takenJerseyNumbers || [])].sort((a, b) => a - b),
+    [joinInfo?.team.takenJerseyNumbers]
+  );
+
+  const takenJerseySet = useMemo(() => new Set(sortedTakenJerseys), [sortedTakenJerseys]);
+
+  const parsedJerseyNum = jerseyNumber.trim() !== '' ? Number(jerseyNumber.trim()) : NaN;
+  const isJerseyTakenImmediate =
+    Number.isInteger(parsedJerseyNum) &&
+    parsedJerseyNum >= 0 &&
+    parsedJerseyNum <= 99 &&
+    takenJerseySet.has(parsedJerseyNum);
+  const isJerseyTaken = jerseyCheckState === 'taken';
+
+  const triggerJerseyAlert = useCallback(
+    (num: number) => {
+      const msg = tr(
+        `Số áo #${num} đã có người chọn trong đội này. Vui lòng đổi sang số khác!`,
+        `Jersey #${num} is already taken in this team. Please choose another number!`
+      );
+      setJerseyCheckState('taken');
+      setJerseyCheckedNum(num);
+      setJerseyToast(msg);
+      if (jerseyToastTimerRef.current) {
+        window.clearTimeout(jerseyToastTimerRef.current);
+      }
+      jerseyToastTimerRef.current = window.setTimeout(() => {
+        setJerseyToast(null);
+        jerseyToastTimerRef.current = null;
+      }, 5000);
+    },
+    [tr]
+  );
+
+  const verifyJerseyNumber = useCallback(
+    async (rawVal: string) => {
+      const trimmed = rawVal.trim();
+      if (!trimmed || !joinInfo) {
+        setJerseyCheckState('idle');
+        setJerseyCheckedNum(null);
+        setJerseyToast(null);
+        return;
+      }
+      const num = Number(trimmed);
+      if (!Number.isInteger(num) || num < 0 || num > 99) {
+        setJerseyCheckState('idle');
+        setJerseyCheckedNum(null);
+        setJerseyToast(null);
+        return;
+      }
+
+      const seq = ++jerseyCheckSeqRef.current;
+
+      // 1. Immediate check against loaded roster list
+      if (takenJerseySet.has(num)) {
+        triggerJerseyAlert(num);
+        return;
+      }
+
+      // 2. Double-check latest roster from API to catch concurrent registrations
+      setJerseyCheckState('checking');
+      try {
+        const latest = await tournamentService.getTeamJoinInfo(tournamentSlug, joinInfo.team.inviteCode);
+        if (seq !== jerseyCheckSeqRef.current) return;
+        const latestTaken = latest?.team?.takenJerseyNumbers || [];
+        if (Array.isArray(latestTaken)) {
+          setJoinInfo((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  team: {
+                    ...prev.team,
+                    takenJerseyNumbers: latestTaken,
+                  },
+                }
+              : prev
+          );
+          if (latestTaken.includes(num)) {
+            triggerJerseyAlert(num);
+            return;
+          }
+        }
+      } catch {
+        // Fallback to local roster check if network hiccups
+        if (seq !== jerseyCheckSeqRef.current) return;
+      }
+
+      setJerseyCheckState('available');
+      setJerseyCheckedNum(num);
+      setJerseyToast(null);
+    },
+    [joinInfo, takenJerseySet, tournamentSlug, triggerJerseyAlert]
+  );
+
+  // Debounced auto-check (1.1s after user stops typing)
+  useEffect(() => {
+    if (!joinInfo) return;
+    const trimmed = jerseyNumber.trim();
+    if (!trimmed) {
+      jerseyCheckSeqRef.current += 1;
+      setJerseyCheckState('idle');
+      setJerseyCheckedNum(null);
+      setJerseyToast(null);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void verifyJerseyNumber(trimmed);
+    }, 1100);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jerseyNumber, joinInfo?.team.inviteCode]);
+
+  useEffect(() => {
+    return () => {
+      if (jerseyToastTimerRef.current) {
+        window.clearTimeout(jerseyToastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const selectedPositionMeta = useMemo(
+    () => POSITIONS.find((p) => p.code === position) || POSITIONS[0],
+    [position]
+  );
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [guardianName, setGuardianName] = useState('');
@@ -324,6 +478,18 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
     const parsedJersey = Number(jerseyNumber);
     if (!Number.isInteger(parsedJersey) || parsedJersey < 0 || parsedJersey > 99) {
       setSubmitError('Jersey number must be between 0 and 99.');
+      return;
+    }
+    if (takenJerseySet.has(parsedJersey) || jerseyCheckState === 'taken') {
+      triggerJerseyAlert(parsedJersey);
+      setSubmitError(
+        tr(
+          `Số áo #${parsedJersey} đã có người chọn trong đội này. Vui lòng đổi sang số khác!`,
+          `Jersey #${parsedJersey} is already taken in this team. Please choose another number!`
+        )
+      );
+      jerseyInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      jerseyInputRef.current?.focus();
       return;
     }
     const parseOptNum = (raw: string, min: number, max: number, label: string): number | undefined | null => {
@@ -613,6 +779,26 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
               {tr('Xác thực Mã', 'Verify Code')}
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Floating Toast Alert for Duplicate Jersey Number */}
+      {jerseyToast && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="fixed top-[calc(4.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[70] w-[calc(100vw-1.5rem)] max-w-md rounded-2xl bg-[#1A0D10]/95 backdrop-blur-xl border border-red-500/60 shadow-[0_18px_48px_rgba(0,0,0,0.75)] px-4 py-3 text-red-100 flex items-start gap-2.5 animate-in fade-in slide-in-from-top-2 duration-200"
+        >
+          <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+          <p className="text-xs font-semibold leading-snug flex-1">{jerseyToast}</p>
+          <button
+            type="button"
+            onClick={() => setJerseyToast(null)}
+            aria-label="Close alert"
+            className="text-red-300/80 hover:text-white p-0.5 rounded-lg transition-colors cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
@@ -906,15 +1092,36 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                       {tr('Ngày sinh *', 'Date of Birth *')}{' '}
                       {joinInfo.tournament.minBirthYear ? `(${joinInfo.tournament.minBirthYear}+)` : ''}
                     </label>
-                    <input
-                      type="date"
-                      required
-                      min={joinInfo.tournament.minBirthYear ? `${joinInfo.tournament.minBirthYear}-01-01` : '1960-01-01'}
-                      max="2018-12-31"
-                      value={dateOfBirth}
-                      onChange={(e) => setDateOfBirth(e.target.value)}
-                      className={`block w-full min-w-0 max-w-full min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 font-mono text-[16px] sm:text-xs [color-scheme:dark] appearance-none ${JOIN_FIELD_CLS}`}
-                    />
+                    <div className="relative w-full rounded-xl bg-[#14171f]/90 border border-white/12 hover:bg-white/[0.08] hover:border-white/25 focus-within:border-orange-500 focus-within:ring-2 focus-within:ring-orange-500/20 transition-colors">
+                      {!dateOfBirth && (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-y-0 left-3.5 right-10 flex items-center font-mono text-sm sm:text-xs text-slate-400 select-none"
+                        >
+                          DD / MM / YYYY
+                        </span>
+                      )}
+                      <input
+                        type="date"
+                        required
+                        min={joinInfo.tournament.minBirthYear ? `${joinInfo.tournament.minBirthYear}-01-01` : '1960-01-01'}
+                        max="2018-12-31"
+                        value={dateOfBirth}
+                        onChange={(e) => {
+                          setDateOfBirth(e.target.value);
+                          if (submitError) setSubmitError(null);
+                        }}
+                        className={`block w-full min-w-0 max-w-full min-h-[44px] sm:min-h-[40px] pl-3.5 pr-10 py-2.5 bg-transparent rounded-xl font-mono text-[16px] sm:text-xs text-left [color-scheme:dark] appearance-none focus:outline-none cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:cursor-pointer ${
+                          dateOfBirth
+                            ? 'text-white'
+                            : 'text-transparent [&::-webkit-datetime-edit]:opacity-0'
+                        }`}
+                      />
+                      <Calendar
+                        aria-hidden="true"
+                        className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 shrink-0"
+                      />
+                    </div>
                     <span className="text-[10px] text-slate-500 mt-0.5 block">
                       {tr('Bảo mật tuyệt đối — chỉ BTC đối soát.', 'Kept strictly private — SUPERADMIN audit only.')}
                     </span>
@@ -948,39 +1155,148 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div className="min-w-0">
+                  <div ref={positionPickerRef} className="relative min-w-0">
                     <label className={JOIN_LABEL_CLS}>
                       {tr('Vị trí thi đấu *', 'Primary Position *')}
                     </label>
-                    <select
-                      value={position}
-                      onChange={(e) => setPosition(e.target.value as VolleyballPosition)}
-                      className={`w-full min-w-0 min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 text-[16px] sm:text-xs ${JOIN_FIELD_CLS}`}
+                    <button
+                      type="button"
+                      aria-haspopup="listbox"
+                      aria-expanded={positionOpen}
+                      aria-label={tr('Vị trí thi đấu', 'Primary Position')}
+                      onClick={() => setPositionOpen((prev) => !prev)}
+                      className="w-full min-w-0 min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 rounded-xl bg-white/[0.06] border border-white/15 hover:bg-white/[0.08] hover:border-white/25 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
                     >
-                      {POSITIONS.map((p) => (
-                        <option key={p.code} value={p.code} className="bg-[#0B0F17] text-white">
-                          {p.label}
-                        </option>
-                      ))}
-                    </select>
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <span className="px-2 py-0.5 rounded-md bg-orange-500/15 border border-orange-400/30 text-orange-300 font-mono font-bold text-[11px] shrink-0 leading-none">
+                          {selectedPositionMeta.code}
+                        </span>
+                        <span className="text-sm sm:text-xs font-medium text-white truncate">
+                          {selectedPositionMeta.name}
+                        </span>
+                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
+                          positionOpen ? 'rotate-180 text-orange-400' : ''
+                        }`}
+                      />
+                    </button>
+
+                    {positionOpen && (
+                      <div
+                        role="listbox"
+                        aria-label={tr('Chọn vị trí thi đấu', 'Select primary position')}
+                        className="absolute left-0 right-0 mt-1.5 z-40 rounded-xl bg-[#12161f]/95 backdrop-blur-xl border border-white/12 shadow-2xl p-1.5 space-y-1 animate-in fade-in zoom-in-95 duration-150"
+                      >
+                        {POSITIONS.map((pos) => {
+                          const isSelected = pos.code === position;
+                          return (
+                            <button
+                              key={pos.code}
+                              type="button"
+                              role="option"
+                              aria-selected={isSelected}
+                              onClick={() => {
+                                setPosition(pos.code);
+                                setPositionOpen(false);
+                              }}
+                              className={`w-full px-3 py-2.5 rounded-lg flex items-center justify-between gap-2 text-left transition-colors cursor-pointer ${
+                                isSelected
+                                  ? 'bg-orange-500/15 border border-orange-400/35 text-white'
+                                  : 'border border-transparent text-slate-200 hover:bg-white/[0.07] hover:text-white'
+                              }`}
+                            >
+                              <span className="flex items-center gap-2.5 min-w-0">
+                                <span
+                                  className={`px-2 py-0.5 rounded-md font-mono font-bold text-[11px] shrink-0 leading-none border ${
+                                    isSelected
+                                      ? 'bg-orange-500/25 border-orange-400/45 text-orange-200'
+                                      : 'bg-white/[0.06] border-white/12 text-slate-300'
+                                  }`}
+                                >
+                                  {pos.code}
+                                </span>
+                                <span className="text-xs font-semibold truncate">{pos.name}</span>
+                              </span>
+                              {isSelected && <Check className="w-4 h-4 text-orange-400 shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
+
                   <div className="min-w-0">
                     <label className={JOIN_LABEL_CLS}>
                       {tr('Số áo thi đấu (0–99) *', 'Jersey Number (0–99) *')}
                     </label>
-                    <input
-                      type="number"
-                      required
-                      min={0}
-                      max={99}
-                      value={jerseyNumber}
-                      onChange={(e) => setJerseyNumber(e.target.value)}
-                      placeholder="e.g. 7"
-                      className={`w-full min-w-0 min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 font-mono text-[16px] sm:text-xs ${JOIN_FIELD_CLS}`}
-                    />
-                    {joinInfo.team.takenJerseyNumbers.length > 0 && (
-                      <span className="text-[10px] text-slate-500 mt-0.5 block break-words">
-                        Taken: {joinInfo.team.takenJerseyNumbers.sort((a, b) => a - b).map((n) => `#${n}`).join(', ')}
+                    <div className="relative">
+                      <input
+                        ref={jerseyInputRef}
+                        type="number"
+                        inputMode="numeric"
+                        required
+                        min={0}
+                        max={99}
+                        aria-invalid={isJerseyTaken}
+                        value={jerseyNumber}
+                        onChange={(e) => {
+                          setJerseyNumber(e.target.value);
+                          jerseyCheckSeqRef.current += 1;
+                          setJerseyCheckState('idle');
+                          setJerseyToast(null);
+                          if (submitError) setSubmitError(null);
+                        }}
+                        onBlur={(e) => {
+                          if (e.target.value.trim()) {
+                            void verifyJerseyNumber(e.target.value);
+                          }
+                        }}
+                        placeholder="e.g. 7"
+                        className={`w-full min-w-0 min-h-[44px] sm:min-h-[40px] pl-3.5 pr-9 py-2.5 font-mono text-[16px] sm:text-xs rounded-xl bg-white/[0.06] border text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-colors ${
+                          isJerseyTaken
+                            ? 'border-red-500/70 focus:border-red-500 focus:ring-red-500/40'
+                            : jerseyCheckState === 'available'
+                              ? 'border-emerald-500/45 focus:border-emerald-400 focus:ring-emerald-500/20'
+                              : 'border-white/15 hover:bg-white/[0.08] hover:border-white/25 focus:border-orange-500 focus:ring-orange-500/20'
+                        }`}
+                      />
+                      {jerseyCheckState === 'checking' && (
+                        <Loader2
+                          aria-hidden="true"
+                          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 animate-spin"
+                        />
+                      )}
+                      {jerseyCheckState === 'available' && (
+                        <CheckCircle2
+                          aria-hidden="true"
+                          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-400"
+                        />
+                      )}
+                      {isJerseyTaken && (
+                        <AlertCircle
+                          aria-hidden="true"
+                          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-red-400"
+                        />
+                      )}
+                    </div>
+                    {isJerseyTaken && (
+                      <div
+                        role="alert"
+                        className="mt-1.5 flex items-start gap-1.5 text-[11px] font-medium text-red-400 leading-snug"
+                      >
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                        <span>
+                          {tr(
+                            `Số áo #${jerseyCheckedNum ?? parsedJerseyNum} đã có người chọn trong đội này. Vui lòng đổi sang số khác!`,
+                            `Jersey #${jerseyCheckedNum ?? parsedJerseyNum} is already taken in this team. Please choose another number!`
+                          )}
+                        </span>
+                      </div>
+                    )}
+                    {sortedTakenJerseys.length > 0 && (
+                      <span className="text-[10px] text-slate-500 mt-1 block break-words">
+                        {tr('Đã sử dụng', 'Taken')}: {sortedTakenJerseys.map((n) => `#${n}`).join(', ')}
                       </span>
                     )}
                   </div>
@@ -1163,7 +1479,7 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
 
               <button
                 type="submit"
-                disabled={submitting || !waiverAccepted || !termsAgreed}
+                disabled={submitting || !waiverAccepted || !termsAgreed || isJerseyTaken || isJerseyTakenImmediate}
                 className="w-full min-h-[48px] py-3.5 px-5 rounded-2xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-center leading-tight"
               >
                 {submitting && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
