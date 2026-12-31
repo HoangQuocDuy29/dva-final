@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CalendarDays, Check, ChevronDown, ClipboardCheck, FileText, GitBranch, ShieldCheck, Trophy, Users } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, ClipboardCheck, FileText, Gift, GitBranch, ShieldCheck, Trophy, Users } from 'lucide-react';
 import { Tournament, TournamentTeam } from '../types';
 import { tournamentService } from '../services/api';
 import {
@@ -44,9 +44,12 @@ const TournamentPlayerJoinView = lazy(() =>
 const TournamentTeamsRostersView = lazy(() =>
   import('../components/tournaments/TournamentTeamsRostersView').then((m) => ({ default: m.TournamentTeamsRostersView }))
 );
+const TournamentPrizesView = lazy(() =>
+  import('../components/tournaments/TournamentPrizesView').then((m) => ({ default: m.TournamentPrizesView }))
+);
 
-type SubView = 'overview' | 'teams' | 'bracket' | 'schedule' | 'rules' | 'officials' | 'checkin' | 'roster' | 'join';
-const VALID_SUBVIEWS: readonly SubView[] = ['overview', 'teams', 'bracket', 'schedule', 'rules', 'officials', 'checkin', 'roster', 'join'] as const;
+type SubView = 'overview' | 'teams' | 'bracket' | 'schedule' | 'prizes' | 'rules' | 'officials' | 'checkin' | 'roster' | 'join';
+const VALID_SUBVIEWS: readonly SubView[] = ['overview', 'teams', 'bracket', 'schedule', 'prizes', 'rules', 'officials', 'checkin', 'roster', 'join'] as const;
 
 const TournamentsPageContent: React.FC = () => {
   const { lang, setLang, t, tr, withLang } = useTournamentLang();
@@ -251,6 +254,7 @@ const TournamentsPageContent: React.FC = () => {
       hidden: activeTournament.trackingMode === 'DVA_FOCUS',
     },
     { id: 'schedule', label: t('tabs.schedule'), shortLabel: 'Schedule', icon: CalendarDays },
+    { id: 'prizes', label: t('tabs.prizes'), shortLabel: tr('Giải thưởng', 'Prizes'), icon: Gift },
     { id: 'rules', label: t('tabs.rules'), shortLabel: 'Rules', icon: FileText },
     { id: 'officials', label: t('tabs.officials'), shortLabel: 'Refs', icon: ShieldCheck },
   ];
@@ -506,6 +510,10 @@ const TournamentsPageContent: React.FC = () => {
               onSelectTeam={setSelectedTeamForDrawer}
               onOpenRegister={() => setRegisterModalOpen(true)}
             />
+          )}
+
+          {activeSubView === 'prizes' && (
+            <TournamentPrizesView tournament={activeTournament} />
           )}
 
           {activeSubView === 'rules' && (

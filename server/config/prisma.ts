@@ -42,6 +42,7 @@ import {
   Player,
   PlayerGender,
   PlayerLevel,
+  PrizeShowcaseConfig,
   RotationKnowledge,
   SkillRank,
   StoreCategoryId,
@@ -1025,6 +1026,11 @@ export function toTournamentDto(
       ? (t.rulesExtraConfig as TournamentRulesExtraConfig)
       : null;
 
+  const prizeShowcase: PrizeShowcaseConfig | null =
+    t.prizeShowcase && typeof t.prizeShowcase === 'object' && !Array.isArray(t.prizeShowcase)
+      ? (t.prizeShowcase as PrizeShowcaseConfig)
+      : null;
+
   return {
     id: t.id,
     slug: t.slug,
@@ -1075,6 +1081,7 @@ export function toTournamentDto(
     rulesContent: t.rulesContent ?? undefined,
     rulesExtraConfig,
     prizeConfig,
+    prizeShowcase,
     dvaResultSummary: t.dvaResultSummary ?? undefined,
     podiumOverride,
     teams: visibleTeamsRaw.map((tm) => ({ ...toTournamentTeamDto(tm, includePrivate, includeSensitive), ...(autoSyncedTeamIds.has(tm.id) ? { isAutoSynced: true } : {}) })),

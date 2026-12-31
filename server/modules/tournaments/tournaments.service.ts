@@ -41,7 +41,8 @@ import {
   extractSafeTournamentCloudinaryAsset,
   purgeCloudinaryTournamentAssets,
 } from '../content/content.service';
-import type { TournamentSetFormat } from '../../../src/types';
+import type { PrizeShowcaseConfig, TournamentSetFormat } from '../../../src/types';
+import { collectPrizeShowcaseImageUrls } from '../../../src/shared/prizeShowcase';
 import { getTeamRegistrationDeadlineMs } from '../../../src/shared/tournaments';
 
 export const TOURNAMENT_FULL_INCLUDE = {
@@ -726,6 +727,10 @@ export async function createTournament(data: Record<string, any>) {
           ? (data.rulesExtraConfig as any)
           : Prisma.DbNull,
       prizeConfig: (data.prizeConfig ?? []) as any,
+      prizeShowcase:
+        data.prizeShowcase && typeof data.prizeShowcase === 'object'
+          ? (data.prizeShowcase as any)
+          : Prisma.DbNull,
       dvaResultSummary: data.dvaResultSummary ?? null,
       podiumOverride: (data.podiumOverride ?? null) as any,
     },
@@ -811,6 +816,7 @@ export async function updateTournament(id: string, data: Record<string, any>, ra
         ...(rawBody?.endTime === null || rawBody?.endTime === '' ? { endTime: null } : {}),
         ...(rawBody?.netHeight === null || rawBody?.netHeight === '' ? { netHeight: null } : {}),
         ...(rawBody?.rulesExtraConfig === null ? { rulesExtraConfig: Prisma.DbNull } : {}),
+        ...(rawBody?.prizeShowcase === null ? { prizeShowcase: Prisma.DbNull } : {}),
         ...(rawBody?.podiumOverride === null ? { podiumOverride: null as any } : {}),
       },
     });
@@ -956,6 +962,7 @@ export async function deleteTournament(id: string) {
     ...existing.teams.map((t) => t.logoUrl),
     ...existing.officials.map((o) => o.avatarUrl),
     ...existing.players.map((p) => p.avatarUrl),
+    ...collectPrizeShowcaseImageUrls(existing.prizeShowcase as PrizeShowcaseConfig | null),
   ];
 
   // Filter strictly to dva_club/tournaments/* assets (protects Player avatars & shared club images)

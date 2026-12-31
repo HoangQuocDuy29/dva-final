@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   FileText,
+  Gift,
   Image as ImageIcon,
   Loader2,
   Lock,
@@ -34,6 +35,7 @@ import {
   formatTournamentScheduleDisplay,
   resolveTournamentPrizeMode,
 } from '../../../shared/tournaments';
+import { collectPrizeShowcaseImageUrls } from '../../../shared/prizeShowcase';
 import { useAdminDashboard } from '../context/AdminDashboardContext';
 import { useAdminMetrics } from '../hooks/useAdminMetrics';
 import { TournamentFormModal } from '../components/tournaments/TournamentFormModal';
@@ -41,11 +43,12 @@ import { TeamsFeesPanel } from '../components/tournaments/TeamsFeesPanel';
 import { CourtsideMatchesPanel } from '../components/tournaments/CourtsideMatchesPanel';
 import { OfficialsPanel } from '../components/tournaments/OfficialsPanel';
 import { DreamTeamAwardsPanel } from '../components/tournaments/DreamTeamAwardsPanel';
+import { PrizeShowcaseEditorPanel } from '../components/tournaments/PrizeShowcaseEditorPanel';
 import { CheckInRosterPanel } from '../components/tournaments/CheckInRosterPanel';
 import { TournamentOpsEmailModal } from '../components/tournaments/TournamentOpsEmailModal';
 import { MarketingNewsletterModal } from '../components/tournaments/MarketingNewsletterModal';
 
-type AdminTourSubTab = 'TEAMS' | 'CHECKIN' | 'MATCHES' | 'OFFICIALS' | 'AWARDS';
+type AdminTourSubTab = 'TEAMS' | 'CHECKIN' | 'MATCHES' | 'PRIZES' | 'OFFICIALS' | 'AWARDS';
 
 const statusDotClass = (status: Tournament['status']) =>
   status === 'ONGOING'
@@ -359,6 +362,7 @@ export const TournamentsTab: React.FC = () => {
       t.podiumOverride?.thirdLogo,
       ...(t.teams || []).map((tm) => tm.logoUrl),
       ...(t.officials || []).map((o) => o.avatarUrl),
+      ...collectPrizeShowcaseImageUrls(t.prizeShowcase),
     ].forEach((u) => {
       if (u && u.includes('res.cloudinary.com') && u.includes('dva_club/tournaments/')) {
         urls.add(u);
@@ -768,6 +772,9 @@ export const TournamentsTab: React.FC = () => {
                     ? [{ id: 'CHECKIN' as const, label: 'Điểm danh & Đội hình', icon: ClipboardCheck }]
                     : []),
                   { id: 'MATCHES' as const, label: 'Matches, Standings & Live Scorer', icon: CalendarClock },
+                  ...(!readOnly
+                    ? [{ id: 'PRIZES' as const, label: 'Giải thưởng & Hiện vật', icon: Gift }]
+                    : []),
                   { id: 'AWARDS' as const, label: 'Podium & Dream Team', icon: Award },
                   { id: 'OFFICIALS' as const, label: 'Referees & Officials', icon: ShieldCheck },
                 ].map(({ id, label, icon: Icon }) => (
@@ -823,6 +830,13 @@ export const TournamentsTab: React.FC = () => {
                   notify={notify}
                   readOnly={!canOperateTournament}
                   canDeleteMatch={isSuperAdmin}
+                />
+              )}
+              {subTab === 'PRIZES' && !readOnly && (
+                <PrizeShowcaseEditorPanel
+                  tournament={selectedTournament}
+                  onRefresh={refreshTournaments}
+                  notify={notify}
                 />
               )}
               {subTab === 'AWARDS' && (

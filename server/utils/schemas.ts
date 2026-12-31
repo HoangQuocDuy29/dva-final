@@ -900,6 +900,87 @@ const OPTIONAL_POSITION_QUOTAS: Rule = (v, k) => {
   return out;
 };
 
+const OPTIONAL_PRIZE_SHOWCASE_JSON: Rule = (v, k) => {
+  if (v === null) return null;
+  if (typeof v !== 'object' || Array.isArray(v)) {
+    throw new HttpError(400, `${k} must be an object or null`);
+  }
+  const obj = v as Record<string, unknown>;
+  const validTeamKeys = ['CHAMPION', 'RUNNER_UP', 'THIRD_PLACE'] as const;
+  const validIconHints = ['trophy', 'medal', 'flag', 'ball', 'gift'] as const;
+
+  const teams = Array.isArray(obj.teams)
+    ? obj.teams.slice(0, 6).map((tier: any, tIdx: number) => {
+        if (!tier || typeof tier !== 'object') {
+          throw new HttpError(400, `${k}.teams[${tIdx}] must be an object`);
+        }
+        const key = E(validTeamKeys)(tier.key, `${k}.teams[${tIdx}].key`);
+        const titleVi = tier.titleVi !== undefined ? S(120)(tier.titleVi, `${k}.teams[${tIdx}].titleVi`) : '';
+        const titleEn = tier.titleEn !== undefined ? S(120)(tier.titleEn, `${k}.teams[${tIdx}].titleEn`) : '';
+        const items = Array.isArray(tier.items)
+          ? tier.items.slice(0, 20).map((it: any, iIdx: number) => {
+              if (!it || typeof it !== 'object') {
+                throw new HttpError(400, `${k}.teams[${tIdx}].items[${iIdx}] must be an object`);
+              }
+              const imageUrl =
+                it.imageUrl !== undefined && it.imageUrl !== '' && it.imageUrl !== null
+                  ? U(it.imageUrl, `${k}.teams[${tIdx}].items[${iIdx}].imageUrl`)
+                  : '';
+              const iconHint =
+                it.iconHint !== undefined && it.iconHint !== '' && it.iconHint !== null
+                  ? E(validIconHints)(it.iconHint, `${k}.teams[${tIdx}].items[${iIdx}].iconHint`)
+                  : undefined;
+              return {
+                id: S(80, 1)(it.id || `item-${tIdx}-${iIdx}`, `${k}.teams[${tIdx}].items[${iIdx}].id`),
+                nameVi: S(140)(it.nameVi ?? '', `${k}.teams[${tIdx}].items[${iIdx}].nameVi`),
+                nameEn: S(140)(it.nameEn ?? '', `${k}.teams[${tIdx}].items[${iIdx}].nameEn`),
+                noteVi: it.noteVi !== undefined && it.noteVi !== null ? S(120)(it.noteVi, `${k}.teams[${tIdx}].items[${iIdx}].noteVi`) : '',
+                noteEn: it.noteEn !== undefined && it.noteEn !== null ? S(120)(it.noteEn, `${k}.teams[${tIdx}].items[${iIdx}].noteEn`) : '',
+                qty: I(1, 999)(it.qty ?? 1, `${k}.teams[${tIdx}].items[${iIdx}].qty`),
+                imageUrl,
+                ...(iconHint ? { iconHint } : {}),
+              };
+            })
+          : [];
+        return { key, titleVi, titleEn, items };
+      })
+    : [];
+
+  const defRaw =
+    obj.defaultIndividualAward && typeof obj.defaultIndividualAward === 'object'
+      ? (obj.defaultIndividualAward as Record<string, unknown>)
+      : {};
+  const defaultIndividualAward = {
+    nameVi: S(140)(defRaw.nameVi ?? '', `${k}.defaultIndividualAward.nameVi`),
+    nameEn: S(140)(defRaw.nameEn ?? '', `${k}.defaultIndividualAward.nameEn`),
+    imageUrl:
+      defRaw.imageUrl !== undefined && defRaw.imageUrl !== '' && defRaw.imageUrl !== null
+        ? U(defRaw.imageUrl, `${k}.defaultIndividualAward.imageUrl`)
+        : '',
+  };
+
+  const individuals = Array.isArray(obj.individuals)
+    ? obj.individuals.slice(0, 16).map((ind: any, idx: number) => {
+        if (!ind || typeof ind !== 'object') {
+          throw new HttpError(400, `${k}.individuals[${idx}] must be an object`);
+        }
+        return {
+          id: S(80, 1)(ind.id || `ind-${idx}`, `${k}.individuals[${idx}].id`),
+          titleVi: S(140)(ind.titleVi ?? '', `${k}.individuals[${idx}].titleVi`),
+          titleEn: S(140)(ind.titleEn ?? '', `${k}.individuals[${idx}].titleEn`),
+          shortBadge: ind.shortBadge !== undefined ? S(40)(ind.shortBadge, `${k}.individuals[${idx}].shortBadge`) : '',
+          useCustomImage: B(Boolean(ind.useCustomImage), `${k}.individuals[${idx}].useCustomImage`),
+          customImageUrl:
+            ind.customImageUrl !== undefined && ind.customImageUrl !== '' && ind.customImageUrl !== null
+              ? U(ind.customImageUrl, `${k}.individuals[${idx}].customImageUrl`)
+              : '',
+        };
+      })
+    : [];
+
+  return { teams, defaultIndividualAward, individuals };
+};
+
 export const CHECKIN_STATUSES = ['PENDING', 'SELECTED', 'RESERVE', 'REJECTED'] as const;
 
 export const TOURNAMENT_SCHEMA: Schema = {
@@ -942,6 +1023,7 @@ export const TOURNAMENT_SCHEMA: Schema = {
   rulesContent: S(30000),
   rulesExtraConfig: OPTIONAL_RULES_EXTRA_JSON,
   prizeConfig: OPTIONAL_PRIZE_JSON,
+  prizeShowcase: OPTIONAL_PRIZE_SHOWCASE_JSON,
   dvaResultSummary: S(200),
   podiumOverride: OPTIONAL_PODIUM_JSON,
 };

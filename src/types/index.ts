@@ -1379,6 +1379,49 @@ export interface TournamentRulesExtraConfig {
   showOperationsBlock?: boolean;
 }
 
+export type PrizeShowcaseTeamKey = 'CHAMPION' | 'RUNNER_UP' | 'THIRD_PLACE';
+
+export type PrizeShowcaseIconHint = 'trophy' | 'medal' | 'flag' | 'ball' | 'gift';
+
+export interface PrizeShowcaseItem {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  noteVi?: string;
+  noteEn?: string;
+  qty: number;
+  imageUrl?: string;
+  iconHint?: PrizeShowcaseIconHint;
+}
+
+export interface PrizeShowcaseTeamTier {
+  key: PrizeShowcaseTeamKey;
+  titleVi: string;
+  titleEn: string;
+  items: PrizeShowcaseItem[];
+}
+
+export interface PrizeShowcaseDefaultAward {
+  nameVi: string;
+  nameEn: string;
+  imageUrl?: string;
+}
+
+export interface PrizeShowcaseIndividualAward {
+  id: string;
+  titleVi: string;
+  titleEn: string;
+  shortBadge?: string;
+  useCustomImage?: boolean;
+  customImageUrl?: string;
+}
+
+export interface PrizeShowcaseConfig {
+  teams: PrizeShowcaseTeamTier[];
+  defaultIndividualAward: PrizeShowcaseDefaultAward;
+  individuals: PrizeShowcaseIndividualAward[];
+}
+
 export interface Tournament {
   id: string;
   slug: string;
@@ -1424,6 +1467,7 @@ export interface Tournament {
   rulesContent?: string;
   rulesExtraConfig?: TournamentRulesExtraConfig | null;
   prizeConfig: TournamentPrizeTier[];
+  prizeShowcase?: PrizeShowcaseConfig | null;
   dvaResultSummary?: string;
   podiumOverride?: TournamentPodiumOverride | null;
   teams: TournamentTeam[];
