@@ -51,7 +51,7 @@ const LeadershipCard: React.FC<{ member: LeadershipMember }> = ({ member }) => {
   const theme = getLeadershipTheme(member.accentColor);
   return (
     <div
-      className={`w-[280px] sm:w-[320px] min-h-[390px] shrink-0 dva-glass-card p-6 flex flex-col justify-between shadow-xl group hover:shadow-2xl hover:-translate-y-1 ${theme.hoverBorder} select-none`}
+      className={`w-[280px] sm:w-[320px] min-h-[390px] shrink-0 dva-glass-card bg-[#0b0d12]/75 md:bg-black/45 md:backdrop-blur-md p-6 flex flex-col justify-between shadow-xl group hover:shadow-2xl hover:-translate-y-1 ${theme.hoverBorder} select-none`}
     >
       <div className="space-y-4">
         <div className={`w-20 h-20 rounded-2xl bg-gradient-to-br ${theme.avatarGradient} overflow-hidden relative flex items-center justify-center font-athletic font-black text-2xl text-white shadow-lg mx-auto`}>
@@ -444,7 +444,7 @@ export const HomePage: React.FC = () => {
 
             {/* Right Column: Hero Visual Card (Court Central + Captain Spotlight) */}
             <div className="lg:col-span-5">
-              <div className="relative rounded-3xl overflow-hidden dva-glass-panel p-6 space-y-5">
+              <div className="relative rounded-3xl overflow-hidden dva-glass-panel bg-black/40 p-6 space-y-5">
                 
                 {/* Court illustration graphic with /courts/btl.webp backdrop */}
                 <div className="relative h-64 rounded-2xl overflow-hidden border border-white/15 flex flex-col justify-between p-5">
@@ -476,7 +476,7 @@ export const HomePage: React.FC = () => {
                 </div>
 
                 {/* Live SENIOR Team Captain spotlight card */}
-                <Link to="/players/senior" className="flex items-center gap-3.5 p-4 dva-glass-card rounded-2xl group">
+                <Link to="/players/senior" className="flex items-center gap-3.5 p-4 dva-glass-card bg-black/40 rounded-2xl group">
                   <div className="relative shrink-0">
                     {seniorCaptain.avatarUrl ? (
                       <>
@@ -549,28 +549,28 @@ export const HomePage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
             <Reveal delay={0} className="h-full">
-              <div className="p-5 dva-glass-card h-full">
+              <div className="p-5 dva-glass-card bg-[#0b0d12]/75 md:bg-black/45 md:backdrop-blur-md h-full">
                 <div className="font-heading font-black text-3xl sm:text-4xl text-red-500 tabular-nums"><AnimatedNumber value={3} pad={2} /></div>
                 <div className="text-xs font-bold text-slate-300 mt-1 uppercase tracking-wide">Regulation Courts</div>
                 <div className="text-[11px] text-slate-500 mt-0.5">Central Court, Court 1 &amp; 2</div>
               </div>
             </Reveal>
             <Reveal delay={70} className="h-full">
-              <div className="p-5 dva-glass-card h-full">
+              <div className="p-5 dva-glass-card bg-[#0b0d12]/75 md:bg-black/45 md:backdrop-blur-md h-full">
                 <div className="font-heading font-black text-3xl sm:text-4xl text-orange-400 tabular-nums"><AnimatedNumber value={400} suffix="+" /></div>
                 <div className="text-xs font-bold text-slate-300 mt-1 uppercase tracking-wide">Active Club Athletes</div>
                 <div className="text-[11px] text-slate-500 mt-0.5">Senior, Junior &amp; Youth Squads</div>
               </div>
             </Reveal>
             <Reveal delay={140} className="h-full">
-              <div className="p-5 dva-glass-card h-full">
+              <div className="p-5 dva-glass-card bg-[#0b0d12]/75 md:bg-black/45 md:backdrop-blur-md h-full">
                 <div className="font-heading font-black text-3xl sm:text-4xl text-white tabular-nums"><AnimatedNumber value={4} pad={2} /></div>
                 <div className="text-xs font-bold text-slate-300 mt-1 uppercase tracking-wide">National Tier Coaches</div>
                 <div className="text-[11px] text-slate-500 mt-0.5">5-1 System Specialists</div>
               </div>
             </Reveal>
             <Reveal delay={210} className="h-full">
-              <div className="p-5 dva-glass-card h-full">
+              <div className="p-5 dva-glass-card bg-[#0b0d12]/75 md:bg-black/45 md:backdrop-blur-md h-full">
                 <div className="font-heading font-black text-3xl sm:text-4xl text-red-500 tabular-nums"><AnimatedNumber value={270} suffix="+" /></div>
                 <div className="text-xs font-bold text-slate-300 mt-1 uppercase tracking-wide">Matches / Year</div>
                 <div className="text-[11px] text-slate-500 mt-0.5">League &amp; Tournament Play</div>
@@ -606,7 +606,7 @@ export const HomePage: React.FC = () => {
           
           {/* TEAM 1: SENIOR SQUAD */}
           <Reveal delay={0} className="h-full">
-          <div className="dva-glass-card h-full border-red-500/25 p-6 sm:p-7 shadow-2xl flex flex-col justify-between hover:border-red-500/70 relative group">
+          <div className="dva-glass-card bg-[#0b0d12]/75 md:bg-black/45 md:backdrop-blur-md h-full border-red-500/25 p-6 sm:p-7 shadow-2xl flex flex-col justify-between hover:border-red-500/70 relative group">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-red-950 text-red-300 border border-red-700">
@@ -669,7 +669,7 @@ export const HomePage: React.FC = () => {
 
           {/* TEAM 2: JUNIOR SQUAD */}
           <Reveal delay={70} className="h-full">
-          <div className="dva-glass-card h-full border-blue-500/25 p-6 sm:p-7 shadow-2xl flex flex-col justify-between hover:border-blue-500/70 relative group">
+          <div className="dva-glass-card bg-[#0b0d12]/75 md:bg-black/45 md:backdrop-blur-md h-full border-blue-500/25 p-6 sm:p-7 shadow-2xl flex flex-col justify-between hover:border-blue-500/70 relative group">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-950 text-blue-300 border border-blue-700">
@@ -732,7 +732,7 @@ export const HomePage: React.FC = () => {
 
           {/* TEAM 3: YOUTH SQUAD */}
           <Reveal delay={140} className="h-full">
-          <div className="dva-glass-card h-full border-emerald-500/25 p-6 sm:p-7 shadow-2xl flex flex-col justify-between hover:border-emerald-500/70 relative group">
+          <div className="dva-glass-card bg-[#0b0d12]/75 md:bg-black/45 md:backdrop-blur-md h-full border-emerald-500/25 p-6 sm:p-7 shadow-2xl flex flex-col justify-between hover:border-emerald-500/70 relative group">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-950 text-emerald-300 border border-emerald-700">
@@ -913,7 +913,7 @@ export const HomePage: React.FC = () => {
                 <Reveal>
                 <div
                   onMouseMove={onSpotlightMove}
-                  className="dva-spotlight group w-full flex flex-col md:flex-row overflow-hidden rounded-2xl bg-white/[0.03] backdrop-blur-md border border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.32)] hover:-translate-y-1 transition-transform duration-300"
+                  className="dva-spotlight group w-full flex flex-col md:flex-row overflow-hidden rounded-2xl bg-[#0b0d12]/75 md:bg-black/45 md:backdrop-blur-md border border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.32)] hover:-translate-y-1 transition-transform duration-300"
                 >
                   <div className="relative md:w-[42%] shrink-0 h-48 md:h-auto md:min-h-[240px] overflow-hidden bg-slate-900">
                     <img src={optimizeCloudinaryUrl(court.imageUrl, 'card')} alt={court.name} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out" />
@@ -962,7 +962,7 @@ export const HomePage: React.FC = () => {
                 <Reveal key={court.id} delay={idx * 70} className="h-full">
                 <div
                   onMouseMove={onSpotlightMove}
-                  className="dva-spotlight group h-full bg-white/[0.03] backdrop-blur-md border border-white/[0.08] rounded-2xl overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.32)] flex flex-col justify-between hover:-translate-y-1 transition-transform duration-300"
+                  className="dva-spotlight group h-full bg-[#0b0d12]/75 md:bg-black/45 md:backdrop-blur-md border border-white/[0.08] rounded-2xl overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.32)] flex flex-col justify-between hover:-translate-y-1 transition-transform duration-300"
                 >
                   <div>
                     <div className="relative h-44 w-full overflow-hidden bg-slate-900">
@@ -1083,7 +1083,7 @@ export const HomePage: React.FC = () => {
             latestNews.map((news, idx) => (
               <Reveal key={news.id} delay={idx * 70} className="h-full">
               <article
-                className="dva-glass-card h-full p-6 flex flex-col justify-between shadow-xl space-y-4"
+                className="dva-glass-card bg-[#0b0d12]/75 md:bg-black/45 md:backdrop-blur-md h-full p-6 flex flex-col justify-between shadow-xl space-y-4"
               >
                 <div className="space-y-3">
                   <span className="px-2.5 py-0.5 rounded text-[10px] font-black uppercase bg-red-950 text-red-400 border border-red-800">

@@ -11,6 +11,7 @@ const HUB_ROLES = new Set(['SUPERADMIN', 'ADMIN', 'CAPTAIN', 'COACH', 'STAFF']);
 const getPostLoginPath = (role?: string) => (HUB_ROLES.has(role || '') ? '/admin/dashboard' : '/');
 
 const AuthModal = lazy(() => import('./components/auth/AuthModal').then((m) => ({ default: m.AuthModal })));
+const HomeWaveBackground = lazy(() => import('./components/HomeWaveBackground'));
 const WaterRippleReveal = lazy(() =>
   import('./components/WaterRippleReveal').then((m) => ({ default: m.WaterRippleReveal }))
 );
@@ -176,9 +177,20 @@ class GlobalRouteErrorBoundary extends Component<
   }
 }
 
+const AUTH_WAVE_ROUTES = new Set(['/login', '/register']);
+const isHomeWaveRoute = (p: string) =>
+  p === '/' || p.startsWith('/tournaments') || p.startsWith('/players');
+
 const PublicAmbientBackdrop: React.FC = () => {
   const { pathname } = useLocation();
-  if (isDashboardPath(pathname)) return null;
+  if (isDashboardPath(pathname) || AUTH_WAVE_ROUTES.has(pathname)) return null;
+  if (isHomeWaveRoute(pathname)) {
+    return (
+      <Suspense fallback={null}>
+        <HomeWaveBackground />
+      </Suspense>
+    );
+  }
   return (
     <div
       className="fixed inset-0 -z-10 pointer-events-none bg-[#07090F]"

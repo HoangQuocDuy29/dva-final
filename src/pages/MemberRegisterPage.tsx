@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   User,
@@ -23,6 +23,8 @@ import { XmasButtonSnowRim, XmasCardSnowCap, XmasFrostCorners, XmasMerryTag, Xma
 import { TermsConsentCheckbox } from '../components/TermsConsentCheckbox';
 import { CheckoutStepper, CheckoutReconcileNote } from '../components/CheckoutStepper';
 import { getInitialLang, parseSupportedLang, setAppLanguage } from '../lib/i18n';
+
+const AuthSilkWaveBackground = lazy(() => import('../components/AuthSilkWaveBackground'));
 
 type PageLang = 'vi' | 'en';
 
@@ -1048,9 +1050,9 @@ export const MemberRegisterPage: React.FC = () => {
   };
 
   const glassInput = (hasError?: boolean, paddingClass = 'px-3.5') =>
-    `dva-glass-input w-full min-w-0 py-2.5 sm:py-3 ${paddingClass} text-base sm:text-sm placeholder:text-sm ${
+    `dva-glass-input bg-[#14171f]/90 border-white/12 hover:bg-[#191d28]/95 focus:bg-[#191d28] w-full min-w-0 py-2.5 sm:py-3 ${paddingClass} text-base sm:text-sm placeholder:text-sm ${
       isXmas && !hasError
-        ? '!border-amber-200/[0.15] shadow-[inset_0_1px_0_rgba(254,243,199,0.12),inset_0_2px_4px_rgba(0,0,0,0.35)] hover:!border-amber-300/30 hover:!bg-amber-500/[0.04] focus:!border-amber-400/70 focus:!bg-amber-500/[0.06] focus:!ring-amber-400/15'
+        ? '!border-amber-200/[0.15] shadow-[inset_0_1px_0_rgba(254,243,199,0.12),inset_0_2px_4px_rgba(0,0,0,0.35)] hover:!border-amber-300/30 hover:!bg-[#191d28] focus:!border-amber-400/70 focus:!bg-[#191d28] focus:!ring-amber-400/15'
         : ''
     } ${
       hasError ? '!border-red-500/80 focus:!border-red-500 focus:!ring-red-500/15' : ''
@@ -1092,6 +1094,9 @@ export const MemberRegisterPage: React.FC = () => {
 
   return (
     <div className="min-h-screen text-white py-8 sm:py-12">
+      <Suspense fallback={null}>
+        <AuthSilkWaveBackground />
+      </Suspense>
       {/* Floating Validation Alert Toast (always visible on mobile after auto-scroll) */}
       {validationToast && (
         <div
@@ -1378,8 +1383,8 @@ export const MemberRegisterPage: React.FC = () => {
             onSubmit={handleSubmit}
             noValidate
             data-register-card="true"
-            className={`dva-glass-panel relative overflow-hidden rounded-3xl p-4 sm:p-8 ${
-              isXmas ? 'border-slate-200/25 shadow-[0_0_28px_rgba(186,230,253,0.12)]' : ''
+            className={`relative overflow-hidden rounded-3xl bg-[#0b0d12]/90 md:backdrop-blur-xl border p-4 sm:p-8 ${
+              isXmas ? 'border-slate-200/25 shadow-[0_0_28px_rgba(186,230,253,0.12)]' : 'border-white/12 shadow-2xl'
             }`}
           >
           {isXmas && <XmasFrostCorners />}
@@ -1492,8 +1497,8 @@ export const MemberRegisterPage: React.FC = () => {
                               ? 'border-amber-400/60 bg-gradient-to-r from-rose-900/50 via-red-800/40 to-amber-600/25 text-amber-50 shadow-[inset_0_1px_0_rgba(254,243,199,0.22),0_0_20px_rgba(245,158,11,0.22)]'
                               : 'border-orange-500/60 bg-orange-500/15 text-white shadow-[0_0_20px_rgba(249,115,22,0.2)]'
                             : isXmas
-                              ? 'bg-white/[0.035] border-amber-200/[0.14] text-slate-300 hover:bg-amber-500/[0.06] hover:border-amber-300/30 hover:text-amber-50'
-                              : 'bg-white/[0.035] border-white/10 text-slate-300 hover:bg-white/[0.07] hover:border-white/20 hover:text-white'
+                              ? 'bg-[#14171f]/90 border-amber-200/[0.14] text-slate-300 hover:bg-[#191d28] hover:border-amber-300/30 hover:text-amber-50'
+                              : 'bg-[#14171f]/90 border-white/12 text-slate-300 hover:bg-[#191d28] hover:border-white/25 hover:text-white'
                         }`}
                       >
                         <span className={`font-extrabold tracking-wide ${isSelected ? (isXmas ? 'text-amber-300' : 'text-orange-300') : 'text-slate-400'}`}>
@@ -1652,8 +1657,8 @@ export const MemberRegisterPage: React.FC = () => {
                             isSelected
                               ? 'border-orange-500/60 bg-orange-500/15 text-white shadow-[0_0_20px_rgba(249,115,22,0.2)]'
                               : fieldErrors.gender
-                                ? 'bg-white/[0.035] border-red-500/70 text-slate-300 hover:bg-white/[0.07] hover:text-white'
-                                : 'bg-white/[0.035] border-white/10 text-slate-300 hover:bg-white/[0.07] hover:border-white/20 hover:text-white'
+                                ? 'bg-[#14171f]/90 border-red-500/70 text-slate-300 hover:bg-[#191d28] hover:text-white'
+                                : 'bg-[#14171f]/90 border-white/12 text-slate-300 hover:bg-[#191d28] hover:border-white/25 hover:text-white'
                           }`}
                         >
                           <span
@@ -1875,8 +1880,8 @@ export const MemberRegisterPage: React.FC = () => {
                             ? '!border-amber-400/65 !bg-gradient-to-br from-rose-900/45 via-red-800/35 to-amber-500/25 text-amber-50 shadow-[inset_0_1px_0_rgba(254,243,199,0.2),0_8px_22px_rgba(217,119,6,0.22)]'
                             : '!border-orange-500/70 !bg-gradient-to-br from-orange-500/20 to-rose-600/20 text-white shadow-lg shadow-orange-950/30'
                           : isXmas
-                            ? '!border-amber-200/[0.14] hover:!border-amber-300/30 hover:!bg-amber-500/[0.06] text-slate-300 hover:text-amber-50'
-                            : 'hover:!bg-white/10 text-slate-300 hover:text-white'
+                            ? '!bg-[#14171f]/90 !border-amber-200/[0.14] hover:!border-amber-300/30 hover:!bg-[#191d28] text-slate-300 hover:text-amber-50'
+                            : '!bg-[#14171f]/90 !border-white/12 hover:!bg-[#191d28] text-slate-300 hover:text-white'
                       }`}
                     >
                       <div className="font-bold text-xs sm:text-sm">{item.label}</div>

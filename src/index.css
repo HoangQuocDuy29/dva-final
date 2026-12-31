@@ -307,7 +307,8 @@ input:-webkit-autofill:active {
     backdrop-filter: none !important;
     background-color: rgba(11, 13, 18, 0.96);
   }
-  [class*="backdrop-blur"] {
+  [class*="backdrop-blur-2xl"],
+  [class*="backdrop-blur-3xl"] {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }

@@ -3,7 +3,6 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   Search,
   User,
-  ArrowRight,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -110,7 +109,7 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
     };
   }, [openDropdown]);
 
-  const isAdmin = currentUser.role === 'ADMIN' || currentUser.role === 'SUPERADMIN';
+  void currentUser;
 
   // Load players with SWR cache hydration + background revalidation when stale
   const fetchPlayers = useCallback(async (forceRefresh = false, showSpinner = false) => {
@@ -242,36 +241,116 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
   );
 
   return (
-    <div className="min-h-screen bg-[#0B0F19] text-white py-12">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+    <div className="min-h-screen bg-transparent text-white py-6 md:py-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5 md:space-y-10">
         
         {/* Header */}
-        <div className="text-center space-y-3">
+        <div className="text-center space-y-2.5 md:space-y-3">
           <span className="text-xs font-bold text-red-500 uppercase tracking-widest bg-red-950/60 border border-red-800 px-3 py-1 rounded-full">
             DVA Official Team Rosters
           </span>
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white font-heading">
+          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white font-heading">
             Official Athlete Roster & Squad Lineups
           </h1>
           <p className="text-xs sm:text-sm text-slate-400 max-w-2xl mx-auto leading-relaxed">
             Select a competitive division to explore athlete profiles, physical reach statistics, and specialist volleyball positions.
           </p>
-
-          {isAdmin && (
-            <div className="pt-2">
-              <Link
-                to="/admin/dashboard"
-                className="inline-flex items-center gap-1.5 px-3 py-1 bg-red-950/80 border border-red-800 text-red-300 text-xs rounded-xl hover:bg-red-900 transition-colors"
-              >
-                <span>Logged in as Admin · Open Admin Athlete Management Portal</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          )}
         </div>
 
-        {/* 3 BIG LEVEL BUTTONS (Required: Displayed prominently ABOVE the position buttons) */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+        {/* Mobile Segmented Tabs (< md) with 60fps Sliding Pill Indicator */}
+        {(() => {
+          const activeSquadIndex = resolvedLevel === 'JUNIOR' ? 0 : resolvedLevel === 'SENIOR' ? 1 : 2;
+          const slidingPillTheme =
+            resolvedLevel === 'JUNIOR'
+              ? 'bg-cyan-500/15 border-cyan-400/75 shadow-[0_0_14px_rgba(34,211,238,0.28)]'
+              : resolvedLevel === 'SENIOR'
+                ? 'bg-red-500/15 border-red-500/80 shadow-[0_0_14px_rgba(239,68,68,0.28)]'
+                : 'bg-orange-500/15 border-orange-400/75 shadow-[0_0_14px_rgba(249,115,22,0.28)]';
+          return (
+        <div className="md:hidden space-y-2">
+          <div
+            role="tablist"
+            aria-label="Squad divisions"
+            className="relative grid grid-cols-3 bg-[#0b0d12]/80 backdrop-blur-md border border-white/12 rounded-full p-1"
+          >
+            {/* Single GPU Sliding Active Pill */}
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute top-1 bottom-1 left-1 z-0 w-[calc((100%-0.5rem)/3)] rounded-full border transition-[transform,background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none will-change-transform ${slidingPillTheme}`}
+              style={{ transform: `translateX(${activeSquadIndex * 100}%)` }}
+            />
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={resolvedLevel === 'JUNIOR'}
+              onClick={() => handleSelectLevel('JUNIOR')}
+              className={`relative z-10 flex items-center justify-center gap-1.5 py-2 px-2 rounded-full text-xs font-bold transition-colors duration-200 cursor-pointer ${
+                resolvedLevel === 'JUNIOR' ? 'text-white' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <span>Junior</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full font-mono text-[10px] font-black leading-none transition-colors duration-200 ${
+                  resolvedLevel === 'JUNIOR' ? 'bg-cyan-400 text-black' : 'bg-white/10 text-slate-300'
+                }`}
+              >
+                {loading ? '…' : juniorPlayers.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={resolvedLevel === 'SENIOR'}
+              onClick={() => handleSelectLevel('SENIOR')}
+              className={`relative z-10 flex items-center justify-center gap-1.5 py-2 px-2 rounded-full text-xs font-bold transition-colors duration-200 cursor-pointer ${
+                resolvedLevel === 'SENIOR' ? 'text-white' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <span>Senior</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full font-mono text-[10px] font-black leading-none transition-colors duration-200 ${
+                  resolvedLevel === 'SENIOR' ? 'bg-red-500 text-white' : 'bg-white/10 text-slate-300'
+                }`}
+              >
+                {loading ? '…' : seniorPlayers.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={resolvedLevel === 'YOUTH'}
+              onClick={() => handleSelectLevel('YOUTH')}
+              className={`relative z-10 flex items-center justify-center gap-1.5 py-2 px-2 rounded-full text-xs font-bold transition-colors duration-200 cursor-pointer ${
+                resolvedLevel === 'YOUTH' ? 'text-white' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <span>Youth</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full font-mono text-[10px] font-black leading-none transition-colors duration-200 ${
+                  resolvedLevel === 'YOUTH' ? 'bg-orange-400 text-black' : 'bg-white/10 text-slate-300'
+                }`}
+              >
+                {loading ? '…' : youthPlayers.length}
+              </span>
+            </button>
+          </div>
+
+          <p className="text-[11px] text-slate-400 text-center truncate px-1">
+            {resolvedLevel === 'JUNIOR'
+              ? 'Intermediate athletes mastering passing, arm-swing & 5-1 / 6-2 rotations.'
+              : resolvedLevel === 'SENIOR'
+                ? 'Veteran players with 3+ years tournament experience & high-IQ play.'
+                : 'Youth athletes building motor coordination, agility & sportsmanship.'}
+          </p>
+        </div>
+          );
+        })()}
+
+        {/* Desktop 3 BIG LEVEL BUTTONS (md and up) */}
+        <div className="hidden md:grid md:grid-cols-3 gap-4 sm:gap-6">
           
           {/* Level 1: Junior (Default) */}
           <button
@@ -280,7 +359,7 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
             className={`p-5 sm:p-6 rounded-3xl text-left transition-all duration-300 cursor-pointer relative overflow-hidden flex flex-col justify-between border-2 ${
               resolvedLevel === 'JUNIOR'
                 ? 'bg-gradient-to-br from-blue-950/80 via-[#131d33] to-[#0E1524] border-cyan-400 shadow-2xl shadow-cyan-950/60 ring-2 ring-cyan-500/30 scale-[1.02]'
-                : 'dva-glass-card'
+                : 'bg-[#0b0d12]/78 backdrop-blur-md border-white/12 hover:bg-[#12161f]/88 hover:border-white/20'
             }`}
           >
             <div className="flex items-start justify-between gap-2">
@@ -288,7 +367,7 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
                 <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
                   resolvedLevel === 'JUNIOR'
                     ? 'bg-cyan-950 text-cyan-300 border-cyan-700'
-                    : 'bg-slate-800 text-slate-400 border-slate-700'
+                    : 'bg-[#12161f]/85 text-zinc-200 border-white/10'
                 }`}>
                   Intermediate Tier
                 </span>
@@ -296,8 +375,8 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
                   Junior Squad
                 </h3>
               </div>
-              <span className={`px-2.5 py-1 rounded-xl font-mono font-bold text-xs ${
-                resolvedLevel === 'JUNIOR' ? 'bg-cyan-500 text-black' : 'bg-slate-800 text-slate-300'
+              <span className={`px-2.5 py-1 rounded-xl font-mono font-bold text-xs border ${
+                resolvedLevel === 'JUNIOR' ? 'bg-cyan-500 text-black border-cyan-400' : 'bg-[#12161f]/85 text-zinc-200 border-white/10'
               }`}>
                 {loading ? '...' : `${juniorPlayers.length} Athletes`}
               </span>
@@ -322,7 +401,7 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
             className={`p-5 sm:p-6 rounded-3xl text-left transition-all duration-300 cursor-pointer relative overflow-hidden flex flex-col justify-between border-2 ${
               resolvedLevel === 'SENIOR'
                 ? 'bg-gradient-to-br from-red-950/80 via-[#26151b] to-[#0E1524] border-red-500 shadow-2xl shadow-red-950/60 ring-2 ring-red-500/30 scale-[1.02]'
-                : 'dva-glass-card'
+                : 'bg-[#0b0d12]/78 backdrop-blur-md border-white/12 hover:bg-[#12161f]/88 hover:border-white/20'
             }`}
           >
             <div className="flex items-start justify-between gap-2">
@@ -330,7 +409,7 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
                 <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
                   resolvedLevel === 'SENIOR'
                     ? 'bg-red-950 text-red-300 border-red-700'
-                    : 'bg-slate-800 text-slate-400 border-slate-700'
+                    : 'bg-[#12161f]/85 text-zinc-200 border-white/10'
                 }`}>
                   Championship Core
                 </span>
@@ -338,8 +417,8 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
                   Senior Squad
                 </h3>
               </div>
-              <span className={`px-2.5 py-1 rounded-xl font-mono font-bold text-xs ${
-                resolvedLevel === 'SENIOR' ? 'bg-red-500 text-white' : 'bg-slate-800 text-slate-300'
+              <span className={`px-2.5 py-1 rounded-xl font-mono font-bold text-xs border ${
+                resolvedLevel === 'SENIOR' ? 'bg-red-500 text-white border-red-400' : 'bg-[#12161f]/85 text-zinc-200 border-white/10'
               }`}>
                 {loading ? '...' : `${seniorPlayers.length} Athletes`}
               </span>
@@ -364,7 +443,7 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
             className={`p-5 sm:p-6 rounded-3xl text-left transition-all duration-300 cursor-pointer relative overflow-hidden flex flex-col justify-between border-2 ${
               resolvedLevel === 'YOUTH'
                 ? 'bg-gradient-to-br from-emerald-950/80 via-[#13241e] to-[#0E1524] border-emerald-400 shadow-2xl shadow-emerald-950/60 ring-2 ring-emerald-500/30 scale-[1.02]'
-                : 'dva-glass-card'
+                : 'bg-[#0b0d12]/78 backdrop-blur-md border-white/12 hover:bg-[#12161f]/88 hover:border-white/20'
             }`}
           >
             <div className="flex items-start justify-between gap-2">
@@ -372,7 +451,7 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
                 <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
                   resolvedLevel === 'YOUTH'
                     ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
-                    : 'bg-slate-800 text-slate-400 border-slate-700'
+                    : 'bg-[#12161f]/85 text-zinc-200 border-white/10'
                 }`}>
                   Youth
                 </span>
@@ -380,8 +459,8 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
                   Youth
                 </h3>
               </div>
-              <span className={`px-2.5 py-1 rounded-xl font-mono font-bold text-xs ${
-                resolvedLevel === 'YOUTH' ? 'bg-emerald-400 text-black' : 'bg-slate-800 text-slate-300'
+              <span className={`px-2.5 py-1 rounded-xl font-mono font-bold text-xs border ${
+                resolvedLevel === 'YOUTH' ? 'bg-emerald-400 text-black border-emerald-300' : 'bg-[#12161f]/85 text-zinc-200 border-white/10'
               }`}>
                 {loading ? '...' : `${youthPlayers.length} Athletes`}
               </span>
@@ -402,7 +481,7 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
         </div>
 
         {/* SEARCH BAR & GLASS DROPDOWN FILTERS */}
-        <div className="relative z-30 dva-glass-panel p-4 sm:p-5 rounded-3xl space-y-3.5">
+        <div className="relative z-30 bg-[#0b0d12]/78 backdrop-blur-md md:backdrop-blur-xl border border-white/12 shadow-[0_16px_44px_rgba(0,0,0,0.45)] p-4 sm:p-5 rounded-3xl space-y-3.5">
           {/* Row 1: Glass Search Input & View Mode Toggle */}
           <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
             {/* Live Search Bar */}
@@ -413,7 +492,7 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search athlete name, jersey #, position, hometown..."
-                className="dva-glass-input w-full h-[46px] pl-11 pr-9 text-[16px] sm:text-xs"
+                className="dva-glass-input bg-[#12161f]/88 border-white/10 hover:bg-[#171c28] focus:bg-[#171c28] w-full h-[46px] pl-11 pr-9 text-[16px] sm:text-xs"
               />
               {search && (
                 <button
@@ -428,7 +507,7 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
             </div>
 
             {/* View Mode Toggle */}
-            <div className="w-full md:w-auto grid grid-cols-2 md:flex items-center gap-1 p-1 bg-white/[0.035] rounded-2xl border border-white/10 text-xs shrink-0">
+            <div className="w-full md:w-auto grid grid-cols-2 md:flex items-center gap-1 p-1 bg-[#12161f]/88 rounded-2xl border border-white/10 text-xs shrink-0">
               <button
                 type="button"
                 onClick={() => setViewMode('SINGLE_TAB')}
@@ -468,7 +547,7 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
                 className={`inline-flex items-center gap-2 px-3.5 h-[38px] rounded-full text-xs font-bold border transition-all cursor-pointer whitespace-nowrap ${
                   selectedPosition !== 'ALL' || openDropdown === 'position'
                     ? 'bg-orange-500/15 border-orange-500/50 text-orange-200 shadow-[0_0_20px_rgba(249,115,22,0.18)]'
-                    : 'dva-glass-pill text-slate-200 hover:text-white hover:bg-white/10'
+                    : 'bg-[#12161f]/88 border-white/10 text-zinc-200 hover:text-white hover:bg-[#171c28] hover:border-white/20'
                 }`}
               >
                 <span>
@@ -526,7 +605,7 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
                 className={`inline-flex items-center gap-2 px-3.5 h-[38px] rounded-full text-xs font-bold border transition-all cursor-pointer whitespace-nowrap ${
                   selectedGender !== 'ALL' || openDropdown === 'gender'
                     ? 'bg-orange-500/15 border-orange-500/50 text-orange-200 shadow-[0_0_20px_rgba(249,115,22,0.18)]'
-                    : 'dva-glass-pill text-slate-200 hover:text-white hover:bg-white/10'
+                    : 'bg-[#12161f]/88 border-white/10 text-zinc-200 hover:text-white hover:bg-[#171c28] hover:border-white/20'
                 }`}
               >
                 <span>
@@ -596,7 +675,7 @@ export const PlayersPage: React.FC<PlayersPageProps> = ({ currentUser }) => {
                 className={`inline-flex items-center gap-2 px-3.5 h-[38px] rounded-full text-xs font-bold border transition-all cursor-pointer whitespace-nowrap ${
                   selectedRank !== 'ALL' || openDropdown === 'rank'
                     ? 'bg-orange-500/15 border-orange-500/50 text-orange-200 shadow-[0_0_20px_rgba(249,115,22,0.18)]'
-                    : 'dva-glass-pill text-slate-200 hover:text-white hover:bg-white/10'
+                    : 'bg-[#12161f]/88 border-white/10 text-zinc-200 hover:text-white hover:bg-[#171c28] hover:border-white/20'
                 }`}
               >
                 <span>

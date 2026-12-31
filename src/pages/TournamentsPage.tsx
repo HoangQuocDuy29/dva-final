@@ -170,7 +170,7 @@ const TournamentsPageContent: React.FC = () => {
 
   if (loading && tournaments.length === 0) {
     return (
-      <div className="min-h-screen bg-[#0B0F19] text-white py-14 px-4 sm:px-6 lg:px-8">
+      <div className="min-h-screen bg-transparent text-white py-14 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto space-y-6">
           <div className="dva-skeleton h-10 w-72 max-w-full rounded-2xl" />
           <div className="dva-skeleton h-64 w-full rounded-3xl p-6 flex flex-col justify-between">
@@ -213,7 +213,7 @@ const TournamentsPageContent: React.FC = () => {
 
   if (!activeTournament) {
     return (
-      <div className="min-h-screen bg-[#0B0F19] text-white py-24 px-4 flex flex-col items-center justify-center text-center space-y-4">
+      <div className="min-h-screen bg-transparent text-white py-24 px-4 flex flex-col items-center justify-center text-center space-y-4">
         <div className="w-16 h-16 rounded-2xl bg-[#111827] border border-[#1E293B] flex items-center justify-center text-[#F97316]">
           <Trophy className="w-8 h-8" />
         </div>
@@ -281,10 +281,10 @@ const TournamentsPageContent: React.FC = () => {
   const visibleNavTabs = navTabs.filter((tab) => !tab.hidden);
 
   return (
-    <div className="min-h-screen bg-[#0B0F19] text-white py-4 sm:py-12 overflow-x-clip">
+    <div className="min-h-screen bg-transparent text-white py-4 sm:py-12 overflow-x-clip">
       <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 space-y-4 sm:space-y-6">
         {/* Persistent Header & Smart Tournament Switcher */}
-        <div className="relative z-30 rounded-2xl sm:rounded-3xl bg-white/[0.03] backdrop-blur-md border border-white/10 p-3.5 sm:p-6 space-y-3 sm:space-y-4 overflow-visible">
+        <div className="relative z-30 rounded-2xl sm:rounded-3xl bg-[#0b0d12]/75 md:bg-black/45 md:backdrop-blur-md border border-white/10 p-3.5 sm:p-6 space-y-3 sm:space-y-4 overflow-visible">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 w-full min-w-0">
             <div className="flex items-start justify-between gap-2 w-full lg:w-auto min-w-0">
               <div className="space-y-0.5 sm:space-y-1 min-w-0">

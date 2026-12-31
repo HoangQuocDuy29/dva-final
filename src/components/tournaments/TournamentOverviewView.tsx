@@ -276,9 +276,9 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
     <div className="space-y-8">
       {/* 1. HERO OVERVIEW CARD */}
       <Reveal>
-      <section onMouseMove={onSpotlightMove} className="dva-spotlight group relative overflow-hidden dva-glass-panel rounded-3xl shadow-2xl hover:-translate-y-1 transition-transform duration-300">
+      <section onMouseMove={onSpotlightMove} className="dva-spotlight group relative overflow-hidden bg-[#0b0d12]/78 backdrop-blur-md md:backdrop-blur-xl border border-white/12 rounded-3xl shadow-2xl hover:-translate-y-1 transition-transform duration-300">
         {bannerSrc && (
-          <div className="relative aspect-[21/9] max-h-[340px] w-full overflow-hidden bg-[#0B0F19]">
+          <div className="relative aspect-[21/9] max-h-[340px] w-full overflow-hidden bg-[#0b0d12]">
             <img
               src={bannerSrc}
               srcSet={bannerSrcSet}
@@ -288,7 +288,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
               className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out"
               referrerPolicy="no-referrer"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#111827] via-[#111827]/45 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0b0d12] via-[#0b0d12]/55 to-transparent" />
           </div>
         )}
 
@@ -330,9 +330,9 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
               )}
             </div>
 
-            {/* Countdown Box (when UPCOMING — single-layer GPU, no nested blur inside dva-glass-panel) */}
+            {/* Countdown Box (when UPCOMING — single-layer GPU, no nested blur inside hero card) */}
             {countdown && (
-              <div className="p-4 rounded-2xl bg-white/[0.06] border border-white/10 space-y-1.5 shrink-0">
+              <div className="p-4 rounded-2xl bg-[#12161f]/88 border border-white/10 space-y-1.5 shrink-0">
                 <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-[#F97316]" />
                   {tr('Đếm ngược khai mạc', 'Kick-off Countdown')}
@@ -344,11 +344,11 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
                     { v: countdown.minutes, u: 'M' },
                     { v: countdown.seconds, u: 'S' },
                   ].map((item) => (
-                    <div key={item.u} className="text-center px-2.5 py-1.5 rounded-xl bg-white/[0.05] border border-white/10">
+                    <div key={item.u} className="text-center px-2.5 py-1.5 rounded-xl bg-[#12161f]/90 border border-white/12">
                       <div className="text-lg font-black text-white tabular-nums">
                         {String(item.v).padStart(2, '0')}
                       </div>
-                      <div className="text-[9px] text-slate-500 font-bold">{item.u}</div>
+                      <div className="text-[9px] text-slate-400 font-bold">{item.u}</div>
                     </div>
                   ))}
                 </div>
@@ -425,7 +425,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
 
       {/* 2. CAPTAIN REGISTRATION & PROGRESS CARD (HOSTED + UPCOMING) */}
       {isHosted && tournament.status === 'UPCOMING' && (
-        <section className="dva-glass-panel rounded-3xl p-6 space-y-5">
+        <section className="rounded-3xl bg-[#0b0d12]/78 backdrop-blur-md md:backdrop-blur-xl border border-white/12 shadow-[0_16px_44px_rgba(0,0,0,0.45)] p-6 space-y-5">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1">
               <h3 className="font-heading font-black text-lg text-white flex items-center gap-2">
@@ -477,12 +477,12 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
 
           {(deadlineLabel || registrationState !== 'OPEN') && (
             <div
-              className={`rounded-2xl border p-3 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 ${
+              className={`rounded-2xl border p-3 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-[#12161f]/88 ${
                 registrationState === 'OPEN'
-                  ? 'bg-[#F97316]/[0.06] border-[#F97316]/25'
+                  ? 'border-[#F97316]/30'
                   : registrationState === 'FULL'
-                  ? 'bg-emerald-500/[0.06] border-emerald-500/25'
-                  : 'bg-rose-500/[0.06] border-rose-500/25'
+                  ? 'border-emerald-500/30'
+                  : 'border-rose-500/30'
               }`}
             >
               <div className="flex items-start gap-2.5 min-w-0">
@@ -532,7 +532,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
                   ].map((unit) => (
                     <div
                       key={unit.label}
-                      className="min-w-[3.25rem] px-2 py-1.5 rounded-xl bg-black/30 border border-white/10 text-center"
+                      className="min-w-[3.25rem] px-2 py-1.5 rounded-xl bg-[#12161f]/90 border border-white/12 text-center"
                     >
                       <span className="block font-mono font-black text-base sm:text-lg text-white tabular-nums leading-none">
                         {String(unit.value).padStart(2, '0')}
@@ -548,7 +548,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-white/10">
-            <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-2 sm:col-span-2">
+            <div className="p-4 rounded-2xl bg-[#12161f]/88 border border-white/10 space-y-2 sm:col-span-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-bold text-slate-300">{t('registration.confirmedProgress')}</span>
                 <span className="font-mono font-black text-emerald-400">
@@ -568,7 +568,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
               )}
             </div>
 
-            <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 flex flex-col justify-center">
+            <div className="p-4 rounded-2xl bg-[#12161f]/88 border border-white/10 flex flex-col justify-center">
               <span className="text-[11px] text-slate-400 font-semibold">{t('registration.entryFee')}</span>
               <span className="font-mono font-black text-xl text-[#FACC15] mt-0.5 whitespace-nowrap">
                 {Math.max(0, Number(tournament.entryFeePerTeam) || 0) > 0
@@ -578,7 +578,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-white/[0.03] border border-white/10 rounded-xl p-3 sm:p-4 text-xs sm:text-[13px] text-slate-300 leading-relaxed space-y-2.5">
+          <div className="bg-[#12161f]/88 border border-white/10 rounded-xl p-3 sm:p-4 text-xs sm:text-[13px] text-slate-300 leading-relaxed space-y-2.5">
             <div className="flex items-center gap-2 font-bold text-white">
               <Info className="w-4 h-4 text-[#F97316] shrink-0" />
               <span>
@@ -839,27 +839,27 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
           const rank = rankRaw.toUpperCase();
           if (rank.includes('1') || rank.includes('CHAMP')) {
             return {
-              border: 'border-[#FACC15]/40 bg-gradient-to-br from-[#FACC15]/10 via-[#111827] to-[#111827]',
+              border: 'border-[#FACC15]/40 bg-[#0b0d12]/78 backdrop-blur-md',
               badge: 'bg-[#FACC15]/15 border-[#FACC15]/40 text-[#FACC15]',
               icon: <Trophy className="w-4 h-4 text-[#FACC15]" />,
             };
           }
           if (rank.includes('2') || rank.includes('RUN')) {
             return {
-              border: 'border-slate-400/35 bg-gradient-to-br from-slate-400/10 via-[#111827] to-[#111827]',
+              border: 'border-slate-400/35 bg-[#0b0d12]/78 backdrop-blur-md',
               badge: 'bg-slate-400/15 border-slate-400/35 text-slate-200',
               icon: <Medal className="w-4 h-4 text-slate-200" />,
             };
           }
           if (rank.includes('3') || rank.includes('BRONZE')) {
             return {
-              border: 'border-amber-600/40 bg-gradient-to-br from-amber-600/10 via-[#111827] to-[#111827]',
+              border: 'border-amber-600/40 bg-[#0b0d12]/78 backdrop-blur-md',
               badge: 'bg-amber-600/15 border-amber-500/40 text-amber-300',
               icon: <Medal className="w-4 h-4 text-amber-400" />,
             };
           }
           return {
-            border: 'border-[#38BDF8]/30 bg-gradient-to-br from-[#38BDF8]/8 via-[#111827] to-[#111827]',
+            border: 'border-[#38BDF8]/35 bg-[#0b0d12]/78 backdrop-blur-md',
             badge: 'bg-[#38BDF8]/15 border-[#38BDF8]/35 text-[#38BDF8]',
             icon: <Award className="w-4 h-4 text-[#38BDF8]" />,
           };
@@ -967,7 +967,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
         </div>
 
         {tournament.teams.length === 0 ? (
-          <div className="dva-glass-panel rounded-3xl p-8 text-center text-xs text-slate-500">
+          <div className="rounded-3xl bg-[#0b0d12]/78 backdrop-blur-md border border-white/12 p-8 text-center text-xs text-slate-500">
             {tr(
               'Danh sách các đội chính thức sẽ hiển thị tại đây sau khi được xác nhận.',
               'Confirmed teams will appear here once registrations are verified.'
@@ -985,7 +985,7 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
                   type="button"
                   onMouseMove={onSpotlightMove}
                   onClick={() => onSelectTeam(tm)}
-                  className="dva-spotlight text-left p-3 sm:p-4 dva-glass-card hover:border-[#F97316]/50 hover:-translate-y-1 transition-transform duration-300 flex items-center gap-2.5 sm:gap-3 cursor-pointer group min-w-0 overflow-hidden"
+                  className="dva-spotlight text-left p-3 sm:p-4 rounded-2xl bg-[#0b0d12]/78 backdrop-blur-md border border-white/12 hover:bg-[#12161f]/90 hover:border-[#F97316]/50 hover:-translate-y-1 transition-all duration-300 flex items-center gap-2.5 sm:gap-3 cursor-pointer group min-w-0 overflow-hidden"
                 >
                   <TeamLogoBadge
                     logoUrl={tm.logoUrl}

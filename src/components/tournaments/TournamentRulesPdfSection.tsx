@@ -133,7 +133,7 @@ export const TournamentRulesPdfSection: React.FC<TournamentRulesPdfSectionProps>
 
   return (
     <>
-      <section className="rounded-3xl bg-white/[0.03] border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] p-4 sm:p-6 space-y-3.5">
+      <section className="rounded-3xl bg-[#0b0d12]/78 backdrop-blur-md md:backdrop-blur-xl border border-white/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] p-4 sm:p-6 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="text-[10px] font-black uppercase tracking-widest text-rose-400">
@@ -152,7 +152,7 @@ export const TournamentRulesPdfSection: React.FC<TournamentRulesPdfSectionProps>
           {docs.map((doc) => (
             <div
               key={doc.lang}
-              className="bg-white/[0.04] hover:bg-white/[0.06] border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors"
+              className="bg-[#12161f]/88 hover:bg-[#171c28]/95 border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors"
             >
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <span className="bg-[#4285F4]/12 border border-[#4285F4]/25 rounded-lg w-10 h-10 flex items-center justify-center shrink-0">

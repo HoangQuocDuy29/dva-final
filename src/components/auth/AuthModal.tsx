@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { X, Lock, Mail, Eye, EyeOff, ArrowRight, Loader2, AlertCircle } from 'lucide-react';
 import { User as UserType } from '../../types';
@@ -6,6 +6,8 @@ import { authService } from '../../services/api';
 import { RippleOrigin } from '../WaterRippleReveal';
 import { useSystemStatus } from '../../context/SystemStatusContext';
 import { XmasButtonSnowRim, XmasCardSnowCap, XmasFrostCorners, XmasLogoAntlers, XmasMerryTag, XmasSubmitAntlers } from '../common/SeasonalOverlay';
+
+const AuthSilkWaveBackground = lazy(() => import('../AuthSilkWaveBackground'));
 
 const HUB_ROLES = new Set(['SUPERADMIN', 'ADMIN', 'CAPTAIN', 'COACH', 'STAFF']);
 export const getPostLoginPath = (role?: string) => (HUB_ROLES.has(role || '') ? '/admin/dashboard' : '/');
@@ -103,6 +105,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
         : 'fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 overflow-hidden animate-in fade-in duration-200'}
     >
       {isPage && (
+        <Suspense fallback={null}>
+          <AuthSilkWaveBackground />
+        </Suspense>
+      )}
+      {isPage && (
         <div className="flex flex-col items-center gap-2.5 mb-6">
           <div className="relative mx-auto">
             {isXmas && <XmasLogoAntlers size="lg" />}
@@ -114,25 +121,29 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
         </div>
       )}
       <div className="relative w-full max-w-md">
-        {/* Ambient Brand Glow behind Frosted Glass Card (desktop only) */}
-        <div
-          aria-hidden="true"
-          className="hidden md:block pointer-events-none absolute -top-12 -left-10 w-52 h-52 rounded-full bg-rose-600/25 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="hidden md:block pointer-events-none absolute -bottom-12 -right-10 w-52 h-52 rounded-full bg-orange-500/20 blur-3xl"
-        />
+        {/* Ambient Brand Glow behind Frosted Glass Card (modal mode only; page mode uses WebGL silk arc) */}
+        {!isPage && (
+          <>
+            <div
+              aria-hidden="true"
+              className="hidden md:block pointer-events-none absolute -top-12 -left-10 w-52 h-52 rounded-full bg-rose-600/25 blur-3xl"
+            />
+            <div
+              aria-hidden="true"
+              className="hidden md:block pointer-events-none absolute -bottom-12 -right-10 w-52 h-52 rounded-full bg-orange-500/20 blur-3xl"
+            />
+          </>
+        )}
 
         {isXmas && <XmasCardSnowCap />}
 
         {/* Main Frosted Glass Card */}
         <div
           onAnimationEnd={(e) => { if (e.animationName === 'dva-shake-glow') setShakeKey(0); }}
-          className={`dva-glass-panel relative w-full rounded-3xl bg-white/[0.04] border overflow-hidden text-white max-h-[90vh] flex flex-col ${
+          className={`relative w-full rounded-3xl bg-[#0b0d12]/90 md:backdrop-blur-xl border overflow-hidden text-white max-h-[90vh] flex flex-col ${
             isXmas
               ? 'border-slate-200/25 shadow-[0_0_28px_rgba(186,230,253,0.12)]'
-              : 'border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.65)]'
+              : 'border-white/12 shadow-2xl'
           } ${shakeKey > 0 ? 'animate-dva-shake' : ''}`}
         >
           {isXmas && <XmasFrostCorners />}
@@ -200,16 +211,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
                   Email Address
                 </label>
                 <div
-                  className={`relative group rounded-2xl bg-white/[0.05] border ${
+                  className={`relative group rounded-2xl bg-[#14171f]/90 border ${
                     message
                       ? 'border-rose-500/50'
                       : isXmas
                         ? 'border-amber-200/[0.16] shadow-[inset_0_1px_0_rgba(254,243,199,0.12)]'
-                        : 'border-white/10'
+                        : 'border-white/12'
                   } ${
                     isXmas
-                      ? 'focus-within:border-amber-400/70 focus-within:bg-amber-500/[0.06] focus-within:ring-4 focus-within:ring-amber-400/15'
-                      : 'focus-within:border-orange-500/60 focus-within:bg-white/[0.08]'
+                      ? 'focus-within:border-amber-400/70 focus-within:bg-[#191d28] focus-within:ring-4 focus-within:ring-amber-400/15'
+                      : 'focus-within:border-orange-500/60 focus-within:bg-[#191d28]'
                   } transition-all`}
                 >
                   <Mail className={`w-4 h-4 text-white/40 ${isXmas ? 'group-focus-within:text-amber-300' : 'group-focus-within:text-orange-400'} transition-colors absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none`} />
@@ -232,16 +243,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
                   Password
                 </label>
                 <div
-                  className={`relative group rounded-2xl bg-white/[0.05] border ${
+                  className={`relative group rounded-2xl bg-[#14171f]/90 border ${
                     message
                       ? 'border-rose-500/50'
                       : isXmas
                         ? 'border-amber-200/[0.16] shadow-[inset_0_1px_0_rgba(254,243,199,0.12)]'
-                        : 'border-white/10'
+                        : 'border-white/12'
                   } ${
                     isXmas
-                      ? 'focus-within:border-amber-400/70 focus-within:bg-amber-500/[0.06] focus-within:ring-4 focus-within:ring-amber-400/15'
-                      : 'focus-within:border-orange-500/60 focus-within:bg-white/[0.08]'
+                      ? 'focus-within:border-amber-400/70 focus-within:bg-[#191d28] focus-within:ring-4 focus-within:ring-amber-400/15'
+                      : 'focus-within:border-orange-500/60 focus-within:bg-[#191d28]'
                   } transition-all`}
                 >
                   <Lock className={`w-4 h-4 text-white/40 ${isXmas ? 'group-focus-within:text-amber-300' : 'group-focus-within:text-orange-400'} transition-colors absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none`} />
