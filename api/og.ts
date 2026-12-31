@@ -218,12 +218,13 @@ function renderOgHtml(meta: OgMeta): string {
 
 export default async function handler(req: OgRequest, res: OgResponse) {
   let type = firstQuery(req.query?.type).toLowerCase();
-  let slug = firstQuery(req.query?.slug);
-  let subView = firstQuery(req.query?.subView);
+  let slug = firstQuery(req.query?.slug).split(/[?#]/)[0];
+  let subView = firstQuery(req.query?.subView).split(/[?#]/)[0];
   const rawPath = firstQuery(req.query?.path);
+  const cleanRawPath = rawPath.split(/[?#]/)[0].replace(/\/+$/, '');
 
-  if ((!type || !slug) && rawPath) {
-    const segs = rawPath.replace(/^\/+|\/+$/g, '').split('/');
+  if ((!type || !slug) && cleanRawPath) {
+    const segs = cleanRawPath.replace(/^\/+/, '').split('/');
     if (segs.length >= 2) {
       type = type || segs[0].toLowerCase();
       slug = slug || segs[1];
@@ -231,8 +232,8 @@ export default async function handler(req: OgRequest, res: OgResponse) {
     }
   }
 
-  const canonicalPath = rawPath
-    ? rawPath.startsWith('/') ? rawPath : `/${rawPath}`
+  const canonicalPath = cleanRawPath
+    ? cleanRawPath.startsWith('/') ? cleanRawPath : `/${cleanRawPath}`
     : type && slug
       ? `/${type}/${encodeURIComponent(slug)}${subView ? `/${encodeURIComponent(subView)}` : ''}`
       : '';
