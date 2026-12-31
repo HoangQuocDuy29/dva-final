@@ -1,7 +1,7 @@
 /**
  * Vercel Serverless Function: Dynamic Open Graph (OG) HTML for Social Crawlers
  * Serves lightweight static HTML with per-tournament / per-article OG tags to
- * Zalo, Facebook, Messenger, Telegram, Discord, Twitter, LinkedIn, WhatsApp & Slack bots.
+ * Zalo, Facebook, Instagram, Messenger, Telegram, Discord, Twitter, LinkedIn, WhatsApp & Slack bots.
  */
 
 interface OgRequest {
@@ -74,7 +74,8 @@ function formatYmd(dateStr?: string | null): string {
 }
 
 /**
- * Convert raw Cloudinary image URL into a 1200x630 JPEG optimized for Zalo/Facebook OG crawlers.
+ * Convert raw Cloudinary image URL into a 1200x630 JPEG optimized for Zalo/Facebook/Instagram OG crawlers.
+ * Replaces trailing .webp/.png/.avif extensions with .jpg so strict bots recognize JPEG.
  * Preserves non-Cloudinary or already-transformed URLs safely.
  */
 function optimizeOgImageUrl(rawUrl?: string | null): string {
@@ -88,14 +89,18 @@ function optimizeOgImageUrl(rawUrl?: string | null): string {
   try {
     const parsed = new URL(trimmed);
     if (!parsed.hostname.endsWith('cloudinary.com')) return trimmed;
-    const idx = trimmed.indexOf(marker);
+    const idx = parsed.pathname.indexOf(marker);
     if (idx === -1) return trimmed;
-    const prefix = trimmed.slice(0, idx + marker.length);
-    const suffix = trimmed.slice(idx + marker.length);
+    const prefix = parsed.pathname.slice(0, idx + marker.length);
+    const suffix = parsed.pathname
+      .slice(idx + marker.length)
+      .replace(/\.(?:webp|png|avif)$/i, '.jpg');
     const firstSeg = suffix.split('/')[0] || '';
     const hasTransform = /(?:^|,)(?:f|q|w|h|c|g)_[^/]+/.test(firstSeg);
-    if (hasTransform) return trimmed;
-    return `${prefix}w_1200,h_630,c_fill,g_auto,q_auto,f_jpg/${suffix}`;
+    parsed.pathname = hasTransform
+      ? `${prefix}${suffix}`
+      : `${prefix}w_1200,h_630,c_fill,g_auto,q_auto,f_jpg/${suffix}`;
+    return parsed.toString();
   } catch {
     return DEFAULT_OG.image;
   }
