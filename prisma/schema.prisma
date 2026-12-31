@@ -692,6 +692,10 @@ model Tournament {
   bannerUrl            String?
   rulesPosterUrl       String?                // Ảnh Poster Điều Lệ gốc BTC (Cloudinary)
   timelinePosterUrl    String?                // Ảnh Bảng Timeline Lịch Đấu gốc BTC (Cloudinary)
+  rulesPdfViUrl        String?                // File PDF Điều Lệ Tiếng Việt (Cloudinary)
+  rulesPdfViName       String?                // Tên file gốc PDF Điều Lệ Tiếng Việt
+  rulesPdfEnUrl        String?                // File PDF Điều Lệ Tiếng Anh (Cloudinary)
+  rulesPdfEnName       String?                // Tên file gốc PDF Điều Lệ Tiếng Anh
   groupSetFormat       String                 @default("BO3") // "BO3" | "BO2" | "BO1_25" | "BO1_31" | custom text
   knockoutSetFormat    String                 @default("BO3") // "BO3" | "BO2" | "BO1_25" | "BO1_31" | custom text
   netHeight            String?                // Độ cao lưới tùy chọn theo giải (VD: "Nam: 2m43 | Nữ: 2m24", "Mixed 6v6: 2m35")

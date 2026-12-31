@@ -352,6 +352,8 @@ export const TournamentsTab: React.FC = () => {
       t.bannerUrl,
       t.rulesPosterUrl,
       t.timelinePosterUrl,
+      t.rulesPdfViUrl,
+      t.rulesPdfEnUrl,
       t.podiumOverride?.firstLogo,
       t.podiumOverride?.secondLogo,
       t.podiumOverride?.thirdLogo,

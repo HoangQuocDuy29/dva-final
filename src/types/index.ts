@@ -1412,6 +1412,10 @@ export interface Tournament {
   bannerUrl?: string;
   rulesPosterUrl?: string;
   timelinePosterUrl?: string;
+  rulesPdfViUrl?: string;
+  rulesPdfViName?: string;
+  rulesPdfEnUrl?: string;
+  rulesPdfEnName?: string;
   groupSetFormat: TournamentSetFormat;
   knockoutSetFormat: TournamentSetFormat;
   netHeight?: string | null;

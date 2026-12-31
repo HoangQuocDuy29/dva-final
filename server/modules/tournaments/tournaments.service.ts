@@ -37,8 +37,9 @@ import {
   slugifyTournamentName,
 } from '../../utils/standings.engine';
 import {
-  extractSafeTournamentCloudinaryPublicId,
-  purgeCloudinaryImagesByPublicIds,
+  CloudinaryAssetRef,
+  extractSafeTournamentCloudinaryAsset,
+  purgeCloudinaryTournamentAssets,
 } from '../content/content.service';
 import type { TournamentSetFormat } from '../../../src/types';
 import { getTeamRegistrationDeadlineMs } from '../../../src/shared/tournaments';
@@ -710,6 +711,10 @@ export async function createTournament(data: Record<string, any>) {
       bannerUrl: data.bannerUrl ?? null,
       rulesPosterUrl: data.rulesPosterUrl ? data.rulesPosterUrl : null,
       timelinePosterUrl: data.timelinePosterUrl ? data.timelinePosterUrl : null,
+      rulesPdfViUrl: data.rulesPdfViUrl ? String(data.rulesPdfViUrl).replace(/\/fl_attachment(?::[^/]*)?\//gi, '/') : null,
+      rulesPdfViName: data.rulesPdfViUrl && data.rulesPdfViName ? data.rulesPdfViName : null,
+      rulesPdfEnUrl: data.rulesPdfEnUrl ? String(data.rulesPdfEnUrl).replace(/\/fl_attachment(?::[^/]*)?\//gi, '/') : null,
+      rulesPdfEnName: data.rulesPdfEnUrl && data.rulesPdfEnName ? data.rulesPdfEnName : null,
       groupSetFormat: data.groupSetFormat || 'BO3',
       knockoutSetFormat: data.knockoutSetFormat || 'BO3',
       netHeight: typeof data.netHeight === 'string' && data.netHeight.trim() ? data.netHeight.trim() : null,
@@ -784,6 +789,24 @@ export async function updateTournament(id: string, data: Record<string, any>, ra
         ...(rawBody?.timelinePosterUrl === null || rawBody?.timelinePosterUrl === ''
           ? { timelinePosterUrl: null }
           : {}),
+        ...(typeof data.rulesPdfViUrl === 'string' && data.rulesPdfViUrl
+          ? { rulesPdfViUrl: data.rulesPdfViUrl.replace(/\/fl_attachment(?::[^/]*)?\//gi, '/') }
+          : {}),
+        ...(typeof data.rulesPdfEnUrl === 'string' && data.rulesPdfEnUrl
+          ? { rulesPdfEnUrl: data.rulesPdfEnUrl.replace(/\/fl_attachment(?::[^/]*)?\//gi, '/') }
+          : {}),
+        ...(rawBody?.rulesPdfViUrl === null || rawBody?.rulesPdfViUrl === ''
+          ? { rulesPdfViUrl: null, rulesPdfViName: null }
+          : {}),
+        ...(rawBody?.rulesPdfViName === null || rawBody?.rulesPdfViName === ''
+          ? { rulesPdfViName: null }
+          : {}),
+        ...(rawBody?.rulesPdfEnUrl === null || rawBody?.rulesPdfEnUrl === ''
+          ? { rulesPdfEnUrl: null, rulesPdfEnName: null }
+          : {}),
+        ...(rawBody?.rulesPdfEnName === null || rawBody?.rulesPdfEnName === ''
+          ? { rulesPdfEnName: null }
+          : {}),
         ...(rawBody?.startTime === null || rawBody?.startTime === '' ? { startTime: null } : {}),
         ...(rawBody?.endTime === null || rawBody?.endTime === '' ? { endTime: null } : {}),
         ...(rawBody?.netHeight === null || rawBody?.netHeight === '' ? { netHeight: null } : {}),
@@ -821,6 +844,22 @@ export async function updateTournament(id: string, data: Record<string, any>, ra
   });
 
   invalidateCache('tournaments');
+
+  // Non-blocking Cloudinary cleanup if VI/EN PDF was replaced or cleared
+  const replacedPdfAssets = (['rulesPdfViUrl', 'rulesPdfEnUrl'] as const)
+    .filter((k) => {
+      const prev = existing[k];
+      return Boolean(
+        prev &&
+          (rawBody?.[k] === null || rawBody?.[k] === '' || (typeof data[k] === 'string' && data[k] !== prev))
+      );
+    })
+    .map((k) => extractSafeTournamentCloudinaryAsset(existing[k]))
+    .filter((a): a is CloudinaryAssetRef => Boolean(a));
+  if (replacedPdfAssets.length > 0) {
+    void purgeCloudinaryTournamentAssets(replacedPdfAssets);
+  }
+
   return toTournamentDto(updated, true);
 }
 
@@ -909,6 +948,8 @@ export async function deleteTournament(id: string) {
     existing.bannerUrl,
     existing.rulesPosterUrl,
     existing.timelinePosterUrl,
+    existing.rulesPdfViUrl,
+    existing.rulesPdfEnUrl,
     podiumObj?.firstLogo,
     podiumObj?.secondLogo,
     podiumObj?.thirdLogo,
@@ -917,21 +958,23 @@ export async function deleteTournament(id: string) {
     ...existing.players.map((p) => p.avatarUrl),
   ];
 
-  // Filter strictly to dva_club/tournaments/* public_ids (protects Player avatars & shared club images)
-  const candidatePublicIds = new Set<string>();
+  // Filter strictly to dva_club/tournaments/* assets (protects Player avatars & shared club images)
+  const candidateAssets = new Map<string, CloudinaryAssetRef>();
   for (const url of rawUrls) {
-    const pid = extractSafeTournamentCloudinaryPublicId(url);
-    if (pid) candidatePublicIds.add(pid);
+    const asset = extractSafeTournamentCloudinaryAsset(url);
+    if (asset) candidateAssets.set(`${asset.resourceType}:${asset.publicId}`, asset);
   }
 
-  // Extra safety: never purge an image URL still referenced by another tournament
-  if (candidatePublicIds.size > 0) {
+  // Extra safety: never purge an asset URL still referenced by another tournament
+  if (candidateAssets.size > 0) {
     const otherTours = await prisma.tournament.findMany({
       where: { id: { not: id } },
       select: {
         bannerUrl: true,
         rulesPosterUrl: true,
         timelinePosterUrl: true,
+        rulesPdfViUrl: true,
+        rulesPdfEnUrl: true,
         teams: { select: { logoUrl: true } },
       },
     });
@@ -940,11 +983,13 @@ export async function deleteTournament(id: string) {
         ot.bannerUrl,
         ot.rulesPosterUrl,
         ot.timelinePosterUrl,
+        ot.rulesPdfViUrl,
+        ot.rulesPdfEnUrl,
         ...ot.teams.map((t) => t.logoUrl),
       ];
       for (const u of otherUrls) {
-        const pid = extractSafeTournamentCloudinaryPublicId(u);
-        if (pid) candidatePublicIds.delete(pid);
+        const asset = extractSafeTournamentCloudinaryAsset(u);
+        if (asset) candidateAssets.delete(`${asset.resourceType}:${asset.publicId}`);
       }
     }
   }
@@ -953,8 +998,8 @@ export async function deleteTournament(id: string) {
   await prisma.tournament.delete({ where: { id } });
   invalidateCache('tournaments');
 
-  // Purge validated tournament-only images on Cloudinary (non-blocking fault isolation)
-  const cloudinary = await purgeCloudinaryImagesByPublicIds(Array.from(candidatePublicIds));
+  // Purge validated tournament-only assets on Cloudinary (non-blocking fault isolation)
+  const cloudinary = await purgeCloudinaryTournamentAssets(Array.from(candidateAssets.values()));
 
   return {
     success: true,

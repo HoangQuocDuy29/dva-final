@@ -120,7 +120,92 @@ export interface UploadResult {
   secure_url: string;
   publicId?: string;
   folder: string;
+  originalFilename?: string;
+  resourceType?: string;
   source: 'cloudinary' | 'local_fallback';
+}
+
+export const MAX_PDF_UPLOAD_BYTES = 10 * 1024 * 1024; // 10MB
+
+/**
+ * Strip `fl_attachment` flags from a PDF URL so inline `<iframe>` viewing & "Open new tab" work cleanly.
+ */
+export function sanitizePdfViewUrl(url?: string | null): string {
+  if (!url || typeof url !== 'string') return '';
+  return url.trim().replace(/\/fl_attachment(?::[^/]*)?\//gi, '/');
+}
+
+/**
+ * Build a Cloudinary attachment download URL when possible (injects `fl_attachment` for `/image/upload/`).
+ * Leaves `/raw/upload/` and non-Cloudinary URLs untouched (Cloudinary `raw` does not accept image transforms).
+ */
+export function buildCloudinaryDownloadUrl(url?: string | null): string {
+  const clean = sanitizePdfViewUrl(url);
+  if (!clean) return '';
+  const parsed = parseCloudinaryUploadUrl(clean);
+  if (!parsed || parsed.hasTransform) return clean;
+  return `${parsed.prefix}fl_attachment/${parsed.suffix}`;
+}
+
+function resolveTargetFolder(folderOrModule: CloudinaryModule | string, subModule?: string): string {
+  return folderOrModule.includes('/')
+    ? folderOrModule
+        .split('/')
+        .map((seg, idx) =>
+          idx === 0 && seg.trim().toLowerCase() === 'dva_club' ? 'dva_club' : sanitizeFolderSegment(seg)
+        )
+        .filter(Boolean)
+        .join('/')
+    : buildCloudinaryFolder(folderOrModule, subModule);
+}
+
+/**
+ * Upload a PDF document directly to Cloudinary with `resource_type: 'raw'` (`/raw/upload`),
+ * validating type (.pdf) and size (<= 10MB). Ensures `/raw/upload/...pdf` URL without `fl_attachment`.
+ */
+export async function uploadPdfToCloudinary(
+  file: File,
+  folderOrModule: CloudinaryModule | string = 'tournaments',
+  subModule: string = 'rules'
+): Promise<UploadResult> {
+  if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+    throw new Error('Chỉ chấp nhận định dạng file PDF (.pdf).');
+  }
+  if (file.size > MAX_PDF_UPLOAD_BYTES) {
+    throw new Error('Dung lượng file PDF vượt quá giới hạn tối đa 10MB.');
+  }
+
+  const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'dsezvx7xf';
+  const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || 'dva_sports';
+  const targetFolder = resolveTargetFolder(folderOrModule, subModule);
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('upload_preset', uploadPreset);
+  formData.append('folder', targetFolder);
+  formData.append('asset_folder', targetFolder);
+
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/raw/upload`, {
+    method: 'POST',
+    body: formData,
+  });
+  if (!response.ok) {
+    throw new Error(`Tải file PDF lên Cloudinary thất bại (HTTP ${response.status}).`);
+  }
+
+  const data = await response.json();
+  const secureUrl = sanitizePdfViewUrl(data.secure_url || data.url);
+  if (!secureUrl) throw new Error('Cloudinary không trả về đường dẫn file PDF hợp lệ.');
+
+  return {
+    url: secureUrl,
+    secure_url: secureUrl,
+    publicId: data.public_id,
+    folder: data.asset_folder || data.folder || targetFolder,
+    originalFilename: file.name,
+    resourceType: data.resource_type || 'raw',
+    source: 'cloudinary',
+  };
 }
 
 /**
@@ -179,14 +264,7 @@ export async function uploadToCloudinary(
   const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'dsezvx7xf';
   const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || 'dva_sports';
 
-  // Normalize target folder path: if caller already passed 'a/b', keep nested segments; otherwise build from module + subModule
-  const targetFolder = folderOrModule.includes('/')
-    ? folderOrModule
-        .split('/')
-        .map((seg, idx) => (idx === 0 && seg.trim().toLowerCase() === 'dva_club' ? 'dva_club' : sanitizeFolderSegment(seg)))
-        .filter(Boolean)
-        .join('/')
-    : buildCloudinaryFolder(folderOrModule, subModule);
+  const targetFolder = resolveTargetFolder(folderOrModule, subModule);
 
   // 1. Direct upload to Cloudinary using unsigned upload preset `dva_sports`
   if (cloudName && uploadPreset) {

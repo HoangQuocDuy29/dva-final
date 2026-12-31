@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Upload, Loader2, Plus, Trash2, Trophy, Award, Banknote, Medal, Clock, AlertTriangle, Image as ImageIcon } from 'lucide-react';
+import { X, Upload, Loader2, Plus, Trash2, Trophy, Award, Banknote, Medal, Clock, AlertTriangle, Image as ImageIcon, FileText, ExternalLink } from 'lucide-react';
 import {
   PositionQuotas,
   Tournament,
@@ -13,7 +13,7 @@ import {
   TournamentStatus,
   TournamentTrackingMode,
 } from '../../../../types';
-import { buildCloudinaryFolder, optimizeCloudinaryUrl, uploadToCloudinary } from '../../../../utils/cloudinary';
+import { buildCloudinaryFolder, optimizeCloudinaryUrl, uploadPdfToCloudinary, uploadToCloudinary } from '../../../../utils/cloudinary';
 import {
   DEFAULT_POSITION_QUOTAS,
   POSITION_QUOTA_ORDER,
@@ -74,6 +74,10 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
   const [bannerUrl, setBannerUrl] = useState('');
   const [rulesPosterUrl, setRulesPosterUrl] = useState('');
   const [timelinePosterUrl, setTimelinePosterUrl] = useState('');
+  const [rulesPdfViUrl, setRulesPdfViUrl] = useState('');
+  const [rulesPdfViName, setRulesPdfViName] = useState('');
+  const [rulesPdfEnUrl, setRulesPdfEnUrl] = useState('');
+  const [rulesPdfEnName, setRulesPdfEnName] = useState('');
   const [groupSetFormat, setGroupSetFormat] = useState<TournamentSetFormat>('BO3');
   const [groupCustomFormat, setGroupCustomFormat] = useState('');
   const [knockoutSetFormat, setKnockoutSetFormat] = useState<TournamentSetFormat>('BO3');
@@ -108,6 +112,8 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
   const [uploadingBanner, setUploadingBanner] = useState(false);
   const [uploadingRulesPoster, setUploadingRulesPoster] = useState(false);
   const [uploadingTimelinePoster, setUploadingTimelinePoster] = useState(false);
+  const [uploadingPdfVi, setUploadingPdfVi] = useState(false);
+  const [uploadingPdfEn, setUploadingPdfEn] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -141,6 +147,10 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
       setBannerUrl(editing.bannerUrl || '');
       setRulesPosterUrl(editing.rulesPosterUrl || '');
       setTimelinePosterUrl(editing.timelinePosterUrl || '');
+      setRulesPdfViUrl(editing.rulesPdfViUrl || '');
+      setRulesPdfViName(editing.rulesPdfViName || '');
+      setRulesPdfEnUrl(editing.rulesPdfEnUrl || '');
+      setRulesPdfEnName(editing.rulesPdfEnName || '');
       const savedGroup = editing.groupSetFormat || 'BO3';
       if (isPresetTournamentSetFormat(savedGroup)) {
         setGroupSetFormat(savedGroup.toUpperCase());
@@ -213,6 +223,10 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
       setBannerUrl('');
       setRulesPosterUrl('');
       setTimelinePosterUrl('');
+      setRulesPdfViUrl('');
+      setRulesPdfViName('');
+      setRulesPdfEnUrl('');
+      setRulesPdfEnName('');
       setGroupSetFormat('BO3');
       setGroupCustomFormat('');
       setKnockoutSetFormat('BO3');
@@ -273,6 +287,24 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
       notify(`${kind === 'rules' ? 'Poster Điều Lệ' : 'Bảng Timeline'} đã tải lên thành công.`);
     } catch {
       notify('Tải ảnh tài liệu giải thất bại.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRulesPdfUpload = async (lang: 'vi' | 'en', file?: File) => {
+    if (!file) return;
+    const setBusy = lang === 'vi' ? setUploadingPdfVi : setUploadingPdfEn;
+    const setUrl = lang === 'vi' ? setRulesPdfViUrl : setRulesPdfEnUrl;
+    const setName = lang === 'vi' ? setRulesPdfViName : setRulesPdfEnName;
+    setBusy(true);
+    try {
+      const res = await uploadPdfToCloudinary(file, buildCloudinaryFolder('tournaments', 'rules'));
+      setUrl(res.secure_url || res.url);
+      setName(res.originalFilename || file.name);
+      notify(`Đã tải lên Điều Lệ ${lang === 'vi' ? 'Tiếng Việt' : 'Tiếng Anh'} (${file.name}).`);
+    } catch (err: any) {
+      notify(err?.message || 'Tải file PDF điều lệ thất bại.');
     } finally {
       setBusy(false);
     }
@@ -354,6 +386,14 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
           bannerUrl: bannerUrl.trim() || undefined,
           rulesPosterUrl: rulesPosterUrl.trim() || (editing ? '' : undefined),
           timelinePosterUrl: timelinePosterUrl.trim() || (editing ? '' : undefined),
+          rulesPdfViUrl: rulesPdfViUrl.trim() || (editing ? '' : undefined),
+          rulesPdfViName: rulesPdfViUrl.trim()
+            ? (rulesPdfViName.trim() || 'Dieu-Le-Tieng-Viet.pdf')
+            : (editing ? '' : undefined),
+          rulesPdfEnUrl: rulesPdfEnUrl.trim() || (editing ? '' : undefined),
+          rulesPdfEnName: rulesPdfEnUrl.trim()
+            ? (rulesPdfEnName.trim() || 'Official-Rules-EN.pdf')
+            : (editing ? '' : undefined),
           groupSetFormat: resolvedGroupFormat,
           knockoutSetFormat: resolvedKnockoutFormat,
           netHeight: netHeight.trim() || (editing ? '' : undefined),
@@ -948,6 +988,123 @@ export const TournamentFormModal: React.FC<TournamentFormModalProps> = ({
                   />
                 )}
               </div>
+            </div>
+          </div>
+
+          {/* Official Rules PDF Upload (Tiếng Việt & Tiếng Anh — tối đa 10MB/file) */}
+          <div className="p-4 rounded-2xl bg-[#0B0F19] border border-[#1E293B] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-slate-200 font-bold flex items-center gap-1.5">
+                <FileText className="w-4 h-4 text-rose-400" />
+                <span>File Điều Lệ Chính Thức (PDF)</span>
+              </span>
+              <span className="text-[11px] text-slate-400">
+                Chỉ chấp nhận .pdf (tối đa 10MB) — hiển thị &amp; xem trực tiếp trên trang Overview &amp; Rules
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {([
+                {
+                  lang: 'vi' as const,
+                  title: '1. Điều Lệ Tiếng Việt (PDF)',
+                  badge: 'VI',
+                  fallbackName: 'Dieu-Le-Tieng-Viet.pdf',
+                  url: rulesPdfViUrl,
+                  name: rulesPdfViName,
+                  busy: uploadingPdfVi,
+                  clear: () => { setRulesPdfViUrl(''); setRulesPdfViName(''); },
+                  titleCls: 'text-orange-300',
+                  badgeCls: 'bg-orange-500/15 border-orange-500/30 text-orange-200',
+                  hoverCls: 'hover:text-orange-300',
+                  borderHoverCls: 'hover:border-[#F97316]/60',
+                  accentCls: 'text-[#F97316]',
+                },
+                {
+                  lang: 'en' as const,
+                  title: '2. Điều Lệ Tiếng Anh (PDF)',
+                  badge: 'EN',
+                  fallbackName: 'Official-Rules-EN.pdf',
+                  url: rulesPdfEnUrl,
+                  name: rulesPdfEnName,
+                  busy: uploadingPdfEn,
+                  clear: () => { setRulesPdfEnUrl(''); setRulesPdfEnName(''); },
+                  titleCls: 'text-sky-300',
+                  badgeCls: 'bg-sky-500/15 border-sky-500/30 text-sky-200',
+                  hoverCls: 'hover:text-sky-300',
+                  borderHoverCls: 'hover:border-[#38BDF8]/60',
+                  accentCls: 'text-[#38BDF8]',
+                },
+              ]).map((slot) => (
+                <div key={slot.lang} className="p-3 rounded-xl bg-[#111827] border border-[#1E293B] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`font-bold text-[11px] flex items-center gap-1.5 ${slot.titleCls}`}>
+                      <span>{slot.title}</span>
+                      <span className={`px-1.5 py-0.5 rounded border text-[9px] font-mono ${slot.badgeCls}`}>
+                        {slot.badge}
+                      </span>
+                    </span>
+                    {slot.url && (
+                      <button
+                        type="button"
+                        onClick={slot.clear}
+                        className="text-[10px] font-bold text-red-400 hover:text-red-300 hover:underline cursor-pointer"
+                      >
+                        Xoá
+                      </button>
+                    )}
+                  </div>
+
+                  {slot.url ? (
+                    <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[#0B0F19] border border-white/10">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="w-7 h-7 rounded-lg bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
+                          <FileText className="w-3.5 h-3.5" />
+                        </span>
+                        <a
+                          href={slot.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          title={slot.name || slot.fallbackName}
+                          className={`text-[11px] font-semibold text-slate-100 ${slot.hoverCls} truncate inline-flex items-center gap-1`}
+                        >
+                          <span className="truncate">{slot.name || slot.fallbackName}</span>
+                          <ExternalLink className="w-3 h-3 shrink-0 opacity-60" />
+                        </a>
+                      </div>
+                      <label className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] text-white font-bold inline-flex items-center gap-1 cursor-pointer shrink-0">
+                        {slot.busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <Upload className={`w-3 h-3 ${slot.accentCls}`} />}
+                        <span>Thay PDF</span>
+                        <input
+                          type="file"
+                          accept="application/pdf,.pdf"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            handleRulesPdfUpload(slot.lang, file);
+                          }}
+                        />
+                      </label>
+                    </div>
+                  ) : (
+                    <label className={`w-full px-3 py-2.5 rounded-lg bg-[#0B0F19] hover:bg-slate-800/80 border border-dashed border-slate-700 ${slot.borderHoverCls} text-slate-300 font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors`}>
+                      {slot.busy ? <Loader2 className={`w-3.5 h-3.5 animate-spin ${slot.accentCls}`} /> : <Upload className={`w-3.5 h-3.5 ${slot.accentCls}`} />}
+                      <span>{slot.busy ? 'Đang tải PDF...' : 'Tải PDF'}</span>
+                      <input
+                        type="file"
+                        accept="application/pdf,.pdf"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          handleRulesPdfUpload(slot.lang, file);
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
+              ))}
             </div>
           </div>
 

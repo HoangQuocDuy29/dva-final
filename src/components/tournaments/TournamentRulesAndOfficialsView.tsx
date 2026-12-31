@@ -33,6 +33,7 @@ import { formatTournamentScheduleDisplay, getTournamentKnockoutFormat, isSingleS
 import { OfficialAvatar } from './OfficialAvatar';
 import { TournamentBracketView } from './TournamentBracketView';
 import { TournamentDocsGallery } from './TournamentDocsGallery';
+import { TournamentRulesPdfSection } from './TournamentRulesPdfSection';
 import { useTournamentLang } from './TournamentLangContext';
 
 interface RulesSectionBlock {
@@ -232,6 +233,14 @@ export const TournamentRulesView: React.FC<TournamentRulesViewProps> = ({
         tournamentName={tournament.name}
         rulesPosterUrl={tournament.rulesPosterUrl}
         timelinePosterUrl={tournament.timelinePosterUrl}
+      />
+
+      <TournamentRulesPdfSection
+        tournamentName={tournament.name}
+        rulesPdfViUrl={tournament.rulesPdfViUrl}
+        rulesPdfViName={tournament.rulesPdfViName}
+        rulesPdfEnUrl={tournament.rulesPdfEnUrl}
+        rulesPdfEnName={tournament.rulesPdfEnName}
       />
 
       {/* Header + Quick Share Link for Zalo Captain Group */}

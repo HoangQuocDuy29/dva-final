@@ -37,6 +37,7 @@ import {
 } from '../../shared/tournaments';
 import { TeamLogo, TeamLogoBadge } from './TeamLogoBadge';
 import { TournamentDocsGallery } from './TournamentDocsGallery';
+import { TournamentRulesPdfSection } from './TournamentRulesPdfSection';
 import { useTournamentLang } from './TournamentLangContext';
 import { onSpotlightMove, Reveal } from '../ui/Reveal';
 
@@ -394,6 +395,15 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
         tournamentName={tournament.name}
         rulesPosterUrl={tournament.rulesPosterUrl}
         timelinePosterUrl={tournament.timelinePosterUrl}
+      />
+
+      {/* Official Rules Documents (PDF VI / EN) with Direct Modal Viewer */}
+      <TournamentRulesPdfSection
+        tournamentName={tournament.name}
+        rulesPdfViUrl={tournament.rulesPdfViUrl}
+        rulesPdfViName={tournament.rulesPdfViName}
+        rulesPdfEnUrl={tournament.rulesPdfEnUrl}
+        rulesPdfEnName={tournament.rulesPdfEnName}
       />
 
       {/* DVA Result Highlight Banner (for PARTICIPATING mode) */}

@@ -5,8 +5,11 @@ import { DATA_DIR, env } from '../../config/env';
 import { prisma, toCourtDto, toNewsDto, toPlayerDto } from '../../config/prisma';
 import { getOrSetCache, invalidateCache } from '../../utils/cache';
 import {
+  CloudinaryAssetRef,
   CloudinaryPurgeReport,
+  destroyCloudinaryAssets,
   destroyCloudinaryPublicIds,
+  extractCloudinaryAsset,
   extractCloudinaryPublicId,
 } from '../../utils/cloudinary';
 import { HttpError } from '../../utils/validation';
@@ -315,7 +318,28 @@ export function extractSafeTournamentCloudinaryPublicId(rawUrl?: string | null):
   return publicId;
 }
 
-export type { CloudinaryPurgeReport };
+/**
+ * Extract a Cloudinary asset (`image` or `raw`) strictly scoped to `dva_club/tournaments/`.
+ */
+export function extractSafeTournamentCloudinaryAsset(rawUrl?: string | null): CloudinaryAssetRef | null {
+  const asset = extractCloudinaryAsset(rawUrl, env.cloudinary?.cloudName);
+  if (!asset || !asset.publicId.startsWith('dva_club/tournaments/')) return null;
+  return asset;
+}
+
+export type { CloudinaryAssetRef, CloudinaryPurgeReport };
+
+/**
+ * Permanently delete a batch of validated Cloudinary tournament assets (`image` or `raw`).
+ */
+export async function purgeCloudinaryTournamentAssets(
+  assets: CloudinaryAssetRef[]
+): Promise<CloudinaryPurgeReport> {
+  const scopedAssets = assets.filter(
+    (a) => typeof a?.publicId === 'string' && a.publicId.startsWith('dva_club/tournaments/')
+  );
+  return destroyCloudinaryAssets(scopedAssets, { label: 'tournament asset' });
+}
 
 /**
  * Permanently delete a batch of validated Cloudinary image `public_id`s using signed REST destroy.

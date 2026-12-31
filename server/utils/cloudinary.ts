@@ -4,6 +4,11 @@ import { env } from '../config/env';
 const CLOUDINARY_TRANSFORM_PREFIX_RE = /^(f|q|w|h|c|g|dpr|ar|b|e|l|o|r|t|x|y|fl|bo|co|cs|dn|pg|u|a|z)_/;
 const CLOUDINARY_SIGNATURE_SEGMENT_RE = /^s--[A-Za-z0-9_-]+--$/;
 
+export interface CloudinaryAssetRef {
+  publicId: string;
+  resourceType: 'image' | 'raw';
+}
+
 export interface CloudinaryPurgeReport {
   attempted: number;
   purged: number;
@@ -14,16 +19,15 @@ export interface CloudinaryPurgeReport {
 }
 
 /**
- * Safely extract a Cloudinary `public_id` from a `res.cloudinary.com` image delivery URL.
- * - Filters strictly to `res.cloudinary.com` and (when `expectedCloudName` is set) the active cloud.
- * - Safely ignores local paths (`/assets/...`, `/courts/...`), `data:` URIs, and external domains.
- * - Strips signed URL segments (`s--...--`), transformation segments (`f_auto,q_auto...`),
- *   version segments (`/v173.../`), and the final file extension (`.jpg`, `.png`, `.webp`, ...).
+ * Safely extract a Cloudinary `{ publicId, resourceType }` from a `res.cloudinary.com` delivery URL.
+ * Supports both `/image/upload/...` (images & auto-uploaded PDFs) and `/raw/upload/...` (raw PDFs).
+ * - For `image`, strips the final extension (`.jpg`, `.png`, `.pdf`, ...).
+ * - For `raw`, preserves the extension as required by Cloudinary's `/raw/destroy` API.
  */
-export function extractCloudinaryPublicId(
+export function extractCloudinaryAsset(
   rawUrl?: string | null,
   expectedCloudName?: string | null
-): string | null {
+): CloudinaryAssetRef | null {
   const trimmed = (rawUrl || '').trim();
   if (!trimmed || trimmed.startsWith('/') || trimmed.startsWith('data:')) return null;
 
@@ -48,8 +52,10 @@ export function extractCloudinaryPublicId(
 
   const uploadIdx = pathSegments.indexOf('upload');
   if (uploadIdx === -1 || uploadIdx >= pathSegments.length - 1) return null;
-  // Require image resource delivery path (e.g. /<cloud>/image/upload/... or /<cloud>/upload/...)
-  if (uploadIdx >= 2 && pathSegments[uploadIdx - 1].toLowerCase() !== 'image') return null;
+
+  const rawResourceSeg = uploadIdx >= 2 ? pathSegments[uploadIdx - 1].toLowerCase() : 'image';
+  if (rawResourceSeg !== 'image' && rawResourceSeg !== 'raw') return null;
+  const resourceType: 'image' | 'raw' = rawResourceSeg;
 
   const afterUpload = pathSegments.slice(uploadIdx + 1);
   if (afterUpload.length === 0) return null;
@@ -79,56 +85,74 @@ export function extractCloudinaryPublicId(
     decoded = assetPath;
   }
 
-  const publicId = decoded.replace(/\.[a-zA-Z0-9]+$/, '').replace(/^\/+|\/+$/g, '');
+  const publicId =
+    resourceType === 'raw'
+      ? decoded.replace(/^\/+|\/+$/g, '')
+      : decoded.replace(/\.[a-zA-Z0-9]+$/, '').replace(/^\/+|\/+$/g, '');
   if (!publicId || publicId.includes('..')) return null;
 
-  return publicId;
+  return { publicId, resourceType };
 }
 
 /**
- * Permanently destroy a batch of Cloudinary image `public_id`s using native signed REST API
- * (`POST https://api.cloudinary.com/v1_1/<cloudName>/image/destroy` with `invalidate=true`).
- * Zero external SDK dependencies; uses `Promise.allSettled` + `try/catch` + 6s timeout so
- * Cloudinary/network issues never fail or block primary database mutations.
+ * Safely extract a Cloudinary `public_id` from a `res.cloudinary.com` image delivery URL.
  */
-export async function destroyCloudinaryPublicIds(
-  publicIds: string[],
+export function extractCloudinaryPublicId(
+  rawUrl?: string | null,
+  expectedCloudName?: string | null
+): string | null {
+  const asset = extractCloudinaryAsset(rawUrl, expectedCloudName);
+  if (!asset || asset.resourceType !== 'image') return null;
+  return asset.publicId;
+}
+
+/**
+ * Permanently destroy a batch of Cloudinary assets (`image` or `raw`) using native signed REST API.
+ */
+export async function destroyCloudinaryAssets(
+  assets: CloudinaryAssetRef[],
   opts: { label?: string } = {}
 ): Promise<CloudinaryPurgeReport> {
   const label = opts.label || 'asset';
-  const uniqueIds = Array.from(
-    new Set(publicIds.map((id) => (typeof id === 'string' ? id.trim() : '')).filter(Boolean))
-  );
-  if (uniqueIds.length === 0) {
+  const uniqueMap = new Map<string, CloudinaryAssetRef>();
+  for (const a of assets) {
+    const pid = typeof a?.publicId === 'string' ? a.publicId.trim() : '';
+    if (!pid) continue;
+    const rt: 'image' | 'raw' = a.resourceType === 'raw' ? 'raw' : 'image';
+    uniqueMap.set(`${rt}:${pid}`, { publicId: pid, resourceType: rt });
+  }
+  const uniqueAssets = Array.from(uniqueMap.values());
+  const candidatePublicIds = uniqueAssets.map((a) => a.publicId);
+
+  if (uniqueAssets.length === 0) {
     return { attempted: 0, purged: 0, failed: 0, skipped: false, purgedPublicIds: [], candidatePublicIds: [] };
   }
 
   const cfg = env.cloudinary;
   if (!cfg) {
     console.warn(
-      `[Cloudinary Cleanup] Skipping destroy for ${uniqueIds.length} ${label}(s) (${uniqueIds.join(', ')}) because CLOUDINARY_CLOUD_NAME / CLOUDINARY_API_KEY / CLOUDINARY_API_SECRET are not configured.`
+      `[Cloudinary Cleanup] Skipping destroy for ${uniqueAssets.length} ${label}(s) (${candidatePublicIds.join(', ')}) because CLOUDINARY_CLOUD_NAME / CLOUDINARY_API_KEY / CLOUDINARY_API_SECRET are not configured.`
     );
     return {
-      attempted: uniqueIds.length,
+      attempted: uniqueAssets.length,
       purged: 0,
       failed: 0,
       skipped: true,
       purgedPublicIds: [],
-      candidatePublicIds: uniqueIds,
+      candidatePublicIds,
     };
   }
 
-  const destroyUrl = `https://api.cloudinary.com/v1_1/${cfg.cloudName}/image/destroy`;
-
   try {
     const results = await Promise.allSettled(
-      uniqueIds.map(async (publicId) => {
+      uniqueAssets.map(async (asset) => {
+        const destroyUrl = `https://api.cloudinary.com/v1_1/${cfg.cloudName}/${asset.resourceType}/destroy`;
         const timestamp = Math.floor(Date.now() / 1000);
-        const signBase = `invalidate=true&public_id=${publicId}&timestamp=${timestamp}${cfg.apiSecret}`;
+        const signBase = `invalidate=true&public_id=${asset.publicId}&timestamp=${timestamp}${cfg.apiSecret}`;
         const signature = crypto.createHash('sha1').update(signBase).digest('hex');
 
         const body = new URLSearchParams({
-          public_id: publicId,
+          public_id: asset.publicId,
           invalidate: 'true',
           timestamp: String(timestamp),
           api_key: cfg.apiKey,
@@ -146,7 +170,7 @@ export async function destroyCloudinaryPublicIds(
         if (!res.ok || (json.result && json.result !== 'ok' && json.result !== 'not found')) {
           throw new Error(json?.error?.message || json?.result || `HTTP ${res.status}`);
         }
-        return publicId;
+        return asset.publicId;
       })
     );
 
@@ -158,7 +182,7 @@ export async function destroyCloudinaryPublicIds(
       } else {
         failed += 1;
         console.warn(
-          `[Cloudinary Cleanup Warning] Failed to destroy "${uniqueIds[idx]}" (${label}):`,
+          `[Cloudinary Cleanup Warning] Failed to destroy "${uniqueAssets[idx].publicId}" (${label}):`,
           r.reason?.message || r.reason
         );
       }
@@ -166,29 +190,43 @@ export async function destroyCloudinaryPublicIds(
 
     if (purgedPublicIds.length > 0) {
       console.log(
-        `[Cloudinary Cleanup] Destroyed ${purgedPublicIds.length}/${uniqueIds.length} ${label}(s): ${purgedPublicIds.join(', ')}`
+        `[Cloudinary Cleanup] Destroyed ${purgedPublicIds.length}/${uniqueAssets.length} ${label}(s): ${purgedPublicIds.join(', ')}`
       );
     }
 
     return {
-      attempted: uniqueIds.length,
+      attempted: uniqueAssets.length,
       purged: purgedPublicIds.length,
       failed,
       skipped: false,
       purgedPublicIds,
-      candidatePublicIds: uniqueIds,
+      candidatePublicIds,
     };
   } catch (err: any) {
     console.warn(`[Cloudinary Cleanup Warning] Unexpected error destroying ${label}(s):`, err?.message || err);
     return {
-      attempted: uniqueIds.length,
+      attempted: uniqueAssets.length,
       purged: 0,
-      failed: uniqueIds.length,
+      failed: uniqueAssets.length,
       skipped: false,
       purgedPublicIds: [],
-      candidatePublicIds: uniqueIds,
+      candidatePublicIds,
     };
   }
+}
+
+/**
+ * Permanently destroy a batch of Cloudinary image `public_id`s using native signed REST API
+ * (`POST https://api.cloudinary.com/v1_1/<cloudName>/image/destroy` with `invalidate=true`).
+ */
+export async function destroyCloudinaryPublicIds(
+  publicIds: string[],
+  opts: { label?: string } = {}
+): Promise<CloudinaryPurgeReport> {
+  return destroyCloudinaryAssets(
+    publicIds.map((publicId) => ({ publicId, resourceType: 'image' as const })),
+    opts
+  );
 }
 
 /**
