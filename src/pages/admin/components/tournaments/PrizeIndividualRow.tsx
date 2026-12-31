@@ -38,7 +38,7 @@ export const PrizeIndividualRow = React.memo<PrizeIndividualRowProps>(
                 : 'bg-white/[0.04] border-white/10 text-slate-400 hover:text-white hover:bg-white/[0.08]'
             }`}
           >
-            {isCustom ? 'Đang dùng ảnh riêng' : 'Ghi đè ảnh riêng'}
+            {isCustom ? 'Custom Image' : 'Override Image'}
           </button>
         </div>
 
@@ -46,11 +46,11 @@ export const PrizeIndividualRow = React.memo<PrizeIndividualRowProps>(
           <div className="flex items-center gap-2.5 pt-1.5 border-t border-white/[0.08]">
             <PrizeThumbUpload
               imageUrl={award.customImageUrl}
-              alt={award.titleVi}
-              title={`Tải ảnh riêng cho ${award.shortBadge || award.titleEn}`}
+              alt={award.titleEn || award.titleVi}
+              title={`Upload custom image for ${award.shortBadge || award.titleEn}`}
               subFolder={`${tournamentSlug || 'general'}/prizes/individual`}
               tone="sky"
-              successMessage={`Đã cập nhật ảnh riêng cho ${award.shortBadge || award.titleEn}.`}
+              successMessage={`Updated custom image for ${award.shortBadge || award.titleEn}.`}
               onUploaded={(url) => onChange(award.id, { useCustomImage: true, customImageUrl: url })}
               onUploadingChange={onUploadingChange}
               notify={notify}
@@ -58,9 +58,9 @@ export const PrizeIndividualRow = React.memo<PrizeIndividualRowProps>(
 
             <div className="flex-1 min-w-0 text-[11px]">
               {award.customImageUrl ? (
-                <span className="text-emerald-300 font-semibold">Đã chọn ảnh riêng cho giải này</span>
+                <span className="text-emerald-300 font-semibold">Custom image active for this award</span>
               ) : (
-                <span className="text-slate-400">Bấm vào ô ảnh để tải ảnh riêng lên Cloudinary</span>
+                <span className="text-slate-400">Click thumbnail to upload custom image</span>
               )}
             </div>
 
@@ -68,7 +68,7 @@ export const PrizeIndividualRow = React.memo<PrizeIndividualRowProps>(
               <button
                 type="button"
                 onClick={() => onChange(award.id, { customImageUrl: '' })}
-                title="Xoá ảnh riêng"
+                title="Remove custom image"
                 className="h-9 w-9 shrink-0 rounded-lg bg-white/[0.04] hover:bg-rose-500/20 border border-white/10 text-slate-400 hover:text-rose-300 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />

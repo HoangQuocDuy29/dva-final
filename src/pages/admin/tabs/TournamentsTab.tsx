@@ -773,7 +773,7 @@ export const TournamentsTab: React.FC = () => {
                     : []),
                   { id: 'MATCHES' as const, label: 'Matches, Standings & Live Scorer', icon: CalendarClock },
                   ...(!readOnly
-                    ? [{ id: 'PRIZES' as const, label: 'Giải thưởng & Hiện vật', icon: Gift }]
+                    ? [{ id: 'PRIZES' as const, label: 'Prizes & Awards', icon: Gift }]
                     : []),
                   { id: 'AWARDS' as const, label: 'Podium & Dream Team', icon: Award },
                   { id: 'OFFICIALS' as const, label: 'Referees & Officials', icon: ShieldCheck },

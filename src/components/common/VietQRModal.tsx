@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { X, Copy, Check, Clock, CheckCircle2, QrCode, Phone, MessageSquare, AlertCircle } from 'lucide-react';
+import { X, Copy, Check, Clock, CheckCircle2, QrCode, Phone, MessageSquare, AlertCircle, Receipt } from 'lucide-react';
 import { Booking } from '../../types';
 import { bookingService, googleScriptSyncService } from '../../services/api';
 import { CheckoutStepper, CheckoutReconcileNote } from '../CheckoutStepper';
+import { ReceiptModal, mapBookingToReceipt } from './ReceiptModal';
 
 interface VietQRModalProps {
   booking: Booking | null;
@@ -18,6 +19,7 @@ export const VietQRModal: React.FC<VietQRModalProps> = ({ booking, onClose, onPa
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [confirmedBooking, setConfirmedBooking] = useState<Booking | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [showReceipt, setShowReceipt] = useState(false);
   const [timeLeft, setTimeLeft] = useState(900); // 15 minutes hold
 
   useEffect(() => {
@@ -194,13 +196,21 @@ export const VietQRModal: React.FC<VietQRModalProps> = ({ booking, onClose, onPa
                 </p>
               </div>
 
-              <div className="pt-2">
+              <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5 max-w-md mx-auto">
+                <button
+                  type="button"
+                  onClick={() => setShowReceipt(true)}
+                  className="w-full sm:w-auto py-3.5 px-5 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-white font-bold text-xs inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Receipt className="w-4 h-4 text-amber-300" />
+                  <span>Xem biên nhận</span>
+                </button>
                 <button
                   type="button"
                   onClick={handleFinishAndClose}
-                  className="w-full max-w-md py-3.5 px-6 rounded-2xl bg-gradient-to-r from-red-600 to-orange-500 hover:brightness-110 text-white font-bold text-xs shadow-lg shadow-red-950/50 transition-all cursor-pointer"
+                  className="w-full sm:flex-1 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-red-600 to-orange-500 hover:brightness-110 text-white font-bold text-xs shadow-lg shadow-red-950/50 transition-all cursor-pointer"
                 >
-                  Done & Close Receipt
+                  Done &amp; Close
                 </button>
               </div>
             </div>
@@ -365,6 +375,10 @@ export const VietQRModal: React.FC<VietQRModalProps> = ({ booking, onClose, onPa
         </div>
 
       </div>
+      <ReceiptModal
+        receipt={showReceipt ? mapBookingToReceipt(confirmedBooking || booking) : null}
+        onClose={() => setShowReceipt(false)}
+      />
     </div>
   );
 };

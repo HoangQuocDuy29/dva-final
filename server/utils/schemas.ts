@@ -978,7 +978,8 @@ const OPTIONAL_PRIZE_SHOWCASE_JSON: Rule = (v, k) => {
       })
     : [];
 
-  return { teams, defaultIndividualAward, individuals };
+  const enabled = obj.enabled !== undefined ? B(Boolean(obj.enabled), `${k}.enabled`) : false;
+  return { enabled, teams, defaultIndividualAward, individuals };
 };
 
 export const CHECKIN_STATUSES = ['PENDING', 'SELECTED', 'RESERVE', 'REJECTED'] as const;

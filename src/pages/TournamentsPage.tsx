@@ -139,6 +139,15 @@ const TournamentsPageContent: React.FC = () => {
     return resolveDefaultTournament(tournaments);
   }, [tournaments, resolvedSlug]);
 
+  const isPrizesTabEnabled = activeTournament?.prizeShowcase?.enabled === true;
+
+  // Redirect direct /tournaments/:slug/prizes visits back to overview when Prizes tab is disabled
+  useEffect(() => {
+    if (activeTournament && activeSubView === 'prizes' && !isPrizesTabEnabled) {
+      navigate(withLang(`/tournaments/${activeTournament.slug}`), { replace: true });
+    }
+  }, [activeTournament, activeSubView, isPrizesTabEnabled, navigate, withLang]);
+
   // Visibility-aware 15s polling ONLY when the active tournament is LIVE (ONGOING)
   useEffect(() => {
     if (!activeTournament || activeTournament.status !== 'ONGOING') return undefined;
@@ -254,7 +263,13 @@ const TournamentsPageContent: React.FC = () => {
       hidden: activeTournament.trackingMode === 'DVA_FOCUS',
     },
     { id: 'schedule', label: t('tabs.schedule'), shortLabel: 'Schedule', icon: CalendarDays },
-    { id: 'prizes', label: t('tabs.prizes'), shortLabel: tr('Giải thưởng', 'Prizes'), icon: Gift },
+    {
+      id: 'prizes',
+      label: t('tabs.prizes'),
+      shortLabel: tr('Giải thưởng', 'Prizes'),
+      icon: Gift,
+      hidden: activeTournament.prizeShowcase?.enabled !== true,
+    },
     { id: 'rules', label: t('tabs.rules'), shortLabel: 'Rules', icon: FileText },
     { id: 'officials', label: t('tabs.officials'), shortLabel: 'Refs', icon: ShieldCheck },
   ];
@@ -477,7 +492,7 @@ const TournamentsPageContent: React.FC = () => {
         </div>
 
         {/* Active Sub-view Content */}
-        {activeSubView === 'overview' && (
+        {(activeSubView === 'overview' || (activeSubView === 'prizes' && !isPrizesTabEnabled)) && (
           <TournamentOverviewView
             tournament={activeTournament}
             onSelectTeam={setSelectedTeamForDrawer}
@@ -512,7 +527,7 @@ const TournamentsPageContent: React.FC = () => {
             />
           )}
 
-          {activeSubView === 'prizes' && (
+          {activeSubView === 'prizes' && isPrizesTabEnabled && (
             <TournamentPrizesView tournament={activeTournament} />
           )}
 

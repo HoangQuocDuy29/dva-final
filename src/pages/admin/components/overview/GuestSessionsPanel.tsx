@@ -5,6 +5,7 @@ import {
   Mail,
   MailPlus,
   Plus,
+  Receipt,
   RotateCcw,
   Search,
   Sparkles,
@@ -23,6 +24,7 @@ import {
 } from '../../../../types';
 import { adminService } from '../../../../services/api';
 import { Pagination } from '../../../../components/common/Pagination';
+import { ReceiptModal, mapGuestSessionToReceipt } from '../../../../components/common/ReceiptModal';
 import { useAdminDashboard } from '../../context/AdminDashboardContext';
 import { useAdminMetrics } from '../../hooks/useAdminMetrics';
 
@@ -63,6 +65,7 @@ export const GuestSessionsPanel: React.FC<GuestSessionsPanelProps> = ({ panelRef
   const [currentPage, setCurrentPage] = useState(1);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [receiptSession, setReceiptSession] = useState<GuestSessionRecord | null>(null);
 
   // Compact credit modal state (SUPERADMIN only)
   const [creditTarget, setCreditTarget] = useState<GuestSessionRecord | null>(null);
@@ -535,15 +538,26 @@ export const GuestSessionsPanel: React.FC<GuestSessionsPanelProps> = ({ panelRef
                         </>
                       )}
                       {g.paymentStatus === 'PAID' && g.amount > 0 && (
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => openCreditModal(g)}
-                          className="h-7 px-2.5 rounded-full bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/40 text-purple-200 font-bold text-[10.5px] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                        >
-                          <RotateCcw className="w-3 h-3" />
-                          <span>Bảo lưu</span>
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setReceiptSession(g)}
+                            title="Xem & in biên nhận thanh toán"
+                            className="h-7 px-2.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 font-bold text-[10.5px] inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Receipt className="w-3 h-3" />
+                            <span>Receipt</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => openCreditModal(g)}
+                            className="h-7 px-2.5 rounded-full bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/40 text-purple-200 font-bold text-[10.5px] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Bảo lưu</span>
+                          </button>
+                        </>
                       )}
                       <button
                         type="button"
@@ -764,16 +778,27 @@ export const GuestSessionsPanel: React.FC<GuestSessionsPanelProps> = ({ panelRef
                           </>
                         )}
                         {g.paymentStatus === 'PAID' && isSuperAdmin && g.amount > 0 && (
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => openCreditModal(g)}
-                            title="Chuyển phí sang trạng thái Bảo lưu (CREDITED)"
-                            className="h-8 px-3 rounded-full bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/40 text-purple-200 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition-colors duration-150"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                            <span>Bảo lưu</span>
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setReceiptSession(g)}
+                              title="Xem & in biên nhận thanh toán"
+                              className="h-8 px-2.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors duration-150"
+                            >
+                              <Receipt className="w-3.5 h-3.5" />
+                              <span>Receipt</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => openCreditModal(g)}
+                              title="Chuyển phí sang trạng thái Bảo lưu (CREDITED)"
+                              className="h-8 px-3 rounded-full bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/40 text-purple-200 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition-colors duration-150"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              <span>Bảo lưu</span>
+                            </button>
+                          </>
                         )}
                         {isSuperAdmin && (
                           <>
@@ -914,6 +939,10 @@ export const GuestSessionsPanel: React.FC<GuestSessionsPanelProps> = ({ panelRef
           </div>
         </div>
       )}
+      <ReceiptModal
+        receipt={receiptSession ? mapGuestSessionToReceipt(receiptSession) : null}
+        onClose={() => setReceiptSession(null)}
+      />
     </section>
   );
 };

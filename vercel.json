@@ -21,7 +21,51 @@
   ],
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/tournaments/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|Zalo|Twitterbot|TelegramBot|Discordbot|LinkedInBot|WhatsApp|Slackbot).*"
+        }
+      ],
+      "destination": "/api/og?type=tournaments&slug=:slug"
+    },
+    {
+      "source": "/tournaments/:slug/:subView",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|Zalo|Twitterbot|TelegramBot|Discordbot|LinkedInBot|WhatsApp|Slackbot).*"
+        }
+      ],
+      "destination": "/api/og?type=tournaments&slug=:slug&subView=:subView"
+    },
+    {
+      "source": "/tournaments/:slug/:subView/:stage",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|Zalo|Twitterbot|TelegramBot|Discordbot|LinkedInBot|WhatsApp|Slackbot).*"
+        }
+      ],
+      "destination": "/api/og?type=tournaments&slug=:slug&subView=:subView"
+    },
+    {
+      "source": "/news/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|Zalo|Twitterbot|TelegramBot|Discordbot|LinkedInBot|WhatsApp|Slackbot).*"
+        }
+      ],
+      "destination": "/api/og?type=news&slug=:slug"
+    },
+    {
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ]

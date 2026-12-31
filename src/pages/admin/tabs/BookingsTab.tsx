@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Calendar, Plus, Edit3, Trash2, Mail } from 'lucide-react';
+import { Calendar, Plus, Edit3, Trash2, Mail, Receipt } from 'lucide-react';
 import { Booking } from '../../../types';
 import { bookingService } from '../../../services/api';
 import { Pagination } from '../../../components/common/Pagination';
@@ -7,6 +7,7 @@ import { useAdminDashboard } from '../context/AdminDashboardContext';
 import { BookingFormModal } from '../components/bookings/BookingFormModal';
 import { BookingConfirmEmailModal } from '../components/bookings/BookingConfirmEmailModal';
 import { SlowServerPill } from '../../../components/common/GlassLoading';
+import { ReceiptModal, mapBookingToReceipt } from '../../../components/common/ReceiptModal';
 
 const BOOKINGS_PAGE_SIZE = 10;
 
@@ -27,6 +28,7 @@ export const BookingsTab: React.FC = () => {
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
   const [emailModalBooking, setEmailModalBooking] = useState<Booking | null>(null);
+  const [receiptBooking, setReceiptBooking] = useState<Booking | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [bookingForm, setBookingForm] = useState<Partial<Booking>>({
     customerName: '',
@@ -321,6 +323,16 @@ export const BookingsTab: React.FC = () => {
                           </button>
                         </>
                       )}
+                      {b.paymentStatus === 'PAID' && (
+                        <button
+                          type="button"
+                          onClick={() => setReceiptBooking(b)}
+                          className="w-8 h-8 rounded-full bg-emerald-500/12 border border-emerald-500/30 flex items-center justify-center text-emerald-300 hover:bg-emerald-500/25 cursor-pointer transition-colors duration-150 shrink-0"
+                          title="Xem & in biên nhận thanh toán"
+                        >
+                          <Receipt className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                       {isSuperAdmin && (
                         <button
                           type="button"
@@ -401,6 +413,10 @@ export const BookingsTab: React.FC = () => {
           }}
         />
       )}
+      <ReceiptModal
+        receipt={receiptBooking ? mapBookingToReceipt(receiptBooking) : null}
+        onClose={() => setReceiptBooking(null)}
+      />
     </>
   );
 };

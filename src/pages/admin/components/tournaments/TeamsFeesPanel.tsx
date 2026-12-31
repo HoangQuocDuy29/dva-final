@@ -11,6 +11,7 @@ import {
   Lock,
   Mail,
   Plus,
+  Receipt,
   Shield,
   ShieldCheck,
   Trash2,
@@ -23,6 +24,7 @@ import {
   Download,
   Image as ImageIcon,
 } from 'lucide-react';
+import { ReceiptModal, mapTournamentTeamToReceipt } from '../../../../components/common/ReceiptModal';
 import {
   PaymentStatus,
   PlayerEligibilityStatus,
@@ -104,6 +106,7 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
 
   // Add / Edit Team Modal
   const [teamModalOpen, setTeamModalOpen] = useState(false);
+  const [receiptTeam, setReceiptTeam] = useState<TournamentTeam | null>(null);
   const [editingTeam, setEditingTeam] = useState<TournamentTeam | null>(null);
   const [teamName, setTeamName] = useState('');
   const [shortName, setShortName] = useState('');
@@ -997,16 +1000,27 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
                             </button>
                           )}
                           {isHosted && canManageFinance && tm.paymentStatus === 'PAID' && (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => handleUpdatePaymentStatus(tm, 'CANCELLED')}
-                              className="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] inline-flex items-center gap-1 cursor-pointer"
-                              title="Cancel payment"
-                            >
-                              <XCircle className="w-3.5 h-3.5" />
-                              <span>Cancel</span>
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setReceiptTeam(tm)}
+                                className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                                title="Xem & in biên nhận thanh toán"
+                              >
+                                <Receipt className="w-3.5 h-3.5" />
+                                <span>Receipt</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleUpdatePaymentStatus(tm, 'CANCELLED')}
+                                className="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                                title="Cancel payment"
+                              >
+                                <XCircle className="w-3.5 h-3.5" />
+                                <span>Cancel</span>
+                              </button>
+                            </>
                           )}
                           <button
                             type="button"
@@ -2090,6 +2104,10 @@ export const TeamsFeesPanel: React.FC<TeamsFeesPanelProps> = ({
           </div>
         </div>
       )}
+      <ReceiptModal
+        receipt={receiptTeam ? mapTournamentTeamToReceipt(receiptTeam, tournament) : null}
+        onClose={() => setReceiptTeam(null)}
+      />
     </div>
   );
 };

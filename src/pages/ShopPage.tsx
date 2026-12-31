@@ -41,7 +41,9 @@ import {
   ChevronRight,
   BadgePercent,
   Clock,
+  Receipt,
 } from 'lucide-react';
+import { ReceiptModal, mapOrderToReceipt } from '../components/common/ReceiptModal';
 import {
   StoreProduct,
   StoreCategoryId,
@@ -610,6 +612,7 @@ export const ShopPage: React.FC = () => {
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [createdOrder, setCreatedOrder] = useState<StoreOrder | null>(null);
+  const [showOrderReceipt, setShowOrderReceipt] = useState(false);
   const [paymentInfo, setPaymentInfo] = useState<{
     bankId: string;
     bankName: string;
@@ -2890,7 +2893,15 @@ export const ShopPage: React.FC = () => {
                     Thank you, <strong>{createdOrder.customerName}</strong>! Your order{' '}
                     <span className="font-mono text-amber-400 font-bold">{createdOrder.orderCode}</span> has been received. Our team will verify the payment and email you tracking or court pickup notices.
                   </p>
-                  <div className="pt-4 flex justify-center gap-3">
+                  <div className="pt-4 flex flex-wrap justify-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowOrderReceipt(true)}
+                      className="px-5 py-2.5 rounded-full bg-white/[0.1] hover:bg-white/20 border border-white/15 text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition-colors"
+                    >
+                      <Receipt className="w-3.5 h-3.5 text-amber-300" />
+                      <span>Xem biên nhận</span>
+                    </button>
                     <button
                       type="button"
                       onClick={handleCloseBuyNow}
@@ -2905,6 +2916,10 @@ export const ShopPage: React.FC = () => {
           </div>
         </div>
       )}
+      <ReceiptModal
+        receipt={showOrderReceipt && createdOrder ? mapOrderToReceipt(createdOrder) : null}
+        onClose={() => setShowOrderReceipt(false)}
+      />
     </div>
   );
 };

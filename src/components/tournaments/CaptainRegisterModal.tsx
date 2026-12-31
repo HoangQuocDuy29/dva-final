@@ -11,6 +11,7 @@ import {
   Phone,
   Plus,
   QrCode,
+  Receipt,
   ShieldCheck,
   Trash2,
   Users,
@@ -22,6 +23,7 @@ import { TeamLogo } from './TeamLogoBadge';
 import { useTournamentLang } from './TournamentLangContext';
 import { TermsConsentCheckbox } from '../TermsConsentCheckbox';
 import { CheckoutStepper, CheckoutReconcileNote } from '../CheckoutStepper';
+import { ReceiptModal, type ReceiptData } from '../common/ReceiptModal';
 import { withCurrentLangParam } from '../../lib/i18n';
 import {
   findDuplicateJerseyNumbers,
@@ -103,6 +105,7 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
     qrUrl: string;
   } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [showReceipt, setShowReceipt] = useState(false);
   const [confirmingPayment, setConfirmingPayment] = useState(false);
 
   useEffect(() => {
@@ -970,19 +973,49 @@ export const CaptainRegisterModal: React.FC<CaptainRegisterModalProps> = ({
                       </span>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="w-full sm:w-auto px-6 py-2.5 rounded-2xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 text-white font-bold cursor-pointer transition-all shrink-0"
-                  >
-                    Đóng / Quay lại trang giải đấu
-                  </button>
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+                    {paymentInfo && paymentInfo.amount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowReceipt(true)}
+                        className="w-full sm:w-auto px-4 py-2.5 rounded-2xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-white font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                      >
+                        <Receipt className="w-3.5 h-3.5 text-amber-300" />
+                        <span>Xem biên nhận</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="w-full sm:w-auto px-6 py-2.5 rounded-2xl bg-gradient-to-r from-[#8B0000] to-[#F97316] hover:brightness-110 text-white font-bold cursor-pointer transition-all shrink-0"
+                    >
+                      Đóng / Quay lại trang giải đấu
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
           )}
         </div>
       </div>
+      <ReceiptModal
+        receipt={
+          showReceipt && paymentInfo
+            ? ({
+                code: paymentInfo.transferContent,
+                paidAt: new Date().toLocaleString('vi-VN'),
+                payerName: `${teamName}${captainName ? ` (${captainName})` : ''}`,
+                payerPhone: captainPhone,
+                items: [{ name: `Lệ phí giải ${tournament.name}`, quantity: 1, unitPrice: paymentInfo.amount }],
+                totalAmount: paymentInfo.amount,
+                method: 'VietQR / Chuyển khoản',
+                status: 'PAID',
+                verifyUrl: `https://dva-volleyball-hanoi.com/tournaments/${tournament.slug}`,
+              } satisfies ReceiptData)
+            : null
+        }
+        onClose={() => setShowReceipt(false)}
+      />
     </div>,
     document.body
   );

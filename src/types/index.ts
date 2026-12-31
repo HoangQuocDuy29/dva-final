@@ -1417,6 +1417,7 @@ export interface PrizeShowcaseIndividualAward {
 }
 
 export interface PrizeShowcaseConfig {
+  enabled?: boolean;
   teams: PrizeShowcaseTeamTier[];
   defaultIndividualAward: PrizeShowcaseDefaultAward;
   individuals: PrizeShowcaseIndividualAward[];

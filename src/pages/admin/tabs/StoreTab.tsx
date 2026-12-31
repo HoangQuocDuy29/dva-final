@@ -30,6 +30,7 @@ import {
   ArrowRight,
   Images,
 } from 'lucide-react';
+import { ReceiptModal, mapOrderToReceipt } from '../../../components/common/ReceiptModal';
 import {
   OrderStatus,
   StoreCategoryId,
@@ -253,6 +254,7 @@ export const StoreTab: React.FC = () => {
 
   // Order Safe Delete Modal State
   const [deleteModalOrder, setDeleteModalOrder] = useState<StoreOrder | null>(null);
+  const [receiptOrder, setReceiptOrder] = useState<StoreOrder | null>(null);
   const [isDeletingOrder, setIsDeletingOrder] = useState(false);
 
   const [sizeGuide, setSizeGuide] = useState<ShopSizeGuideConfig>(DEFAULT_SHOP_SIZE_GUIDE);
@@ -1003,6 +1005,18 @@ export const StoreTab: React.FC = () => {
                                 >
                                   <CheckCircle2 className="w-3.5 h-3.5" />
                                   <span>Verify Paid</span>
+                                </button>
+                              )}
+
+                              {['PAID', 'SHIPPED', 'COMPLETED'].includes(effectiveStatus) && (
+                                <button
+                                  type="button"
+                                  onClick={() => setReceiptOrder(o)}
+                                  title="Xem & in biên nhận thanh toán"
+                                  className="h-8 px-2.5 rounded-full bg-emerald-500/12 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-semibold inline-flex items-center gap-1 transition-colors duration-150 cursor-pointer"
+                                >
+                                  <Receipt className="w-3.5 h-3.5" />
+                                  <span>Receipt</span>
                                 </button>
                               )}
 
@@ -2370,6 +2384,10 @@ export const StoreTab: React.FC = () => {
           </div>
         </div>
       )}
+      <ReceiptModal
+        receipt={receiptOrder ? mapOrderToReceipt(receiptOrder) : null}
+        onClose={() => setReceiptOrder(null)}
+      />
     </div>
   );
 };

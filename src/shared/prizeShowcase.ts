@@ -10,6 +10,7 @@ const VALID_ICON_HINTS = new Set<PrizeShowcaseIconHint>(['trophy', 'medal', 'fla
 
 export function createDefaultPrizeShowcase(): PrizeShowcaseConfig {
   return {
+    enabled: false,
     teams: [
       {
         key: 'CHAMPION',
@@ -113,7 +114,7 @@ export function resolvePrizeShowcase(raw?: PrizeShowcaseConfig | null): PrizeSho
     };
   });
 
-  return { teams, defaultIndividualAward, individuals };
+  return { enabled: Boolean(raw.enabled), teams, defaultIndividualAward, individuals };
 }
 
 /** Collect all image URLs stored in a prizeShowcase config (for Cloudinary cleanup). */
