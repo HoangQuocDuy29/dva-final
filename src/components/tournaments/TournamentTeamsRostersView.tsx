@@ -13,6 +13,7 @@ import {
   computePoolStandings,
   countEligibleFemalePlayers,
   getRequiredFemalesPerTeam,
+  resolveTeamRegistrationState,
 } from '../../shared/tournaments';
 import { optimizeCloudinaryUrl } from '../../utils/cloudinary';
 import { TeamLogoBadge } from './TeamLogoBadge';
@@ -96,11 +97,7 @@ export const TournamentTeamsRostersView: React.FC<TournamentTeamsRostersViewProp
     });
   }, [tournament.teams, poolFilter, searchQuery, rosterByTeamId]);
 
-  const canRegister =
-    tournament.mode === 'HOSTED' &&
-    tournament.status === 'UPCOMING' &&
-    tournament.isRegistrationOpen &&
-    !tournament.isRosterLocked;
+  const canRegister = resolveTeamRegistrationState(tournament) === 'OPEN';
 
   if (tournament.teams.length === 0) {
     return (

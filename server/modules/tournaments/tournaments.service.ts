@@ -41,6 +41,7 @@ import {
   purgeCloudinaryImagesByPublicIds,
 } from '../content/content.service';
 import type { TournamentSetFormat } from '../../../src/types';
+import { getTeamRegistrationDeadlineMs } from '../../../src/shared/tournaments';
 
 export const TOURNAMENT_FULL_INCLUDE = {
   teams: {
@@ -220,6 +221,13 @@ export async function registerTeamPublic(slugOrId: string, data: Record<string, 
     if (tournament.status !== 'UPCOMING' || !tournament.isRegistrationOpen) {
       throw new HttpError(400, 'Registration for this tournament is currently closed.');
     }
+    const deadlineMs = getTeamRegistrationDeadlineMs(
+      tournament.registrationDeadline,
+      tournament.registrationDeadlineTime
+    );
+    if (deadlineMs !== null && Date.now() >= deadlineMs) {
+      throw new HttpError(400, 'The team registration deadline has passed. Registration is now closed.');
+    }
     const rawPlayers = Array.isArray(data.players) ? (data.players as any[]) : [];
     if (tournament.requireBirthYear && rawPlayers.length > 0) {
       const missingBirthYear = rawPlayers.find(
@@ -233,7 +241,10 @@ export async function registerTeamPublic(slugOrId: string, data: Record<string, 
       }
     }
 
-    const [activeSlotsCount, existingTeamsCount, duplicateTeam] = await Promise.all([
+    const [confirmedTeamsCount, activeSlotsCount, existingTeamsCount, duplicateTeam] = await Promise.all([
+      tx.tournamentTeam.count({
+        where: { tournamentId: tournament.id, paymentStatus: 'PAID' },
+      }),
       tx.tournamentTeam.count({
         where: {
           tournamentId: tournament.id,
@@ -255,6 +266,12 @@ export async function registerTeamPublic(slugOrId: string, data: Record<string, 
       }),
     ]);
 
+    if (confirmedTeamsCount >= tournament.maxTeams) {
+      throw new HttpError(
+        400,
+        `All ${tournament.maxTeams} tournament slots have been confirmed. Registration is now closed.`
+      );
+    }
     if (duplicateTeam) {
       throw new HttpError(409, `A team named "${data.name}" has already registered for this tournament.`);
     }

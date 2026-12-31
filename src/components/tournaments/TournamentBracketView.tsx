@@ -21,6 +21,7 @@ import {
   describeTournamentSetFormat,
   getTournamentKnockoutFormat,
   normalizeTournamentCourtName,
+  resolveTeamRegistrationState,
 } from '../../shared/tournaments';
 import { PoolStandingsTable } from './PoolStandingsTable';
 import { TeamLogoBadge } from './TeamLogoBadge';
@@ -726,11 +727,7 @@ export const TournamentBracketView: React.FC<TournamentBracketViewProps> = ({
   }
 
   if (isDataEmptyForFullBracket) {
-    const canReg =
-      tournament.mode === 'HOSTED' &&
-      tournament.status === 'UPCOMING' &&
-      tournament.isRegistrationOpen &&
-      !tournament.isRosterLocked;
+    const canReg = resolveTeamRegistrationState(tournament) === 'OPEN';
     return (
       <div className="space-y-6">
         {subTabHeader}

@@ -29,7 +29,9 @@ import {
   formatTournamentScheduleDisplay,
   formatTournamentSetFormatLabel,
   formatYmdToDdMmYyyy,
+  getTeamRegistrationDeadlineMs,
   resolveDreamTeamSelection,
+  resolveTeamRegistrationState,
   resolveTournamentPodiumTeams,
   resolveTournamentPrizeMode,
 } from '../../shared/tournaments';
@@ -68,6 +70,29 @@ function useCountdown(targetDate: string, targetTime?: string, active?: boolean)
   }, [targetDate, targetTime, active, nowMs]);
 }
 
+function useDeadlineCountdown(deadlineMs: number | null) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const active = deadlineMs !== null && nowMs < deadlineMs;
+  useEffect(() => {
+    if (!active) return undefined;
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [active]);
+
+  const diff = deadlineMs === null ? 0 : Math.max(0, deadlineMs - nowMs);
+  return {
+    nowMs,
+    remaining: active
+      ? {
+          days: Math.floor(diff / 86_400_000),
+          hours: Math.floor((diff % 86_400_000) / 3_600_000),
+          minutes: Math.floor((diff % 3_600_000) / 60_000),
+          seconds: Math.floor((diff % 60_000) / 1000),
+        }
+      : null,
+  };
+}
+
 export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
   tournament,
   onSelectTeam,
@@ -85,12 +110,17 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
   const pendingCount = tournament.pendingTeamsCount ?? 0;
   const maxTeams = tournament.maxTeams || 8;
   const progressPct = Math.min(100, Math.round((paidCount / Math.max(1, maxTeams)) * 100));
-  const canRegister =
-    isHosted &&
-    tournament.status === 'UPCOMING' &&
-    tournament.isRegistrationOpen &&
-    !tournament.isRosterLocked &&
-    paidCount < maxTeams;
+  const deadlineMs = getTeamRegistrationDeadlineMs(
+    tournament.registrationDeadline,
+    tournament.registrationDeadlineTime
+  );
+  const deadlineCountdown = useDeadlineCountdown(deadlineMs);
+  const registrationState = resolveTeamRegistrationState(tournament, deadlineCountdown.nowMs);
+  const canRegister = registrationState === 'OPEN';
+  const deadlineLabel =
+    tournament.registrationDeadline
+      ? `${(tournament.registrationDeadlineTime || '23:59').trim()} · ${formatYmdToDdMmYyyy(tournament.registrationDeadline)}`
+      : null;
 
   // Resolve Podium (1st, 2nd, 3rd) from finalRank / FINAL+3RD matches / podiumOverride
   const podium = useMemo(() => {
@@ -421,17 +451,91 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
               >
                 <UserPlus className="w-4 h-4" />
                 <span>
-                  {paidCount >= maxTeams
-                    ? t('registration.ctaFull')
-                    : !tournament.isRegistrationOpen
-                    ? t('registration.ctaClosed')
-                    : tournament.isRosterLocked
+                  {registrationState === 'FULL'
+                    ? t('registration.ctaFull', { max: maxTeams })
+                    : registrationState === 'DEADLINE_PASSED'
+                    ? t('registration.ctaDeadline')
+                    : registrationState === 'LOCKED'
                     ? t('registration.ctaLocked')
+                    : registrationState === 'CLOSED'
+                    ? t('registration.ctaClosed')
                     : t('registration.ctaOpen')}
                 </span>
               </button>
             </div>
           </div>
+
+          {(deadlineLabel || registrationState !== 'OPEN') && (
+            <div
+              className={`rounded-2xl border p-3 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 ${
+                registrationState === 'OPEN'
+                  ? 'bg-[#F97316]/[0.06] border-[#F97316]/25'
+                  : registrationState === 'FULL'
+                  ? 'bg-emerald-500/[0.06] border-emerald-500/25'
+                  : 'bg-rose-500/[0.06] border-rose-500/25'
+              }`}
+            >
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Clock
+                  className={`w-4 h-4 mt-0.5 shrink-0 ${
+                    registrationState === 'OPEN'
+                      ? 'text-[#F97316]'
+                      : registrationState === 'FULL'
+                      ? 'text-emerald-400'
+                      : 'text-rose-400'
+                  }`}
+                />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold text-white">{t('registration.deadline')}</span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${
+                        registrationState === 'OPEN'
+                          ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                          : registrationState === 'FULL'
+                          ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                          : 'bg-rose-500/15 border-rose-500/30 text-rose-300'
+                      }`}
+                    >
+                      {registrationState === 'OPEN'
+                        ? t('registration.statusOpen')
+                        : registrationState === 'FULL'
+                        ? t('registration.statusFull', { max: maxTeams })
+                        : registrationState === 'DEADLINE_PASSED'
+                        ? t('registration.statusDeadline')
+                        : t('registration.statusClosed')}
+                    </span>
+                  </div>
+                  {deadlineLabel && (
+                    <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5 font-mono">{deadlineLabel} (GMT+7)</p>
+                  )}
+                </div>
+              </div>
+
+              {registrationState === 'OPEN' && deadlineCountdown.remaining && (
+                <div className="grid grid-cols-4 gap-1.5 sm:gap-2 shrink-0" aria-live="off">
+                  {[
+                    { value: deadlineCountdown.remaining.days, label: tr('Ngày', 'Days') },
+                    { value: deadlineCountdown.remaining.hours, label: tr('Giờ', 'Hrs') },
+                    { value: deadlineCountdown.remaining.minutes, label: tr('Phút', 'Min') },
+                    { value: deadlineCountdown.remaining.seconds, label: tr('Giây', 'Sec') },
+                  ].map((unit) => (
+                    <div
+                      key={unit.label}
+                      className="min-w-[3.25rem] px-2 py-1.5 rounded-xl bg-black/30 border border-white/10 text-center"
+                    >
+                      <span className="block font-mono font-black text-base sm:text-lg text-white tabular-nums leading-none">
+                        {String(unit.value).padStart(2, '0')}
+                      </span>
+                      <span className="block text-[9px] uppercase tracking-wider text-slate-400 mt-1">
+                        {unit.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-white/10">
             <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-2 sm:col-span-2">
@@ -461,11 +565,6 @@ export const TournamentOverviewView: React.FC<TournamentOverviewViewProps> = ({
                   ? `${Math.max(0, Number(tournament.entryFeePerTeam) || 0).toLocaleString('en-US')} VND`
                   : t('registration.freeEntry')}
               </span>
-              {tournament.registrationDeadline && (
-                <span className="text-[10px] text-slate-500 mt-1">
-                  {t('registration.deadline')}: {formatYmdToDdMmYyyy(tournament.registrationDeadline)}
-                </span>
-              )}
             </div>
           </div>
 

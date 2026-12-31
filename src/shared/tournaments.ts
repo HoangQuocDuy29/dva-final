@@ -1323,6 +1323,64 @@ export function isCheckInDeadlinePassed(
   return (now ? now.getTime() : Date.now()) > deadlineMs;
 }
 
+/**
+ * Exact team-registration cutoff (Vietnam timezone +07:00) in epoch ms.
+ * Returns null when no deadline is configured or the value is invalid.
+ */
+export function getTeamRegistrationDeadlineMs(
+  registrationDeadline?: string | null,
+  registrationDeadlineTime?: string | null
+): number | null {
+  const dateStr = (registrationDeadline || '').trim();
+  if (!dateStr) return null;
+  const rawTime = (registrationDeadlineTime || '').trim();
+  const timeStr = /^\d{2}:\d{2}$/.test(rawTime) ? rawTime : '23:59';
+  const ms = Date.parse(`${dateStr}T${timeStr}:00+07:00`);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+export type TeamRegistrationState =
+  | 'OPEN'
+  | 'FULL'
+  | 'DEADLINE_PASSED'
+  | 'CLOSED'
+  | 'LOCKED'
+  | 'NOT_AVAILABLE';
+
+/**
+ * Single source of truth for public team registration availability.
+ * Auto-closes once confirmed (PAID) teams reach maxTeams or the deadline passes.
+ */
+export function resolveTeamRegistrationState(
+  tournament: {
+    mode?: string | null;
+    status?: string | null;
+    isRegistrationOpen?: boolean | null;
+    isRosterLocked?: boolean | null;
+    registrationDeadline?: string | null;
+    registrationDeadlineTime?: string | null;
+    maxTeams?: number | null;
+    paidTeamsCount?: number | null;
+    teams?: ReadonlyArray<unknown> | null;
+  },
+  nowMs: number = Date.now()
+): TeamRegistrationState {
+  if ((tournament.mode || 'HOSTED') !== 'HOSTED' || tournament.status !== 'UPCOMING') {
+    return 'NOT_AVAILABLE';
+  }
+  if (tournament.isRosterLocked) return 'LOCKED';
+  const maxTeams = Math.max(1, Number(tournament.maxTeams) || 8);
+  const paidCount = tournament.paidTeamsCount ?? tournament.teams?.length ?? 0;
+  if (paidCount >= maxTeams) return 'FULL';
+  const deadlineMs = getTeamRegistrationDeadlineMs(
+    tournament.registrationDeadline,
+    tournament.registrationDeadlineTime
+  );
+  if (deadlineMs !== null && nowMs >= deadlineMs) return 'DEADLINE_PASSED';
+  if (!tournament.isRegistrationOpen) return 'CLOSED';
+  return 'OPEN';
+}
+
 export function formatCheckInDeadlineDisplay(
   registrationDeadline?: string | null,
   registrationDeadlineTime?: string | null

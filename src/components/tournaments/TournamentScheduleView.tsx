@@ -24,6 +24,7 @@ import {
   matchesStageFilter,
   matchesTournamentCourtFilter,
   normalizeTournamentCourtName,
+  resolveTeamRegistrationState,
 } from '../../shared/tournaments';
 import { MatchScoreboardRow } from './MatchScoreboardRow';
 import { PoolStandingsTable } from './PoolStandingsTable';
@@ -137,11 +138,7 @@ export const TournamentScheduleView: React.FC<TournamentScheduleViewProps> = ({
   }, [tournament.matches, stageFilter, courtFilter, teamFilter]);
 
   if (tournament.matches.length === 0) {
-    const canReg =
-      tournament.mode === 'HOSTED' &&
-      tournament.status === 'UPCOMING' &&
-      tournament.isRegistrationOpen &&
-      !tournament.isRosterLocked;
+    const canReg = resolveTeamRegistrationState(tournament) === 'OPEN';
     return (
       <div className="dva-glass-panel rounded-3xl p-8 sm:p-12 text-center space-y-5">
         <div className="w-14 h-14 rounded-2xl bg-[#38BDF8]/10 border border-[#38BDF8]/30 flex items-center justify-center mx-auto">
