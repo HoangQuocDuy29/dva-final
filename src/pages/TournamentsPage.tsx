@@ -282,7 +282,7 @@ const TournamentsPageContent: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-transparent text-white py-4 sm:py-12 overflow-x-clip">
-      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 space-y-4 sm:space-y-6">
+      <div className="max-w-7xl mx-auto pl-[max(0.875rem,env(safe-area-inset-left))] pr-[max(0.875rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] lg:px-8 space-y-4 sm:space-y-6">
         {/* Persistent Header & Smart Tournament Switcher */}
         <div className="relative z-30 rounded-2xl sm:rounded-3xl bg-[#0b0d12]/75 md:bg-black/45 md:backdrop-blur-md border border-white/10 p-3.5 sm:p-6 space-y-3 sm:space-y-4 overflow-visible">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 w-full min-w-0">
@@ -460,34 +460,36 @@ const TournamentsPageContent: React.FC = () => {
             </div>
           </div>
 
-          {/* Sub-view Navigation Pills — single-row smooth horizontal scroll on mobile */}
+          {/* Sub-view Navigation Pills — smooth horizontal scroll with safe edge padding, never clips first/last tab */}
           <nav
             aria-label="Tournament sections"
-            className="flex flex-nowrap lg:flex-wrap items-center gap-1.5 pt-3 sm:pt-4 border-t border-white/10 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5"
+            className="pt-3 sm:pt-4 border-t border-white/10 -mx-3.5 sm:-mx-6 overflow-x-auto no-scrollbar scroll-smooth pb-0.5"
           >
-            {visibleNavTabs.map(({ id, label, shortLabel, icon: Icon }) => {
-              const isActive = activeSubView === id;
-              const to = withLang(
-                id === 'overview'
-                  ? `/tournaments/${activeTournament.slug}`
-                  : `/tournaments/${activeTournament.slug}/${id}`
-              );
-              return (
-                <Link
-                  key={id}
-                  to={to}
-                  className={`shrink-0 whitespace-nowrap px-3 py-1.5 sm:min-h-[38px] sm:px-3.5 sm:py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 sm:gap-2 leading-none transition-all ${
-                    isActive
-                      ? 'bg-gradient-to-r from-[#8B0000] to-[#F97316] text-white shadow'
-                      : 'dva-glass-pill text-slate-300 hover:text-white hover:bg-white/10'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span className="sm:hidden">{shortLabel}</span>
-                  <span className="hidden sm:inline">{label}</span>
-                </Link>
-              );
-            })}
+            <div className="flex flex-nowrap items-center justify-start lg:justify-center gap-1.5 sm:gap-2 px-4 sm:px-6 w-max min-w-full">
+              {visibleNavTabs.map(({ id, label, shortLabel, icon: Icon }) => {
+                const isActive = activeSubView === id;
+                const to = withLang(
+                  id === 'overview'
+                    ? `/tournaments/${activeTournament.slug}`
+                    : `/tournaments/${activeTournament.slug}/${id}`
+                );
+                return (
+                  <Link
+                    key={id}
+                    to={to}
+                    className={`shrink-0 whitespace-nowrap px-3 py-1.5 sm:min-h-[38px] sm:px-3.5 sm:py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 sm:gap-2 leading-none transition-all ${
+                      isActive
+                        ? 'bg-gradient-to-r from-[#8B0000] to-[#F97316] text-white shadow'
+                        : 'dva-glass-pill text-slate-300 hover:text-white hover:bg-white/10'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span className="sm:hidden">{shortLabel}</span>
+                    <span className="hidden sm:inline">{label}</span>
+                  </Link>
+                );
+              })}
+            </div>
           </nav>
         </div>
 

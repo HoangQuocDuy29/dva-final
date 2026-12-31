@@ -355,14 +355,16 @@ export const Navbar: React.FC<NavbarProps> = ({
     <>
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 bg-black/70 z-40 md:hidden animate-in fade-in duration-200"
+          className="fixed inset-0 bg-black/70 z-40 lg:hidden animate-in fade-in duration-200"
           onClick={() => setMobileMenuOpen(false)}
           aria-hidden="true"
         />
       )}
       <header
         className={`fixed top-0 left-0 right-0 z-50 transform-gpu dva-gpu-layer bg-transparent border-none shadow-none flex flex-col items-center pointer-events-none ${
-          isAdminRoute ? 'pt-0 px-0' : 'px-3 sm:px-6'
+          isAdminRoute
+            ? 'pt-0 px-0'
+            : 'pt-[env(safe-area-inset-top)] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:pl-[max(1.25rem,env(safe-area-inset-left))] sm:pr-[max(1.25rem,env(safe-area-inset-right))]'
         }`}
       >
       {/* Khối Navbar chính (Inner Capsule): Permanent Floating Glass Pill on Public routes */}
@@ -371,17 +373,17 @@ export const Navbar: React.FC<NavbarProps> = ({
           isAdminRoute
             ? 'gap-2 sm:gap-3 lg:gap-5 max-w-none rounded-none h-20 border-b border-white/10 bg-[#0B0D12]/90 backdrop-blur-2xl px-4 sm:px-6 lg:px-8'
             : compactNav
-              ? 'mt-3 gap-2 lg:gap-3 max-w-7xl rounded-full h-14 bg-[#0B0E14]/80 backdrop-blur-md border border-white/[0.14] shadow-[0_8px_32px_rgba(0,0,0,0.45)] px-3.5 sm:px-5'
-              : 'mt-3 gap-2 sm:gap-3 lg:gap-4 max-w-7xl rounded-full h-14 md:h-15 bg-[#0B0E14]/55 backdrop-blur-md border border-white/[0.08] shadow-[0_4px_20px_rgba(0,0,0,0.28)] px-4 sm:px-6'
+              ? 'mt-3 gap-1.5 lg:gap-2 xl:gap-3 max-w-[96vw] xl:max-w-7xl rounded-full h-14 bg-[#0B0E14]/80 backdrop-blur-md border border-white/[0.14] shadow-[0_8px_32px_rgba(0,0,0,0.45)] px-3 sm:px-4 xl:px-5'
+              : 'mt-3 gap-1.5 sm:gap-2.5 lg:gap-2 xl:gap-4 max-w-[96vw] xl:max-w-7xl rounded-full h-14 xl:h-15 bg-[#0B0E14]/55 backdrop-blur-md border border-white/[0.08] shadow-[0_4px_20px_rgba(0,0,0,0.28)] px-3.5 sm:px-5 lg:px-4 xl:px-6'
         }`}
       >
         {/* Brand Wordmark & Dynamic Logo Slot */}
-        <Link to="/" className="flex items-center gap-2 sm:gap-2.5 text-white group whitespace-nowrap shrink-0">
+        <Link to="/" className="flex items-center gap-2 xl:gap-2.5 text-white group whitespace-nowrap shrink-0">
           <div className="relative shrink-0">
             {isXmas && !isAdminRoute && <XmasLogoAntlers size="sm" />}
             <div
               className={`overflow-hidden bg-gradient-to-br from-red-600 to-orange-500 flex items-center justify-center shadow-lg shadow-red-900/30 group-hover:scale-105 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] relative ${
-                compactNav ? 'w-8 h-8 rounded-xl' : 'w-9 h-9 sm:w-10 sm:h-10 rounded-2xl'
+                compactNav ? 'w-8 h-8 rounded-xl' : 'w-9 h-9 lg:w-8 lg:h-8 xl:w-10 xl:h-10 rounded-2xl lg:rounded-xl xl:rounded-2xl'
               }`}
             >
               <img
@@ -412,14 +414,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="flex flex-col">
             <span
               className={`font-heading font-black tracking-tight text-white flex items-center gap-1 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                compactNav ? 'text-sm sm:text-base' : 'text-base sm:text-lg'
+                compactNav ? 'text-sm xl:text-base' : 'text-base lg:text-sm xl:text-lg'
               }`}
             >
               DVA <span className="text-orange-500">VOLLEYBALL</span>
             </span>
             <span
               className={`tracking-widest text-slate-400 uppercase font-bold transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                compactNav ? 'text-[8px] leading-tight' : 'text-[9px] sm:text-[10px] leading-normal'
+                compactNav ? 'text-[8px] leading-tight' : 'text-[9px] lg:text-[8px] xl:text-[10px] leading-normal'
               }`}
             >
               SPORTS ARENA
@@ -427,13 +429,13 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </Link>
 
-        {/* Public Nav Links (Tablet & Desktop: Sliding Pill Indicator) */}
+        {/* Public Nav Links (Landscape Tablet >= 1024px & Desktop: Sliding Pill Indicator) */}
         <nav
           ref={desktopNavRef}
-          className={`hidden md:flex relative items-center p-1 rounded-full bg-white/[0.03] border border-white/[0.06] shrink-0 ${
+          className={`hidden lg:flex relative items-center p-1 rounded-full bg-white/[0.03] border border-white/[0.06] shrink-0 ${
             compactNav
-              ? 'gap-0.5 lg:gap-1 text-xs lg:text-[13px]'
-              : 'gap-0.5 lg:gap-1 text-xs lg:text-sm'
+              ? 'gap-0.5 xl:gap-1 text-xs xl:text-[13px]'
+              : 'gap-0.5 xl:gap-1 text-xs xl:text-sm'
           }`}
         >
           {/* Single Sliding Pill Background */}
@@ -455,7 +457,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 key={link.path}
                 ref={setItemRef(navKey)}
                 to={link.path}
-                className={`whitespace-nowrap shrink-0 transition-colors ${compactNav ? 'px-2.5' : 'px-2.5 xl:px-3.5'} py-1.5 rounded-full relative z-10 ${
+                className={`whitespace-nowrap shrink-0 transition-colors ${compactNav ? 'px-2 xl:px-2.5' : 'px-2 xl:px-3.5'} py-1.5 rounded-full relative z-10 ${
                   active
                     ? 'text-white font-semibold'
                     : 'text-slate-300 hover:text-white font-medium'
@@ -479,7 +481,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={() => setServicesDropdownOpen((prev) => !prev)}
-              className={`inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${compactNav ? 'px-2.5' : 'px-2.5 xl:px-3.5'} py-1.5 rounded-full cursor-pointer relative z-10 ${
+              className={`inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${compactNav ? 'px-2 xl:px-2.5' : 'px-2 xl:px-3.5'} py-1.5 rounded-full cursor-pointer relative z-10 ${
                 activeNavKey === 'services' || servicesDropdownOpen
                   ? 'text-white font-semibold'
                   : 'text-slate-300 hover:text-white font-medium'
@@ -546,7 +548,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 key={link.path}
                 ref={setItemRef(navKey)}
                 to={link.path}
-                className={`whitespace-nowrap shrink-0 transition-colors ${compactNav ? 'px-2.5' : 'px-2.5 xl:px-3.5'} py-1.5 rounded-full relative z-10 ${
+                className={`whitespace-nowrap shrink-0 transition-colors ${compactNav ? 'px-2 xl:px-2.5' : 'px-2 xl:px-3.5'} py-1.5 rounded-full relative z-10 ${
                   active
                     ? 'text-white font-semibold'
                     : 'text-slate-300 hover:text-white font-medium'
@@ -567,7 +569,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             onMouseEnter={handleInfoMouseEnter}
             onMouseLeave={handleInfoMouseLeave}
           >
-            <div className={`inline-flex items-center gap-0.5 ${compactNav ? 'px-2.5' : 'px-2.5 xl:px-3.5'} py-1.5 rounded-full relative z-10`}>
+            <div className={`inline-flex items-center gap-0.5 ${compactNav ? 'px-2 xl:px-2.5' : 'px-2 xl:px-3.5'} py-1.5 rounded-full relative z-10`}>
               <Link
                 to="/information"
                 onClick={() => setInfoDropdownOpen(false)}
@@ -642,7 +644,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <Link
             ref={setItemRef('news')}
             to="/news"
-            className={`whitespace-nowrap shrink-0 transition-colors px-2.5 lg:px-3.5 py-1.5 rounded-full relative z-10 ${
+            className={`whitespace-nowrap shrink-0 transition-colors ${compactNav ? 'px-2 xl:px-2.5' : 'px-2 xl:px-3.5'} py-1.5 rounded-full relative z-10 ${
               activeNavKey === 'news'
                 ? 'text-white font-semibold'
                 : 'text-slate-300 hover:text-white font-medium'
@@ -660,7 +662,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {currentUser.role === 'GUEST' ? (
               <button
                 onClick={onOpenAuth}
-                className={`hidden sm:inline-flex shrink-0 ${compactNav ? 'h-8 px-3' : 'h-9 px-4'} ${SIGN_IN_GLASS_PILL}`}
+                className={`hidden sm:inline-flex shrink-0 ${compactNav ? 'h-8 px-2.5 xl:px-3' : 'h-9 lg:h-8 xl:h-9 px-3.5 lg:px-2.5 xl:px-4'} ${SIGN_IN_GLASS_PILL}`}
               >
                 <User className="w-3.5 h-3.5 text-slate-400 group-hover:text-orange-400 transition-colors shrink-0" />
                 <span>Sign In</span>
@@ -693,7 +695,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     (currentUser.fullName || currentUser.email || 'U').trim().split(/\s+/).slice(-1)[0]?.[0]?.toUpperCase() || 'U'
                   )}
                 </span>
-                <span className={`hidden md:inline-flex ${compactNav ? 'text-[9px] px-1.5 py-0.5' : 'text-[10px] px-1.5 py-0.5'} font-semibold rounded-full uppercase border shrink-0 ${
+                <span className={`hidden md:inline-flex lg:hidden xl:inline-flex ${compactNav ? 'text-[9px] px-1.5 py-0.5' : 'text-[10px] px-1.5 py-0.5'} font-semibold rounded-full uppercase border shrink-0 ${
                   currentUser.role === 'SUPERADMIN'
                     ? 'bg-red-500/15 border-red-500/25 text-red-300'
                     : currentUser.role === 'ADMIN'
@@ -704,7 +706,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }`}>
                   {currentUser.role}
                 </span>
-                <span className={`hidden md:inline ${compactNav ? 'max-w-[56px] xl:max-w-[76px]' : 'max-w-[70px] sm:max-w-[96px]'} truncate text-slate-100`}>
+                <span className={`hidden md:inline ${compactNav ? 'max-w-[56px] xl:max-w-[76px]' : 'max-w-[70px] lg:max-w-[64px] xl:max-w-[96px]'} truncate text-slate-100`}>
                   {currentUser.fullName.split(' ').slice(-1)[0]}
                 </span>
                 <ChevronDown
@@ -768,14 +770,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Primary CTA Button: Join DVA */}
           <Link
             to="/register"
-            className={`hidden sm:inline-flex shrink-0 ${compactNav ? 'h-8 px-3.5' : 'h-9 px-4'} ${JOIN_DVA_GLASS_PILL}`}
+            className={`hidden sm:inline-flex shrink-0 ${compactNav ? 'h-8 px-3 xl:px-3.5' : 'h-9 lg:h-8 xl:h-9 px-3.5 lg:px-3 xl:px-4'} ${JOIN_DVA_GLASS_PILL}`}
           >
             <span aria-hidden="true" className={GLASS_SHIMMER_SWEEP} />
             <UserPlus className="relative z-10 w-3.5 h-3.5 shrink-0" />
             <span className="relative z-10">Join DVA</span>
           </Link>
 
-          {/* Mobile hamburger button (< 768px: md:hidden) */}
+          {/* Mobile & Portrait Tablet hamburger button (< 1024px: lg:hidden) */}
           <button
             type="button"
             onClick={() => {
@@ -784,17 +786,17 @@ export const Navbar: React.FC<NavbarProps> = ({
             }}
             aria-label="Toggle Navigation Menu"
             aria-expanded={mobileMenuOpen}
-            className="md:hidden w-10 h-10 rounded-full bg-white/[0.08] border border-white/15 text-white hover:bg-white/15 flex items-center justify-center cursor-pointer transition-all duration-300 shrink-0 focus:outline-none"
+            className="lg:hidden w-10 h-10 rounded-full bg-white/[0.08] border border-white/15 text-white hover:bg-white/15 flex items-center justify-center cursor-pointer transition-all duration-300 shrink-0 focus:outline-none"
           >
             {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Drawer Menu */}
+      {/* Mobile & Portrait Tablet Drawer Menu */}
       {mobileMenuOpen && (
         <div
-          className="w-full md:hidden pointer-events-auto transition-opacity duration-200 ease-out animate-in slide-in-from-top-2 max-h-[calc(100dvh-5.75rem)] overflow-y-auto overscroll-contain no-scrollbar mt-3 max-w-6xl rounded-3xl bg-[#0B0D12]/95 border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.75)] p-4 space-y-3"
+          className="w-full lg:hidden pointer-events-auto transition-opacity duration-200 ease-out animate-in slide-in-from-top-2 max-h-[calc(100dvh-5.75rem)] overflow-y-auto overscroll-contain no-scrollbar mt-3 max-w-6xl rounded-3xl bg-[#0B0D12]/95 border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.75)] p-4 space-y-3"
         >
           
           {/* User status in mobile drawer if logged in (hidden on /admin/* routes) */}

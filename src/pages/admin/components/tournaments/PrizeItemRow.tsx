@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trash2 } from 'lucide-react';
+import { Trash2, X } from 'lucide-react';
 import type { PrizeShowcaseItem, PrizeShowcaseTeamKey } from '../../../../types';
 import { PrizeThumbUpload } from './PrizeThumbUpload';
 
@@ -28,7 +28,7 @@ export const PrizeItemRow = React.memo<PrizeItemRowProps>(
 
     return (
       <div className="rounded-xl bg-white/[0.03] border border-white/10 p-2.5 space-y-2">
-        {/* Row 1: Thumbnail + VI Name + Delete */}
+        {/* Row 1: Thumbnail + VI Name + Clear Image + Delete */}
         <div className="flex items-center gap-2 min-w-0">
           <PrizeThumbUpload
             imageUrl={item.imageUrl}
@@ -43,10 +43,21 @@ export const PrizeItemRow = React.memo<PrizeItemRowProps>(
             type="text"
             value={item.nameVi}
             onChange={(e) => onChange(tierKey, item.id, { nameVi: e.target.value })}
-            placeholder="Tên hiện vật (VI)..."
+            placeholder="Tên giải thưởng / hiện vật (VI)..."
             aria-label="Tên hiện vật tiếng Việt"
             className={`${INPUT_CLS} text-white`}
           />
+          {item.imageUrl && (
+            <button
+              type="button"
+              onClick={() => onChange(tierKey, item.id, { imageUrl: '' })}
+              aria-label="Xoá ảnh hiện vật"
+              title="Xoá ảnh hiện vật"
+              className="h-9 w-9 shrink-0 rounded-lg bg-white/[0.04] hover:bg-amber-500/20 border border-white/10 hover:border-amber-400/40 text-slate-400 hover:text-amber-300 flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onDelete(tierKey, item.id)}
@@ -83,13 +94,13 @@ export const PrizeItemRow = React.memo<PrizeItemRowProps>(
           </div>
         </div>
 
-        {/* Row 3: Optional Note / Spec (VI | EN) */}
-        <div className="grid grid-cols-2 gap-2">
+        {/* Row 3: Optional Note / Short Badge (VI | EN) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <input
             type="text"
             value={item.noteVi || ''}
             onChange={(e) => onChange(tierKey, item.id, { noteVi: e.target.value })}
-            placeholder="Chú thích VI (VD: Cao 68cm)..."
+            placeholder="Chú thích / Badge ngắn VI (VD: Cao 68cm)..."
             aria-label="Chú thích tiếng Việt"
             className={NOTE_CLS}
           />
@@ -97,8 +108,28 @@ export const PrizeItemRow = React.memo<PrizeItemRowProps>(
             type="text"
             value={item.noteEn || ''}
             onChange={(e) => onChange(tierKey, item.id, { noteEn: e.target.value })}
-            placeholder="Note EN (e.g. Height 68cm)..."
+            placeholder="Note / Short badge EN (e.g. Height 68cm)..."
             aria-label="Note in English"
+            className={NOTE_CLS}
+          />
+        </div>
+
+        {/* Row 4: Optional Description (VI | EN) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input
+            type="text"
+            value={item.descriptionVi || ''}
+            onChange={(e) => onChange(tierKey, item.id, { descriptionVi: e.target.value })}
+            placeholder="Mô tả chi tiết VI (tuỳ chọn)..."
+            aria-label="Mô tả chi tiết tiếng Việt"
+            className={NOTE_CLS}
+          />
+          <input
+            type="text"
+            value={item.descriptionEn || ''}
+            onChange={(e) => onChange(tierKey, item.id, { descriptionEn: e.target.value })}
+            placeholder="Description EN (optional)..."
+            aria-label="Description in English"
             className={NOTE_CLS}
           />
         </div>

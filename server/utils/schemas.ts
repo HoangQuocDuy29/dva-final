@@ -936,6 +936,14 @@ const OPTIONAL_PRIZE_SHOWCASE_JSON: Rule = (v, k) => {
                 nameEn: S(140)(it.nameEn ?? '', `${k}.teams[${tIdx}].items[${iIdx}].nameEn`),
                 noteVi: it.noteVi !== undefined && it.noteVi !== null ? S(120)(it.noteVi, `${k}.teams[${tIdx}].items[${iIdx}].noteVi`) : '',
                 noteEn: it.noteEn !== undefined && it.noteEn !== null ? S(120)(it.noteEn, `${k}.teams[${tIdx}].items[${iIdx}].noteEn`) : '',
+                descriptionVi:
+                  it.descriptionVi !== undefined && it.descriptionVi !== null
+                    ? S(300)(it.descriptionVi, `${k}.teams[${tIdx}].items[${iIdx}].descriptionVi`)
+                    : '',
+                descriptionEn:
+                  it.descriptionEn !== undefined && it.descriptionEn !== null
+                    ? S(300)(it.descriptionEn, `${k}.teams[${tIdx}].items[${iIdx}].descriptionEn`)
+                    : '',
                 qty: I(1, 999)(it.qty ?? 1, `${k}.teams[${tIdx}].items[${iIdx}].qty`),
                 imageUrl,
                 ...(iconHint ? { iconHint } : {}),
@@ -968,7 +976,24 @@ const OPTIONAL_PRIZE_SHOWCASE_JSON: Rule = (v, k) => {
           id: S(80, 1)(ind.id || `ind-${idx}`, `${k}.individuals[${idx}].id`),
           titleVi: S(140)(ind.titleVi ?? '', `${k}.individuals[${idx}].titleVi`),
           titleEn: S(140)(ind.titleEn ?? '', `${k}.individuals[${idx}].titleEn`),
-          shortBadge: ind.shortBadge !== undefined ? S(40)(ind.shortBadge, `${k}.individuals[${idx}].shortBadge`) : '',
+          shortBadge: ind.shortBadge !== undefined && ind.shortBadge !== null ? S(40)(ind.shortBadge, `${k}.individuals[${idx}].shortBadge`) : '',
+          shortBadgeVi:
+            ind.shortBadgeVi !== undefined && ind.shortBadgeVi !== null
+              ? S(40)(ind.shortBadgeVi, `${k}.individuals[${idx}].shortBadgeVi`)
+              : '',
+          shortBadgeEn:
+            ind.shortBadgeEn !== undefined && ind.shortBadgeEn !== null
+              ? S(40)(ind.shortBadgeEn, `${k}.individuals[${idx}].shortBadgeEn`)
+              : '',
+          qty: I(1, 999)(ind.qty ?? 1, `${k}.individuals[${idx}].qty`),
+          descriptionVi:
+            ind.descriptionVi !== undefined && ind.descriptionVi !== null
+              ? S(300)(ind.descriptionVi, `${k}.individuals[${idx}].descriptionVi`)
+              : '',
+          descriptionEn:
+            ind.descriptionEn !== undefined && ind.descriptionEn !== null
+              ? S(300)(ind.descriptionEn, `${k}.individuals[${idx}].descriptionEn`)
+              : '',
           useCustomImage: B(Boolean(ind.useCustomImage), `${k}.individuals[${idx}].useCustomImage`),
           customImageUrl:
             ind.customImageUrl !== undefined && ind.customImageUrl !== '' && ind.customImageUrl !== null

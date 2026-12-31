@@ -23,6 +23,7 @@ import { optimizeCloudinaryLogoUrl } from '../../utils/cloudinary';
 import { matchAndScorePlayer, normalizeSearchText } from '../../utils/vietnameseSearch';
 import { CountrySelect } from '../common/CountrySelect';
 import { CustomDropdown } from '../common/CustomDropdown';
+import { GenderIcon } from '../common/GenderIcon';
 import { getCountryByCode } from '../../data/countries';
 import { TermsConsentCheckbox } from '../TermsConsentCheckbox';
 import { useTournamentLang } from './TournamentLangContext';
@@ -822,8 +823,8 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                                 <div className="min-w-0">
                                   <div className="font-bold text-xs text-white truncate flex items-center gap-1.5">
                                     <span className="truncate">{p.fullName}</span>
-                                    {p.gender === 'MALE' && <span className="text-sky-300 text-[10px] shrink-0">♂</span>}
-                                    {p.gender === 'FEMALE' && <span className="text-pink-300 text-[10px] shrink-0">♀</span>}
+                                    {p.gender === 'MALE' && <GenderIcon gender="MALE" className="w-3.5 h-3.5 text-sky-400" />}
+                                    {p.gender === 'FEMALE' && <GenderIcon gender="FEMALE" className="w-3.5 h-3.5 text-pink-400" />}
                                   </div>
                                   <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
                                     <span>{p.level}</span>
@@ -872,24 +873,32 @@ export const TournamentPlayerJoinView: React.FC<TournamentPlayerJoinViewProps> =
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       {([
-                        { value: 'MALE' as const, label: tr('♂ Nam', '♂ Male') },
-                        { value: 'FEMALE' as const, label: tr('♀ Nữ', '♀ Female') },
-                      ]).map((opt) => (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          onClick={() => { setGender(opt.value); if (submitError) setSubmitError(null); }}
-                          className={`min-h-[44px] px-2.5 sm:px-3 py-2.5 rounded-xl border font-bold text-xs inline-flex items-center justify-center text-center leading-tight whitespace-nowrap transition-colors cursor-pointer focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 ${
-                            gender === opt.value
-                              ? opt.value === 'FEMALE'
-                                ? 'bg-pink-500/20 border-pink-400 text-pink-200'
-                                : 'bg-sky-500/20 border-sky-400 text-sky-200'
-                              : 'bg-white/[0.06] border-white/15 text-white hover:bg-white/[0.08] hover:border-white/25'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
+                        { value: 'MALE' as const, label: tr('Nam', 'Male') },
+                        { value: 'FEMALE' as const, label: tr('Nữ', 'Female') },
+                      ]).map((opt) => {
+                        const isActive = gender === opt.value;
+                        const isFemale = opt.value === 'FEMALE';
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            aria-pressed={isActive}
+                            onClick={() => { setGender(opt.value); if (submitError) setSubmitError(null); }}
+                            className={`min-h-[44px] px-2.5 sm:px-3 py-2.5 rounded-xl border font-bold text-xs inline-flex items-center justify-center gap-1.5 leading-none whitespace-nowrap transition-colors cursor-pointer focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 ${
+                              isActive
+                                ? isFemale
+                                  ? 'bg-pink-500/15 border-pink-400/40 text-pink-400'
+                                  : 'bg-sky-500/15 border-sky-400/40 text-sky-400'
+                                : isFemale
+                                  ? 'bg-white/[0.06] border-white/15 text-pink-400 hover:bg-pink-500/10 hover:border-pink-400/35'
+                                  : 'bg-white/[0.06] border-white/15 text-sky-400 hover:bg-sky-500/10 hover:border-sky-400/35'
+                            }`}
+                          >
+                            <GenderIcon gender={opt.value} className="w-4 h-4" />
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                   <div className="min-w-0">

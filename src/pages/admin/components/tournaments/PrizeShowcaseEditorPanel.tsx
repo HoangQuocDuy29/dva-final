@@ -127,6 +127,17 @@ export const PrizeShowcaseEditorPanel: React.FC<PrizeShowcaseEditorPanelProps> =
     setUploadingCount((c) => Math.max(0, c + delta));
   }, []);
 
+  const handleTeamTierTitleChange = useCallback(
+    (tierKey: PrizeShowcaseTeamKey, patch: { titleVi?: string; titleEn?: string }) => {
+      setDraft((prev) => ({
+        ...prev,
+        teams: prev.teams.map((t) => (t.key !== tierKey ? t : { ...t, ...patch })),
+      }));
+      setDirty(true);
+    },
+    []
+  );
+
   const handleTeamItemChange = useCallback(
     (tierKey: PrizeShowcaseTeamKey, itemId: string, patch: Partial<PrizeShowcaseItem>) => {
       setDraft((prev) => ({
@@ -153,6 +164,10 @@ export const PrizeShowcaseEditorPanel: React.FC<PrizeShowcaseEditorPanelProps> =
       id: `prize-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
       nameVi: '',
       nameEn: '',
+      noteVi: '',
+      noteEn: '',
+      descriptionVi: '',
+      descriptionEn: '',
       qty: 1,
       imageUrl: '',
       iconHint: 'gift',
@@ -168,6 +183,35 @@ export const PrizeShowcaseEditorPanel: React.FC<PrizeShowcaseEditorPanelProps> =
     setDraft((prev) => ({
       ...prev,
       individuals: prev.individuals.map((ind) => (ind.id === awardId ? { ...ind, ...patch } : ind)),
+    }));
+    setDirty(true);
+  }, []);
+
+  const handleAddIndividualAward = useCallback(() => {
+    const newAward: PrizeShowcaseIndividualAward = {
+      id: `CUSTOM_AWARD_${Date.now().toString(36).toUpperCase()}`,
+      titleVi: '',
+      titleEn: '',
+      shortBadge: 'Special',
+      shortBadgeVi: 'Đặc biệt',
+      shortBadgeEn: 'Special',
+      qty: 1,
+      descriptionVi: '',
+      descriptionEn: '',
+      useCustomImage: false,
+      customImageUrl: '',
+    };
+    setDraft((prev) => ({
+      ...prev,
+      individuals: [...prev.individuals, newAward],
+    }));
+    setDirty(true);
+  }, []);
+
+  const handleDeleteIndividualAward = useCallback((awardId: string) => {
+    setDraft((prev) => ({
+      ...prev,
+      individuals: prev.individuals.filter((ind) => ind.id !== awardId),
     }));
     setDirty(true);
   }, []);
@@ -289,6 +333,26 @@ export const PrizeShowcaseEditorPanel: React.FC<PrizeShowcaseEditorPanelProps> =
             isOpen={openSection === tier.key}
             onOpen={() => setOpenSection(tier.key)}
           >
+            {/* Bilingual Tier Title (VI / EN) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pb-1">
+              <input
+                type="text"
+                value={tier.titleVi}
+                onChange={(e) => handleTeamTierTitleChange(tier.key, { titleVi: e.target.value })}
+                placeholder="Tiêu đề hạng mục (VI)..."
+                aria-label={`${SECTION_META[tier.key].label} title in Vietnamese`}
+                className="h-9 w-full rounded-lg bg-white/[0.04] border border-white/10 px-2.5 text-xs font-bold text-white placeholder:text-slate-500 focus:outline-none focus:border-orange-500/50"
+              />
+              <input
+                type="text"
+                value={tier.titleEn}
+                onChange={(e) => handleTeamTierTitleChange(tier.key, { titleEn: e.target.value })}
+                placeholder="Tier title (EN)..."
+                aria-label={`${SECTION_META[tier.key].label} title in English`}
+                className="h-9 w-full rounded-lg bg-white/[0.04] border border-white/10 px-2.5 text-xs font-semibold text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-orange-500/50"
+              />
+            </div>
+
             {tier.items.length === 0 ? (
               <div className="rounded-xl border border-dashed border-white/15 py-5 text-center text-xs text-slate-400">
                 No items configured for this tier yet.
@@ -331,7 +395,7 @@ export const PrizeShowcaseEditorPanel: React.FC<PrizeShowcaseEditorPanelProps> =
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-amber-300">
                 <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                <span className="text-xs font-black">Default Award Item (applies to all 6 awards)</span>
+                <span className="text-xs font-black">Default Award Item (applies to individual awards)</span>
               </div>
               {draft.defaultIndividualAward.imageUrl && (
                 <button
@@ -347,18 +411,18 @@ export const PrizeShowcaseEditorPanel: React.FC<PrizeShowcaseEditorPanelProps> =
             </div>
 
             <p className="text-[11px] text-slate-300/90 leading-relaxed">
-              Update the bilingual name or upload 1 image here to sync across all 6 individual awards below.
+              Fallback bilingual item name &amp; image used when an individual award leaves its description or custom image empty.
             </p>
 
             <div className="flex items-start gap-2.5">
               <PrizeThumbUpload
                 imageUrl={draft.defaultIndividualAward.imageUrl}
                 alt="Default individual award"
-                title="Upload default image for all 6 individual awards"
+                title="Upload default image for individual awards"
                 subFolder={`${tournament.slug || 'general'}/prizes/individual-default`}
                 size="md"
                 tone="amber"
-                successMessage="Updated default image for all 6 individual awards."
+                successMessage="Updated default image for individual awards."
                 onUploaded={(url) => patchDefaultAward({ imageUrl: url })}
                 onUploadingChange={handleUploadingChange}
                 notify={notify}
@@ -385,17 +449,31 @@ export const PrizeShowcaseEditorPanel: React.FC<PrizeShowcaseEditorPanelProps> =
           </div>
 
           <div className="space-y-2">
-            {draft.individuals.map((award) => (
-              <PrizeIndividualRow
-                key={award.id}
-                award={award}
-                tournamentSlug={tournament.slug}
-                onChange={handleIndividualChange}
-                onUploadingChange={handleUploadingChange}
-                notify={notify}
-              />
-            ))}
+            {draft.individuals.map((award) => {
+              const isCoreAward = ['MVP', 'BEST_OUTSIDE_HITTER', 'BEST_MIDDLE_BLOCKER', 'BEST_OPPOSITE_HITTER', 'BEST_SETTER', 'BEST_LIBERO'].includes(award.id);
+              return (
+                <PrizeIndividualRow
+                  key={award.id}
+                  award={award}
+                  tournamentSlug={tournament.slug}
+                  canDelete={!isCoreAward}
+                  onChange={handleIndividualChange}
+                  onDelete={handleDeleteIndividualAward}
+                  onUploadingChange={handleUploadingChange}
+                  notify={notify}
+                />
+              );
+            })}
           </div>
+
+          <button
+            type="button"
+            onClick={handleAddIndividualAward}
+            className="w-full h-9 rounded-xl bg-white/[0.04] hover:bg-orange-500/15 border border-dashed border-white/20 hover:border-orange-400/50 text-xs font-bold text-orange-300 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Individual Award</span>
+          </button>
         </AccordionCard>
       </div>
 

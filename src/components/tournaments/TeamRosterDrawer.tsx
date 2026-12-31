@@ -17,6 +17,7 @@ import {
   normalizeTournamentCourtName,
 } from '../../shared/tournaments';
 import { optimizeCloudinaryUrl } from '../../utils/cloudinary';
+import { GenderIcon } from '../common/GenderIcon';
 import { TeamLogoBadge } from './TeamLogoBadge';
 import { useTournamentLang } from './TournamentLangContext';
 
@@ -241,13 +242,14 @@ export const TeamRosterDrawer: React.FC<TeamRosterDrawerProps> = ({
                             <span>· {posName}</span>
                             {pl.gender && (
                               <span
-                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                                className={`inline-flex items-center justify-center gap-1.5 leading-none px-2 py-1 rounded text-[10px] font-bold border ${
                                   pl.gender === 'FEMALE'
-                                    ? 'bg-pink-500/15 text-pink-300 border-pink-500/35'
-                                    : 'bg-sky-500/10 text-sky-300 border-sky-500/25'
+                                    ? 'bg-pink-500/15 text-pink-400 border-pink-400/40'
+                                    : 'bg-sky-500/15 text-sky-400 border-sky-400/40'
                                 }`}
                               >
-                                {pl.gender === 'FEMALE' ? '♀ Female' : '♂ Male'}
+                                <GenderIcon gender={pl.gender} className="w-3.5 h-3.5" />
+                                <span>{pl.gender === 'FEMALE' ? tr('Nữ', 'Female') : tr('Nam', 'Male')}</span>
                               </span>
                             )}
                             {pl.schoolName && <span className="text-sky-300">· {pl.schoolName}</span>}

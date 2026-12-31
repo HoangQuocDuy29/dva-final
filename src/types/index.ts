@@ -1389,6 +1389,8 @@ export interface PrizeShowcaseItem {
   nameEn: string;
   noteVi?: string;
   noteEn?: string;
+  descriptionVi?: string;
+  descriptionEn?: string;
   qty: number;
   imageUrl?: string;
   iconHint?: PrizeShowcaseIconHint;
@@ -1412,6 +1414,11 @@ export interface PrizeShowcaseIndividualAward {
   titleVi: string;
   titleEn: string;
   shortBadge?: string;
+  shortBadgeVi?: string;
+  shortBadgeEn?: string;
+  qty?: number;
+  descriptionVi?: string;
+  descriptionEn?: string;
   useCustomImage?: boolean;
   customImageUrl?: string;
 }

@@ -77,6 +77,9 @@ const PrizeItemCard: React.FC<{
   const note = lang === 'vi'
     ? item.noteVi?.trim() || item.noteEn?.trim() || ''
     : item.noteEn?.trim() || item.noteVi?.trim() || '';
+  const description = lang === 'vi'
+    ? item.descriptionVi?.trim() || item.descriptionEn?.trim() || ''
+    : item.descriptionEn?.trim() || item.descriptionVi?.trim() || '';
 
   return (
     <div className="group relative rounded-2xl overflow-hidden bg-white/[0.04] hover:bg-white/[0.06] border border-white/10 flex flex-col transition-colors">
@@ -106,6 +109,7 @@ const PrizeItemCard: React.FC<{
       <div className="text-center px-2.5 py-2.5 sm:px-3 sm:py-3 space-y-0.5">
         <p className="text-xs sm:text-[13px] font-bold text-white leading-snug line-clamp-2">{label}</p>
         {note && <p className="text-[11px] font-medium text-amber-300/85 leading-tight line-clamp-1">{note}</p>}
+        {description && <p className="text-[11px] text-slate-400 leading-snug line-clamp-2">{description}</p>}
       </div>
     </div>
   );
@@ -235,7 +239,10 @@ export const TournamentPrizesView: React.FC<TournamentPrizesViewProps> = ({ tour
                 {tr('Giải Cá Nhân Xuất Sắc', 'Individual Awards')}
               </h3>
               <p className="text-[11px] sm:text-xs text-slate-400">
-                {tr('6 danh hiệu cá nhân tiêu biểu toàn giải', '6 standout individual tournament honors')}
+                {tr(
+                  `${showcase.individuals.length} danh hiệu cá nhân tiêu biểu toàn giải`,
+                  `${showcase.individuals.length} standout individual tournament honors`
+                )}
               </p>
             </div>
           </div>
@@ -252,7 +259,17 @@ export const TournamentPrizesView: React.FC<TournamentPrizesViewProps> = ({ tour
             const resolvedImg = ind.useCustomImage && ind.customImageUrl
               ? ind.customImageUrl
               : showcase.defaultIndividualAward.imageUrl || '';
-            const title = lang === 'vi' ? ind.titleVi : ind.titleEn;
+            const title = lang === 'vi'
+              ? ind.titleVi?.trim() || ind.titleEn?.trim() || ind.id
+              : ind.titleEn?.trim() || ind.titleVi?.trim() || ind.id;
+            const badge = lang === 'vi'
+              ? ind.shortBadgeVi?.trim() || ind.shortBadgeEn?.trim() || ind.shortBadge || ind.id
+              : ind.shortBadgeEn?.trim() || ind.shortBadgeVi?.trim() || ind.shortBadge || ind.id;
+            const customDesc = lang === 'vi'
+              ? ind.descriptionVi?.trim() || ind.descriptionEn?.trim() || ''
+              : ind.descriptionEn?.trim() || ind.descriptionVi?.trim() || '';
+            const subtitle = customDesc || defaultAwardName;
+            const qty = typeof ind.qty === 'number' && Number.isFinite(ind.qty) ? ind.qty : 1;
 
             return (
               <div
@@ -271,10 +288,10 @@ export const TournamentPrizesView: React.FC<TournamentPrizesViewProps> = ({ tour
                         : 'bg-orange-500/15 border-orange-500/30 text-orange-300'
                     }`}
                   >
-                    {ind.shortBadge || ind.id}
+                    {badge}
                   </span>
-                  <span className="px-1.5 py-0.5 rounded-full bg-white/[0.07] text-[10px] font-mono font-bold text-slate-300">
-                    ×1
+                  <span className="px-1.5 py-0.5 rounded-full bg-white/[0.07] text-[10px] font-mono font-bold text-slate-300 tabular-nums">
+                    ×{qty}
                   </span>
                 </div>
 
@@ -283,7 +300,7 @@ export const TournamentPrizesView: React.FC<TournamentPrizesViewProps> = ({ tour
                     <>
                       <img
                         src={optimizeCloudinaryUrl(resolvedImg, 'card')}
-                        alt={`${title} — ${defaultAwardName}`}
+                        alt={`${title} — ${subtitle}`}
                         loading="lazy"
                         decoding="async"
                         className="w-full h-full object-cover object-center group-hover:scale-[1.03] transition-transform duration-300"
@@ -305,7 +322,7 @@ export const TournamentPrizesView: React.FC<TournamentPrizesViewProps> = ({ tour
 
                 <div className="space-y-0.5 text-center px-0.5">
                   <h4 className="text-xs sm:text-[13px] font-black text-white leading-snug line-clamp-2">{title}</h4>
-                  <p className="text-[11px] text-slate-400 line-clamp-1">{defaultAwardName}</p>
+                  <p className="text-[11px] text-slate-400 line-clamp-2">{subtitle}</p>
                 </div>
               </div>
             );

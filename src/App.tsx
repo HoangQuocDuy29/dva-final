@@ -240,7 +240,17 @@ const PublicSeasonalGuard: React.FC = () => {
 const MainShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { pathname } = useLocation();
   const dash = isDashboardPath(pathname);
-  return <main className={`relative flex-1 ${dash ? '' : 'pt-20 dva-public-canvas'}`}>{children}</main>;
+  return (
+    <main
+      className={`relative flex-1 ${
+        dash
+          ? ''
+          : 'pt-[calc(5rem+env(safe-area-inset-top))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] dva-public-canvas'
+      }`}
+    >
+      {children}
+    </main>
+  );
 };
 
 export default function App() {

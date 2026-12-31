@@ -48,29 +48,55 @@ export function createDefaultPrizeShowcase(): PrizeShowcaseConfig {
       imageUrl: '',
     },
     individuals: [
-      { id: 'MVP', titleVi: 'VĐV Xuất sắc nhất (MVP)', titleEn: 'Most Valuable Player (MVP)', shortBadge: 'MVP', useCustomImage: false, customImageUrl: '' },
-      { id: 'BEST_OUTSIDE_HITTER', titleVi: 'Chủ công Xuất sắc nhất', titleEn: 'Best Outside Hitter', shortBadge: 'Best OH', useCustomImage: false, customImageUrl: '' },
-      { id: 'BEST_MIDDLE_BLOCKER', titleVi: 'Phụ công Xuất sắc nhất', titleEn: 'Best Middle Blocker', shortBadge: 'Best MB', useCustomImage: false, customImageUrl: '' },
-      { id: 'BEST_OPPOSITE_HITTER', titleVi: 'Đối chuyền Xuất sắc nhất', titleEn: 'Best Opposite Hitter', shortBadge: 'Best OP', useCustomImage: false, customImageUrl: '' },
-      { id: 'BEST_SETTER', titleVi: 'Chuyền hai Xuất sắc nhất', titleEn: 'Best Setter', shortBadge: 'Best Setter', useCustomImage: false, customImageUrl: '' },
-      { id: 'BEST_LIBERO', titleVi: 'Libero Xuất sắc nhất', titleEn: 'Best Libero', shortBadge: 'Best Libero', useCustomImage: false, customImageUrl: '' },
+      { id: 'MVP', titleVi: 'VĐV Xuất sắc nhất (MVP)', titleEn: 'Most Valuable Player (MVP)', shortBadge: 'MVP', shortBadgeVi: 'MVP', shortBadgeEn: 'MVP', qty: 1, descriptionVi: '', descriptionEn: '', useCustomImage: false, customImageUrl: '' },
+      { id: 'BEST_OUTSIDE_HITTER', titleVi: 'Chủ công Xuất sắc nhất', titleEn: 'Best Outside Hitter', shortBadge: 'Best OH', shortBadgeVi: 'Best OH', shortBadgeEn: 'Best OH', qty: 1, descriptionVi: '', descriptionEn: '', useCustomImage: false, customImageUrl: '' },
+      { id: 'BEST_MIDDLE_BLOCKER', titleVi: 'Phụ công Xuất sắc nhất', titleEn: 'Best Middle Blocker', shortBadge: 'Best MB', shortBadgeVi: 'Best MB', shortBadgeEn: 'Best MB', qty: 1, descriptionVi: '', descriptionEn: '', useCustomImage: false, customImageUrl: '' },
+      { id: 'BEST_OPPOSITE_HITTER', titleVi: 'Đối chuyền Xuất sắc nhất', titleEn: 'Best Opposite Hitter', shortBadge: 'Best OP', shortBadgeVi: 'Best OP', shortBadgeEn: 'Best OP', qty: 1, descriptionVi: '', descriptionEn: '', useCustomImage: false, customImageUrl: '' },
+      { id: 'BEST_SETTER', titleVi: 'Chuyền hai Xuất sắc nhất', titleEn: 'Best Setter', shortBadge: 'Best Setter', shortBadgeVi: 'Best Setter', shortBadgeEn: 'Best Setter', qty: 1, descriptionVi: '', descriptionEn: '', useCustomImage: false, customImageUrl: '' },
+      { id: 'BEST_LIBERO', titleVi: 'Libero Xuất sắc nhất', titleEn: 'Best Libero', shortBadge: 'Best Libero', shortBadgeVi: 'Best Libero', shortBadgeEn: 'Best Libero', qty: 1, descriptionVi: '', descriptionEn: '', useCustomImage: false, customImageUrl: '' },
     ],
   };
 }
 
 const str = (v: unknown, fallback = ''): string => (typeof v === 'string' && v.trim() ? v : fallback);
 
+function normalizeQty(raw: unknown): number {
+  const qtyNum = Number(raw);
+  return Number.isFinite(qtyNum) ? Math.max(1, Math.min(999, Math.round(qtyNum))) : 1;
+}
+
 function normalizeItem(raw: any, idx: number): PrizeShowcaseItem {
-  const qtyNum = Number(raw?.qty);
   return {
     id: str(raw?.id).trim() || `item-${idx}-${Math.random().toString(36).slice(2, 7)}`,
     nameVi: typeof raw?.nameVi === 'string' ? raw.nameVi : '',
     nameEn: typeof raw?.nameEn === 'string' ? raw.nameEn : '',
     noteVi: typeof raw?.noteVi === 'string' ? raw.noteVi : '',
     noteEn: typeof raw?.noteEn === 'string' ? raw.noteEn : '',
-    qty: Number.isFinite(qtyNum) ? Math.max(1, Math.min(999, Math.round(qtyNum))) : 1,
+    descriptionVi: typeof raw?.descriptionVi === 'string' ? raw.descriptionVi : '',
+    descriptionEn: typeof raw?.descriptionEn === 'string' ? raw.descriptionEn : '',
+    qty: normalizeQty(raw?.qty),
     imageUrl: typeof raw?.imageUrl === 'string' ? raw.imageUrl.trim() : '',
     iconHint: VALID_ICON_HINTS.has(raw?.iconHint) ? raw.iconHint : undefined,
+  };
+}
+
+function normalizeIndividual(raw: any, fallback?: PrizeShowcaseIndividualAward, idx = 0): PrizeShowcaseIndividualAward {
+  const baseBadge = str(raw?.shortBadge, fallback?.shortBadge || '');
+  const shortBadgeVi = typeof raw?.shortBadgeVi === 'string' ? raw.shortBadgeVi : baseBadge;
+  const shortBadgeEn = typeof raw?.shortBadgeEn === 'string' ? raw.shortBadgeEn : baseBadge;
+  const resolvedBadge = shortBadgeEn.trim() || shortBadgeVi.trim() || baseBadge;
+  return {
+    id: fallback?.id || str(raw?.id).trim() || `ind-${idx}-${Math.random().toString(36).slice(2, 7)}`,
+    titleVi: typeof raw?.titleVi === 'string' ? (fallback ? str(raw.titleVi, fallback.titleVi) : raw.titleVi) : (fallback?.titleVi || ''),
+    titleEn: typeof raw?.titleEn === 'string' ? (fallback ? str(raw.titleEn, fallback.titleEn) : raw.titleEn) : (fallback?.titleEn || ''),
+    shortBadge: resolvedBadge,
+    shortBadgeVi,
+    shortBadgeEn,
+    qty: normalizeQty(raw?.qty ?? fallback?.qty ?? 1),
+    descriptionVi: typeof raw?.descriptionVi === 'string' ? raw.descriptionVi : (fallback?.descriptionVi || ''),
+    descriptionEn: typeof raw?.descriptionEn === 'string' ? raw.descriptionEn : (fallback?.descriptionEn || ''),
+    useCustomImage: Boolean(raw?.useCustomImage),
+    customImageUrl: typeof raw?.customImageUrl === 'string' ? raw.customImageUrl.trim() : '',
   };
 }
 
@@ -101,18 +127,16 @@ export function resolvePrizeShowcase(raw?: PrizeShowcaseConfig | null): PrizeSho
   };
 
   const rawInds = Array.isArray(raw.individuals) ? raw.individuals : [];
-  const individuals: PrizeShowcaseIndividualAward[] = defaults.individuals.map((defInd) => {
+  const defaultIds = new Set(defaults.individuals.map((d) => d.id));
+  const coreIndividuals: PrizeShowcaseIndividualAward[] = defaults.individuals.map((defInd, idx) => {
     const found = rawInds.find((ind) => ind?.id === defInd.id);
     if (!found) return defInd;
-    return {
-      id: defInd.id,
-      titleVi: str(found.titleVi, defInd.titleVi),
-      titleEn: str(found.titleEn, defInd.titleEn),
-      shortBadge: str(found.shortBadge, defInd.shortBadge),
-      useCustomImage: Boolean(found.useCustomImage),
-      customImageUrl: typeof found.customImageUrl === 'string' ? found.customImageUrl.trim() : '',
-    };
+    return normalizeIndividual(found, defInd, idx);
   });
+  const extraIndividuals: PrizeShowcaseIndividualAward[] = rawInds
+    .filter((ind) => ind && typeof ind === 'object' && ind.id && !defaultIds.has(ind.id))
+    .map((ind, idx) => normalizeIndividual(ind, undefined, coreIndividuals.length + idx));
+  const individuals = [...coreIndividuals, ...extraIndividuals];
 
   return { enabled: Boolean(raw.enabled), teams, defaultIndividualAward, individuals };
 }
