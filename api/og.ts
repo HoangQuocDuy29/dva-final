@@ -1,7 +1,9 @@
 /**
  * Vercel Serverless Function: Dynamic Open Graph (OG) HTML for Social Crawlers
  * Serves lightweight static HTML with per-tournament / per-article OG tags to
- * Zalo, Facebook, Instagram, Messenger, Telegram, Discord, Twitter, LinkedIn, WhatsApp & Slack bots.
+ * Facebook, Instagram/Messenger (via facebookexternalhit/Facebot), Zalo, Telegram,
+ * Discord, Twitter, LinkedIn, WhatsApp & Slack preview bots.
+ * Any real browser / In-App Browser request is safely handed off to the React SPA.
  */
 
 interface OgRequest {
@@ -183,6 +185,84 @@ const RESOLVERS: Record<string, EntityResolver> = {
   },
 };
 
+const IN_APP_BROWSER_RE =
+  /Instagram|FBAN|FBAV|FB_IAB|Messenger|ZaloTheme|Zalo\s+iOS|Line\/|MicroMessenger/i;
+const BOT_UA_RE =
+  /(facebookexternalhit|Facebot|facebookplatform|meta-externalagent|meta-externalfetcher|Twitterbot|TelegramBot|Discordbot|LinkedInBot|WhatsApp|Slackbot|Zalo)/i;
+
+function getHeader(headers: OgRequest['headers'], name: string): string {
+  if (!headers) return '';
+  const target = name.toLowerCase();
+  for (const [k, v] of Object.entries(headers)) {
+    if (k.toLowerCase() === target) {
+      return firstQuery(v);
+    }
+  }
+  return '';
+}
+
+function isCrawlerBot(userAgent: string): boolean {
+  if (!userAgent) return false;
+  if (IN_APP_BROWSER_RE.test(userAgent)) return false;
+  if (/Zalo/i.test(userAgent) && /(Mobile|iPhone|Android|AppleWebKit)/i.test(userAgent)) {
+    return false;
+  }
+  return BOT_UA_RE.test(userAgent);
+}
+
+async function fetchSpaIndexHtml(timeoutMs = FETCH_TIMEOUT_MS): Promise<string | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${SITE_ORIGIN}/index.html`, {
+      signal: controller.signal,
+      headers: {
+        Accept: 'text/html',
+        'User-Agent': 'Mozilla/5.0 (compatible; DVA-SPA-Fallback/1.0)',
+      },
+    });
+    if (!res.ok) return null;
+    const html = await res.text();
+    return html.includes('<div id="root"') ? html : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function renderBrowserFallbackHtml(meta: OgMeta): string {
+  const title = escapeHtml(meta.title);
+  const url = escapeHtml(meta.url);
+  const safeUrlJson = JSON.stringify(meta.url).replace(/</g, '\\u003c');
+
+  return `<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${title}</title>
+  <noscript><meta http-equiv="refresh" content="0;url=${url}" /></noscript>
+  <script>
+    (function () {
+      try {
+        var target = ${safeUrlJson};
+        if (window.location.href !== target) {
+          window.location.replace(target);
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0a0a0f;color:#fff;font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:24px;">
+  <div>
+    <p style="margin:0 0 12px;font-size:16px;opacity:0.85;">${title}</p>
+    <a href="${url}" style="display:inline-block;padding:10px 20px;border-radius:999px;background:#fff;color:#0a0a0f;font-weight:600;text-decoration:none;">Tiếp tục tới trang</a>
+  </div>
+</body>
+</html>`;
+}
+
 function renderOgHtml(meta: OgMeta): string {
   const title = escapeHtml(meta.title);
   const description = escapeHtml(meta.description);
@@ -238,6 +318,29 @@ export default async function handler(req: OgRequest, res: OgResponse) {
       ? `/${type}/${encodeURIComponent(slug)}${subView ? `/${encodeURIComponent(subView)}` : ''}`
       : '';
   const canonicalUrl = `${SITE_ORIGIN}${canonicalPath}`;
+
+  // Safety guard: if a real browser or In-App Browser (e.g. Instagram/FB/Zalo WebView)
+  // ever reaches /api/og, serve the React SPA directly (or redirect) instead of an empty OG page.
+  const userAgent = getHeader(req.headers, 'user-agent');
+  if (!isCrawlerBot(userAgent)) {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Vary', 'User-Agent');
+
+    const spaHtml = await fetchSpaIndexHtml();
+    if (spaHtml) {
+      const safeTarget = JSON.stringify(canonicalUrl).replace(/</g, '\\u003c');
+      const directOgGuard = `<script>if(location.pathname.indexOf('/api/og')===0){location.replace(${safeTarget});}</script>`;
+      const patchedHtml = spaHtml.includes('<head>')
+        ? spaHtml.replace('<head>', `<head>${directOgGuard}`)
+        : spaHtml;
+      res.status(200).send(patchedHtml);
+      return;
+    }
+
+    res.status(200).send(renderBrowserFallbackHtml({ ...DEFAULT_OG, url: canonicalUrl }));
+    return;
+  }
 
   let meta: OgMeta = { ...DEFAULT_OG, url: canonicalUrl };
   const resolver = type && slug ? RESOLVERS[type] : undefined;

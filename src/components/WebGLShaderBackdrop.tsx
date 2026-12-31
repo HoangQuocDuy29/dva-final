@@ -33,65 +33,107 @@ export const WebGLShaderBackdrop: React.FC<WebGLShaderBackdropProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
 
-    const gl = canvas.getContext('webgl', {
-      alpha: false,
-      antialias: false,
-      depth: false,
-      stencil: false,
-      powerPreference: 'low-power',
-    });
-    if (!gl) {
-      setWebglFailed(true);
-      return undefined;
-    }
+    let gl: WebGLRenderingContext | null = null;
+    let vs: WebGLShader | null = null;
+    let fs: WebGLShader | null = null;
+    let program: WebGLProgram | null = null;
+    let buffer: WebGLBuffer | null = null;
+    let uTime: WebGLUniformLocation | null = null;
+    let uResolution: WebGLUniformLocation | null = null;
+    let uMouse: WebGLUniformLocation | null = null;
+    let uScroll: WebGLUniformLocation | null = null;
+    let uMobile: WebGLUniformLocation | null = null;
 
-    const compile = (type: number, src: string) => {
-      const shader = gl.createShader(type);
-      if (!shader) return null;
-      gl.shaderSource(shader, src);
-      gl.compileShader(shader);
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-        gl.deleteShader(shader);
-        return null;
+    try {
+      gl = canvas.getContext('webgl', {
+        alpha: false,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        powerPreference: 'low-power',
+      });
+      if (!gl) {
+        setWebglFailed(true);
+        return undefined;
       }
-      return shader;
-    };
 
-    const vs = compile(gl.VERTEX_SHADER, VERT);
-    const fs = compile(gl.FRAGMENT_SHADER, fragmentShader);
-    const program = vs && fs ? gl.createProgram() : null;
-    if (!vs || !fs || !program) {
-      if (vs) gl.deleteShader(vs);
-      if (fs) gl.deleteShader(fs);
+      const compile = (ctx: WebGLRenderingContext, type: number, src: string) => {
+        const shader = ctx.createShader(type);
+        if (!shader) return null;
+        ctx.shaderSource(shader, src);
+        ctx.compileShader(shader);
+        if (!ctx.getShaderParameter(shader, ctx.COMPILE_STATUS)) {
+          ctx.deleteShader(shader);
+          return null;
+        }
+        return shader;
+      };
+
+      vs = compile(gl, gl.VERTEX_SHADER, VERT);
+      fs = compile(gl, gl.FRAGMENT_SHADER, fragmentShader);
+      program = vs && fs ? gl.createProgram() : null;
+      if (!vs || !fs || !program) {
+        if (vs) gl.deleteShader(vs);
+        if (fs) gl.deleteShader(fs);
+        setWebglFailed(true);
+        return undefined;
+      }
+
+      gl.attachShader(program, vs);
+      gl.attachShader(program, fs);
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        gl.deleteProgram(program);
+        gl.deleteShader(vs);
+        gl.deleteShader(fs);
+        setWebglFailed(true);
+        return undefined;
+      }
+
+      gl.useProgram(program);
+      buffer = gl.createBuffer();
+      if (!buffer) {
+        gl.deleteProgram(program);
+        gl.deleteShader(vs);
+        gl.deleteShader(fs);
+        setWebglFailed(true);
+        return undefined;
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      const aPos = gl.getAttribLocation(program, 'a_pos');
+      if (aPos < 0) {
+        gl.deleteBuffer(buffer);
+        gl.deleteProgram(program);
+        gl.deleteShader(vs);
+        gl.deleteShader(fs);
+        setWebglFailed(true);
+        return undefined;
+      }
+      gl.enableVertexAttribArray(aPos);
+      gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+      uTime = gl.getUniformLocation(program, 'u_time');
+      uResolution = gl.getUniformLocation(program, 'u_resolution');
+      uMouse = gl.getUniformLocation(program, 'u_mouse');
+      uScroll = trackScroll ? gl.getUniformLocation(program, 'u_scroll') : null;
+      uMobile = gl.getUniformLocation(program, 'u_mobile');
+    } catch {
+      try {
+        if (gl) {
+          if (buffer) gl.deleteBuffer(buffer);
+          if (program) gl.deleteProgram(program);
+          if (vs) gl.deleteShader(vs);
+          if (fs) gl.deleteShader(fs);
+        }
+      } catch {
+        // Ignore cleanup errors on restricted WebViews
+      }
       setWebglFailed(true);
       return undefined;
     }
 
-    gl.attachShader(program, vs);
-    gl.attachShader(program, fs);
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      gl.deleteProgram(program);
-      gl.deleteShader(vs);
-      gl.deleteShader(fs);
-      setWebglFailed(true);
-      return undefined;
-    }
-
-    gl.useProgram(program);
-    const buffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    const aPos = gl.getAttribLocation(program, 'a_pos');
-    gl.enableVertexAttribArray(aPos);
-    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
-
-    const uTime = gl.getUniformLocation(program, 'u_time');
-    const uResolution = gl.getUniformLocation(program, 'u_resolution');
-    const uMouse = gl.getUniformLocation(program, 'u_mouse');
-    const uScroll = trackScroll ? gl.getUniformLocation(program, 'u_scroll') : null;
-    const uMobile = gl.getUniformLocation(program, 'u_mobile');
-
+    const activeGl = gl;
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const mouse = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5 };
     const scroll = { cur: 0, target: 0 };
@@ -100,14 +142,18 @@ export const WebGLShaderBackdrop: React.FC<WebGLShaderBackdropProps> = ({
     let contextLost = false;
     let rafId = 0;
 
-    const onContextLost = (e: Event) => {
-      e.preventDefault();
+    const failGracefully = () => {
       contextLost = true;
       if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = 0;
       }
       setWebglFailed(true);
+    };
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      failGracefully();
     };
     canvas.addEventListener('webglcontextlost', onContextLost, false);
 
@@ -118,34 +164,50 @@ export const WebGLShaderBackdrop: React.FC<WebGLShaderBackdropProps> = ({
     };
 
     const resize = () => {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      isMobile = w < 768;
-      const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.0 : 1.75);
-      canvas.width = Math.max(1, Math.round(w * dpr));
-      canvas.height = Math.max(1, Math.round(h * dpr));
-      gl.viewport(0, 0, canvas.width, canvas.height);
-      updateMaxScroll();
+      try {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        isMobile = w < 768;
+        const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.0 : 1.75);
+        canvas.width = Math.max(1, Math.round(w * dpr));
+        canvas.height = Math.max(1, Math.round(h * dpr));
+        activeGl.viewport(0, 0, canvas.width, canvas.height);
+        updateMaxScroll();
+      } catch {
+        failGracefully();
+      }
     };
 
     const renderFrame = (elapsedSec: number) => {
-      gl.uniform1f(uTime, elapsedSec);
-      gl.uniform2f(uResolution, canvas.width, canvas.height);
-      gl.uniform2f(uMouse, mouse.x, mouse.y);
-      if (uScroll) gl.uniform1f(uScroll, scroll.cur);
-      gl.uniform1f(uMobile, isMobile ? 1.0 : 0.0);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      try {
+        activeGl.uniform1f(uTime, elapsedSec);
+        activeGl.uniform2f(uResolution, canvas.width, canvas.height);
+        activeGl.uniform2f(uMouse, mouse.x, mouse.y);
+        if (uScroll) activeGl.uniform1f(uScroll, scroll.cur);
+        activeGl.uniform1f(uMobile, isMobile ? 1.0 : 0.0);
+        activeGl.drawArrays(activeGl.TRIANGLE_STRIP, 0, 4);
+      } catch {
+        failGracefully();
+      }
     };
 
     const cleanupGl = () => {
-      gl.deleteBuffer(buffer);
-      gl.deleteProgram(program);
-      gl.deleteShader(vs);
-      gl.deleteShader(fs);
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      try {
+        if (buffer) activeGl.deleteBuffer(buffer);
+        if (program) activeGl.deleteProgram(program);
+        if (vs) activeGl.deleteShader(vs);
+        if (fs) activeGl.deleteShader(fs);
+        activeGl.getExtension('WEBGL_lose_context')?.loseContext();
+      } catch {
+        // Ignore WebGL teardown errors on mobile WebViews
+      }
     };
 
     resize();
+    if (contextLost) {
+      canvas.removeEventListener('webglcontextlost', onContextLost);
+      return undefined;
+    }
     scroll.cur = scroll.target;
 
     if (reducedMotion) {
@@ -153,7 +215,7 @@ export const WebGLShaderBackdrop: React.FC<WebGLShaderBackdropProps> = ({
       const onResizeReduced = () => {
         if (contextLost) return;
         resize();
-        renderFrame(reducedMotionTime);
+        if (!contextLost) renderFrame(reducedMotionTime);
       };
       window.addEventListener('resize', onResizeReduced, { passive: true });
       return () => {
@@ -198,7 +260,9 @@ export const WebGLShaderBackdrop: React.FC<WebGLShaderBackdropProps> = ({
       if (trackScroll) scroll.cur += (scroll.target - scroll.cur) * 0.08;
 
       renderFrame(elapsed);
-      rafId = requestAnimationFrame(tick);
+      if (!contextLost) {
+        rafId = requestAnimationFrame(tick);
+      }
     };
 
     const onVisibilityChange = () => {
