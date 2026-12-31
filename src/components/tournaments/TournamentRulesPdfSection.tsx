@@ -50,6 +50,8 @@ export const TournamentRulesPdfSection: React.FC<TournamentRulesPdfSectionProps>
   const [activeLang, setActiveLang] = useState<PdfLangKey | null>(null);
   const [zoom, setZoom] = useState(1);
   const [isMobileOrIOS, setIsMobileOrIOS] = useState<boolean>(detectMobileOrIOS);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isSlowLoad, setIsSlowLoad] = useState<boolean>(false);
 
   useEffect(() => {
     const onResize = () => setIsMobileOrIOS(detectMobileOrIOS());
@@ -90,6 +92,26 @@ export const TournamentRulesPdfSection: React.FC<TournamentRulesPdfSectionProps>
     : '';
   const stepZoom = (delta: number) =>
     setZoom((z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round((z + delta) * 100) / 100)));
+
+  const selectDocLang = (lang: PdfLangKey) => {
+    if (activeLang !== lang) {
+      setIsLoading(true);
+      setIsSlowLoad(false);
+    }
+    setActiveLang(lang);
+  };
+
+  useEffect(() => {
+    if (!viewerSrc) return;
+    setIsLoading(true);
+    setIsSlowLoad(false);
+  }, [viewerSrc]);
+
+  useEffect(() => {
+    if (!viewerSrc || !isLoading) return undefined;
+    const timer = window.setTimeout(() => setIsSlowLoad(true), 5000);
+    return () => window.clearTimeout(timer);
+  }, [viewerSrc, isLoading]);
 
   useEffect(() => {
     if (!activeDoc) return undefined;
@@ -152,7 +174,7 @@ export const TournamentRulesPdfSection: React.FC<TournamentRulesPdfSectionProps>
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
-                  onClick={() => { setZoom(1); setActiveLang(doc.lang); }}
+                  onClick={() => { setZoom(1); selectDocLang(doc.lang); }}
                   className="px-3 py-1.5 rounded-lg bg-[#F97316]/15 hover:bg-[#F97316]/25 border border-[#F97316]/40 text-orange-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Eye className="w-3.5 h-3.5" />
@@ -202,7 +224,7 @@ export const TournamentRulesPdfSection: React.FC<TournamentRulesPdfSectionProps>
                         <button
                           key={lk}
                           type="button"
-                          onClick={() => setActiveLang(lk)}
+                          onClick={() => selectDocLang(lk)}
                           className={`px-2.5 h-7 rounded-md text-[11px] font-mono font-black uppercase cursor-pointer transition-colors ${
                             activeDoc.lang === lk
                               ? lk === 'vi'
@@ -272,7 +294,7 @@ export const TournamentRulesPdfSection: React.FC<TournamentRulesPdfSectionProps>
                         <button
                           key={lk}
                           type="button"
-                          onClick={() => setActiveLang(lk)}
+                          onClick={() => selectDocLang(lk)}
                           className={`px-2.5 h-7 rounded-md text-[11px] font-mono font-black uppercase cursor-pointer transition-colors ${
                             activeDoc.lang === lk
                               ? lk === 'vi'
@@ -321,15 +343,45 @@ export const TournamentRulesPdfSection: React.FC<TournamentRulesPdfSectionProps>
               </div>
 
               <div
-                className="flex-1 w-full min-h-0 overflow-auto [-webkit-overflow-scrolling:touch] bg-white"
+                className="relative flex-1 w-full min-h-0 overflow-auto [-webkit-overflow-scrolling:touch] bg-[#0D0F14]"
                 style={{ WebkitOverflowScrolling: 'touch' }}
               >
+                {isLoading && (
+                  <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 px-4 text-center bg-[#0D0F14]">
+                    <div
+                      className="w-8 h-8 border-2 border-white/15 border-t-orange-500 rounded-full animate-spin"
+                      aria-hidden="true"
+                    />
+                    <p className="text-xs sm:text-sm font-medium text-slate-300">
+                      {tr('Đang tải tài liệu điều lệ...', 'Loading official rules...')}
+                    </p>
+                    {isSlowLoad && (
+                      <div className="mt-1 flex flex-col items-center gap-2">
+                        <span className="text-xs text-slate-400">
+                          {tr('Tải hơi lâu?', 'Taking longer than expected?')}
+                        </span>
+                        <a
+                          href={activeDoc.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-3 py-1.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-xs font-bold text-sky-300 inline-flex items-center gap-1.5 transition-colors"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>{tr('Mở bản gốc (Open new tab)', 'Open original (Open new tab)')}</span>
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                )}
                 <iframe
                   key={viewerSrc}
                   src={viewerSrc}
                   title={activeDoc.fileName}
+                  onLoad={() => setIsLoading(false)}
                   style={isMobileOrIOS ? undefined : { transform: `scale(${zoom})`, transformOrigin: 'top center' }}
-                  className="w-full h-full border-0 bg-white"
+                  className={`w-full h-full border-0 transition-opacity duration-200 ${
+                    isLoading ? 'opacity-0' : 'opacity-100 bg-white'
+                  }`}
                 />
               </div>
             </div>
