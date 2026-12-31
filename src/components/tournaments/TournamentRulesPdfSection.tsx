@@ -22,6 +22,15 @@ const BADGE_CLS: Record<PdfLangKey, string> = {
   en: 'bg-sky-500/15 text-sky-300 border-sky-500/35',
 };
 
+const detectMobileOrIOS = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
+  const isIOS =
+    /iPad|iPhone|iPod/i.test(ua) ||
+    (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  return window.innerWidth < 768 || isIOS;
+};
+
 const GoogleDocsIcon: React.FC<{ className?: string }> = ({ className = 'w-6 h-6 shrink-0' }) => (
   <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
     <path d="M6 2a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6H6z" fill="#4285F4" />
@@ -40,6 +49,13 @@ export const TournamentRulesPdfSection: React.FC<TournamentRulesPdfSectionProps>
   const { tr } = useTournamentLang();
   const [activeLang, setActiveLang] = useState<PdfLangKey | null>(null);
   const [zoom, setZoom] = useState(1);
+  const [isMobileOrIOS, setIsMobileOrIOS] = useState<boolean>(detectMobileOrIOS);
+
+  useEffect(() => {
+    const onResize = () => setIsMobileOrIOS(detectMobileOrIOS());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   const docs = (
     [
@@ -67,6 +83,11 @@ export const TournamentRulesPdfSection: React.FC<TournamentRulesPdfSectionProps>
   ).map((d) => ({ ...d, downloadUrl: buildCloudinaryDownloadUrl(d.url) || d.url }));
 
   const activeDoc = activeLang ? docs.find((d) => d.lang === activeLang) || docs[0] || null : null;
+  const viewerSrc = activeDoc
+    ? isMobileOrIOS
+      ? `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(activeDoc.url)}`
+      : activeDoc.url
+    : '';
   const stepZoom = (delta: number) =>
     setZoom((z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round((z + delta) * 100) / 100)));
 
@@ -76,15 +97,15 @@ export const TournamentRulesPdfSection: React.FC<TournamentRulesPdfSectionProps>
     document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setActiveLang(null);
-      else if (e.key === '+' || e.key === '=') stepZoom(ZOOM_STEP);
-      else if (e.key === '-') stepZoom(-ZOOM_STEP);
+      else if (!isMobileOrIOS && (e.key === '+' || e.key === '=')) stepZoom(ZOOM_STEP);
+      else if (!isMobileOrIOS && e.key === '-') stepZoom(-ZOOM_STEP);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [activeDoc]);
+  }, [activeDoc, isMobileOrIOS]);
 
   if (docs.length === 0) return null;
 
@@ -212,36 +233,38 @@ export const TournamentRulesPdfSection: React.FC<TournamentRulesPdfSectionProps>
 
                 {/* Right: Desktop Zoom + Desktop VI|EN + Download + Open New Tab + Close X */}
                 <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                  <div className="hidden sm:flex items-center rounded-lg bg-white/[0.05] border border-white/10 p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => stepZoom(-ZOOM_STEP)}
-                      disabled={zoom <= MIN_ZOOM}
-                      title={tr('Thu nhỏ', 'Zoom out')}
-                      aria-label={tr('Thu nhỏ', 'Zoom out')}
-                      className="w-7 h-7 rounded-md hover:bg-white/10 disabled:opacity-35 text-slate-200 flex items-center justify-center cursor-pointer disabled:cursor-not-allowed transition-colors"
-                    >
-                      <Minus className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setZoom(1)}
-                      title={tr('Đặt lại 100%', 'Reset zoom to 100%')}
-                      className="px-2 h-7 text-[11px] font-mono font-bold text-slate-200 hover:text-white tabular-nums cursor-pointer"
-                    >
-                      {Math.round(zoom * 100)}%
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => stepZoom(ZOOM_STEP)}
-                      disabled={zoom >= MAX_ZOOM}
-                      title={tr('Phóng to', 'Zoom in')}
-                      aria-label={tr('Phóng to', 'Zoom in')}
-                      className="w-7 h-7 rounded-md hover:bg-white/10 disabled:opacity-35 text-slate-200 flex items-center justify-center cursor-pointer disabled:cursor-not-allowed transition-colors"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                  {!isMobileOrIOS && (
+                    <div className="hidden sm:flex items-center rounded-lg bg-white/[0.05] border border-white/10 p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => stepZoom(-ZOOM_STEP)}
+                        disabled={zoom <= MIN_ZOOM}
+                        title={tr('Thu nhỏ', 'Zoom out')}
+                        aria-label={tr('Thu nhỏ', 'Zoom out')}
+                        className="w-7 h-7 rounded-md hover:bg-white/10 disabled:opacity-35 text-slate-200 flex items-center justify-center cursor-pointer disabled:cursor-not-allowed transition-colors"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setZoom(1)}
+                        title={tr('Đặt lại 100%', 'Reset zoom to 100%')}
+                        className="px-2 h-7 text-[11px] font-mono font-bold text-slate-200 hover:text-white tabular-nums cursor-pointer"
+                      >
+                        {Math.round(zoom * 100)}%
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => stepZoom(ZOOM_STEP)}
+                        disabled={zoom >= MAX_ZOOM}
+                        title={tr('Phóng to', 'Zoom in')}
+                        aria-label={tr('Phóng to', 'Zoom in')}
+                        className="w-7 h-7 rounded-md hover:bg-white/10 disabled:opacity-35 text-slate-200 flex items-center justify-center cursor-pointer disabled:cursor-not-allowed transition-colors"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
 
                   {docs.length === 2 && (
                     <div className="hidden sm:inline-flex items-center rounded-lg bg-white/[0.05] border border-white/10 p-0.5">
@@ -297,13 +320,16 @@ export const TournamentRulesPdfSection: React.FC<TournamentRulesPdfSectionProps>
                 </div>
               </div>
 
-              <div className="flex-1 w-full min-h-0 overflow-auto bg-white">
+              <div
+                className="flex-1 w-full min-h-0 overflow-auto [-webkit-overflow-scrolling:touch] bg-white"
+                style={{ WebkitOverflowScrolling: 'touch' }}
+              >
                 <iframe
-                  key={activeDoc.url}
-                  src={activeDoc.url}
+                  key={viewerSrc}
+                  src={viewerSrc}
                   title={activeDoc.fileName}
-                  style={{ transform: `scale(${zoom})`, transformOrigin: 'top center' }}
-                  className="w-full h-full bg-white border-0"
+                  style={isMobileOrIOS ? undefined : { transform: `scale(${zoom})`, transformOrigin: 'top center' }}
+                  className="w-full h-full border-0 bg-white"
                 />
               </div>
             </div>
