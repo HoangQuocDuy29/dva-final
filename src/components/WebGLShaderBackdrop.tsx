@@ -10,7 +10,7 @@ void main() {
 export interface WebGLShaderBackdropProps {
   fragmentShader: string;
   fallbackStyle: React.CSSProperties;
-  canvasBgClass: string;
+  canvasBgClass?: string;
   dotGridStyle: React.CSSProperties;
   dotGridOpacityClass?: string;
   reducedMotionTime?: number;
@@ -20,7 +20,7 @@ export interface WebGLShaderBackdropProps {
 export const WebGLShaderBackdrop: React.FC<WebGLShaderBackdropProps> = ({
   fragmentShader,
   fallbackStyle,
-  canvasBgClass,
+  canvasBgClass = 'bg-transparent',
   dotGridStyle,
   dotGridOpacityClass = 'opacity-60',
   reducedMotionTime = 2.0,
@@ -28,6 +28,7 @@ export const WebGLShaderBackdrop: React.FC<WebGLShaderBackdropProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [webglFailed, setWebglFailed] = useState(false);
+  const [canvasReady, setCanvasReady] = useState(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -210,8 +211,19 @@ export const WebGLShaderBackdrop: React.FC<WebGLShaderBackdropProps> = ({
     }
     scroll.cur = scroll.target;
 
+    // Clear with neutral obsidian (#050507) and draw frame 0 synchronously before revealing canvas
+    try {
+      activeGl.clearColor(0.02, 0.02, 0.027, 1.0);
+      activeGl.clear(activeGl.COLOR_BUFFER_BIT);
+    } catch {
+      failGracefully();
+      canvas.removeEventListener('webglcontextlost', onContextLost);
+      return undefined;
+    }
+
     if (reducedMotion) {
       renderFrame(reducedMotionTime);
+      if (!contextLost) setCanvasReady(true);
       const onResizeReduced = () => {
         if (contextLost) return;
         resize();
@@ -224,6 +236,9 @@ export const WebGLShaderBackdrop: React.FC<WebGLShaderBackdropProps> = ({
         if (!contextLost) cleanupGl();
       };
     }
+
+    renderFrame(0);
+    if (!contextLost) setCanvasReady(true);
 
     const onScroll = () => {
       scroll.target = Math.min(1, Math.max(0, window.scrollY / maxScroll));
@@ -302,19 +317,25 @@ export const WebGLShaderBackdrop: React.FC<WebGLShaderBackdropProps> = ({
     };
   }, [fragmentShader, reducedMotionTime, trackScroll]);
 
+  const resolvedFallbackStyle: React.CSSProperties = {
+    backgroundColor: '#050507',
+    ...fallbackStyle,
+  };
+
   return (
     <>
-      {webglFailed ? (
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 -z-10 h-full w-full pointer-events-none"
-          style={fallbackStyle}
-        />
-      ) : (
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 -z-10 h-full w-full pointer-events-none"
+        style={resolvedFallbackStyle}
+      />
+      {!webglFailed && (
         <canvas
           ref={canvasRef}
           aria-hidden="true"
-          className={`fixed inset-0 -z-10 h-full w-full pointer-events-none ${canvasBgClass}`}
+          className={`fixed inset-0 -z-10 h-full w-full pointer-events-none transition-opacity duration-300 ${
+            canvasReady ? 'opacity-100' : 'opacity-0'
+          } ${canvasBgClass}`}
         />
       )}
       <div

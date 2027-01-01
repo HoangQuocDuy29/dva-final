@@ -1094,7 +1094,14 @@ export const MemberRegisterPage: React.FC = () => {
 
   return (
     <div className="min-h-screen text-white py-8 sm:py-12">
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 -z-10 h-full w-full pointer-events-none bg-[#050507]"
+          />
+        }
+      >
         <AuthSilkWaveBackground />
       </Suspense>
       {/* Floating Validation Alert Toast (always visible on mobile after auto-scroll) */}

@@ -177,23 +177,53 @@ class GlobalRouteErrorBoundary extends Component<
   }
 }
 
+const normalizePath = (p: string) => {
+  const trimmed = p.replace(/\/+$/, '');
+  return trimmed || '/';
+};
+
 const AUTH_WAVE_ROUTES = new Set(['/login', '/register']);
-const isHomeWaveRoute = (p: string) =>
-  p === '/' || p.startsWith('/tournaments') || p.startsWith('/players');
+const isAuthWaveRoute = (p: string) => AUTH_WAVE_ROUTES.has(normalizePath(p));
+const isHomeWaveRoute = (p: string) => {
+  const normalized = normalizePath(p);
+  return (
+    normalized === '/' ||
+    normalized === '/tournaments' ||
+    normalized.startsWith('/tournaments/') ||
+    normalized === '/players' ||
+    normalized.startsWith('/players/')
+  );
+};
+
+const HOME_WAVE_SUSPENSE_FALLBACK_STYLE: React.CSSProperties = {
+  backgroundColor: '#050507',
+  backgroundImage: [
+    'radial-gradient(48rem 34rem at 18% 24%, rgba(185, 28, 28, 0.16), transparent 68%)',
+    'radial-gradient(50rem 36rem at 82% 62%, rgba(234, 88, 12, 0.14), transparent 68%)',
+  ].join(', '),
+};
 
 const PublicAmbientBackdrop: React.FC = () => {
   const { pathname } = useLocation();
-  if (isDashboardPath(pathname) || AUTH_WAVE_ROUTES.has(pathname)) return null;
+  if (isDashboardPath(pathname) || isAuthWaveRoute(pathname)) return null;
   if (isHomeWaveRoute(pathname)) {
     return (
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 -z-10 h-full w-full pointer-events-none"
+            style={HOME_WAVE_SUSPENSE_FALLBACK_STYLE}
+          />
+        }
+      >
         <HomeWaveBackground />
       </Suspense>
     );
   }
   return (
     <div
-      className="fixed inset-0 -z-10 pointer-events-none bg-[#07090F]"
+      className="fixed inset-0 -z-10 pointer-events-none bg-[#050507]"
       style={{
         backgroundImage: [
           'radial-gradient(46rem 46rem at 4% 4%, rgba(185, 28, 28, 0.17), transparent 68%)',
@@ -284,7 +314,7 @@ export default function App() {
     <BrowserRouter>
       <GlobalTopLoader />
       <ScrollToTop />
-      <div className="relative isolate min-h-[100dvh] flex flex-col text-white font-sans selection:bg-red-600 selection:text-white overflow-x-clip w-full max-w-full">
+      <div className="relative isolate min-h-[100dvh] flex flex-col bg-[#050507] text-white font-sans selection:bg-red-600 selection:text-white overflow-x-clip w-full max-w-full">
         {/* Seamless Ambient Backdrop (Single zero-blur radial-gradient canvas; omitted on /admin) */}
         <PublicAmbientBackdrop />
         

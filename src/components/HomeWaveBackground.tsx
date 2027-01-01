@@ -107,7 +107,7 @@ const DOT_GRID_STYLE: React.CSSProperties = {
 };
 
 const FALLBACK_STYLE: React.CSSProperties = {
-  backgroundColor: '#070709',
+  backgroundColor: '#050507',
   backgroundImage: [
     'radial-gradient(48rem 34rem at 18% 24%, rgba(185, 28, 28, 0.24), transparent 68%)',
     'radial-gradient(50rem 36rem at 82% 62%, rgba(234, 88, 12, 0.20), transparent 68%)',
@@ -119,7 +119,7 @@ export const HomeWaveBackground: React.FC = () => (
   <WebGLShaderBackdrop
     fragmentShader={HOME_WAVE_FRAG}
     fallbackStyle={FALLBACK_STYLE}
-    canvasBgClass="bg-[#070709]"
+    canvasBgClass="bg-transparent"
     dotGridStyle={DOT_GRID_STYLE}
     dotGridOpacityClass="opacity-65"
     reducedMotionTime={2.4}

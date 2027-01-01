@@ -110,7 +110,7 @@ const DOT_GRID_STYLE: React.CSSProperties = {
 };
 
 const FALLBACK_STYLE: React.CSSProperties = {
-  backgroundColor: '#09090d',
+  backgroundColor: '#050507',
   backgroundImage: [
     'radial-gradient(40rem 44rem at 82% 16%, rgba(246, 201, 160, 0.08), transparent 60%)',
     'radial-gradient(46rem 50rem at 76% 48%, rgba(194, 94, 46, 0.15), transparent 66%)',
@@ -122,7 +122,7 @@ export const AuthSilkWaveBackground: React.FC = () => (
   <WebGLShaderBackdrop
     fragmentShader={AUTH_SILK_FRAG}
     fallbackStyle={FALLBACK_STYLE}
-    canvasBgClass="bg-[#09090d]"
+    canvasBgClass="bg-transparent"
     dotGridStyle={DOT_GRID_STYLE}
     dotGridOpacityClass="opacity-50"
     reducedMotionTime={1.8}

@@ -105,7 +105,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
         : 'fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 overflow-hidden animate-in fade-in duration-200'}
     >
       {isPage && (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <div
+              aria-hidden="true"
+              className="fixed inset-0 -z-10 h-full w-full pointer-events-none bg-[#050507]"
+            />
+          }
+        >
           <AuthSilkWaveBackground />
         </Suspense>
       )}
